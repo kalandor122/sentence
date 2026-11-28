@@ -660,6 +660,43 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("names both atoms in cards whose stored previews predate atom labels", () => {
+    // Revisions saved before previews printed atoms store identical before/after
+    // text. The snapshots and the decorations still have to identify each atom,
+    // otherwise History reads as an empty edit and the document gives no sign of
+    // what was inserted.
+    const before = DEMO_DOCUMENT;
+    const editor = new Editor({
+      extensions: [StarterKit, CommentMark, Citation, MathInline, RevisionMarks],
+      content: before,
+    });
+    const appended = (type: string, attrs: Record<string, string>): SentenceDocument => {
+      editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type, attrs }).run();
+      return editor.getJSON() as unknown as SentenceDocument;
+    };
+    const withCitation = appended("citation", { key: "sentence2026" });
+    const citationRevision = { ...revision(before, withCitation), id: "r1" };
+    const withEquation = appended("mathInline", { latex: "x^2" });
+    const equationRevision = { ...revision(withCitation, withEquation), id: "r2" };
+    expect(citationRevision.before).toBe(citationRevision.after);
+    expect(equationRevision.before).toBe(equationRevision.after);
+
+    const citationCard = revisionCardPreviews(citationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(equationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("x^2");
+
+    setRevisionMarks(editor, [citationRevision, equationRevision]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    editor.destroy();
+  });
+
   it("marks and previews a citation and an equation added in the same pending revision", () => {
     const before: SentenceDocument = {
       type: "doc",
