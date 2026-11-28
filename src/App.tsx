@@ -655,6 +655,10 @@ export default function App() {
   const changeVersion = useRef(0);
   const revisionBaseline = useRef<SentenceDocument | null>(null);
   const revisionTimer = useRef<number | null>(null);
+  // The revision debounce gathers edits for 1.8 s, but a reviewer may open
+  // History before it fires. Keep the same pending revision object that the
+  // document marks use, so History lists it and Accept/Reject can act on it.
+  const liveRevisionRef = useRef<Revision | null>(null);
   // Threads whose comment mark an undo removed. Keeping them lets a redo bring
   // the thread back with the highlight instead of leaving it threadless.
   const undoneCommentThreads = useRef<CommentThread[]>([]);
@@ -1321,6 +1325,7 @@ export default function App() {
       : null),
     [tracking, workspace?.document, workspace?.revisions, gitAuthor.name],
   );
+  liveRevisionRef.current = liveRevision;
   const editorRevisions = useMemo(
     () => (liveRevision ? [liveRevision, ...(workspace?.revisions ?? [])] : workspace?.revisions ?? []),
     [liveRevision, workspace?.revisions],
@@ -1331,12 +1336,21 @@ export default function App() {
   // timer, and leaving on pagehide saves immediately, so either can land in
   // that window; committing here means the stored document and its review
   // state always agree.
-  const withPendingRevision = (project: Workspace): Workspace => {
+  const withPendingRevision = (project: Workspace, pendingRevision: Revision | null = null): Workspace => {
     const baseline = revisionBaseline.current;
     if (!tracking || !baseline) return project;
     if (revisionTimer.current) {
       window.clearTimeout(revisionTimer.current);
       revisionTimer.current = null;
+    }
+    // History already rendered this revision (with this id), so committing it
+    // must keep that object; otherwise Accept would target an id that no longer
+    // exists. It covers the whole edit because it was built from the baseline.
+    // Move the baseline to the snapshot, not the live document, so an edit made
+    // after the card was drawn still becomes a tracked change of its own.
+    if (pendingRevision) {
+      revisionBaseline.current = pendingRevision.afterDocument ?? project.document;
+      return { ...project, revisions: [pendingRevision, ...project.revisions] };
     }
     const revision = trackedRevisionFor(baseline, project.document);
     revisionBaseline.current = project.document;
@@ -1432,10 +1446,23 @@ export default function App() {
     }
   };
 
+  // History renders the pending revision before the debounce commits it, so a
+  // decision can name an id that is not in workspace.revisions yet. A debounce
+  // that fired in the meantime has already advanced the baseline; only fold the
+  // live object in while it still describes the edit since that baseline.
+  const pendingLiveRevision = (current: Workspace, ids: string[]): Revision | null => {
+    const live = liveRevisionRef.current;
+    if (!live || !ids.includes(live.id)) return null;
+    const baseline = revisionBaseline.current;
+    if (!baseline || trackedShape(baseline) === trackedShape(current.document)) return null;
+    return live;
+  };
+
   const acceptTrackedChanges = (ids: string[]) => {
     const current = workspaceRef.current;
     if (!current || ids.length === 0) return;
-    const next: Workspace = { ...current, revisions: acceptRevisions(current.revisions, ids) };
+    const pending = withPendingRevision(current, pendingLiveRevision(current, ids));
+    const next: Workspace = { ...pending, revisions: acceptRevisions(pending.revisions, ids) };
     workspaceRef.current = next;
     setWorkspace(next);
     // Reviewing is a decision about an edit, not another edit. Keep the typing
@@ -1453,7 +1480,7 @@ export default function App() {
     // document and moves the baseline onto the result, which would fold that
     // edit into the baseline without ever showing it in History. Commit it
     // first so it stays a pending change of its own.
-    const pending = withPendingRevision(current);
+    const pending = withPendingRevision(current, pendingLiveRevision(current, ids));
     const { document: rejectedDocument, revisions } = rejectRevisions(pending.document, pending.revisions, ids);
     // The rejected text comes back without the comment mark it used to carry.
     // A thread that still exists should keep its highlight, so re-anchor it from
@@ -1483,7 +1510,11 @@ export default function App() {
     markDirty();
   };
 
-  const activeRevisionIds = () => pendingRevisions(workspaceRef.current?.revisions ?? []).map((revision) => revision.id);
+  const activeRevisionIds = () => {
+    const committed = pendingRevisions(workspaceRef.current?.revisions ?? []).map((revision) => revision.id);
+    const live = liveRevisionRef.current;
+    return live ? [live.id, ...committed] : committed;
+  };
 
   const handleSourceChange = (value: string) => {
     if (value === appliedSourceText.current) {
@@ -2554,7 +2585,7 @@ export default function App() {
           panel={sidebarPanel}
           document={workspace.document}
           comments={workspace.comments}
-          revisions={workspace.revisions}
+          revisions={editorRevisions}
           history={workspace.git.history}
           bibliography={workspace.bibliography}
           activeCommentId={activeCommentId}
