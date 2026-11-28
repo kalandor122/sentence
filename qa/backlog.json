@@ -7114,10 +7114,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T22:25:30Z",
-      "lastAttemptAt": "2026-11-28T22:25:30Z"
+      "lastAttemptAt": "2026-11-28T22:25:30Z",
+      "doneAt": "2026-11-28T22:33:41Z"
     },
     {
       "id": "qa-451",
@@ -7145,7 +7146,9 @@
       ],
       "hint": "Repro: 1. Create a project and open View > LaTeX.\n2. Replace the body before \\end{document} with:\n\\begin{quote}\nQuoted text\n\n\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}\n\\end{quote}\n\n\\begin{itemize}\n\\item Item text\n\n\\begin{gather}\ng=1 \\\\\nh=2\n\\end{gather}\n\\end{itemize}\n3. Click Apply source (the toast reports success), switch to View > Visual, then go back to View > LaTeX and click Refresh from visual.\nActual: Zero math nodes are created. The quote shows `Quoted text e\u0331gin{align} a &= b c &= d \\end{align}` and the list item shows `Item texte\u0331gin{gather} g=1 h=2 \\end{gather}`. Refresh from visual writes `e\u0331gin\\{align\\}`, `a \\&= b`, `\\textbackslash{}end\\{align\\}`, and the same for gather; a second Apply reproduces the escaped text. The plain equation and $$ forms in the same containers do work, so only the hand-written align/gather forms are missed.",
       "source": "explore:math:hand-written align/gather inside a blockquote or list item is corrupted on apply",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T22:34:22Z"
     },
     {
       "id": "qa-453",
