@@ -696,14 +696,18 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
     case "mathBlock": {
       const mathEnvironment = attribute(node, "environment");
       const body = normaliseMathBody(attribute(node, "latex") ?? "");
-      if (mathEnvironment) {
-        return wrapAlignment(
-          node,
-          `\\begin{${mathEnvironment}}\n${body}\n\\end{${mathEnvironment}}`,
-        );
-      }
-      const environment = node.attrs?.numbered === true ? "equation" : "equation*";
-      return wrapAlignment(node, `\\begin{${environment}}\n${body}\n\\end{${environment}}`);
+      // An empty body has to stay on the same line as the environment: the
+      // newlines around a non-empty body would otherwise leave a blank line,
+      // which ends the paragraph and makes the environment uncompilable.
+      const environment = mathEnvironment
+        ? mathEnvironment
+        : node.attrs?.numbered === true
+          ? "equation"
+          : "equation*";
+      const content = body
+        ? `\\begin{${environment}}\n${body}\n\\end{${environment}}`
+        : `\\begin{${environment}}\\end{${environment}}`;
+      return wrapAlignment(node, content);
     }
     case "pageBreak":
       return "\\newpage";

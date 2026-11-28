@@ -1293,6 +1293,24 @@ describe("LaTeX generation", () => {
     expect(exported).not.toMatch(/\\begin\{equation\}\n[\s\S]*\n[ \t]*\n[\s\S]*\\end\{equation\}/);
   });
 
+  it("exports an empty display equation without a blank line", () => {
+    const source = [
+      "\\begin{document}",
+      "Before $$ $$ after.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content.map((node) => node.type)).toEqual([
+      "paragraph",
+      "mathBlock",
+      "paragraph",
+    ]);
+    expect(parsed.content[1]?.attrs?.latex).toBe("");
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("\\begin{equation*}\\end{equation*}");
+    expect(exported).not.toMatch(/\\begin\{equation\*\}\n[ \t]*\n\\end\{equation\*\}/);
+  });
+
   it("imports numbered equation environments as editable display math and keeps them numbered", () => {
     const source = [
       "\\begin{document}",
