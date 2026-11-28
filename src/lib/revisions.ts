@@ -517,7 +517,10 @@ function previewWindowStart(before: string, changeStart: number): number {
     before.lastIndexOf("\n", start),
     before.lastIndexOf("\t", start),
   );
-  return boundary >= 0 && start - boundary <= 20 ? boundary + 1 : start;
+  // A long word (a URL, a compound, a LaTeX command) can put the nearest
+  // boundary more than a few characters back. Cutting inside it still hides
+  // the word the change belongs to, so prefer the boundary however far it is.
+  return boundary >= 0 ? boundary + 1 : start;
 }
 
 // A card preview is a window around the change with a little context. A single
