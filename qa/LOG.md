@@ -1464,3 +1464,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T22:52:19Z PUSHED main
 2026-11-28T22:52:19Z DONE qa-455 (tsc -b, npm test, smoke all green)
 2026-11-28T22:52:58Z START qa-457 on qa/qa-457-tracked-insertions-of-a-citation-or-an-e: Tracked insertions of a citation or an equation show a History card with identical before/after text and no mark in the 
+2026-11-28T22:59:40Z PUSHED main
+2026-11-28T22:59:40Z DONE qa-457 (tsc -b, npm test, smoke all green)
