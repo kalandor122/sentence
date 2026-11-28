@@ -10,7 +10,7 @@ import {
   revisionAuthorClass,
   revisionChanges,
 } from "../lib/revisions";
-import type { Revision } from "../lib/types";
+import type { Revision, SentenceDocument } from "../lib/types";
 
 interface RevisionMarkState {
   revisions: Revision[];
@@ -139,18 +139,87 @@ function matchesAtom(child: ProseMirrorNode, type: string, attrs: Record<string,
   return child.type.name === type && sameAttributes(child.attrs as Record<string, unknown>, attrs);
 }
 
+type AtomRange = { node: ProseMirrorNode; from: number; to: number };
+
+// A later revision can insert an identical atom before or after this one, so
+// the recorded merged path then names the wrong copy. Surrounding text from the
+// revision's own snapshot tells the copies apart even though the atom itself
+// cannot.
+function contextText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(contextText).join("");
+  if (!isRecord(value)) return "";
+  if (typeof value.text === "string") return value.text;
+  if (value.type === "hardBreak") return "\n";
+  return Array.isArray(value.content) ? contextText(value.content) : "";
+}
+
+function documentContext(
+  document: SentenceDocument | undefined,
+  path: Path | null,
+): { before: string; after: string } | null {
+  if (!document || !path || path.length === 0) return null;
+  let parent: unknown = document;
+  for (const step of path.slice(0, -1)) {
+    if (Array.isArray(parent) && typeof step === "number") parent = parent[step];
+    else if (isRecord(parent) && typeof step === "string") parent = parent[step];
+    else return null;
+  }
+  const key = path[path.length - 1];
+  if (!Array.isArray(parent) || typeof key !== "number") return null;
+  return { before: contextText(parent.slice(0, key)), after: contextText(parent.slice(key + 1)) };
+}
+
+function currentContext(doc: ProseMirrorNode, from: number, to: number): { before: string; after: string } {
+  const resolved = doc.resolve(from);
+  return {
+    before: doc.textBetween(resolved.start(), from, "\n"),
+    after: doc.textBetween(to, resolved.end(), "\n"),
+  };
+}
+
+function commonSuffix(left: string, right: string): number {
+  let length = 0;
+  while (
+    length < left.length &&
+    length < right.length &&
+    left[left.length - 1 - length] === right[right.length - 1 - length]
+  ) {
+    length += 1;
+  }
+  return length;
+}
+
+function commonPrefix(left: string, right: string): number {
+  let length = 0;
+  while (length < left.length && length < right.length && left[length] === right[length]) {
+    length += 1;
+  }
+  return length;
+}
+
+function contextScore(expected: { before: string; after: string }, actual: { before: string; after: string }): number {
+  return (
+    commonSuffix(expected.before.slice(-80), actual.before.slice(-80)) +
+    commonPrefix(expected.after.slice(0, 80), actual.after.slice(0, 80))
+  );
+}
+
 function findAtomRange(
   doc: ProseMirrorNode,
   node: Record<string, unknown>,
   path: Path | null,
-): { node: ProseMirrorNode; from: number; to: number } | null {
+  afterDocument?: SentenceDocument,
+  used?: Set<number>,
+): AtomRange | null {
   if (typeof node.type !== "string" || !ATOM_NODE_TYPES.has(node.type) || !isRecord(node.attrs)) return null;
   const type = node.type;
   const attrs = node.attrs;
   const exact = path ? nodeAtPath(doc, path) : null;
-  if (exact && matchesAtom(exact.node, type, attrs)) {
-    return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
-  }
+  const exactRange =
+    exact && matchesAtom(exact.node, type, attrs)
+      ? { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize }
+      : null;
   const index = path?.[0] === "content" ? path[1] : undefined;
   let blockStart = 0;
   let blockEnd = doc.content.size;
@@ -158,16 +227,13 @@ function findAtomRange(
     for (let child = 0; child < index; child += 1) blockStart += doc.child(child).nodeSize;
     blockEnd = blockStart + doc.child(index).nodeSize;
   }
-  let range: { node: ProseMirrorNode; from: number; to: number } | null = null;
+  const matches: AtomRange[] = [];
   const locate = (limit: number, start = 0) => {
     doc.descendants((child, position) => {
       if (position < start || position >= limit) return true;
-      if (!matchesAtom(child, type, attrs)) return true;
-      // Keep the last match: marks split text nodes, so the stored merged index
-      // can drift, and the diff attributes an extra identical atom to the final
-      // occurrence it aligns. Marking the first one would flag the atom that was
-      // already there and leave the new one unmarked.
-      range = { node: child, from: position, to: position + child.nodeSize };
+      if (matchesAtom(child, type, attrs)) {
+        matches.push({ node: child, from: position, to: position + child.nodeSize });
+      }
       return true;
     });
   };
@@ -175,20 +241,45 @@ function findAtomRange(
   // Editing above the recorded block shifts its index, so the stored block can
   // name a different paragraph and hide the inserted atom. Fall back to the
   // whole document rather than dropping the revision's only mark.
-  if (!range) locate(doc.content.size);
-  if (range) return range;
-  // A later tracked edit can rewrite the atom's attributes (a corrected
-  // citation key, an edited equation body) while it stays the node this
-  // revision inserted. Its recorded attributes then no longer match, and
-  // dropping the mark would leave the reviewer with no sign of where the atom
-  // was added, so fall back to the recorded path when it still names an atom of
-  // the same type. Look for the recorded attributes first: a new atom of the
-  // same type inserted before this one shifts the path onto that atom, and
-  // marking it would put the earlier revision's mark on the wrong insertion.
-  if (exact && exact.node.type.name === type) {
-    return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
+  if (matches.length === 0) locate(doc.content.size);
+  if (matches.length === 0) {
+    // A later tracked edit can rewrite the atom's attributes (a corrected
+    // citation key, an edited equation body) while it stays the node this
+    // revision inserted. Its recorded attributes then no longer match, and
+    // dropping the mark would leave the reviewer with no sign of where the atom
+    // was added, so fall back to the recorded path when it still names an atom
+    // of the same type. Look for the recorded attributes first: a new atom of
+    // the same type inserted before this one shifts the path onto that atom,
+    // and marking it would put the earlier revision's mark on the wrong
+    // insertion.
+    if (exact && exact.node.type.name === type) {
+      return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
+    }
+    return null;
   }
-  return null;
+  if (matches.length === 1) return matches[0];
+  // A later revision can insert an identical atom, so two revisions can name
+  // the same occurrence. Give each its own atom when another match is free.
+  const available = used && matches.length > 1 ? matches.filter((match) => !used.has(match.from)) : matches;
+  const candidates = available.length > 0 ? available : matches;
+  const exactAvailable =
+    exactRange && candidates.some((match) => match.from === exactRange.from) ? exactRange : null;
+  // Keep the last match as the fallback: marks split text nodes, so the stored
+  // merged index can drift, and the diff attributes an extra identical atom to
+  // the final occurrence it aligns.
+  const fallback = exactAvailable ?? candidates[candidates.length - 1];
+  const expected = documentContext(afterDocument, path);
+  if (!expected) return fallback;
+  let best = fallback;
+  let bestScore = -1;
+  for (const match of candidates) {
+    const score = contextScore(expected, currentContext(doc, match.from, match.to));
+    if (score > bestScore || (score === bestScore && match.from === exactAvailable?.from)) {
+      best = match;
+      bestScore = score;
+    }
+  }
+  return bestScore > 0 ? best : fallback;
 }
 
 // An atom carries what it is in its attributes, not in text, so name it in the
@@ -235,19 +326,21 @@ function markAtomInsertion(
   revision: Revision,
   colorClass: string,
   path: Path | null,
+  used: Set<number>,
 ): void {
   // An empty block stores no `content` key at all, so adding its first atom is
   // diffed as a whole new content array rather than as one inserted node.
   if (Array.isArray(node)) {
     node.forEach((child, index) => {
-      markAtomInsertion(decorations, doc, child, revision, colorClass, path ? [...path, index] : null);
+      markAtomInsertion(decorations, doc, child, revision, colorClass, path ? [...path, index] : null, used);
     });
     return;
   }
   if (!isRecord(node)) return;
-  const range = findAtomRange(doc, node, path);
+  const range = findAtomRange(doc, node, path, revision.afterDocument, used);
   if (range) {
     decorations.push(atomDecoration(range.node, range.from, range.to, revision, colorClass));
+    used.add(range.from);
     return;
   }
   // A block inserted as a whole (a new paragraph holding only an equation, or a
@@ -372,7 +465,13 @@ export const RevisionMarks = Extension.create({
           decorations(state) {
             const { revisions } = revisionKey.getState(state) ?? { revisions: [] };
             const decorations: Decoration[] = [];
-            for (const revision of revisions) {
+            // Mark the oldest revision's atoms first: a later revision can add
+            // an identical citation, and the earlier one must keep its own copy.
+            const ordered = [...revisions].sort((left, right) =>
+              (left.createdAt || "").localeCompare(right.createdAt || ""),
+            );
+            const usedAtoms = new Set<number>();
+            for (const revision of ordered) {
               if (revision.accepted || revision.rejected) continue;
               const colorClass = revisionAuthorClass(revision.author || "Author");
               for (const change of revisionChanges(revision)) {
@@ -394,7 +493,7 @@ export const RevisionMarks = Extension.create({
                     markInsertion(decorations, state.doc, text, revision, colorClass, change.path);
                   }
                   // A new block may also carry atoms, with or without text.
-                  markAtomInsertion(decorations, state.doc, change.after, revision, colorClass, change.path);
+                  markAtomInsertion(decorations, state.doc, change.after, revision, colorClass, change.path, usedAtoms);
                   if (!text) {
                     markBlockInsertion(decorations, state.doc, change.after, revision, colorClass, change.path);
                   }

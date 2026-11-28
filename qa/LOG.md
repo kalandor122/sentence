@@ -1419,3 +1419,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T20:23:33Z START qa-499 on qa/qa-499-selecting-a-paragraph-together-with-the: Selecting a paragraph together with the list below and clicking Bulleted list nests the existing list inside the new ite
 2026-11-28T20:27:03Z PUSHED main
 2026-11-28T20:27:03Z DONE qa-499 (tsc -b, npm test, smoke all green)
+2026-11-28T20:27:42Z START qa-439 on qa/qa-439-tracked-insertions-of-a-citation-or-an-e: Tracked insertions of a citation or an equation show a History card with identical before/after text and no mark in the 

@@ -321,6 +321,51 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("keeps each identical citation's mark on the copy its revision inserted", () => {
+    // A later revision inserts a citation with the same key before the earlier
+    // one. Both revisions then record a citation at shifted paths, and the
+    // diff cannot tell the identical copies apart, so the document has to use
+    // the surrounding text and give each revision its own occurrence.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }],
+    };
+    const withFirst: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "same" } },
+          ],
+        },
+      ],
+    };
+    const withBoth: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "New " },
+            { type: "citation", attrs: { key: "same" } },
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "same" } },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: withBoth });
+    const first = { ...revision(before, withFirst), id: "r1", createdAt: "2026-01-01T00:00:00Z" };
+    const second = { ...revision(withFirst, withBoth), id: "r2", createdAt: "2026-01-01T00:01:00Z" };
+    setRevisionMarks(editor, [second, first]);
+
+    const citations = Array.from(editor.view.dom.querySelectorAll(".citation"));
+    expect(citations.map((node) => node.getAttribute("data-revision-id"))).toEqual(["r2", "r1"]);
+    editor.destroy();
+  });
+
   it("marks an equation inserted inside a new paragraph as an insertion", () => {
     const before: SentenceDocument = {
       type: "doc",
