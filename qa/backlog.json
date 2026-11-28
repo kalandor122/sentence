@@ -6694,10 +6694,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T17:17:40Z",
-      "lastAttemptAt": "2026-11-28T17:17:40Z"
+      "lastAttemptAt": "2026-11-28T17:17:40Z",
+      "doneAt": "2026-11-28T17:23:48Z"
     },
     {
       "id": "qa-424",
@@ -7485,6 +7486,104 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.clearLong` (stage `clear long document`). Or by hand at 1280x800: create a project, select all text in the page and paste 50 headings plus 50 paragraphs (3,150 words, 11 pages), click into the page, then press Ctrl+A and Backspace. The status bar settles on `0 words / 1 page` and the outline empties, but `document.querySelector('.visual-editor-scroll').scrollTop` stays at 416 of a 606px range. The sheet top is 386px above the editor viewport (page spans -386..737 in the 627px viewport), so only the lower part of the single page is visible. Typing then shows the placeholder/caret at the top of the viewport without moving the page.\nActual: The scroller keeps a non-zero offset after the sheet shrinks from 11 pages to 1. The page top is 386px above the viewport (scrollTop 416, max 606) and the paper title/frontmatter above the empty body are hidden; the empty document's placeholder is visible at the top of the viewport instead.",
       "source": "explore:long-document:clearing a long document leaves the new single page scrolled with its top edge off-screen",
+      "status": "open"
+    },
+    {
+      "id": "qa-488",
+      "title": "Paragraph spacing fields steal focus after one keystroke and send the rest of the number into the document",
+      "why": "Exploratory pass on keyboard (functional): expected The Before field keeps keyboard focus, shows the entered value, and the document text does not change.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project, put the caret at the end of a paragraph, open Home > Paragraph spacing, focus the Before (pt) field and type \"12\" one key at a time.\nActual: After the first key document.activeElement is the ProseMirror editor (the field still reads \"01\" and the popover stays open); the second key is inserted into the document instead of the field. Probe data: docText went from \"alpha beta gamma delta\\n\\nsave probe\\n\\n\" to \"...save probe\\n2\" while fieldValue stayed \"01\". The After (pt) field behaves the same. setParagraphSpacing calls editor.commands.focus() on every change.",
+      "source": "explore:keyboard:paragraph spacing fields steal focus after one keystroke and send the rest of the number into the document",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T17:43:35Z"
+    },
+    {
+      "id": "qa-489",
+      "title": "Outline navigation with the keyboard leaves focus on the sidebar button and silently discards typing",
+      "why": "Exploratory pass on keyboard (functional): expected Enter moves focus into the document at that heading, and the typed text is inserted.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Type \"Chapter One\" and apply Heading 2, open the Outline sidebar, focus the \"Chapter One H2\" entry and press Enter. Then type \"OMEGA\".\nActual: The outline entry keeps focus: document.activeElement is BUTTON.outline-entry.level-2, and typing \"OMEGA\" leaves the editor text unchanged (outlineTyped false). The entry scrolls the page but does not move the caret or focus.",
+      "source": "explore:keyboard:outline navigation with the keyboard leaves focus on the sidebar button and silently discards typing",
+      "status": "open"
+    },
+    {
+      "id": "qa-490",
+      "title": "Split view shows two find bars and the bar over references.bib reports matches from the visual document",
+      "why": "Exploratory pass on keyboard (functional): expected One find bar for the active pane; because references.bib does not contain \"alpha\", the bar over references.bib should report \"No matches\" (or the bar over the visual page should report the match).",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Press Ctrl+Alt+3 for Split view, click the references.bib tab in the source pane, press Ctrl+F and type \"alpha\".\nActual: Two find bars and two Find inputs appear. Focus lands in the right-hand bar over references.bib (x=914), and both bars show \"1/1\" although the bibliography text contains no \"alpha\"; the match is the visual document. Escape then returns focus to the visual editor, not the source pane.",
+      "source": "explore:keyboard:split view shows two find bars and the bar over references.bib reports matches from the visual document",
+      "status": "open"
+    },
+    {
+      "id": "qa-491",
+      "title": "Bibliography delete confirmation and deletion drop keyboard focus to <body>, and Escape does not cancel the confirmation",
+      "why": "Exploratory pass on keyboard (ux): expected The inline confirmation receives focus on its Cancel/Delete controls, Escape cancels it, and after confirming the deletion focus moves to a usable control such as the References list or search field.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, choose References in the sidebar, focus the \"Delete sentence2026\" button and press Enter. Then press Tab once, focus Cancel, and press Escape.\nActual: The confirmation appears but document.activeElement is BODY. Tab reaches Cancel, but Escape on Cancel leaves the confirmation open. Confirming Delete removes the entry and again leaves document.activeElement as BODY (entries 0, confirmation 0).",
+      "source": "explore:keyboard:bibliography delete confirmation and deletion drop keyboard focus to <body>, and escape does not cancel the confirmation",
+      "status": "open"
+    },
+    {
+      "id": "qa-492",
+      "title": "Git panel text fields have no labels, only placeholder text",
+      "why": "Exploratory pass on keyboard (ux): expected Each field has a persistent programmatic label (label element, aria-label or aria-labelledby) that remains after text is entered.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project and click the branch pill in the top bar to open the Git panel, then inspect the visible input and textarea elements.\nActual: Four visible fields expose only placeholders: author name (\"Your name\"), author email (\"you@example.com\"), commit message (\"Summarize your changes\") and remote URL (\"https://github.com/owner/repository.git\"). None has a label, aria-label or aria-labelledby; the visible section headings do not label the controls.",
+      "source": "explore:keyboard:git panel text fields have no labels, only placeholder text",
+      "status": "open"
+    },
+    {
+      "id": "qa-493",
+      "title": "Comment cards in the Review panel are still mouse-only",
+      "why": "Exploratory pass on keyboard (ux): expected Each comment card is reachable with Tab and Enter/Space selects the comment, with the selected state exposed to assistive technology.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a comment, open the Review rail, and Tab through the comment cards.\nActual: Both cards are ARTICLE elements with tabIndex -1, role null and an onclick but no keyboard handler. Tab visits only the Resolve comment, Delete comment and Reply buttons, so selecting a comment remains a mouse-only action.",
+      "source": "explore:keyboard:comment cards in the review panel are still mouse-only",
+      "status": "open"
+    },
+    {
+      "id": "qa-494",
+      "title": "LaTeX source file switcher exposes no selected state and the textarea stays named \"LaTeX source\" for references.bib",
+      "why": "Exploratory pass on keyboard (ux): expected The switcher exposes which file is selected (aria-selected or aria-pressed, or a tablist/tab pattern), and the textarea's accessible name identifies the open file.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Press Ctrl+Alt+2, focus the references.bib button in the source file switcher and press Enter, then read the textarea and the two switcher buttons.\nActual: Both buttons are plain buttons with role, aria-selected and aria-pressed all null; only the CSS class active marks the file. After Enter on references.bib the textarea shows @article{sentence2026, ... but its aria-label remains \"LaTeX source\".",
+      "source": "explore:keyboard:latex source file switcher exposes no selected state and the textarea stays named \"latex source\" for references.bib",
+      "status": "open"
+    },
+    {
+      "id": "qa-495",
+      "title": "Ribbon tablist ignores Home and End",
+      "why": "Exploratory pass on keyboard (ux): expected End moves focus and selection to the last ribbon tab (Git), and Home moves them to the first (File), matching the workspace document tabs and the ARIA tabs keyboard model.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Focus the Home ribbon tab and press End; then click Git, focus it and press Home.\nActual: After End on Home, focus and aria-selected remain on Home. After Home on Git, focus and aria-selected remain on Git. ArrowLeft and ArrowRight do move between tabs.",
+      "source": "explore:keyboard:ribbon tablist ignores home and end",
       "status": "open"
     }
   ]
