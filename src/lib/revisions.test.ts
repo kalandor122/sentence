@@ -209,6 +209,30 @@ describe("tracked text comparison", () => {
     expect(revisionText(withEquation)).toContain("x^2");
   });
 
+  it("names a citation and an equation in a card whose stored text predates atom labels", () => {
+    const before = doc("The central model can be expressed compactly: meaning = structure + language.");
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            ...(before.content?.[0]?.content ?? []),
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "mathInline", attrs: { latex: "x^2" } },
+          ],
+        },
+      ],
+    };
+    const card = revision("atoms", before, after);
+    // The stored previews hold only plain text, so an atom-only edit reads the
+    // same on both sides; the snapshots are what name what was inserted.
+    expect(card.before).toBe(card.after);
+    const preview = revisionCardPreviews(card);
+    expect(preview.before).not.toBe(preview.after);
+    expect(preview.after).toContain("[sentence2026] x^2");
+  });
+
   it("keeps an appended atom separate from the sentence in its card preview", () => {
     const before = doc("The central model can be expressed compactly: meaning = structure + language.");
     const withCitation: SentenceDocument = {
