@@ -7178,10 +7178,11 @@
       ],
       "hint": "Repro: 1. Create a project and insert an inline equation three times (Insert > Inline equation), using \\mathscr{A}, \\bm{x} and \\cancel{x} in turn. Each preview renders the formula and Insert is enabled.\n2. Open View > LaTeX and click Refresh from visual.\n3. Read the preamble: it lists fontspec, amsmath/amssymb, graphicx, booktabs, ulem, microtype, hyperref, fancyhdr and geometry, but no mathrsfs, bm or cancel.\n4. Compile the three formulas with the bundled Tectonic using that package set.\nActual: The exported body contains `\\(\\mathscr{A}\\)\\(\\bm{x}\\)\\(\\cancel{x}\\)` and the preamble has no mathrsfs, bm or cancel. Tectonic fails with `! Undefined control sequence.` for each of the three, while the dialog reported no error, the preview rendered every formula, and the visual page showed all three.",
       "source": "explore:math:the math dialog accepts \\mathscr, \\bm and \\cancel but the exported preamble loads none of their packages",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T22:48:28Z",
-      "lastAttemptAt": "2026-11-28T22:48:28Z"
+      "lastAttemptAt": "2026-11-28T22:48:28Z",
+      "doneAt": "2026-11-28T22:50:06Z"
     },
     {
       "id": "qa-455",
@@ -7193,7 +7194,9 @@
       ],
       "hint": "Repro: 1. Create a project and open View > LaTeX.\n2. Replace the body before \\end{document} with: Before $$ $$ after.\n3. Click Apply source (the toast reports success). The visual page contains an empty 600x36 equation block with data-latex=\"\".\n4. Open View > LaTeX and click Refresh from visual.\n5. Compile the generated body with the bundled Tectonic.\nActual: Refresh from visual emits a blank line between `\\begin{equation*}` and `\\end{equation*}`. Tectonic stops with `! Missing $ inserted.` and writes no pages. Applying the export again is reported as synchronized and reproduces the same blank-line block. The original `Before $$ $$ after.` compiles without error.",
       "source": "explore:math:valid empty display math ($$ $$) is re-exported as an equation* with a blank line and no longer compiles",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T22:50:47Z"
     },
     {
       "id": "qa-456",
