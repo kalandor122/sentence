@@ -152,6 +152,33 @@ function nodesContainMathColor(nodes: DocumentNode[] | undefined): boolean {
   });
 }
 
+// The preview renders these commands, so the export has to load the package
+// that defines each one; without it the PDF stops with "Undefined control
+// sequence" even though the formula looked fine in the editor.
+const MATH_PACKAGE_COMMANDS: Array<{ package: string; command: RegExp }> = [
+  { package: "mathrsfs", command: /\\mathscr(?![a-zA-Z])/ },
+  { package: "bm", command: /\\bm(?![a-zA-Z])/ },
+  { package: "cancel", command: /\\(?:bcancel|xcancel|cancelto|cancel)(?![a-zA-Z])/ },
+];
+
+function nodesUseMathCommand(
+  nodes: DocumentNode[] | undefined,
+  command: RegExp,
+): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "mathInline" || node.type === "mathBlock") {
+      return command.test(attribute(node, "latex") ?? "");
+    }
+    return nodesUseMathCommand(node.content, command);
+  });
+}
+
+function mathPackages(nodes: DocumentNode[] | undefined): string {
+  return MATH_PACKAGE_COMMANDS.filter(({ command }) => nodesUseMathCommand(nodes, command))
+    .map(({ package: name }) => `\\usepackage{${name}}\n`)
+    .join("");
+}
+
 // A \footnote inside a tabular is typeset inside a box, so LaTeX discards the
 // note text and prints only the marker. The footnote package's saved-note
 // environment carries those notes out of the table to the page bottom.
@@ -915,11 +942,12 @@ export function documentToLatex(
     nodesContainMathColor(content);
   const usesCaptionOf = hasCaptionedImageInCell(content);
   const usesTableFootnotes = nodesContainTableFootnote(content);
+  const mathPreamble = mathPackages(content);
   const preamble = settings.preamble.trim();
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${settings.columns === "two" ? ",twocolumn" : ""}]{${settings.documentClass}}
 ${typography}
 \\usepackage{amsmath,amssymb}
-\\usepackage{graphicx}
+${mathPreamble}\\usepackage{graphicx}
 ${usesCaptionOf ? "\\usepackage{caption}\n" : ""}\\usepackage{booktabs}
 \\usepackage{ulem}
 \\usepackage{microtype}

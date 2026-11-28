@@ -7179,8 +7179,9 @@
       "hint": "Repro: 1. Create a project and insert an inline equation three times (Insert > Inline equation), using \\mathscr{A}, \\bm{x} and \\cancel{x} in turn. Each preview renders the formula and Insert is enabled.\n2. Open View > LaTeX and click Refresh from visual.\n3. Read the preamble: it lists fontspec, amsmath/amssymb, graphicx, booktabs, ulem, microtype, hyperref, fancyhdr and geometry, but no mathrsfs, bm or cancel.\n4. Compile the three formulas with the bundled Tectonic using that package set.\nActual: The exported body contains `\\(\\mathscr{A}\\)\\(\\bm{x}\\)\\(\\cancel{x}\\)` and the preamble has no mathrsfs, bm or cancel. Tectonic fails with `! Undefined control sequence.` for each of the three, while the dialog reported no error, the preview rendered every formula, and the visual page showed all three.",
       "source": "explore:math:the math dialog accepts \\mathscr, \\bm and \\cancel but the exported preamble loads none of their packages",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T22:48:28Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T22:48:28Z",
+      "lastAttemptAt": "2026-11-28T22:48:28Z"
     },
     {
       "id": "qa-455",
