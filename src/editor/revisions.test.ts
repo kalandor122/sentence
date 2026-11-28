@@ -542,6 +542,62 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("marks only the atom when a citation and an equation split a paragraph run", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "alpha beta gamma" }] }],
+    };
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "alpha " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "text", text: "beta gamma" },
+          ],
+        },
+      ],
+    };
+    const withEquation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "alpha " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "text", text: "beta " },
+            { type: "mathInline", attrs: { latex: "x^2" } },
+            { type: "text", text: "gamma" },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({
+      extensions: [StarterKit, Citation, MathInline, RevisionMarks],
+      content: withEquation,
+    });
+    setRevisionMarks(editor, [
+      { ...revision(before, withCitation), id: "r1" },
+      { ...revision(withCitation, withEquation), id: "r2" },
+    ]);
+
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    // The text that stayed in place must not be reported as deleted or retyped.
+    expect(editor.view.dom.querySelectorAll(".sentence-revision-deletion")).toHaveLength(0);
+    const preview = revisionPreviewText(revision(withCitation, withEquation));
+    expect(preview.before).not.toBe(preview.after);
+    expect(preview.after).toContain("[sentence2026]");
+    expect(preview.after).toContain("x^2");
+    editor.destroy();
+  });
+
   it("keeps marking an inserted atom after a paragraph is added above it", () => {
     const before = twoParagraphs("Intro", "Body");
     const withCitation: SentenceDocument = {
