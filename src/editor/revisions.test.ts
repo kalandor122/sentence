@@ -542,6 +542,44 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("marks and previews a citation and an equation added in the same pending revision", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "The central model can be expressed compactly: " },
+            { type: "text", marks: [{ type: "code" }], text: "meaning = structure + language" },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, MathInline, RevisionMarks], content: before });
+    // Both atoms land before the 1.8 s debounce fires, so History shows one card
+    // that has to name both of them and the document has to mark both.
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "citation", attrs: { key: "sentence2026" } }).run();
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "mathInline", attrs: { latex: "x^2" } }).run();
+    const after = editor.getJSON() as unknown as SentenceDocument;
+    const combined = revision(before, after);
+    combined.before = revisionText(before);
+    combined.after = revisionText(after);
+
+    const preview = revisionPreviewText(combined);
+    expect(preview.before).not.toBe(preview.after);
+    expect(preview.after).toContain("[sentence2026]");
+    expect(preview.after).toContain("x^2");
+
+    setRevisionMarks(editor, [combined]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    editor.destroy();
+  });
+
   it("marks only the atom when a citation and an equation split a paragraph run", () => {
     const before: SentenceDocument = {
       type: "doc",

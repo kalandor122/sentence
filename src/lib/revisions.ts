@@ -493,6 +493,20 @@ const REVISION_PREVIEW_LENGTH = 180;
 const REVISION_PREVIEW_CONTEXT = 40;
 const REVISION_PREVIEW_ELLIPSIS = " … ";
 
+// Open the window on a word boundary: a preview that begins mid-word
+// ("mpactly: meaning ...") hides the sentence the change belongs to, so the
+// reviewer cannot tell what the inserted atom was added to.
+function previewWindowStart(before: string, changeStart: number): number {
+  const start = Math.max(0, changeStart - REVISION_PREVIEW_CONTEXT);
+  if (start === 0) return 0;
+  const boundary = Math.max(
+    before.lastIndexOf(" ", start),
+    before.lastIndexOf("\n", start),
+    before.lastIndexOf("\t", start),
+  );
+  return boundary >= 0 && start - boundary <= 20 ? boundary + 1 : start;
+}
+
 // A card preview is a window around the change with a little context. A single
 // revision can hold more than one change (a deletion near the start and an
 // insertion at the end), and the first window would then hide the inserted
@@ -509,7 +523,7 @@ export function revisionCardPreview(before: string, after: string): { before: st
     beforeEnd -= 1;
     afterEnd -= 1;
   }
-  const windowStart = Math.max(0, changeStart - REVISION_PREVIEW_CONTEXT);
+  const windowStart = previewWindowStart(before, changeStart);
   const beforeWindowEnd = Math.min(before.length, windowStart + REVISION_PREVIEW_LENGTH);
   const afterWindowEnd = Math.min(after.length, windowStart + REVISION_PREVIEW_LENGTH);
   if (beforeEnd <= beforeWindowEnd && afterEnd <= afterWindowEnd) {
