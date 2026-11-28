@@ -329,6 +329,15 @@ describe("tracked text comparison", () => {
     expect(equation.after).toBe(
       "The central model can be expressed compactly: meaning = structure + language. [sentence2026] x^2",
     );
+    // History renders the windowed card, not the full text: the atom must still
+    // be named after the preview is trimmed around the change.
+    const citationCard = revisionCardPreview(citation.before, citation.after);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreview(equation.before, equation.after);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.before).toContain("[sentence2026]");
+    expect(equationCard.after).toContain("x^2");
   });
 
   it("names an inserted node that revisionText cannot describe beside another change", () => {

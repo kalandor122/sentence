@@ -299,7 +299,7 @@ function plainNodeText(node: unknown): string {
 // citation key or an equation body changes the document and the exported LaTeX
 // without changing any text run. Those attributes count as content; a block's
 // formatting attributes (alignment, heading level) still stay out.
-const ATOM_NODE_TYPES = new Set([
+export const ATOM_NODE_TYPES = new Set([
   "citation",
   "crossReference",
   "footnote",

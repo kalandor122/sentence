@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { findDocumentMatches, type FindMatch, type FindRange } from "./find";
 import {
+  ATOM_NODE_TYPES,
   deletionAnchor,
   nodeText,
   revisionAuthorClass,
@@ -90,17 +91,9 @@ function markInsertion(
 
 // An atom keeps its content in attributes instead of text, so findDocumentMatches
 // cannot see it. Locate the inserted node in its recorded block by type and
-// attributes, then mark the node itself as the insertion.
-const ATOM_NODE_TYPES = new Set([
-  "citation",
-  "crossReference",
-  "footnote",
-  "mathInline",
-  "mathBlock",
-  "image",
-  "inlineImage",
-]);
-
+// attributes, then mark the node itself as the insertion. The set of atom types
+// is shared with the History preview, so a type that is named in a card is also
+// marked in the document.
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
