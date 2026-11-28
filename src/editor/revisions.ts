@@ -329,6 +329,76 @@ function atomDecoration(
     : Decoration.node(from, to, attributes);
 }
 
+// A block's own content is the only stable way to find it after later revisions
+// inserted or removed blocks above it: the recorded index then names a different
+// sibling. Atoms are compared by attribute too, so a block whose citation key or
+// equation source was corrected later still matches by type and text in the
+// fallback pass below.
+function blockSignature(node: unknown, atomContent: boolean): string {
+  if (typeof node === "string") return node;
+  if (!isRecord(node)) return "";
+  if (typeof node.text === "string") return node.text;
+  if (node.type === "hardBreak") return "\n";
+  if (typeof node.type === "string" && ATOM_NODE_TYPES.has(node.type)) {
+    if (!atomContent) return `<${node.type}>`;
+    const attrs = node.attrs;
+    const values = isRecord(attrs)
+      ? Object.keys(attrs).sort().map((name) => `${name}=${JSON.stringify(attrs[name])}`).join(",")
+      : "";
+    return `<${node.type}:${values}>`;
+  }
+  const inner = Array.isArray(node.content) ? node.content.map((child) => blockSignature(child, atomContent)).join("") : "";
+  return atomContent ? `${String(node.type ?? "")}${inner}` : inner;
+}
+
+function containsAtom(node: Record<string, unknown>): boolean {
+  if (typeof node.type === "string" && ATOM_NODE_TYPES.has(node.type)) return true;
+  return Array.isArray(node.content) && node.content.some((child) => isRecord(child) && containsAtom(child));
+}
+
+// The live block a recorded change belongs to, preferring a copy no earlier
+// revision has marked. Identical blocks are indistinguishable, so the recorded
+// index only breaks the tie when it is itself still free.
+function findInsertedBlock(
+  doc: ProseMirrorNode,
+  path: Path | null,
+  snapshot: Record<string, unknown>,
+  used: Set<number>,
+): { node: ProseMirrorNode; from: number } | null {
+  if (!path || path.length < 2) return null;
+  const index = path[path.length - 1];
+  if (typeof index !== "number") return null;
+  const parentPath = path.slice(0, -2);
+  const parent = parentPath.length === 0 ? { node: doc, position: 0 } : nodeAtPath(doc, parentPath);
+  if (!parent) return null;
+  const exact = blockSignature(snapshot, true);
+  const shape = blockSignature(snapshot, false);
+  const find = (match: (candidate: Record<string, unknown>) => boolean) => {
+    const candidates: Array<{ node: ProseMirrorNode; from: number; index: number }> = [];
+    let from = parent.node === doc ? 0 : parent.position + 1;
+    for (let child = 0; child < parent.node.childCount; child += 1) {
+      const node = parent.node.child(child);
+      const start = from;
+      from += node.nodeSize;
+      const json = node.toJSON() as Record<string, unknown>;
+      if (!match(json)) continue;
+      let free = 0;
+      doc.nodesBetween(start, start + node.nodeSize, (descendant, position) => {
+        if (ATOM_NODE_TYPES.has(descendant.type.name) && !used.has(position)) free += 1;
+        return true;
+      });
+      if (free > 0) candidates.push({ node, from: start, index: child });
+    }
+    if (candidates.length === 0) return null;
+    const recorded = candidates.find((candidate) => candidate.index === index);
+    if (recorded) return recorded;
+    return candidates.reduce((best, candidate) =>
+      Math.abs(candidate.index - index) < Math.abs(best.index - index) ? candidate : best,
+    );
+  };
+  return find((candidate) => blockSignature(candidate, true) === exact) ?? find((candidate) => blockSignature(candidate, false) === shape);
+}
+
 function markAtomInsertion(
   decorations: Decoration[],
   doc: ProseMirrorNode,
@@ -356,16 +426,16 @@ function markAtomInsertion(
   // A block inserted as a whole (a new paragraph holding only an equation, or a
   // paragraph typed around a new citation) is not an atom itself, but every
   // atom inside it arrived with it, so mark each one.
-  if (!Array.isArray(node.content)) return;
-  const container = path ? nodeAtPath(doc, path) : null;
-  if (!container) return;
-  const end = container.position + container.node.nodeSize;
+  if (!Array.isArray(node.content) || !containsAtom(node)) return;
+  const inserted = findInsertedBlock(doc, path, node, used);
+  if (!inserted) return;
+  const end = inserted.from + inserted.node.nodeSize;
   doc.descendants((child, position) => {
-    if (position < container.position) return true;
+    if (position < inserted.from) return true;
     if (position >= end) return false;
-    if (ATOM_NODE_TYPES.has(child.type.name)) {
+    if (ATOM_NODE_TYPES.has(child.type.name) && !used.has(position)) {
       decorations.push(atomDecoration(child, position, position + child.nodeSize, revision, colorClass));
-      return false;
+      used.add(position);
     }
     return true;
   });

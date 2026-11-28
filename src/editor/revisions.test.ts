@@ -1106,4 +1106,67 @@ describe("tracked change decorations", () => {
     expect(marks.some((mark) => mark.textContent === "new")).toBe(true);
     editor.destroy();
   });
+
+  it("keeps each inserted citation marked when a later revision adds an identical block", () => {
+    // Two revisions each insert a paragraph holding the same citation. The diff
+    // cannot tell the identical blocks apart, so it reports the second one at the
+    // end of the document; the recorded block index of the first revision now
+    // points at a paragraph it never inserted. Both copies still have to keep a
+    // mark, each owned by the revision that added it.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Second" }] },
+      ],
+    };
+    const withFirst: SentenceDocument = {
+      type: "doc",
+      content: [...(before.content ?? []), { type: "paragraph", content: [{ type: "citation", attrs: { key: "same" } }] }],
+    };
+    const withBoth: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "citation", attrs: { key: "same" } }] },
+        ...(withFirst.content ?? []).slice(0, 2),
+        { type: "paragraph", content: [{ type: "citation", attrs: { key: "same" } }] },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: withBoth });
+    setRevisionMarks(editor, [
+      { ...revision(before, withFirst), id: "r1", createdAt: "2026-01-01T00:00:00Z" },
+      { ...revision(withFirst, withBoth), id: "r2", createdAt: "2026-01-01T00:01:00Z" },
+    ]);
+
+    const ids = Array.from(editor.view.dom.querySelectorAll(".citation")).map((node) =>
+      node.getAttribute("data-revision-id"),
+    );
+    expect(ids.sort()).toEqual(["r1", "r2"]);
+    editor.destroy();
+  });
+
+  it("keeps the mark of an inserted block whose atom was edited later", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Intro" }] }],
+    };
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [...(before.content ?? []), { type: "paragraph", content: [{ type: "citation", attrs: { key: "old" } }] }],
+    };
+    const withCorrectedKey: SentenceDocument = {
+      type: "doc",
+      content: [...(before.content ?? []), { type: "paragraph", content: [{ type: "citation", attrs: { key: "new" } }] }],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: withCorrectedKey });
+    setRevisionMarks(editor, [
+      { ...revision(before, withCitation), id: "r1", createdAt: "2026-01-01T00:00:00Z" },
+      { ...revision(withCitation, withCorrectedKey), id: "r2", createdAt: "2026-01-01T00:01:00Z" },
+    ]);
+
+    const citation = editor.view.dom.querySelector(".citation");
+    expect(citation?.getAttribute("data-revision-id")).toBe("r1");
+    expect(citation?.getAttribute("title")).toBe("Inserted by Ada: [new]");
+    editor.destroy();
+  });
 });
