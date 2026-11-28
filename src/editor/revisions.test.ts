@@ -895,6 +895,48 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("keeps marking and naming atoms inserted after the project is reloaded", () => {
+    // The app autosaves between the two inserts, so the equation's baseline is
+    // the citation snapshot serialised to storage rather than the live JSON.
+    const before = DEMO_DOCUMENT;
+    const extensions = [StarterKit, CommentMark, Citation, MathInline, RevisionMarks];
+    let editor = new Editor({ extensions, content: before });
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "citation", attrs: { key: "sentence2026" } }).run();
+    const withCitation = editor.getJSON() as unknown as SentenceDocument;
+    const citationRevision = {
+      ...revision(before, withCitation),
+      id: "r1",
+      before: revisionText(before),
+      after: revisionText(withCitation),
+    };
+    editor.destroy();
+
+    editor = new Editor({ extensions, content: JSON.parse(JSON.stringify(withCitation)) as SentenceDocument });
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "mathInline", attrs: { latex: "x^2" } }).run();
+    const withEquation = editor.getJSON() as unknown as SentenceDocument;
+    const equationRevision = {
+      ...revision(withCitation, withEquation),
+      id: "r2",
+      before: revisionText(withCitation),
+      after: revisionText(withEquation),
+    };
+
+    const citationCard = revisionCardPreviews(citationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(equationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("x^2");
+
+    setRevisionMarks(editor, [citationRevision, equationRevision]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    editor.destroy();
+  });
+
   it("names both atoms in cards whose stored previews predate atom labels", () => {
     // Revisions saved before previews printed atoms store identical before/after
     // text. The snapshots and the decorations still have to identify each atom,
