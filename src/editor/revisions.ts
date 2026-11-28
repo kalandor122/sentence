@@ -215,6 +215,48 @@ function contextScore(expected: { before: string; after: string }, actual: { bef
   );
 }
 
+// An atom whose attributes were corrected in a later revision no longer matches
+// its insertion's recorded values, and if that revision also added a block above
+// it the recorded path names a different block. The atom is still the one this
+// revision inserted, so fall back to the remaining atoms of that type. Their
+// surrounding text from this revision's snapshot tells them apart: a correction
+// changes the atom, not the sentence around it.
+function findRewrittenAtom(
+  doc: ProseMirrorNode,
+  type: string,
+  path: Path | null,
+  used: Set<number> | undefined,
+  afterDocument: SentenceDocument | undefined,
+): AtomRange | null {
+  const candidates: AtomRange[] = [];
+  doc.descendants((child, position) => {
+    if (child.type.name === type && !used?.has(position)) {
+      candidates.push({ node: child, from: position, to: position + child.nodeSize });
+    }
+    return true;
+  });
+  if (candidates.length === 0) return null;
+  const expected = documentContext(afterDocument, path);
+  // The only unmarked atom of its type is the one this revision added.
+  if (!expected) return candidates.length === 1 ? candidates[0] : null;
+  let best: AtomRange | null = null;
+  let bestScore = 0;
+  for (const candidate of candidates) {
+    const score = contextScore(expected, currentContext(doc, candidate.from, candidate.to));
+    if (score > bestScore) {
+      best = candidate;
+      bestScore = score;
+    }
+  }
+  if (best) return best;
+  // An atom that was alone in its paragraph has no surrounding text to compare;
+  // it is still the only copy of its type this revision can have added.
+  if (candidates.length === 1 && !expected.before && !expected.after) return candidates[0];
+  // More than one copy can only be told apart by the text around them, so guess
+  // nothing rather than put the mark on the wrong occurrence.
+  return null;
+}
+
 function findAtomRange(
   doc: ProseMirrorNode,
   node: Record<string, unknown>,
@@ -257,11 +299,16 @@ function findAtomRange(
     // citation key, an edited equation body) while it stays the node this
     // revision inserted. Its recorded attributes then no longer match, and
     // dropping the mark would leave the reviewer with no sign of where the atom
-    // was added, so fall back to the recorded path when it still names an atom
-    // of the same type. Look for the recorded attributes first: a new atom of
-    // the same type inserted before this one shifts the path onto that atom,
-    // and marking it would put the earlier revision's mark on the wrong
-    // insertion.
+    // was added. That later revision can also insert a block above it, so the
+    // recorded path names a different block too. Match the atoms of that type
+    // by the text this revision's snapshot recorded around them first: a
+    // correction changes the atom, not the sentence around it.
+    const rewritten = findRewrittenAtom(doc, type, path, used, afterDocument);
+    if (rewritten) return rewritten;
+    // With nothing to compare, the recorded path still names an atom of the same
+    // type when no block was inserted above it. A new atom of the same type
+    // inserted before this one shifts the path onto that atom, though; the
+    // context match above is what keeps the mark off it.
     if (exact && exact.node.type.name === type) {
       return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
     }
