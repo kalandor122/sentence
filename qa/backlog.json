@@ -6547,8 +6547,9 @@
       "hint": "Repro: Open a project, select body text, go to Review and activate \"New comment\"; type a note and press Ctrl+Enter. Click the Review rail to show the panel. Tab to the first \"Delete comment\" button and press Enter. The thread disappears and document.activeElement becomes BODY. Type \"LOST\": the document text does not change.\nActual: Probe data: comment cards went 2 -> 1, document.activeElement is BODY (bodyFocused true), and typing \"LOST\" left the editor text without that word (typed false).",
       "source": "explore:keyboard:deleting a comment drops keyboard focus on <body> and the next keystrokes are silently discarded",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T16:05:51Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T16:05:51Z",
+      "lastAttemptAt": "2026-11-28T16:05:51Z"
     },
     {
       "id": "qa-414",

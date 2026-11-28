@@ -2638,6 +2638,9 @@ export default function App() {
             } : current);
             if (activeCommentId === thread.markId) setActiveCommentId(null);
             markDirty();
+            // Removing the focused Delete button drops focus on <body>, where
+            // the next keystrokes vanish. Hand the keyboard back to the text.
+            window.requestAnimationFrame(focusWritingSurface);
           }}
           onAddReply={(id, body) => {
             setWorkspace((current) => current ? {
