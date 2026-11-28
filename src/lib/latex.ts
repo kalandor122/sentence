@@ -1661,15 +1661,37 @@ function figureImageNode(source: string): DocumentNode {
   };
 }
 
+// An align or gather block written by hand in a quote or list item is a block
+// node for the same reason the delimited forms are: read as paragraph text, its
+// `&` and `\\` would be escaped on export.
+const MATH_ENVIRONMENT_BODY =
+  /\\begin\{(align\*?|gather\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}/;
+
 function nextBodyBlock(
   text: string,
 ): { index: number; length: number; node: DocumentNode } | null {
   const math = text.match(DISPLAY_MATH_BODY);
+  const environment = text.match(MATH_ENVIRONMENT_BODY);
   const figure = text.match(FIGURE_BLOCK_BODY);
   const mathIndex = math ? (math.index ?? 0) : Infinity;
+  const environmentIndex = environment ? (environment.index ?? 0) : Infinity;
   const figureIndex = figure ? (figure.index ?? 0) : Infinity;
-  if (figure && figureIndex < mathIndex) {
+  if (figure && figureIndex < mathIndex && figureIndex < environmentIndex) {
     return { index: figureIndex, length: figure[0].length, node: figureImageNode(figure[0]) };
+  }
+  if (environment && environmentIndex < mathIndex) {
+    return {
+      index: environmentIndex,
+      length: environment[0].length,
+      node: {
+        type: "mathBlock",
+        attrs: {
+          latex: normaliseMathBody(environment[2]),
+          environment: environment[1],
+          numbered: false,
+        },
+      },
+    };
   }
   if (!math) return null;
   return {

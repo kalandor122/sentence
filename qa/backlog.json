@@ -7147,8 +7147,9 @@
       "hint": "Repro: 1. Create a project and open View > LaTeX.\n2. Replace the body before \\end{document} with:\n\\begin{quote}\nQuoted text\n\n\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}\n\\end{quote}\n\n\\begin{itemize}\n\\item Item text\n\n\\begin{gather}\ng=1 \\\\\nh=2\n\\end{gather}\n\\end{itemize}\n3. Click Apply source (the toast reports success), switch to View > Visual, then go back to View > LaTeX and click Refresh from visual.\nActual: Zero math nodes are created. The quote shows `Quoted text e\u0331gin{align} a &= b c &= d \\end{align}` and the list item shows `Item texte\u0331gin{gather} g=1 h=2 \\end{gather}`. Refresh from visual writes `e\u0331gin\\{align\\}`, `a \\&= b`, `\\textbackslash{}end\\{align\\}`, and the same for gather; a second Apply reproduces the escaped text. The plain equation and $$ forms in the same containers do work, so only the hand-written align/gather forms are missed.",
       "source": "explore:math:hand-written align/gather inside a blockquote or list item is corrupted on apply",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T22:34:22Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T22:34:22Z",
+      "lastAttemptAt": "2026-11-28T22:34:22Z"
     },
     {
       "id": "qa-453",
