@@ -6726,7 +6726,9 @@
       ],
       "hint": "Repro: Open the demo project and set Layout > Columns to Two. Press Ctrl+End, click Insert > Image and choose a 500x100 PNG. The page still shows one 600 px column and draws the picture 502x102 px inside it. View > LaTeX contains '\\documentclass[11pt,a4paper,twocolumn]{article}' and '\\includegraphics[width=375.00bp]{assets/images/column-probe.png}'. Compile that source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted main.tex, with the asset at assets/images/column-probe.png): the log reports 'Overfull \\hbox (154.9223pt too wide) in paragraph at lines 62--63' and the rendered page shows the red picture starting in the left column, crossing the column gap and the right column, and ending at the page edge. Probe qa/probes/insert-media.mjs scenario 'image-two-columns'.\nActual: imageOptions compares the 500 px natural width with the single-column text width (602 px) and writes the image at 375 bp; a twocolumn article's \\columnwidth is about 221 pt, so the graphic is 155 pt too wide, overlaps the second column and is clipped by the page edge. The visual page never shows the two-column layout, so the mismatch is invisible before compiling.",
       "source": "explore:insert-media:an image that fits the page in a two-column document is exported at its natural width and runs across both columns and o",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T17:46:30Z"
     },
     {
       "id": "qa-426",
@@ -7498,10 +7500,11 @@
       ],
       "hint": "Repro: Create a project, put the caret at the end of a paragraph, open Home > Paragraph spacing, focus the Before (pt) field and type \"12\" one key at a time.\nActual: After the first key document.activeElement is the ProseMirror editor (the field still reads \"01\" and the popover stays open); the second key is inserted into the document instead of the field. Probe data: docText went from \"alpha beta gamma delta\\n\\nsave probe\\n\\n\" to \"...save probe\\n2\" while fieldValue stayed \"01\". The After (pt) field behaves the same. setParagraphSpacing calls editor.commands.focus() on every change.",
       "source": "explore:keyboard:paragraph spacing fields steal focus after one keystroke and send the rest of the number into the document",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T17:43:35Z",
-      "lastAttemptAt": "2026-11-28T17:43:35Z"
+      "lastAttemptAt": "2026-11-28T17:43:35Z",
+      "doneAt": "2026-11-28T17:45:49Z"
     },
     {
       "id": "qa-489",
