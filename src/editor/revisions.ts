@@ -151,6 +151,15 @@ function findAtomRange(
   if (exact && matchesAtom(exact.node, type, attrs)) {
     return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
   }
+  // A later tracked edit can rewrite the atom's attributes (a corrected
+  // citation key, an edited equation body) while it stays the node this
+  // revision inserted. Its recorded attributes then no longer match, and
+  // dropping the mark would leave the reviewer with no sign of where the atom
+  // was added, so fall back to the recorded path when it still names an atom of
+  // the same type.
+  if (exact && exact.node.type.name === type) {
+    return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
+  }
   const index = path?.[0] === "content" ? path[1] : undefined;
   let blockStart = 0;
   let blockEnd = doc.content.size;

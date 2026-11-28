@@ -201,6 +201,79 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("keeps an inserted citation's mark after a later revision corrects its key", () => {
+    // Inserting a citation and then fixing its key are two tracked revisions.
+    // The second changes the atom's attributes, so the first revision's
+    // recorded values no longer match the live node; its insertion mark must
+    // stay, or the document gives no sign of where the citation was added.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }],
+    };
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "citation", attrs: { key: "sentence2026" } }],
+        },
+      ],
+    };
+    const withCorrectedKey: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "citation", attrs: { key: "corrected" } }],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: withCorrectedKey });
+    setRevisionMarks(editor, [
+      { ...revision(before, withCitation), id: "r1" },
+      { ...revision(withCitation, withCorrectedKey), id: "r2" },
+    ]);
+
+    const citation = editor.view.dom.querySelector('.citation[data-revision-id="r1"]');
+    expect(citation?.classList.contains("sentence-revision-insertion")).toBe(true);
+    editor.destroy();
+  });
+
+  it("keeps an inserted equation's mark after a later revision edits its source", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }],
+    };
+    const withEquation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "mathInline", attrs: { latex: "x^2" } }],
+        },
+      ],
+    };
+    const withEditedEquation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "mathInline", attrs: { latex: "y^2" } }],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, MathInline, RevisionMarks], content: withEditedEquation });
+    setRevisionMarks(editor, [
+      { ...revision(before, withEquation), id: "r1" },
+      { ...revision(withEquation, withEditedEquation), id: "r2" },
+    ]);
+
+    const equation = editor.view.dom.querySelector('[data-revision-id="r1"]');
+    expect(equation?.classList.contains("sentence-revision-insertion")).toBe(true);
+    expect(equation?.getAttribute("title")).toBe("Inserted by Ada: y^2");
+    editor.destroy();
+  });
+
   it("marks an equation inserted inside a new paragraph as an insertion", () => {
     const before: SentenceDocument = {
       type: "doc",
