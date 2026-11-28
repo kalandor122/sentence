@@ -1361,6 +1361,42 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}begin");
   });
 
+  it("imports a figure inside a quote and a list item as a block image", () => {
+    const source = [
+      "\\begin{document}",
+      "",
+      "\\begin{quote}",
+      "Quoted text",
+      "\\begin{figure}[htbp]",
+      "\\includegraphics{assets/images/quote.png}",
+      "\\caption{Quoted caption}",
+      "\\end{figure}",
+      "\\end{quote}",
+      "",
+      "\\begin{itemize}",
+      "\\item Item text",
+      "\\begin{figure}[htbp]",
+      "\\includegraphics{assets/images/item.png}",
+      "\\caption{Item caption}",
+      "\\end{figure}",
+      "\\end{itemize}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.content?.map((node) => node.type)).toEqual(["paragraph", "image"]);
+    expect(parsed.content[0]?.content?.[1]?.attrs?.src).toBe("assets/images/quote.png");
+    expect(parsed.content[0]?.content?.[1]?.attrs?.caption).toBe("Quoted caption");
+    const item = parsed.content[1]?.content?.[0];
+    expect(item?.content?.map((node) => node.type)).toEqual(["paragraph", "image"]);
+    expect(item?.content?.[1]?.attrs?.src).toBe("assets/images/item.png");
+    expect(item?.content?.[1]?.attrs?.caption).toBe("Item caption");
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("\\caption{Quoted caption}");
+    expect(exported).toContain("\\caption{Item caption}");
+    expect(exported).not.toContain("\\textbackslash{}begin");
+    expect(exported).not.toContain("\\textbackslash{}end");
+  });
+
   it("imports bracket, dollar and single-line equation display math as math blocks", () => {
     const source = [
       "\\begin{document}",
