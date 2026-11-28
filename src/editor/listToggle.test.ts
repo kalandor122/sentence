@@ -94,6 +94,78 @@ describe("toggleList", () => {
   });
 });
 
+describe("toggling a paragraph together with a list below it", () => {
+  // Drag-select from the start of `startText` through the end of `endText`.
+  function selectRange(editor: Editor, startText: string, endText: string) {
+    let from = -1;
+    let to = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (!node.isText) return true;
+      if (node.text === startText) from = offset;
+      if (node.text === endText) to = offset + node.nodeSize;
+      return true;
+    });
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    editor.commands.setTextSelection({ from, to });
+  }
+
+  it("flattens the existing bullet list instead of nesting it", () => {
+    const editor = createEditor(
+      "<p>before</p><ul><li><p>red</p></li><li><p>green</p></li></ul>",
+    );
+    selectRange(editor, "before", "green");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ul><li><p>before</p></li><li><p>red</p></li><li><p>green</p></li></ul>",
+    );
+    expect(
+      editor.state.doc.textBetween(
+        editor.state.selection.from,
+        editor.state.selection.to,
+        "\n",
+      ),
+    ).toBe("before\nred\ngreen");
+    editor.destroy();
+  });
+
+  it("converts the list along with the paragraph", () => {
+    const editor = createEditor("<p>before</p><ol><li><p>one</p></li></ol>");
+    selectRange(editor, "before", "one");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe("<ul><li><p>before</p></li><li><p>one</p></li></ul>");
+    editor.destroy();
+  });
+
+  it("joins a paragraph selected above a numbered list", () => {
+    const editor = createEditor("<p>before</p><ul><li><p>one</p></li></ul>");
+    selectRange(editor, "before", "one");
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe("<ol><li><p>before</p></li><li><p>one</p></li></ol>");
+    editor.destroy();
+  });
+
+  it("joins a paragraph selected below a list", () => {
+    const editor = createEditor("<ul><li><p>red</p></li></ul><p>after</p>");
+    selectRange(editor, "red", "after");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe("<ul><li><p>red</p></li><li><p>after</p></li></ul>");
+    editor.destroy();
+  });
+
+  it("keeps a nested sublist with the item it belongs to", () => {
+    const editor = createEditor(
+      "<p>before</p><ul><li><p>red</p><ul><li><p>child</p></li></ul></li></ul>",
+    );
+    selectRange(editor, "before", "child");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ul><li><p>before</p></li><li><p>red</p><ul><li><p>child</p></li></ul></li></ul>",
+    );
+    editor.destroy();
+  });
+});
+
 describe("isListActive", () => {
   function selectText(editor: Editor, text: string) {
     let pos = -1;

@@ -445,6 +445,67 @@ function restoreListItem(
 }
 
 /**
+ * A selection that covers a paragraph and a list below it should give one flat
+ * list. ProseMirror's default toggle wraps every selected block in a new list,
+ * which nests the existing list under the paragraph. Instead collect the
+ * selected blocks into a single list of the target type: ordinary paragraphs
+ * become items and an existing list contributes its own items, so everything
+ * stays at the same level. Other block types are left to the default toggle.
+ */
+function toggleListAcrossBlocks(
+  editor: Editor,
+  listType: "bulletList" | "orderedList",
+): boolean {
+  if (!editor.isEditable) return false;
+  const { state } = editor;
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || selection.empty) return false;
+  const { from, to } = selection;
+
+  const blocks: { node: ProseMirrorNode; pos: number }[] = [];
+  let hasList = false;
+  let unsupported = false;
+  let pos = 0;
+  state.doc.forEach((node) => {
+    const start = pos;
+    pos += node.nodeSize;
+    if (!(start < to && pos > from)) return;
+    if (isListNode(node)) {
+      hasList = true;
+    } else if (node.type.name !== "paragraph") {
+      unsupported = true;
+      return;
+    }
+    blocks.push({ node, pos: start });
+  });
+  if (!hasList || unsupported || blocks.length < 2) return false;
+
+  const itemType = state.schema.nodes.listItem;
+  const items: ProseMirrorNode[] = [];
+  blocks.forEach(({ node }) => {
+    if (isListNode(node)) {
+      node.forEach((item) => items.push(item));
+    } else {
+      items.push(itemType.create(null, node));
+    }
+  });
+
+  const list = state.schema.nodes[listType].create(null, items);
+  const first = blocks[0];
+  const last = blocks[blocks.length - 1];
+  const tr = state.tr.replaceWith(first.pos, last.pos + last.node.nodeSize, list);
+  tr.setSelection(
+    TextSelection.between(
+      tr.doc.resolve(first.pos + 3),
+      tr.doc.resolve(first.pos + list.nodeSize - 2),
+    ),
+  );
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.commands.focus();
+  return true;
+}
+
+/**
  * Toggle a list type. When the entire document is selected, ProseMirror's
  * default toggle wraps every selected block in a new list, which nests existing
  * lists under the first paragraph and can append an empty item. Instead handle
@@ -477,6 +538,7 @@ export function toggleList(editor: Editor, listType: "bulletList" | "orderedList
   }
   if (removeListItem(editor, listType)) return true;
   if (restoreListItem(editor, listType)) return true;
+  if (toggleListAcrossBlocks(editor, listType)) return true;
   const cmd = listType === "bulletList" ? "toggleBulletList" : "toggleOrderedList";
   return editor.chain().focus()[cmd]().run();
 }
