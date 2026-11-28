@@ -576,6 +576,36 @@ describe("review decorations", () => {
       },
     ]);
   });
+
+  it("reports only the atom when a citation splits a run mid-paragraph", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "alpha beta gamma" }] }],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "alpha " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "text", text: "beta gamma" },
+          ],
+        },
+      ],
+    };
+    // The split tail is not new text: pairing it with the atom by index used to
+    // report it as deleted and re-inserted, marking the whole paragraph.
+    expect(revisionChanges(revision("r1", before, after))).toEqual([
+      {
+        kind: "value",
+        path: ["content", 0, "content", 1],
+        before: undefined,
+        after: { type: "citation", attrs: { key: "sentence2026" } },
+      },
+    ]);
+  });
 });
 
 describe("reviewing tracked changes", () => {

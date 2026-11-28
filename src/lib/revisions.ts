@@ -65,6 +65,29 @@ function alignmentKey(value: unknown): string {
   return JSON.stringify(value);
 }
 
+// Inserting an inline atom in the middle of a run splits the text around it.
+// Pairing the unmatched nodes by index then reports the untouched tail as
+// deleted and re-inserted, so a mid-sentence citation or equation is marked as
+// if the rest of the paragraph had been typed too.
+const INLINE_NODE_TYPES = new Set([
+  "text",
+  "citation",
+  "crossReference",
+  "footnote",
+  "mathInline",
+  "inlineImage",
+]);
+
+function inlineText(items: unknown[]): string | null {
+  let text = "";
+  for (const item of items) {
+    if (!isObject(item) || typeof item.type !== "string") return null;
+    if (item.type === "text") text += String(item.text ?? "");
+    else if (!INLINE_NODE_TYPES.has(item.type)) return null;
+  }
+  return text;
+}
+
 function changesBetween(before: unknown, after: unknown, path: Path): Change[] {
   if (before === after) return [];
   if (typeof before === "string" && typeof after === "string") {
@@ -86,6 +109,34 @@ function changesBetween(before: unknown, after: unknown, path: Path): Change[] {
     });
     const remainingBefore = before.map((_, index) => index).filter((index) => !matchedBefore.has(index));
     const remainingAfter = after.map((_, index) => index).filter((index) => !matchedAfter.has(index));
+    // The split runs read the same once the atom is set aside, so only the
+    // atoms changed: an atom on one side only was inserted or removed, while an
+    // atom present on both sides may have had its own attributes edited.
+    const textBefore = inlineText(remainingBefore.map((index) => before[index]));
+    const textAfter = inlineText(remainingAfter.map((index) => after[index]));
+    if (textBefore !== null && textAfter !== null && textBefore === textAfter) {
+      const isAtom = (value: unknown) => isObject(value) && value.type !== "text";
+      const beforeAtoms = remainingBefore.filter((index) => isAtom(before[index]));
+      const afterAtoms = remainingAfter.filter((index) => isAtom(after[index]));
+      const paired = Math.min(beforeAtoms.length, afterAtoms.length);
+      for (let position = 0; position < paired; position += 1) {
+        const left = before[beforeAtoms[position]];
+        const right = after[afterAtoms[position]];
+        if (isObject(left) && isObject(right) && left.type === right.type) {
+          changes.push(...changesBetween(left, right, [...path, afterAtoms[position]]));
+        } else {
+          if (isObject(left)) changes.push({ kind: "value", path: [...path, beforeAtoms[position]], before: left, after: undefined });
+          if (isObject(right)) changes.push({ kind: "value", path: [...path, afterAtoms[position]], before: undefined, after: right });
+        }
+      }
+      for (const index of afterAtoms.slice(paired)) {
+        changes.push({ kind: "value", path: [...path, index], before: undefined, after: after[index] });
+      }
+      for (const index of beforeAtoms.slice(paired)) {
+        changes.push({ kind: "value", path: [...path, index], before: before[index], after: undefined });
+      }
+      return changes;
+    }
     for (let position = 0; position < Math.max(remainingBefore.length, remainingAfter.length); position += 1) {
       const beforeIndex = remainingBefore[position];
       const afterIndex = remainingAfter[position];
