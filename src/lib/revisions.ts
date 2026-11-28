@@ -479,6 +479,21 @@ function insertedNodeLabel(change: Change): string {
   return changeValueText(change.after);
 }
 
+// The atoms a revision added, named the same way the card previews name them.
+// History uses this for the card's accessible description, so a screen reader
+// user hears which citation key or equation was inserted without having to
+// compare the two previews.
+export function revisionInsertedLabels(revision: Revision): string[] {
+  return revisionChanges(revision)
+    .filter((change) =>
+      change.kind === "value" &&
+      change.after !== undefined &&
+      (isObject(change.after) || Array.isArray(change.after)),
+    )
+    .map(insertedNodeLabel)
+    .filter(Boolean);
+}
+
 function changePreviewText(changes: Change[]): { before: string; after: string } {
   const before: string[] = [];
   const after: string[] = [];
@@ -576,14 +591,7 @@ function countOccurrences(text: string, needle: string): number {
 export function revisionCardPreviews(revision: Revision): { before: string; after: string } {
   const text = revisionPreviewText(revision);
   const preview = revisionCardPreview(text.before, text.after);
-  const labels = revisionChanges(revision)
-    .filter((change) =>
-      change.kind === "value" &&
-      change.after !== undefined &&
-      (isObject(change.after) || Array.isArray(change.after)),
-    )
-    .map(insertedNodeLabel)
-    .filter(Boolean);
+  const labels = revisionInsertedLabels(revision);
   // A window that already shows the same citation key or equation once can
   // still hide a second, identical atom inserted outside it. Compare how many
   // copies the revision added with how many the window gained, instead of
