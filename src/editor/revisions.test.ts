@@ -781,10 +781,25 @@ describe("tracked change decorations", () => {
     const equationCard = revisionCardPreviews(equationRevision);
     expect(equationCard.before).not.toBe(equationCard.after);
     expect(equationCard.after).toContain("x^2");
+    // Pin the card text a reviewer actually sees: the window opens on a word
+    // boundary (not the reported "mpactly: ..." fragment) and each side names
+    // the atom the revision added.
+    expect(citationCard).toEqual({
+      before: "compactly: meaning = structure + language.",
+      after: "compactly: meaning = structure + language. [sentence2026]",
+    });
+    expect(equationCard).toEqual({
+      before: "meaning = structure + language. [sentence2026]",
+      after: "meaning = structure + language. [sentence2026] x^2",
+    });
 
     setRevisionMarks(editor, [citationRevision, equationRevision]);
     const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
     expect(marks.map((mark) => mark.getAttribute("data-revision-id"))).toEqual(["r1", "r2"]);
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
     editor.destroy();
   });
 
