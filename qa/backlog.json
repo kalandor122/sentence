@@ -6530,10 +6530,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T15:52:33Z",
-      "lastAttemptAt": "2026-11-28T15:52:33Z"
+      "lastAttemptAt": "2026-11-28T15:52:33Z",
+      "doneAt": "2026-11-28T16:05:10Z"
     },
     {
       "id": "qa-413",
@@ -6545,7 +6546,9 @@
       ],
       "hint": "Repro: Open a project, select body text, go to Review and activate \"New comment\"; type a note and press Ctrl+Enter. Click the Review rail to show the panel. Tab to the first \"Delete comment\" button and press Enter. The thread disappears and document.activeElement becomes BODY. Type \"LOST\": the document text does not change.\nActual: Probe data: comment cards went 2 -> 1, document.activeElement is BODY (bodyFocused true), and typing \"LOST\" left the editor text without that word (typed false).",
       "source": "explore:keyboard:deleting a comment drops keyboard focus on <body> and the next keystrokes are silently discarded",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T16:05:51Z"
     },
     {
       "id": "qa-414",
