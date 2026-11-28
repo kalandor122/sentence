@@ -59,6 +59,7 @@ import {
 import {
   citationKeys,
   countWords,
+  displayMathSourceAttributes,
   documentHasToc,
   documentPlainText,
   documentToLatex,
@@ -1885,6 +1886,10 @@ export default function App() {
 
   const handleMathSubmit = (latex: string) => {
     if (!mathEditor || !editor) return;
+    // A complete environment typed into the equation dialog is stored with its
+    // own environment and numbering; a bare body keeps the block it is editing.
+    const attrs =
+      (mathEditor.display ? displayMathSourceAttributes(latex) : null) ?? { latex };
     const selection = editor.state.selection;
     const selectedNode = selection instanceof NodeSelection ? selection.node : null;
     if (
@@ -1892,14 +1897,14 @@ export default function App() {
       selectedNode &&
       (selectedNode.type.name === "mathInline" || selectedNode.type.name === "mathBlock")
     ) {
-      editor.chain().focus().updateAttributes(selectedNode.type.name, { latex }).run();
+      editor.chain().focus().updateAttributes(selectedNode.type.name, attrs).run();
     } else {
       editor
         .chain()
         .focus()
         .insertContent({
           type: mathEditor.display ? "mathBlock" : "mathInline",
-          attrs: { latex },
+          attrs,
         })
         .run();
     }

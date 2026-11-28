@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
 import {
   countWords,
+  displayMathSourceAttributes,
   documentPlainText,
   documentToLatex,
   escapeLatex,
@@ -1308,6 +1309,35 @@ describe("LaTeX generation", () => {
     const exported = documentToLatex(parsed, settings);
     expect(exported).toContain("\\begin{equation}\na^2+b^2=c^2\n\\end{equation}");
     expect(exported).not.toContain("\\textbackslash{}begin");
+  });
+
+  it("stores a complete environment typed into the equation dialog without nesting it", () => {
+    const attributes = displayMathSourceAttributes(
+      "\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}",
+    );
+    expect(attributes).toEqual({
+      latex: "a &= b \\\\\nc &= d",
+      environment: "align",
+      numbered: false,
+    });
+    const exported = documentToLatex(
+      {
+        type: "doc",
+        content: [{ type: "mathBlock", attrs: attributes ?? {} }],
+      },
+      settings,
+    );
+    expect(exported).toContain("\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}");
+    expect(exported).not.toContain("\\begin{equation*}\n\\begin{align}");
+  });
+
+  it("stores a complete numbered equation typed into the dialog as numbered display math", () => {
+    expect(displayMathSourceAttributes("\\begin{equation}\na = b\n\\end{equation}")).toEqual({
+      latex: "a = b",
+      environment: "",
+      numbered: true,
+    });
+    expect(displayMathSourceAttributes("a = b")).toBeNull();
   });
 
   it("imports a hand-written align environment as display math and keeps it on export", () => {
