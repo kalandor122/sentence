@@ -1378,3 +1378,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T17:23:49Z PUSHED main
 2026-11-28T17:23:49Z DONE qa-423 (tsc -b, npm test, smoke all green)
 2026-11-28T17:43:16Z EXPLORE keyboard: 8 new items, agent exit 0
+2026-11-28T17:43:35Z START qa-488 on qa/qa-488-paragraph-spacing-fields-steal-focus-aft: Paragraph spacing fields steal focus after one keystroke and send the rest of the number into the document
