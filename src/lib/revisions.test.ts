@@ -385,6 +385,27 @@ describe("tracked text comparison", () => {
     expect(count(card.after)).toBe(2);
   });
 
+  it("does not name the same citation twice when an identical one already sits outside the card window", () => {
+    // The document already cites sentence2026 far above the caret. Appending the
+    // same key must show one new label in the card, not the whole document's
+    // count: an old occurrence outside the window is not something this
+    // revision inserted, and naming it again would claim a second insertion.
+    const citation = { type: "citation", attrs: { key: "sentence2026" } };
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [citation, { type: "text", text: "A".repeat(400) }] }],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [citation, { type: "text", text: "A".repeat(400) }, citation] }],
+    };
+    const card = revisionCardPreviews(revision("citation", before, after));
+    const count = (value: string) => value.split("[sentence2026]").length - 1;
+    expect(card.before).not.toBe(card.after);
+    expect(count(card.before)).toBe(0);
+    expect(count(card.after)).toBe(1);
+  });
+
   it("shows distinct History previews for a citation and an equation appended to the last paragraph", () => {
     const before = doc("The central model can be expressed compactly: meaning = structure + language.");
     const withCitation: SentenceDocument = {

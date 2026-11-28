@@ -586,8 +586,10 @@ export function revisionCardPreviews(revision: Revision): { before: string; afte
     .filter(Boolean);
   // A window that already shows the same citation key or equation once can
   // still hide a second, identical atom inserted outside it. Compare how many
-  // copies the revision added with how many the window shows, instead of
-  // asking whether the label appears at all, so every inserted atom is named.
+  // copies the revision added with how many the window gained, instead of
+  // asking whether the label appears at all: an identical atom that was
+  // already in the document is not something this revision inserted, so its
+  // label in the window must not hide the new one or be named again.
   const missing: string[] = [];
   const inserted = new Map<string, number>();
   const appended = new Map<string, number>();
@@ -595,10 +597,12 @@ export function revisionCardPreviews(revision: Revision): { before: string; afte
     const count = (inserted.get(label) ?? 0) + 1;
     inserted.set(label, count);
     const already = appended.get(label) ?? 0;
-    const expected = Math.max(count, countOccurrences(text.after, label));
-    const shown = countOccurrences(preview.after, label) + already;
+    const shownInWindow = Math.max(
+      0,
+      countOccurrences(preview.after, label) - countOccurrences(preview.before, label),
+    );
     // Name at most as many copies as the revision inserted.
-    if (expected > shown && already < count) {
+    if (shownInWindow + already < count) {
       missing.push(label);
       appended.set(label, already + 1);
     }
