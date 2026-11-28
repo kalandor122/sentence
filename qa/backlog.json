@@ -7162,10 +7162,11 @@
       ],
       "hint": "Repro: 1. Create a project and type \"Nested \" in the editor.\n2. Open Insert > Equation block.\n3. Enter:\n\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}\n4. The preview is valid and Insert is enabled; click Insert.\n5. Open View > LaTeX, click Refresh from visual, and compile the generated body with the bundled Tectonic.\nActual: Insert creates a mathBlock with data-math-environment absent and data-numbered=\"false\". Refresh from visual wraps the input in an equation* block: the exported body starts with `\\begin{equation*}` followed by `\\begin{align}` and ends with `\\end{align}` then `\\end{equation*}`. Tectonic 0.17.0 stops with `! Package amsmath Error: Erroneous nesting of equation structures;` and writes no pages. The same acceptance happens for a pasted `\\begin{equation}...\\end{equation}` and `\\begin{gather}...\\end{gather}`.",
       "source": "explore:math:equation block dialog accepts a full align environment and exports it nested inside equation*, which amsmath rejects",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T22:45:39Z",
-      "lastAttemptAt": "2026-11-28T22:45:39Z"
+      "lastAttemptAt": "2026-11-28T22:45:39Z",
+      "doneAt": "2026-11-28T22:47:47Z"
     },
     {
       "id": "qa-454",
@@ -7177,7 +7178,9 @@
       ],
       "hint": "Repro: 1. Create a project and insert an inline equation three times (Insert > Inline equation), using \\mathscr{A}, \\bm{x} and \\cancel{x} in turn. Each preview renders the formula and Insert is enabled.\n2. Open View > LaTeX and click Refresh from visual.\n3. Read the preamble: it lists fontspec, amsmath/amssymb, graphicx, booktabs, ulem, microtype, hyperref, fancyhdr and geometry, but no mathrsfs, bm or cancel.\n4. Compile the three formulas with the bundled Tectonic using that package set.\nActual: The exported body contains `\\(\\mathscr{A}\\)\\(\\bm{x}\\)\\(\\cancel{x}\\)` and the preamble has no mathrsfs, bm or cancel. Tectonic fails with `! Undefined control sequence.` for each of the three, while the dialog reported no error, the preview rendered every formula, and the visual page showed all three.",
       "source": "explore:math:the math dialog accepts \\mathscr, \\bm and \\cancel but the exported preamble loads none of their packages",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T22:48:28Z"
     },
     {
       "id": "qa-455",
