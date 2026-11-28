@@ -7254,10 +7254,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T23:11:22Z",
-      "lastAttemptAt": "2026-11-28T23:11:22Z"
+      "lastAttemptAt": "2026-11-28T23:11:22Z",
+      "doneAt": "2026-11-28T23:14:58Z"
     },
     {
       "id": "qa-460",
@@ -7269,7 +7270,9 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T23:38:07Z"
     },
     {
       "id": "qa-461",
@@ -7869,6 +7872,66 @@
       ],
       "hint": "Repro: Insert tab > Inline equation and enter \\text{katex-error}. The text is valid LaTeX/KaTeX (it compiles and renders in the preview), but the preview turns red, the alert says 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled.\nActual: The dialog flags it as unrenderable because renderLatex's output contains the literal text 'katex-error' (the same substring used to detect a KaTeX error span), so a valid formula can never be inserted.",
       "source": "explore:math:math dialog rejects the valid formula \\text{katex-error} because validation searches the rendered html for the string ka",
+      "status": "open"
+    },
+    {
+      "id": "qa-510",
+      "title": "No label control exists, and the cross-reference dialog accepts an undefined label without warning, so the PDF prints ??",
+      "why": "Exploratory pass on links-cites-footnotes (functional): expected The cross-reference dialog offers the document's labels or a way to label a heading or table, and/or refuses (or warns about) a label that does not exist. A reference inserted through the dialog should resolve when the export is compiled.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Press Ctrl+End, Enter, type \"TargetHeading\", then Home > Apply heading. Open References > Cross-reference, enter \"sec:nowhere\" and click Insert. Open View > LaTeX (Ctrl+Alt+2): the source contains `\\section{TargetHeading\\ref{sec:nowhere}}` and no `\\label{...}` anywhere. Compile the export with `src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu -X compile <file>.tex --outdir <dir>` and run `pdftotext`; the page reads \"1 TargetHeading??\". Walking all eight ribbon tabs, the Properties inspector and the table toolbar (as the probe does) finds no control whose accessible name or text contains \"label\" or \"target\", and Insert produces no toast or panel warning. The probe's plain-paragraph flow (\"Ref flow\" plus a reference edited to sec:two) gives the same result: `Ref flow \\ref{sec:two}TAIL` compiles to \"Ref flow ??TAIL\". The probe's control imports `\\section{Target section}\\label{sec:target}` and then references it: that PDF resolves correctly to \"Body text. see 1\".\nActual: Insert accepts sec:nowhere silently. The exported source has a \\ref and no matching \\label (labels only exist when hand-written into the LaTeX source); the compiled PDF prints the unresolved reference in both observed cases (\"1 TargetHeading??\" in the heading repro, \"Ref flow ??TAIL\" in the plain-paragraph flow). The app warns about citation keys missing from the bibliography but has no equivalent warning for an undefined cross-reference label.",
+      "source": "explore:links-cites-footnotes:no label control exists, and the cross-reference dialog accepts an undefined label without warning, so the pdf prints ??",
+      "status": "open"
+    },
+    {
+      "id": "qa-511",
+      "title": "Dollar amounts typed into a footnote are converted to inline math in the PDF",
+      "why": "Exploratory pass on links-cites-footnotes (content): expected Text typed into the note field stays literal text, as the same text does in a paragraph, so the PDF note prints \"Cost is $5 and $10 total\" (or the dialog previews/escapes the math).",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project and clear the body. Press Ctrl+End, Enter, type \"Price note \", then Insert > Footnote, enter `Cost is $5 and $10 total` and click Insert. Open View > LaTeX: the note is exported as `\\footnote{Cost is \\(5 and \\)10 total}`. Compile the export with the bundled Tectonic and run `pdftotext`; the note line reads \"Cost is 5and10 total\" (both dollar signs and the spaces are gone). The same string typed directly into a normal paragraph exports as `Cost is \\$5 and \\$10 total` and the PDF prints \"Cost is $5 and $10 total\".\nActual: The pair of dollar signs is parsed as an inline equation on export, so the note renders as math \"5 and 10\" with the dollars and their spacing lost.",
+      "source": "explore:links-cites-footnotes:dollar amounts typed into a footnote are converted to inline math in the pdf",
+      "status": "open"
+    },
+    {
+      "id": "qa-512",
+      "title": "Apply source reports success but turns a numbered footnote (\\footnote[2]{...}) into literal escaped text",
+      "why": "Exploratory pass on links-cites-footnotes (content): expected The optional footnote number is preserved, or Apply source reports the form as unsupported instead of rewriting it.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project and clear the body. Open View > LaTeX, insert `Numbered \\footnote[2]{manual number note} end.` before `\\end{document}` and click Apply source. The toast says \"Visual document synchronized from LaTeX.\", but the visual paragraph is already the literal text `Numbered \\footnote[2]{manual number note} end.` with no footnote marker. Type one character at the end and reopen View > LaTeX: the line is `Numbered \\textbackslash{}footnote[2]\\{manual number note\\} end.`. Compile the re-export and `pdftotext` prints the command itself rather than a footnote. The probe also compiles the untouched input (kept as `importFootnoteFormsOriginal`): Tectonic exits 0 and the PDF shows \"Numbered 2 end.\" with \"manual number note\" as footnote 2, so the form is valid.\nActual: Apply succeeds with a normal synchronization toast, leaves the whole command as a visible paragraph, and the re-export escapes it: no footnote exists and the PDF prints `\\footnote[2]{manual number note}` as text.",
+      "source": "explore:links-cites-footnotes:apply source reports success but turns a numbered footnote (\\footnote[2]{...}) into literal escaped text",
+      "status": "open"
+    },
+    {
+      "id": "qa-513",
+      "title": "A \\label inside an imported footnote is escaped into the note text after the next visual edit",
+      "why": "Exploratory pass on links-cites-footnotes (content): expected The label is preserved as a LaTeX target (or Apply source rejects the footnote text it cannot represent); the exported note should not print the label command.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project and clear the body. Open View > LaTeX, insert `Labelled \\footnote{\\label{fn:one}labelled note} end.` before `\\end{document}` and click Apply source; the probe sees one footnote whose text is `\\label{fn:one}labelled note`. Type one character at the end of the visual document, then reopen View > LaTeX: the line is `Labelled \\footnote{\\textbackslash{}label\\{fn:one\\}labelled note} end.X`. Compile and run `pdftotext`: the footnote prints \"\\label{fn:one}labelled note\" with the backslash and braces visible, and no target named fn:one exists, so a `\\ref{fn:one}` can never resolve. The untouched input compiles (the probe's `importFootnoteFormsOriginal`) with only the normal note text.\nActual: The label command is treated as running text and escaped, the label target is lost, and the PDF shows the escaped command inside the footnote.",
+      "source": "explore:links-cites-footnotes:a \\label inside an imported footnote is escaped into the note text after the next visual edit",
+      "status": "open"
+    },
+    {
+      "id": "qa-514",
+      "title": "Add link accepts an address with no host and writes a dead PDF link target",
+      "why": "Exploratory pass on links-cites-footnotes (functional): expected An address with no host is rejected or normalized to a complete URL (for example https://example.com/path), so the clickable PDF target is a real web address.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project and clear the body. Type \"Placeholder word\", select \"word\", press Ctrl+K, enter `https://` and press Enter: the dialog closes with no error and the word becomes a link. View > LaTeX shows `\\href{https://}{word}`; compiling the export and running `pdftohtml -xml -stdout` reports `<a href=\"https://\">`. The same flow with `example.com/path` is accepted and the PDF annotation is `href=\"example.com/path.pdf\"` (a relative file, not the website).\nActual: Both addresses are accepted without any warning; the PDF targets are `https://` and `example.com/path.pdf`, which lead nowhere.",
+      "source": "explore:links-cites-footnotes:add link accepts an address with no host and writes a dead pdf link target",
       "status": "open"
     }
   ]
