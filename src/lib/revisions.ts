@@ -351,7 +351,9 @@ export function revisionText(document: SentenceDocument): string {
     // before and after.
     if (node.type === "citation") {
       const key = node.attrs?.key;
-      return typeof key === "string" ? `[${key}]` : "";
+      // A citation with no key still has to name itself, for the same reason as
+      // an empty equation below: otherwise the card reads as a no-op.
+      return typeof key === "string" && key ? `[${key}]` : "[citation]";
     }
     if (node.type === "mathInline" || node.type === "mathBlock") {
       const latex = node.attrs?.latex;
@@ -362,7 +364,7 @@ export function revisionText(document: SentenceDocument): string {
     }
     if (node.type === "crossReference") {
       const label = node.attrs?.label;
-      return typeof label === "string" ? `ref: ${label}` : "";
+      return typeof label === "string" && label ? `ref: ${label}` : "[cross reference]";
     }
     if (node.type === "image" || node.type === "inlineImage") {
       const alt = node.attrs?.alt;
