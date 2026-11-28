@@ -458,12 +458,25 @@ export function revisionText(document: SentenceDocument): string {
 
 // A change that a snapshot cannot print (an atom type added since the snapshot
 // was written, or an attribute-only leaf) still has to name itself in the card.
+// A text node is already part of the joined preview, so print its characters
+// rather than a node name: whitespace becomes "[space]" in changePreviewText
+// and never a bogus "[text]" beside a real inserted atom.
 function changeValueText(value: unknown): string {
   if (Array.isArray(value)) return value.map(changeValueText).join("");
   if (isObject(value) && typeof value.type === "string") {
+    if (value.type === "text") return typeof value.text === "string" ? value.text : "";
     return revisionText({ type: "doc", content: [value as unknown as DocumentNode] }) || `[${value.type}]`;
   }
   return typeof value === "string" ? value : "";
+}
+
+// Only structural nodes are labels worth adding outside the preview window: a
+// text node's characters are already in the window, and its whitespace is not
+// an atom the reviewer needs named.
+function insertedNodeLabel(change: Change): string {
+  if (change.kind !== "value" || change.after === undefined) return "";
+  if (isObject(change.after) && change.after.type === "text") return "";
+  return changeValueText(change.after);
 }
 
 function changePreviewText(changes: Change[]): { before: string; after: string } {
@@ -566,7 +579,7 @@ export function revisionCardPreviews(revision: Revision): { before: string; afte
       change.after !== undefined &&
       (isObject(change.after) || Array.isArray(change.after)),
     )
-    .map((change) => (change.after !== undefined ? changeValueText(change.after) : ""))
+    .map(insertedNodeLabel)
     .filter(Boolean);
   // A window that already shows the same citation key or equation once can
   // still hide a second, identical atom inserted outside it. Compare how many
@@ -611,7 +624,7 @@ export function revisionPreviewText(revision: Revision): { before: string; after
     // card always shows what was inserted.
     const labels = revisionChanges(revision)
       .filter((change) => change.kind === "value" && change.after !== undefined)
-      .map((change) => (change.after !== undefined ? changeValueText(change.after) : ""))
+      .map(insertedNodeLabel)
       .filter((label) => label && !snapshots.after.includes(label));
     if (labels.length > 0) {
       return { before: snapshots.before, after: `${snapshots.after} ${[...new Set(labels)].join(" ")}` };

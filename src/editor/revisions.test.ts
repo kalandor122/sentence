@@ -698,6 +698,30 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("does not report a text node as an atom in a card with inserted citations", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See" }] }],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: before });
+    // Two citations typed within one debounce, with the separating space typed
+    // between them: the space is a bare text node in the diff, not an atom.
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "citation", attrs: { key: "sentence2026" } }).run();
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "text", text: " " }).run();
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "citation", attrs: { key: "sentence2026" } }).run();
+    const after = editor.getJSON() as unknown as SentenceDocument;
+    const combined = { ...revision(before, after), before: revisionText(before), after: revisionText(after) };
+
+    const card = revisionCardPreviews(combined);
+    expect(card.after).toContain("[sentence2026] [sentence2026]");
+    expect(card.after).not.toContain("[text]");
+
+    setRevisionMarks(editor, [combined]);
+    const marks = Array.from(editor.view.dom.querySelectorAll(".sentence-revision-insertion"));
+    expect(marks.filter((mark) => (mark.getAttribute("title") ?? "").includes("[sentence2026]"))).toHaveLength(2);
+    editor.destroy();
+  });
+
   it("marks only the atom when a citation and an equation split a paragraph run", () => {
     const before: SentenceDocument = {
       type: "doc",
