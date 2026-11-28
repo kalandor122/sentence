@@ -340,6 +340,15 @@ describe("tracked text comparison", () => {
     expect(equationCard.after).toContain("x^2");
   });
 
+  it("opens a card preview on a word boundary around the change", () => {
+    const before = "The central model can be expressed compactly: meaning = structure + language.";
+    const card = revisionCardPreview(before, `${before} [sentence2026]`);
+    // The 40-character context window lands inside "compactly"; the card must
+    // start at the word instead of showing "mpactly: ..." to the reviewer.
+    expect(card.before).toBe("compactly: meaning = structure + language.");
+    expect(card.after).toBe("compactly: meaning = structure + language. [sentence2026]");
+  });
+
   it("names an inserted node that revisionText cannot describe beside another change", () => {
     const before = doc("Body");
     const after: SentenceDocument = {
