@@ -541,6 +541,31 @@ export function revisionCardPreview(before: string, after: string): { before: st
   };
 }
 
+// A revision can gather more than one edit: typing at the start of a long
+// document and inserting a citation further down before the debounce fires.
+// The card then shows a window on the first and last change, so an atom in the
+// middle of the revision would be missing even though it is marked in the
+// document. Name any inserted node the window dropped, so the card still says
+// what was added.
+export function revisionCardPreviews(revision: Revision): { before: string; after: string } {
+  const text = revisionPreviewText(revision);
+  const preview = revisionCardPreview(text.before, text.after);
+  const labels = revisionChanges(revision)
+    .filter((change) =>
+      change.kind === "value" &&
+      change.after !== undefined &&
+      (isObject(change.after) || Array.isArray(change.after)),
+    )
+    .map((change) => (change.after !== undefined ? changeValueText(change.after) : ""))
+    .filter((label) => label && !preview.after.includes(label));
+  if (labels.length === 0) return preview;
+  const added = [...new Set(labels)].join(" ");
+  return {
+    before: preview.before,
+    after: `${preview.after}${preview.after ? REVISION_PREVIEW_ELLIPSIS : ""}${added}`,
+  };
+}
+
 // History previews used to be stored without an atom's attribute content, so
 // an older revision can still carry identical before/after text even though its
 // snapshots show an inserted citation or equation. The snapshots are the source

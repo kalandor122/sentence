@@ -22,7 +22,7 @@ import {
   type BibliographyEntry,
 } from "../lib/bibliography";
 import { commentAnchors } from "../lib/comments";
-import { pendingRevisions, revisionAuthorClass, revisionCardPreview, revisionPreviewText } from "../lib/revisions";
+import { pendingRevisions, revisionAuthorClass, revisionCardPreviews } from "../lib/revisions";
 import type {
   CommentThread,
   DocumentNode,
@@ -246,8 +246,7 @@ function RevisionList({
         <p className="panel-empty">Edits made with Tracking on appear here for review.</p>
       )}
       {revisions.map((revision) => {
-        const { before, after } = revisionPreviewText(revision);
-        const preview = revisionCardPreview(before, after);
+        const preview = revisionCardPreviews(revision);
         return (
           <article className={`revision-card ${revisionAuthorClass(revision.author)}`} key={revision.id}>
             <header>
