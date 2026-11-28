@@ -160,6 +160,28 @@ describe("tracked text comparison", () => {
     expect(revisionText(after)).toBe("See [equation]");
   });
 
+  it("names an inserted citation or cross-reference that has no label", () => {
+    const before = doc("See ");
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [...(before.content?.[0]?.content ?? []), { type: "citation", attrs: { key: "" } }] },
+      ],
+    };
+    const withReference: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [...(withCitation.content?.[0]?.content ?? []), { type: "crossReference", attrs: { label: "" } }] },
+      ],
+    };
+    expect(revisionText(withCitation)).toBe("See [citation]");
+    expect(revisionText(withReference)).toBe("See [citation][cross reference]");
+    expect(revisionPreviewText(revision("citation", before, withCitation))).toEqual({
+      before: "See",
+      after: "See [citation]",
+    });
+  });
+
   it("identifies atoms appended to an existing paragraph across revisions", () => {
     const before = doc("The central model can be expressed compactly: meaning = structure + language.");
     const withCitation: SentenceDocument = {
