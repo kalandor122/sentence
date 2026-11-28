@@ -689,6 +689,14 @@ describe("tracked change decorations", () => {
     const equationPreview = revisionPreviewText(withEquationRevision);
     expect(equationPreview.before).not.toBe(equationPreview.after);
     expect(equationPreview.after).toContain("[sentence2026] x^2");
+    // History renders the windowed card, so assert the text a reviewer actually
+    // sees, not just the full snapshots behind it.
+    const citationCard = revisionCardPreviews(withCitationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(withEquationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("[sentence2026] x^2");
 
     setRevisionMarks(editor, [
       { ...withCitationRevision, id: "r1" },
