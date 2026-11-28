@@ -686,6 +686,11 @@ function naturalImageSize(node: DocumentNode): { width: number; height: number }
 // LaTeX length instead, which also keeps a figure from growing past the page.
 const BP_PER_CSS_PX = 0.75;
 
+// `twocolumn` splits the text block into two columns with a 10pt \columnsep
+// between them, so a graphic that fits the single-column text block can still
+// be wider than the column it is printed in and run across both.
+const COLUMN_SEP_CSS_PX = (10 * 96) / 72;
+
 // A table column pads its content with \tabcolsep on both sides, and every
 // column of the tabular contributes that padding. A graphic pinned to the text
 // block inside a cell has to give that padding back, or the table runs exactly
@@ -703,7 +708,11 @@ function imageOptions(
   const size = naturalImageSize(node);
   if (!size) return null;
   const geometry = pageGeometry(settings);
-  const maxWidth = geometry.width - 2 * geometry.margin;
+  const textWidth = geometry.width - 2 * geometry.margin;
+  // An image sits in the text block, and in a two-column document that block is
+  // one of the columns, not the whole page.
+  const maxWidth =
+    settings.columns === "two" ? (textWidth - COLUMN_SEP_CSS_PX) / 2 : textWidth;
   const maxHeight = inline ? 1.5 * geometry.fontSize : geometry.contentHeight;
   if (size.width <= maxWidth && size.height <= maxHeight) {
     return `width=${(size.width * BP_PER_CSS_PX).toFixed(2)}bp`;

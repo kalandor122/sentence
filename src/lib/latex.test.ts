@@ -2954,6 +2954,47 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("caps an image to the column width in a two-column document", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/column-probe.png",
+            naturalWidth: 500,
+            naturalHeight: 100,
+          },
+        },
+      ],
+    };
+    const twoColumn: ProjectSettings = { ...settings, columns: "two" };
+    // 500 CSS pixels fit the single-column text block but not a ~294 px column.
+    expect(documentToLatex(document, twoColumn)).toContain(
+      "\\includegraphics[width=\\linewidth,height=\\textheight,keepaspectratio]{assets/images/column-probe.png}",
+    );
+  });
+
+  it("exports a small image at its natural size inside a two-column column", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/tiny.png",
+            naturalWidth: 40,
+            naturalHeight: 80,
+          },
+        },
+      ],
+    };
+    const twoColumn: ProjectSettings = { ...settings, columns: "two" };
+    expect(documentToLatex(document, twoColumn)).toContain(
+      "\\includegraphics[width=30.00bp]{assets/images/tiny.png}",
+    );
+  });
+
   it("keeps an inline image inside a heading and its title intact", () => {
     const document: SentenceDocument = {
       type: "doc",
