@@ -6546,10 +6546,11 @@
       ],
       "hint": "Repro: Open a project, select body text, go to Review and activate \"New comment\"; type a note and press Ctrl+Enter. Click the Review rail to show the panel. Tab to the first \"Delete comment\" button and press Enter. The thread disappears and document.activeElement becomes BODY. Type \"LOST\": the document text does not change.\nActual: Probe data: comment cards went 2 -> 1, document.activeElement is BODY (bodyFocused true), and typing \"LOST\" left the editor text without that word (typed false).",
       "source": "explore:keyboard:deleting a comment drops keyboard focus on <body> and the next keystrokes are silently discarded",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T16:05:51Z",
-      "lastAttemptAt": "2026-11-28T16:05:51Z"
+      "lastAttemptAt": "2026-11-28T16:05:51Z",
+      "doneAt": "2026-11-28T16:08:04Z"
     },
     {
       "id": "qa-414",
@@ -6561,7 +6562,9 @@
       ],
       "hint": "Repro: In a project open the Home ribbon tab, focus \"Paragraph spacing\" and press Enter (focus lands in the Before field). Press Shift+Tab once: focus goes to the status-bar \"Zoom in\" button. Focus the Before field again, press Tab (moves to After) and Tab again: document.activeElement is BODY while the .spacing-panel is still open.\nActual: Probe data: after Shift+Tab activeElement = BUTTON \"Zoom in\"; after two forward Tabs activeElement = BODY; document.querySelectorAll(\".spacing-panel\").length = 1, so the dialog is still open with focus outside it.",
       "source": "explore:keyboard:paragraph spacing popover has a detached tab order: shift+tab jumps to the status-bar zoom in, and tab past the last fie",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T16:08:45Z"
     },
     {
       "id": "qa-415",
