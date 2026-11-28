@@ -6466,10 +6466,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T14:48:09Z",
-      "lastAttemptAt": "2026-11-28T14:48:09Z"
+      "lastAttemptAt": "2026-11-28T14:48:09Z",
+      "doneAt": "2026-11-28T14:54:05Z"
     },
     {
       "id": "qa-409",
@@ -6481,7 +6482,9 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T15:13:15Z"
     },
     {
       "id": "qa-410",
@@ -7425,6 +7428,18 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Probe Unclosed Error' before \\end{document} and click Apply source; read the toast and the line gutter, then wait about 5 s and inspect the page.\nActual: The toast says only 'Invalid LaTeX: missing closing brace.' and no gutter line is highlighted (0 elements with the active class). After about 5 s no body text mentions the error; only a 'Retry save' button is left, with the reason available only in its title/aria-label.",
       "source": "explore:source-editor:latex parse errors name no line and the reason disappears with the toast, leaving only a tooltip",
+      "status": "open"
+    },
+    {
+      "id": "qa-487",
+      "title": "Clearing a long document leaves the new single page scrolled with its top edge off-screen",
+      "why": "Exploratory pass on long-document (visual): expected Clearing the document resets the view to the top of the new single page, as after creating a fresh document, so the page's top edge and title/frontmatter are visible.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.clearLong` (stage `clear long document`). Or by hand at 1280x800: create a project, select all text in the page and paste 50 headings plus 50 paragraphs (3,150 words, 11 pages), click into the page, then press Ctrl+A and Backspace. The status bar settles on `0 words / 1 page` and the outline empties, but `document.querySelector('.visual-editor-scroll').scrollTop` stays at 416 of a 606px range. The sheet top is 386px above the editor viewport (page spans -386..737 in the 627px viewport), so only the lower part of the single page is visible. Typing then shows the placeholder/caret at the top of the viewport without moving the page.\nActual: The scroller keeps a non-zero offset after the sheet shrinks from 11 pages to 1. The page top is 386px above the viewport (scrollTop 416, max 606) and the paper title/frontmatter above the empty body are hidden; the empty document's placeholder is visible at the top of the viewport instead.",
+      "source": "explore:long-document:clearing a long document leaves the new single page scrolled with its top edge off-screen",
       "status": "open"
     }
   ]
