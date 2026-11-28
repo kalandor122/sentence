@@ -1361,6 +1361,50 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}begin");
   });
 
+  it("imports a hand-written align or gather inside a quote and a list item", () => {
+    const source = [
+      "\\begin{document}",
+      "",
+      "\\begin{quote}",
+      "Quoted text",
+      "",
+      "\\begin{align}",
+      "a &= b \\\\",
+      "c &= d",
+      "\\end{align}",
+      "\\end{quote}",
+      "",
+      "\\begin{itemize}",
+      "\\item Item text",
+      "",
+      "\\begin{gather}",
+      "g=1 \\\\",
+      "h=2",
+      "\\end{gather}",
+      "\\end{itemize}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.type).toBe("blockquote");
+    expect(parsed.content[0]?.content?.map((node) => node.type)).toEqual(["paragraph", "mathBlock"]);
+    expect(parsed.content[0]?.content?.[1]?.attrs).toEqual({
+      latex: "a &= b \\\\\nc &= d",
+      environment: "align",
+      numbered: false,
+    });
+    const item = parsed.content[1]?.content?.[0];
+    expect(item?.content?.map((node) => node.type)).toEqual(["paragraph", "mathBlock"]);
+    expect(item?.content?.[1]?.attrs).toEqual({
+      latex: "g=1 \\\\\nh=2",
+      environment: "gather",
+      numbered: false,
+    });
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}");
+    expect(exported).toContain("\\begin{gather}\ng=1 \\\\\nh=2\n\\end{gather}");
+    expect(exported).not.toContain("\\textbackslash{}begin");
+  });
+
   it("imports a figure inside a quote and a list item as a block image", () => {
     const source = [
       "\\begin{document}",
