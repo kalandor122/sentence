@@ -1381,3 +1381,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T17:43:35Z START qa-488 on qa/qa-488-paragraph-spacing-fields-steal-focus-aft: Paragraph spacing fields steal focus after one keystroke and send the rest of the number into the document
 2026-11-28T17:45:51Z PUSHED main
 2026-11-28T17:45:51Z DONE qa-488 (tsc -b, npm test, smoke all green)
+2026-11-28T17:46:30Z START qa-425 on qa/qa-425-an-image-that-fits-the-page-in-a-two-col: An image that fits the page in a two-column document is exported at its natural width and runs across both columns and o
