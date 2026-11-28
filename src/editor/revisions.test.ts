@@ -1262,4 +1262,41 @@ describe("tracked change decorations", () => {
     expect(equation?.classList.contains("sentence-revision-insertion")).toBe(true);
     editor.destroy();
   });
+
+  it("names and marks a citation and an equation inserted in one revision", () => {
+    // Both atoms can land inside the 1.8 s revision debounce, so a single
+    // pending change may add them together. The card has to name both atoms and
+    // each one has to carry its own insertion mark.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See" }] }],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See" },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "mathInline", attrs: { latex: "x^2" } },
+          ],
+        },
+      ],
+    };
+    const tracked = { ...revision(before, after), id: "r1" };
+    const card = revisionCardPreviews(tracked);
+    expect(card.before).not.toBe(card.after);
+    expect(card.after).toContain("[sentence2026]");
+    expect(card.after).toContain("x^2");
+
+    const editor = new Editor({ extensions: [StarterKit, Citation, MathInline, RevisionMarks], content: after });
+    setRevisionMarks(editor, [tracked]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    editor.destroy();
+  });
 });
