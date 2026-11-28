@@ -322,6 +322,84 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("keeps an inserted citation's mark when a later revision corrects it and adds a block above", () => {
+    // Correcting the key hides the recorded attributes, and adding a paragraph
+    // above moves the recorded block, so neither the values nor the path name
+    // the citation any more. Its surroundings still do: the correction changed
+    // the atom, not the sentence around it.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See" }] }],
+    };
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "citation", attrs: { key: "old" } }],
+        },
+      ],
+    };
+    const shiftedAndCorrected: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "New intro" }] },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "See" }, { type: "citation", attrs: { key: "new" } }],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: shiftedAndCorrected });
+    setRevisionMarks(editor, [revision(before, withCitation)]);
+
+    const citation = editor.view.dom.querySelector(".citation");
+    expect(citation?.classList.contains("sentence-revision-insertion")).toBe(true);
+    expect(citation?.getAttribute("data-revision-id")).toBe("r1");
+    editor.destroy();
+  });
+
+  it("marks the corrected copy when another atom of the same type is elsewhere", () => {
+    // Two citations exist, so the type alone cannot identify the inserted one.
+    // The paragraph around it can: only the corrected copy sits in "Body", the
+    // other one was already in "Earlier".
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Earlier" }, { type: "citation", attrs: { key: "kept" } }] },
+        { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+      ],
+    };
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        before.content?.[0] ?? { type: "paragraph" },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Body" }, { type: "citation", attrs: { key: "old" } }],
+        },
+      ],
+    };
+    const shiftedAndCorrected: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "New intro" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Earlier" }, { type: "citation", attrs: { key: "kept" } }] },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Body" }, { type: "citation", attrs: { key: "new" } }],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: shiftedAndCorrected });
+    setRevisionMarks(editor, [revision(before, withCitation)]);
+
+    const citations = Array.from(editor.view.dom.querySelectorAll(".citation"));
+    expect(citations.map((node) => node.classList.contains("sentence-revision-insertion"))).toEqual([false, true]);
+    expect(citations[1].getAttribute("title")).toBe("Inserted by Ada: [new]");
+    editor.destroy();
+  });
+
   it("keeps each inserted citation's mark when a later revision inserts one before it", () => {
     // The second revision shifts the first citation's merged path onto the new
     // citation. Marking whatever atom the stored path now names would put the
