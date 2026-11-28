@@ -9,6 +9,7 @@ import {
   nodeText,
   revisionAuthorClass,
   revisionChanges,
+  trackedText,
 } from "../lib/revisions";
 import type { Revision, SentenceDocument } from "../lib/types";
 
@@ -62,6 +63,15 @@ function positionAt(ranges: FindRange[], offset: number): number | null {
     remaining -= length;
   }
   return ranges.length > 0 ? ranges[ranges.length - 1].to : null;
+}
+
+function countRuns(text: string, run: string): number {
+  if (!run) return 0;
+  let count = 0;
+  for (let from = text.indexOf(run); from >= 0; from = text.indexOf(run, from + run.length)) {
+    count += 1;
+  }
+  return count;
 }
 
 function markInsertion(
@@ -474,6 +484,8 @@ export const RevisionMarks = Extension.create({
             for (const revision of ordered) {
               if (revision.accepted || revision.rejected) continue;
               const colorClass = revisionAuthorClass(revision.author || "Author");
+              const baselineText = revision.beforeDocument ? trackedText(revision.beforeDocument) : "";
+              const revisedText = revision.afterDocument ? trackedText(revision.afterDocument) : "";
               for (const change of revisionChanges(revision)) {
                 const key = change.path.join(".");
                 if (change.kind === "text") {
@@ -489,7 +501,15 @@ export const RevisionMarks = Extension.create({
                 }
                 if (change.before === undefined && change.after !== undefined) {
                   const text = nodeText(change.after);
-                  if (text) {
+                  // A bare text node can be reported as inserted when an atom
+                  // split the run around it: the diff pairs the remainder by
+                  // index, so words that were already in the paragraph arrive
+                  // as new nodes. Underlining them would claim existing text
+                  // was typed. Mark the run only when the revision really holds
+                  // more copies of it than the baseline.
+                  const typed = !isRecord(change.after) || change.after.type !== "text"
+                    || countRuns(revisedText, text) > countRuns(baselineText, text);
+                  if (text && typed) {
                     markInsertion(decorations, state.doc, text, revision, colorClass, change.path);
                   }
                   // A new block may also carry atoms, with or without text.

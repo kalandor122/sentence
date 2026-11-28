@@ -1046,4 +1046,64 @@ describe("tracked change decorations", () => {
     expect(second.querySelector(".sentence-revision-insertion")?.textContent).toBe("¶");
     editor.destroy();
   });
+
+  it("marks only the inserted equation, not the tail of the run it split", () => {
+    // Replacing the start of a sentence with an equation leaves the rest of the
+    // words in place. The diff pairs the remainder by index, so those words
+    // arrive as an inserted text node; underlining them would tell the reviewer
+    // that existing text was typed. Only the equation is new.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "The central model: language." }] }],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "mathInline", attrs: { latex: "x^2" } },
+            { type: "text", text: " language." },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, MathInline, RevisionMarks], content: after });
+    setRevisionMarks(editor, [revision(before, after)]);
+
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual(["Inserted by Ada: x^2"]);
+    editor.destroy();
+  });
+
+  it("still marks text typed after an inserted atom in the same revision", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "See " }, { type: "citation", attrs: { key: "sentence2026" } }],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "text", text: "new" },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: after });
+    setRevisionMarks(editor, [revision(before, after)]);
+
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.some((mark) => mark.textContent === "new")).toBe(true);
+    editor.destroy();
+  });
 });
