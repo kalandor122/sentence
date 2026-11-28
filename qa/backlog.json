@@ -6563,8 +6563,9 @@
       "hint": "Repro: In a project open the Home ribbon tab, focus \"Paragraph spacing\" and press Enter (focus lands in the Before field). Press Shift+Tab once: focus goes to the status-bar \"Zoom in\" button. Focus the Before field again, press Tab (moves to After) and Tab again: document.activeElement is BODY while the .spacing-panel is still open.\nActual: Probe data: after Shift+Tab activeElement = BUTTON \"Zoom in\"; after two forward Tabs activeElement = BODY; document.querySelectorAll(\".spacing-panel\").length = 1, so the dialog is still open with focus outside it.",
       "source": "explore:keyboard:paragraph spacing popover has a detached tab order: shift+tab jumps to the status-bar zoom in, and tab past the last fie",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T16:08:45Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T16:08:45Z",
+      "lastAttemptAt": "2026-11-28T16:08:45Z"
     },
     {
       "id": "qa-415",
