@@ -6742,10 +6742,11 @@
       ],
       "hint": "Repro: Open the demo project, click the blockquote text ('Clarity arrives when the mechanics disappear...'), press End, then Insert > Image and choose a PNG. Click the image, type 'Quoted caption' in Figure caption and press Tab. View > LaTeX shows the figure inside the quote ('\\begin{quote} ... \\begin{figure}[htbp] ... \\caption{Quoted caption} \\end{figure} \\end{quote}'). Go back to Visual, then to LaTeX and click Apply source (a space plus Backspace enables it). In Visual the quote now has one paragraph and no figure: its text is 'Clarity arrives when the mechanics disappear and only the thought remains. e\u0331gin{figure}[htbp] \u0229ntering a\u0327ption{Quoted caption} \\end{figure}', with the image demoted to an inline img. Type one character in the quote and View > LaTeX: the corrupted text is exported as '\\\\e\u0331gin\\{figure\\}[htbp]' and '\\textbackslash{}end\\{figure\\}'. The same happens with a figure at the end of a list item: the item becomes '... \\texttt{meaning = structure + language}. e\u0331gin{figure}[htbp] \u0229ntering \\end{figure}' with 0 figures. Probe scenarios 'quote-image-roundtrip' and 'list-image-roundtrip' in qa/probes/insert-media.mjs.\nActual: The exported source is valid before the sync, but the importer parses the figure markup inside the quote/list as inline text: \\b, \\c and \\c are read as accent commands ('e\u0331gin', '\u0229ntering', 'a\u0327ption'), the figure node disappears, the image becomes an inline image, and the caption turns into literal punctuation text. The corrupted text is then re-exported as escaped prose (backslashes written as \\textbackslash{}).",
       "source": "explore:insert-media:an image inserted at the end of a blockquote or list item is destroyed by apply source: the figure becomes accent-mangle",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T17:49:11Z",
-      "lastAttemptAt": "2026-11-28T17:49:11Z"
+      "lastAttemptAt": "2026-11-28T17:49:11Z",
+      "doneAt": "2026-11-28T17:54:26Z"
     },
     {
       "id": "qa-427",
@@ -6769,7 +6770,9 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T17:55:07Z"
     },
     {
       "id": "qa-429",
