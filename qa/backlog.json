@@ -6726,10 +6726,11 @@
       ],
       "hint": "Repro: Open the demo project and set Layout > Columns to Two. Press Ctrl+End, click Insert > Image and choose a 500x100 PNG. The page still shows one 600 px column and draws the picture 502x102 px inside it. View > LaTeX contains '\\documentclass[11pt,a4paper,twocolumn]{article}' and '\\includegraphics[width=375.00bp]{assets/images/column-probe.png}'. Compile that source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted main.tex, with the asset at assets/images/column-probe.png): the log reports 'Overfull \\hbox (154.9223pt too wide) in paragraph at lines 62--63' and the rendered page shows the red picture starting in the left column, crossing the column gap and the right column, and ending at the page edge. Probe qa/probes/insert-media.mjs scenario 'image-two-columns'.\nActual: imageOptions compares the 500 px natural width with the single-column text width (602 px) and writes the image at 375 bp; a twocolumn article's \\columnwidth is about 221 pt, so the graphic is 155 pt too wide, overlaps the second column and is clipped by the page edge. The visual page never shows the two-column layout, so the mismatch is invisible before compiling.",
       "source": "explore:insert-media:an image that fits the page in a two-column document is exported at its natural width and runs across both columns and o",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T17:46:30Z",
-      "lastAttemptAt": "2026-11-28T17:46:30Z"
+      "lastAttemptAt": "2026-11-28T17:46:30Z",
+      "doneAt": "2026-11-28T17:48:30Z"
     },
     {
       "id": "qa-426",
@@ -6741,7 +6742,9 @@
       ],
       "hint": "Repro: Open the demo project, click the blockquote text ('Clarity arrives when the mechanics disappear...'), press End, then Insert > Image and choose a PNG. Click the image, type 'Quoted caption' in Figure caption and press Tab. View > LaTeX shows the figure inside the quote ('\\begin{quote} ... \\begin{figure}[htbp] ... \\caption{Quoted caption} \\end{figure} \\end{quote}'). Go back to Visual, then to LaTeX and click Apply source (a space plus Backspace enables it). In Visual the quote now has one paragraph and no figure: its text is 'Clarity arrives when the mechanics disappear and only the thought remains. e\u0331gin{figure}[htbp] \u0229ntering a\u0327ption{Quoted caption} \\end{figure}', with the image demoted to an inline img. Type one character in the quote and View > LaTeX: the corrupted text is exported as '\\\\e\u0331gin\\{figure\\}[htbp]' and '\\textbackslash{}end\\{figure\\}'. The same happens with a figure at the end of a list item: the item becomes '... \\texttt{meaning = structure + language}. e\u0331gin{figure}[htbp] \u0229ntering \\end{figure}' with 0 figures. Probe scenarios 'quote-image-roundtrip' and 'list-image-roundtrip' in qa/probes/insert-media.mjs.\nActual: The exported source is valid before the sync, but the importer parses the figure markup inside the quote/list as inline text: \\b, \\c and \\c are read as accent commands ('e\u0331gin', '\u0229ntering', 'a\u0327ption'), the figure node disappears, the image becomes an inline image, and the caption turns into literal punctuation text. The corrupted text is then re-exported as escaped prose (backslashes written as \\textbackslash{}).",
       "source": "explore:insert-media:an image inserted at the end of a blockquote or list item is destroyed by apply source: the figure becomes accent-mangle",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T17:49:11Z"
     },
     {
       "id": "qa-427",
