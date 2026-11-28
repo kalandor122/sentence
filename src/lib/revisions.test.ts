@@ -440,6 +440,16 @@ describe("tracked text comparison", () => {
     expect(card.after).toBe("compactly: meaning = structure + language. [sentence2026]");
   });
 
+  it("opens a card preview on the word boundary before a long word", () => {
+    // A long word pushes the nearest space more than 20 characters back. The
+    // window must still start at that word, not inside it, or the reviewer
+    // reads a truncated fragment beside the inserted atom.
+    const before = "See pseudopseudohypoparathyroidism and then some more tail text.";
+    const card = revisionCardPreview(before, `${before} [sentence2026]`);
+    expect(card.before).toBe("pseudopseudohypoparathyroidism and then some more tail text.");
+    expect(card.after).toBe("pseudopseudohypoparathyroidism and then some more tail text. [sentence2026]");
+  });
+
   it("names an inserted node that revisionText cannot describe beside another change", () => {
     const before = doc("Body");
     const after: SentenceDocument = {
