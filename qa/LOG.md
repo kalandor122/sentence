@@ -1451,3 +1451,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T22:33:42Z PUSHED main
 2026-11-28T22:33:42Z DONE qa-450 (tsc -b, npm test, smoke all green)
 2026-11-28T22:34:22Z START qa-452 on qa/qa-452-hand-written-align-gather-inside-a-block: Hand-written align/gather inside a blockquote or list item is corrupted on Apply
+2026-11-28T22:35:52Z PUSHED main
+2026-11-28T22:35:52Z DONE qa-452 (tsc -b, npm test, smoke all green)
+2026-11-28T22:45:20Z EXPLORE math: 4 new items, agent exit 0
