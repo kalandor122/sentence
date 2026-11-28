@@ -6802,10 +6802,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T18:16:58Z",
-      "lastAttemptAt": "2026-11-28T18:16:58Z"
+      "lastAttemptAt": "2026-11-28T18:16:58Z",
+      "doneAt": "2026-11-28T18:24:13Z"
     },
     {
       "id": "qa-431",
@@ -6817,7 +6818,9 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T18:47:08Z"
     },
     {
       "id": "qa-432",
@@ -7605,6 +7608,42 @@
       ],
       "hint": "Repro: Focus the Home ribbon tab and press End; then click Git, focus it and press Home.\nActual: After End on Home, focus and aria-selected remain on Home. After Home on Git, focus and aria-selected remain on Git. ArrowLeft and ArrowRight do move between tabs.",
       "source": "explore:keyboard:ribbon tablist ignores home and end",
+      "status": "open"
+    },
+    {
+      "id": "qa-496",
+      "title": "Undoing a Contents insertion made while 'Generate table of contents' is on leaves the document with no table of contents",
+      "why": "Exploratory pass on insert-media (functional): expected Undo returns the document to the state before the command: the contents block placed at the cursor disappears and the generated contents page comes back at the top, so the status bar reads 2 pages, View > LaTeX contains \\tableofcontents\\newpage again, and the Properties 'Generate table of contents' switch is checked.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project. Click the Settings (avatar) button at the top right, tick 'Generate table of contents' under Document, and click 'Close properties'. The page gains a contents preview at the top and the status bar reads '92 words 2 pages'. Press Ctrl+End in the editor, then References > Table of contents (toast: 'Table of contents moved to the cursor.'; the status bar now reads '92 words 1 page'). Click once in the page body and press Ctrl+Z once. Probe qa/probes/insert-media.mjs scenario 'toc-generated-undo'.\nActual: The placed contents block disappears but nothing replaces it: the page has no [data-toc] block and no generated contents, the status bar reads '92 words 1 page', View > LaTeX contains no \\tableofcontents at all, and 'Generate table of contents' is still unchecked. A second Ctrl+Z does not restore it either; only re-opening Properties and ticking the switch by hand brings the contents page back.",
+      "source": "explore:insert-media:undoing a contents insertion made while 'generate table of contents' is on leaves the document with no table of contents",
+      "status": "open"
+    },
+    {
+      "id": "qa-497",
+      "title": "Trailing page breaks show blank pages and a page count the compiled PDF does not have",
+      "why": "Exploratory pass on insert-media (content): expected The page sheets and the status bar page count match what the exported document produces: either a trailing break does not add a blank page to the visual sheet/status bar, or the export emits a page so the blank page the editor shows really reaches the PDF.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project. Press Ctrl+End, click Insert > Page break, and do not type after it. The sheet grows to two pages and the status bar reads '92 words 2 pages'; View > LaTeX ends with '... \\texttt{meaning = structure + language}.\\n\\n\\newpage\\n\\n\\n\\n\\end{document}'. Compile that exact source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu -X compile page-break-trailing.tex --untrusted): pdfinfo reports 'Pages: 1'. Insert a second Page break and repeat: the editor shows 3 pages and the source has two \\newpage commands, but the compiled PDF still has 1 page. Probe qa/probes/insert-media.mjs scenario 'page-break-trailing'.\nActual: One trailing page break shows 2 pages in the editor and the status bar while the compiled PDF is 1 page; two trailing breaks show 3 pages while the PDF is still 1 page. The blank page(s) the user sees before saving are not in the output.",
+      "source": "explore:insert-media:trailing page breaks show blank pages and a page count the compiled pdf does not have",
+      "status": "open"
+    },
+    {
+      "id": "qa-498",
+      "title": "An unreadable file chosen as an image is inserted as a broken 0x0 figure with no warning",
+      "why": "Exploratory pass on insert-media (functional): expected A file that cannot be decoded as an image is rejected with a visible message (or at least is not added to the document), so the page never gains a picture that cannot be drawn and the source never gains a graphic reference that cannot be compiled.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project, press Ctrl+End, click Insert > Image, and choose a file named not-an-image.png whose bytes are the plain text 'this is not a PNG file'. Probe qa/probes/insert-media.mjs scenario 'corrupt-image-file'.\nActual: The editor adds one figure whose <img> has naturalWidth/naturalHeight 0x0 and shows only the alt text; no toast appears and the console stays clean. View > LaTeX contains '\\includegraphics{assets/images/not-an-image.png}% Sentence alt: not-an-image.png' with no width or height option, so the exported document points at an undecodable asset with no usable size.",
+      "source": "explore:insert-media:an unreadable file chosen as an image is inserted as a broken 0x0 figure with no warning",
       "status": "open"
     }
   ]
