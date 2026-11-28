@@ -339,6 +339,25 @@ export function trackedShape(document: SentenceDocument): string {
 // words at all. Keep block breaks and mark empty blocks so an inserted paragraph
 // break does not render as two identical previews.
 export function revisionText(document: SentenceDocument): string {
+  // An inline atom is rendered as its label with no surrounding spaces of its
+  // own. Keep it from running into the words on either side in a card preview:
+  // a citation inserted after a full stop would otherwise read
+  // "... language.[sentence2026]" instead of naming the atom as a separate
+  // insertion.
+  const join = (nodes: DocumentNode[]): string => {
+    let text = "";
+    let previousAtom = false;
+    for (const node of nodes) {
+      const part = visit(node);
+      if (!part) continue;
+      const atom = ATOM_NODE_TYPES.has(node.type);
+      if (text && atom && !previousAtom && !/\s$/.test(text)) text += " ";
+      else if (text && previousAtom && !atom && !/^\s/.test(part)) text += " ";
+      text += part;
+      previousAtom = atom;
+    }
+    return text;
+  };
   const visit = (node: DocumentNode): string => {
     if (typeof node.text === "string") return node.text;
     if (node.type === "hardBreak") return "\n";
@@ -374,7 +393,7 @@ export function revisionText(document: SentenceDocument): string {
     }
     if (node.type === "pageBreak") return "\n[page break]\n";
     if (node.type === "toc") return "\n[table of contents]\n";
-    const inner = (node.content ?? []).map(visit).join("");
+    const inner = join(node.content ?? []);
     if (["paragraph", "heading", "listItem", "blockquote"].includes(node.type)) {
       return `${inner || "¶"}\n`;
     }
@@ -382,7 +401,7 @@ export function revisionText(document: SentenceDocument): string {
     // before and after read the same cannot show what was inserted.
     return inner || (trackedAttributes(node) ? `[${node.type}]` : "");
   };
-  return (document.content ?? []).map(visit).join("").trim();
+  return join(document.content ?? []).trim();
 }
 
 // A change that a snapshot cannot print (an atom type added since the snapshot

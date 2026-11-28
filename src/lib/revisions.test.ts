@@ -208,6 +208,24 @@ describe("tracked text comparison", () => {
     expect(revisionText(withEquation)).toContain("x^2");
   });
 
+  it("keeps an appended atom separate from the sentence in its card preview", () => {
+    const before = doc("The central model can be expressed compactly: meaning = structure + language.");
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "citation", attrs: { key: "sentence2026" } }],
+        },
+      ],
+    };
+    const preview = revisionPreviewText(revision("citation", before, withCitation));
+    expect(preview.before).toBe("The central model can be expressed compactly: meaning = structure + language.");
+    expect(preview.after).toBe(
+      "The central model can be expressed compactly: meaning = structure + language. [sentence2026]",
+    );
+  });
+
   it("rebuilds an older card's preview from its snapshots", () => {
     const before = doc("See");
     const after: SentenceDocument = {
