@@ -250,6 +250,71 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("marks an inserted citation and equation inside nested blocks", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "blockquote",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "Quoted" }] }],
+        },
+        {
+          type: "bulletList",
+          content: [
+            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Item" }] }] },
+          ],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "blockquote",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Quoted" },
+                { type: "citation", attrs: { key: "sentence2026" } },
+              ],
+            },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [
+                    { type: "text", text: "Item" },
+                    { type: "mathInline", attrs: { latex: "x^2" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, MathInline, RevisionMarks], content: after });
+    setRevisionMarks(editor, [revision(before, after)]);
+
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    const preview = revisionPreviewText(revision(before, after));
+    expect(preview.before).not.toBe(preview.after);
+    expect(preview.after).toContain("[sentence2026]");
+    expect(preview.after).toContain("x^2");
+    editor.destroy();
+  });
+
   it("marks the second of two identical citations when text in the paragraph is split", () => {
     const mark = { type: "comment", attrs: { markId: "c1" } };
     const before: SentenceDocument = {
