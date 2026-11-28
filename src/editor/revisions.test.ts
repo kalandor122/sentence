@@ -386,6 +386,46 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("marks only the new identical citation when the old one sits outside the card window", () => {
+    const citation = { type: "citation", attrs: { key: "sentence2026" } };
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "B" },
+            citation,
+            { type: "text", text: "A".repeat(400) },
+          ],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "C" },
+            citation,
+            { type: "text", text: "A".repeat(180) },
+            citation,
+            { type: "text", text: "A".repeat(220) },
+            { type: "text", text: "D" },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: after });
+    setRevisionMarks(editor, [revision(before, after)]);
+
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".citation"));
+    expect(marks.map((mark) => mark.classList.contains("sentence-revision-insertion"))).toEqual([false, true]);
+    expect(marks[1].getAttribute("title")).toBe("Inserted by Ada: [sentence2026]");
+    editor.destroy();
+  });
+
   it("marks a citation inserted into an empty paragraph stored without content", () => {
     const before: SentenceDocument = { type: "doc", content: [{ type: "paragraph" }] };
     const after: SentenceDocument = {
