@@ -115,6 +115,54 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("marks a removed citation with its key", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+          ],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: after });
+    setRevisionMarks(editor, [revision(before, after)]);
+
+    const [paragraph] = paragraphs(editor);
+    expect(paragraph.querySelector(".sentence-revision-deletion")?.textContent).toBe("[sentence2026]");
+    editor.destroy();
+  });
+
+  it("marks a removed equation that was the only content of its paragraph", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Keep" }] },
+        { type: "paragraph", content: [{ type: "mathInline", attrs: { latex: "x^2" } }] },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Keep" }] },
+        { type: "paragraph" },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, MathInline, RevisionMarks], content: after });
+    setRevisionMarks(editor, [revision(before, after)]);
+
+    const [, second] = paragraphs(editor);
+    expect(second.querySelector(".sentence-revision-deletion")?.textContent).toBe("x^2");
+    editor.destroy();
+  });
+
   it("marks an inserted citation as an insertion", () => {
     const before = twoParagraphs("Keep this", "See");
     const after: SentenceDocument = {
