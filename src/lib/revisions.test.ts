@@ -320,6 +320,47 @@ describe("tracked text comparison", () => {
     expect(preview.after).toContain("[sentence2026]");
   });
 
+  it("names a second identical atom inserted outside the card window", () => {
+    // The window already shows one citation key near the start, so asking
+    // whether the label appears anywhere would hide the second, identical
+    // citation inserted further down the same revision.
+    const citation = { type: "citation", attrs: { key: "sentence2026" } };
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "B" },
+            citation,
+            { type: "text", text: "A".repeat(400) },
+          ],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "C" },
+            citation,
+            { type: "text", text: "A".repeat(180) },
+            citation,
+            { type: "text", text: "A".repeat(220) },
+            { type: "text", text: "D" },
+          ],
+        },
+      ],
+    };
+    const count = (value: string) => value.split("[sentence2026]").length - 1;
+    const card = revisionCardPreviews(revision("mixed", before, after));
+    expect(card.before).not.toBe(card.after);
+    expect(count(card.before)).toBe(1);
+    expect(count(card.after)).toBe(2);
+  });
+
   it("shows distinct History previews for a citation and an equation appended to the last paragraph", () => {
     const before = doc("The central model can be expressed compactly: meaning = structure + language.");
     const withCitation: SentenceDocument = {

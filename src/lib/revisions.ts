@@ -541,6 +541,16 @@ export function revisionCardPreview(before: string, after: string): { before: st
   };
 }
 
+// Count non-overlapping occurrences, so an atom label the window happens to
+// repeat can be compared with how often the whole revision contains it.
+function countOccurrences(text: string, needle: string): number {
+  let count = 0;
+  for (let from = text.indexOf(needle); from >= 0; from = text.indexOf(needle, from + needle.length)) {
+    count += 1;
+  }
+  return count;
+}
+
 // A revision can gather more than one edit: typing at the start of a long
 // document and inserting a citation further down before the debounce fires.
 // The card then shows a window on the first and last change, so an atom in the
@@ -557,9 +567,28 @@ export function revisionCardPreviews(revision: Revision): { before: string; afte
       (isObject(change.after) || Array.isArray(change.after)),
     )
     .map((change) => (change.after !== undefined ? changeValueText(change.after) : ""))
-    .filter((label) => label && !preview.after.includes(label));
-  if (labels.length === 0) return preview;
-  const added = [...new Set(labels)].join(" ");
+    .filter(Boolean);
+  // A window that already shows the same citation key or equation once can
+  // still hide a second, identical atom inserted outside it. Compare how many
+  // copies the revision added with how many the window shows, instead of
+  // asking whether the label appears at all, so every inserted atom is named.
+  const missing: string[] = [];
+  const inserted = new Map<string, number>();
+  const appended = new Map<string, number>();
+  for (const label of labels) {
+    const count = (inserted.get(label) ?? 0) + 1;
+    inserted.set(label, count);
+    const already = appended.get(label) ?? 0;
+    const expected = Math.max(count, countOccurrences(text.after, label));
+    const shown = countOccurrences(preview.after, label) + already;
+    // Name at most as many copies as the revision inserted.
+    if (expected > shown && already < count) {
+      missing.push(label);
+      appended.set(label, already + 1);
+    }
+  }
+  if (missing.length === 0) return preview;
+  const added = missing.join(" ");
   return {
     before: preview.before,
     after: `${preview.after}${preview.after ? REVISION_PREVIEW_ELLIPSIS : ""}${added}`,
