@@ -838,6 +838,21 @@ export function nodeText(value: unknown): string {
   return "";
 }
 
+// A removal can still carry content that nodeText cannot print: an atom holds
+// its label in attributes, and a block emptied of words can hold only atoms.
+// Name that content in the removed-node preview, or the reviewer would see no
+// strike-through where a citation or equation was deleted.
+function removedAtomText(value: unknown): string {
+  const contains = Array.isArray(value) ? value.some(containsAtomNode) : containsAtomNode(value);
+  return contains ? changeValueText(value) : "";
+}
+
+function containsAtomNode(value: unknown): boolean {
+  if (!isObject(value)) return false;
+  if (typeof value.type === "string" && ATOM_NODE_TYPES.has(value.type)) return true;
+  return Array.isArray(value.content) && value.content.some(containsAtomNode);
+}
+
 // A removed node has no position in the current document, so give the editor
 // surrounding text it can still use to place the strike-through inline. When
 // every character of a block is removed the block itself is the only anchor
@@ -847,7 +862,11 @@ export function deletionAnchor(
   change: Change,
 ): { text: string; prefix: string; suffix: string; block?: Path } | null {
   if (change.kind !== "value" || change.before === undefined || change.after !== undefined || !revision.beforeDocument) return null;
-  const text = nodeText(change.before);
+  // An atom (a citation, an equation, an image) keeps its content in attributes
+  // instead of text, so nodeText is empty. Name it the way the History card does
+  // rather than dropping the strike-through: a removed citation has to stay
+  // visible in the document, like a removed word.
+  const text = nodeText(change.before) || removedAtomText(change.before);
   if (!text) return null;
   const before = mergeTextRuns(revision.beforeDocument);
   const parent = getAt(before, change.path.slice(0, -1));
