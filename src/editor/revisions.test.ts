@@ -1169,4 +1169,50 @@ describe("tracked change decorations", () => {
     expect(citation?.getAttribute("title")).toBe("Inserted by Ada: [new]");
     editor.destroy();
   });
+
+  it("names and marks a citation and an equation appended to the last paragraph", () => {
+    // The reported review flow: with tracking on, append a citation, then an
+    // equation, to the end of the long final paragraph. Each card has to show
+    // the atom it added instead of two identical previews, and each atom carries
+    // its revision's insertion mark in the document.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "The central model can be expressed compactly: meaning = structure + language." }] }],
+    };
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(before.content?.[0]?.content ?? []), { type: "citation", attrs: { key: "sentence2026" } }],
+        },
+      ],
+    };
+    const withEquation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [...(withCitation.content?.[0]?.content ?? []), { type: "mathInline", attrs: { latex: "x^2" } }],
+        },
+      ],
+    };
+    const citationRevision = { ...revision(before, withCitation), id: "r1", createdAt: "2026-01-01T00:00:00Z" };
+    const equationRevision = { ...revision(withCitation, withEquation), id: "r2", createdAt: "2026-01-01T00:01:00Z" };
+    const editor = new Editor({ extensions: [StarterKit, Citation, MathInline, RevisionMarks], content: withEquation });
+    setRevisionMarks(editor, [citationRevision, equationRevision]);
+
+    const citationCard = revisionCardPreviews(citationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(equationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("x^2");
+
+    const citation = editor.view.dom.querySelector('.citation[data-revision-id="r1"]');
+    const equation = editor.view.dom.querySelector('[data-revision-id="r2"]');
+    expect(citation?.classList.contains("sentence-revision-insertion")).toBe(true);
+    expect(equation?.classList.contains("sentence-revision-insertion")).toBe(true);
+    editor.destroy();
+  });
 });
