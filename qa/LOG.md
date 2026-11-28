@@ -1457,3 +1457,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T22:45:39Z START qa-453 on qa/qa-453-equation-block-dialog-accepts-a-full-ali: Equation block dialog accepts a full align environment and exports it nested inside equation*, which amsmath rejects
 2026-11-28T22:47:49Z PUSHED main
 2026-11-28T22:47:49Z DONE qa-453 (tsc -b, npm test, smoke all green)
+2026-11-28T22:48:28Z START qa-454 on qa/qa-454-the-math-dialog-accepts-mathscr-bm-and-c: The math dialog accepts \mathscr, \bm and \cancel but the exported preamble loads none of their packages

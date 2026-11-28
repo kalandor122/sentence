@@ -2950,6 +2950,45 @@ describe("LaTeX generation", () => {
     expect(plainLatex).not.toContain("xcolor");
   });
 
+  it("loads the packages for commands the dialog preview renders", () => {
+    const latex = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "mathInline", attrs: { latex: "\\mathscr{A}" } },
+              { type: "mathInline", attrs: { latex: "\\bm{x}" } },
+              { type: "mathBlock", attrs: { latex: "\\cancel{x}" } },
+            ],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(latex).toContain("\\usepackage{mathrsfs}");
+    expect(latex).toContain("\\usepackage{bm}");
+    expect(latex).toContain("\\usepackage{cancel}");
+    expect(latex).toContain("\\(\\mathscr{A}\\)\\(\\bm{x}\\)");
+
+    const plainLatex = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "mathInline", attrs: { latex: "\\bmx{y}" } }],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(plainLatex).not.toContain("usepackage{bm}");
+    expect(plainLatex).not.toContain("usepackage{mathrsfs}");
+    expect(plainLatex).not.toContain("usepackage{cancel}");
+  });
+
   it("generates and parses arXiv paper metadata", () => {
     const paperSettings: ProjectSettings = {
       ...DEFAULT_SETTINGS,
