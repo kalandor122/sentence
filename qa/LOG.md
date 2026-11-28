@@ -1460,3 +1460,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T22:48:28Z START qa-454 on qa/qa-454-the-math-dialog-accepts-mathscr-bm-and-c: The math dialog accepts \mathscr, \bm and \cancel but the exported preamble loads none of their packages
 2026-11-28T22:50:08Z PUSHED main
 2026-11-28T22:50:08Z DONE qa-454 (tsc -b, npm test, smoke all green)
+2026-11-28T22:50:47Z START qa-455 on qa/qa-455-valid-empty-display-math-is-re-exported: Valid empty display math ($$ $$) is re-exported as an equation* with a blank line and no longer compiles
