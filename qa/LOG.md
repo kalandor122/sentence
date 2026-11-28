@@ -1384,3 +1384,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T17:46:30Z START qa-425 on qa/qa-425-an-image-that-fits-the-page-in-a-two-col: An image that fits the page in a two-column document is exported at its natural width and runs across both columns and o
 2026-11-28T17:48:32Z PUSHED main
 2026-11-28T17:48:32Z DONE qa-425 (tsc -b, npm test, smoke all green)
+2026-11-28T17:49:11Z START qa-426 on qa/qa-426-an-image-inserted-at-the-end-of-a-blockq: An image inserted at the end of a blockquote or list item is destroyed by Apply source: the figure becomes accent-mangle

@@ -1570,21 +1570,64 @@ function mathBlockFromSource(source: string, textAlign?: string): DocumentNode |
   return null;
 }
 
+// A figure placed in a quote or a list item is exported as a nested figure
+// environment. Like display math it is a block, so the surrounding text has to
+// be split around it: read as paragraph text, \begin, \caption and \end turn
+// into accent characters and the picture is demoted to an inline image.
+const FIGURE_BLOCK_BODY =
+  /\\begin\{figure\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}[\s\S]*?\\end\{figure\}/;
+
+// A figure's caption is the only text LaTeX carries for it, so it doubles as the
+// alt text unless an explicit alt comment says otherwise.
+function figureImageNode(source: string): DocumentNode {
+  const graphic = source.match(/\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}/);
+  const caption = commandArgument(source, "\\caption");
+  const captionText = caption ? decodeLatexText(caption) : "";
+  const altComment = source.match(/% Sentence alt: ([^\r\n]*)/);
+  const altText = altComment ? decodeLatexText(altComment[1].trim()) : "";
+  return {
+    type: "image",
+    attrs: {
+      src: decodeLatexVerbatim(graphic?.[1] ?? ""),
+      alt: altText || captionText,
+      caption: captionText,
+    },
+  };
+}
+
+function nextBodyBlock(
+  text: string,
+): { index: number; length: number; node: DocumentNode } | null {
+  const math = text.match(DISPLAY_MATH_BODY);
+  const figure = text.match(FIGURE_BLOCK_BODY);
+  const mathIndex = math ? (math.index ?? 0) : Infinity;
+  const figureIndex = figure ? (figure.index ?? 0) : Infinity;
+  if (figure && figureIndex < mathIndex) {
+    return { index: figureIndex, length: figure[0].length, node: figureImageNode(figure[0]) };
+  }
+  if (!math) return null;
+  return {
+    index: mathIndex,
+    length: math[0].length,
+    node: {
+      type: "mathBlock",
+      attrs: {
+        latex: normaliseMathBody(math[2] ?? math[3] ?? math[4]),
+        numbered: math[1] === "",
+      },
+    },
+  };
+}
+
 function pushBodyParagraphs(content: DocumentNode[], text: string): void {
   let rest = text;
   for (;;) {
-    const match = rest.match(DISPLAY_MATH_BODY);
-    if (!match) break;
-    const before = rest.slice(0, match.index).trim();
+    const block = nextBodyBlock(rest);
+    if (!block) break;
+    const before = rest.slice(0, block.index).trim();
     if (before) content.push({ type: "paragraph", content: parseInline(before).content });
-    content.push({
-      type: "mathBlock",
-      attrs: {
-        latex: normaliseMathBody(match[2] ?? match[3] ?? match[4]),
-        numbered: match[1] === "",
-      },
-    });
-    rest = rest.slice((match.index ?? 0) + match[0].length);
+    content.push(block.node);
+    rest = rest.slice(block.index + block.length);
   }
   const trailing = rest.trim();
   if (trailing) content.push({ type: "paragraph", content: parseInline(trailing).content });
@@ -2480,24 +2523,7 @@ export function latexToDocument(
         /\\begin\{figure\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}[\s\S]*?\\end\{figure\}/,
       ) ?? block.match(/^\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}$/);
     if (image) {
-      // A caption may hold escaped braces such as \{x\}, so a plain [^}]* match
-      // would stop before the real closing brace and keep its backslash.
-      const caption = commandArgument(block, "\\caption");
-      const captionText = caption ? decodeLatexText(caption) : "";
-      // A caption is the fallback alt text, because that is the only text a
-      // hand-written figure carries; an explicit alt comment wins over it.
-      const altComment = block.match(/% Sentence alt: ([^\r\n]*)/);
-      const altText = altComment ? decodeLatexText(altComment[1].trim()) : "";
-      content.push({
-        type: "image",
-        attrs: {
-          src: decodeLatexVerbatim(image[1]),
-          // LaTeX has one text for a figure: the caption. Show it in the
-          // editor and keep it as the alt text for the HTML and Markdown exports.
-          alt: altText || captionText,
-          caption: captionText,
-        },
-      });
+      content.push(figureImageNode(block));
       continue;
     }
     if (/^\\newpage$/.test(block)) {
