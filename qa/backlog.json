@@ -6883,8 +6883,9 @@
       "hint": "Repro: New document. Insert > Insert table (3x3). Click the first body cell (row 2, column 1). Home > Bulleted list, type \"first item\", press Enter, type \"second item\". View > LaTeX and read the tabular row.\nActual: The visual cell shows <ul><li><p>first item</p></li><li><p>second item</p></li></ul>, but the exported row is \"first itemsecond item &  &  \\\\\": there is no \\item and the two items are joined without even a space, so the PDF prints one merged run. A numbered list in the same cell exports as \"one celltwo cell\".",
       "source": "explore:lists:a bulleted or numbered list inside a table cell is flattened into concatenated text in the exported latex",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T19:24:53Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T19:24:53Z",
+      "lastAttemptAt": "2026-11-28T19:24:53Z"
     },
     {
       "id": "qa-436",

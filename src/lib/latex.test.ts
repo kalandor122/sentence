@@ -2138,6 +2138,107 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain("first line\\par second line \\\\");
   });
 
+  it("exports a list inside a table cell as one item per line", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "H" }] }],
+                },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "bulletList",
+                      content: [
+                        {
+                          type: "listItem",
+                          content: [
+                            { type: "paragraph", content: [{ type: "text", text: "first item" }] },
+                          ],
+                        },
+                        {
+                          type: "listItem",
+                          content: [
+                            { type: "paragraph", content: [{ type: "text", text: "second item" }] },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "orderedList",
+                      attrs: { start: 3 },
+                      content: [
+                        {
+                          type: "listItem",
+                          content: [
+                            { type: "paragraph", content: [{ type: "text", text: "one cell" }] },
+                          ],
+                        },
+                        {
+                          type: "listItem",
+                          content: [
+                            { type: "paragraph", content: [{ type: "text", text: "two cell" }] },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\textbullet~first item\\tabularnewline\n\\textbullet~second item",
+    );
+    expect(latex).toContain("3.~one cell\\tabularnewline\n4.~two cell");
+    expect(latex).not.toContain("first itemsecond item");
+    const parsed = latexToDocument(latex, settings).document;
+    const bulletCell = parsed.content[0]?.content?.[1]?.content?.[0];
+    const orderedCell = parsed.content[0]?.content?.[2]?.content?.[0];
+    expect(bulletCell?.content?.map((node) => node.type)).toEqual(["bulletList"]);
+    expect(
+      bulletCell?.content?.[0]?.content?.map(
+        (item) => item.content?.[0]?.content?.[0]?.text,
+      ),
+    ).toEqual(["first item", "second item"]);
+    expect(orderedCell?.content?.[0]?.attrs?.start).toBe(3);
+    expect(
+      orderedCell?.content?.[0]?.content?.map(
+        (item) => item.content?.[0]?.content?.[0]?.text,
+      ),
+    ).toEqual(["one cell", "two cell"]);
+    expect(documentToLatex(parsed, settings)).toContain(
+      "\\textbullet~first item\\tabularnewline\n\\textbullet~second item",
+    );
+  });
+
   it("exports a block image inside a table cell as an inline graphic", () => {
     const document: SentenceDocument = {
       type: "doc",

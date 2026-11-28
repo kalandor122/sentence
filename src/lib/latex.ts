@@ -471,6 +471,51 @@ function containsHardBreak(node: DocumentNode): boolean {
   );
 }
 
+// A tabular sets each cell in horizontal mode, where an itemize or enumerate
+// stops with "Something's wrong--perhaps a missing \item". A one-column tabular
+// nested in the cell is a box, so it is valid in an l, c or r column and sizes
+// itself to its widest item instead of guessing the column's width. Each item
+// gets its own row, and \tabularnewline ends that row so the outer table's `\\`
+// row breaks stay unambiguous.
+function listInCellToLatex(
+  node: DocumentNode,
+  settings: ProjectSettings,
+  columns: number,
+  align: LatexColumnAlign,
+): string {
+  const ordered = node.type === "orderedList";
+  let number = orderedListStart(node) ?? 1;
+  const items = (node.content ?? []).map((item) => {
+    const body = (item.content ?? [])
+      .map((child) => cellBlockToLatex(child, settings, columns, align))
+      .filter(Boolean)
+      .join("\\par ");
+    const label = ordered ? `${number}.~` : "\\textbullet~";
+    if (ordered) number += 1;
+    return `${label}${body}`;
+  });
+  return [
+    "\\begin{tabular}[t]{@{}l@{}}",
+    items.join("\\tabularnewline\n"),
+    "\\end{tabular}",
+  ].join("\n");
+}
+
+function cellBlockToLatex(
+  child: DocumentNode,
+  settings: ProjectSettings,
+  columns: number,
+  align: LatexColumnAlign,
+): string {
+  if (child.type === "image") return imageInCellToLatex(child, settings, columns);
+  if (child.type === "mathBlock") return mathBlockInCellToLatex(child);
+  if (child.type === "bulletList" || child.type === "orderedList") {
+    return listInCellToLatex(child, settings, columns, align);
+  }
+  const inline = inlineContent([child], settings);
+  return containsHardBreak(child) ? `\\shortstack[${align}]{${inline}}` : inline;
+}
+
 function tableCellToLatex(
   cell: DocumentNode,
   columnAlign: LatexColumnAlign,
@@ -483,12 +528,7 @@ function tableCellToLatex(
   // inside a cell that way. A \shortstack stacks the lines within the cell and
   // is valid in an l, c or r column, so the break stays where the page shows it.
   const body = children
-    .map((child) => {
-      if (child.type === "image") return imageInCellToLatex(child, settings, columns);
-      if (child.type === "mathBlock") return mathBlockInCellToLatex(child);
-      const inline = inlineContent([child], settings);
-      return containsHardBreak(child) ? `\\shortstack[${align}]{${inline}}` : inline;
-    })
+    .map((child) => cellBlockToLatex(child, settings, columns, align))
     .filter(Boolean)
     .join("\\par ");
   const span = tableCellSpan(cell);
@@ -1448,24 +1488,50 @@ const LIST_ENVIRONMENTS: Record<string, "bulletList" | "orderedList"> = {
   enumerate: "orderedList",
 };
 
+// An item can hold a nested itemize/enumerate, or the nested tabular the export
+// writes for a list inside a table cell. Both are blocks, not text, so the
+// item's surrounding text has to be split around them.
+const NESTED_LIST_TOKEN =
+  /\\begin\{(itemize|enumerate)\}|\\begin\{tabular\}\[[tbc]\]\{@\{\}l@\{\}\}|\\end\{(itemize|enumerate)\}|\\end\{tabular\}/g;
+
 function nestedListSpans(
   body: string,
-): Array<{ start: number; end: number; type: "bulletList" | "orderedList" }> {
-  const spans: Array<{ start: number; end: number; type: "bulletList" | "orderedList" }> = [];
-  let depth = 0;
+): Array<{ start: number; end: number; type: "bulletList" | "orderedList"; inCell?: boolean }> {
+  const spans: Array<{
+    start: number;
+    end: number;
+    type: "bulletList" | "orderedList";
+    inCell?: boolean;
+  }> = [];
+  const stack: string[] = [];
   let start = 0;
   let type: "bulletList" | "orderedList" = "bulletList";
-  for (const match of body.matchAll(/\\(begin|end)\{(itemize|enumerate)\}/g)) {
+  let inCell = false;
+  for (const match of body.matchAll(NESTED_LIST_TOKEN)) {
     const index = match.index ?? 0;
-    if (match[1] === "begin") {
-      if (depth === 0) {
+    const token = match[0];
+    if (token.startsWith("\\begin")) {
+      const name = match[1] ?? "list-tabular";
+      if (stack.length === 0) {
         start = index;
-        type = LIST_ENVIRONMENTS[match[2]];
+        inCell = name === "list-tabular";
+        type = inCell ? "bulletList" : LIST_ENVIRONMENTS[name];
       }
-      depth += 1;
-    } else if (depth > 0) {
-      depth -= 1;
-      if (depth === 0) spans.push({ start, end: index + match[0].length, type });
+      stack.push(name);
+      continue;
+    }
+    const name = match[2] ?? "list-tabular";
+    // A plain tabular typed in an item is not a list, so only the innermost
+    // environment of the same kind closes the span.
+    if (stack[stack.length - 1] !== name) continue;
+    stack.pop();
+    if (stack.length === 0) {
+      spans.push({
+        start,
+        end: index + token.length,
+        type,
+        ...(inCell ? { inCell: true } : {}),
+      });
     }
   }
   return spans;
@@ -1639,9 +1705,11 @@ function parseListItemContent(body: string): DocumentNode[] {
   // A blank line inside an item ends a paragraph, exactly as it does in the
   // body: without the split the two paragraphs collapse into one on import.
   const pushParagraph = (text: string) => {
-    for (const paragraph of text.split(/\n[ \t]*\n/)) {
-      assertSupportedEnvironment(paragraph);
-      pushBodyParagraphs(content, paragraph);
+    for (const part of splitParagraphs(text)) {
+      for (const paragraph of part.split(/\n[ \t]*\n/)) {
+        assertSupportedEnvironment(paragraph);
+        pushBodyParagraphs(content, paragraph);
+      }
     }
   };
   for (const span of nestedListSpans(body)) {
@@ -1649,7 +1717,12 @@ function parseListItemContent(body: string): DocumentNode[] {
     if (!content.some((node) => node.type === "paragraph")) {
       content.push({ type: "paragraph" });
     }
-    content.push(parseList(body.slice(span.start, span.end), span.type));
+    const latex = body.slice(span.start, span.end);
+    content.push(
+      span.inCell
+        ? (tableCellListToNode(latex) ?? { type: "paragraph", content: parseInline(latex).content })
+        : parseList(latex, span.type),
+    );
     cursor = span.end;
   }
   pushParagraph(body.slice(cursor));
@@ -1838,6 +1911,86 @@ function parseList(source: string, type: "bulletList" | "orderedList"): Document
   };
 }
 
+// The exporter writes a list in a table cell as a nested one-column tabular,
+// because a list environment is not valid in a tabular cell. Read that form
+// back as the list it stands for, so a source sync keeps every item separate.
+const IN_CELL_LIST_TABULAR =
+  /^\\begin\{tabular\}\[[tbc]\]\{@\{\}l@\{\}\}([\s\S]*)\\end\{tabular\}$/;
+
+// \tabularnewline ends a row of the nested list tabular, but a nested list of
+// its own has rows too, so only the outermost breaks split the items.
+function splitListRows(body: string): string[] {
+  const rows: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (let index = 0; index < body.length; index += 1) {
+    if (body.startsWith("\\begin{tabular}", index)) depth += 1;
+    if (body.startsWith("\\end{tabular}", index)) depth -= 1;
+    if (depth === 0 && body.startsWith("\\tabularnewline", index)) {
+      rows.push(current);
+      current = "";
+      index += "\\tabularnewline".length - 1;
+      continue;
+    }
+    current += body[index];
+  }
+  rows.push(current);
+  return rows.map((row) => row.trim()).filter(Boolean);
+}
+
+function tableCellListToNode(source: string): DocumentNode | null {
+  const match = source.trim().match(IN_CELL_LIST_TABULAR);
+  if (!match) return null;
+  const rows = splitListRows(match[1]);
+  if (rows.length === 0) return null;
+  const bullets = rows.every((row) => row.startsWith("\\textbullet~"));
+  const ordered = rows.map((row) => /^(\d+)\.~/.exec(row));
+  if (!bullets && !ordered.every(Boolean)) return null;
+  const start = bullets ? 1 : Number(ordered[0]?.[1] ?? 1);
+  return {
+    type: bullets ? "bulletList" : "orderedList",
+    ...(start > 1 ? { attrs: { start } } : {}),
+    content: rows.map((row) => ({
+      type: "listItem",
+      content: parseListItemContent(
+        bullets ? row.slice("\\textbullet~".length) : row.replace(/^\d+\.~/, ""),
+      ),
+    })),
+  };
+}
+
+// A list item, like a cell, can hold an environment of its own (a figure, the
+// nested tabular of a list inside a table cell). A \par inside one belongs to
+// it, not to the item, so only a top-level break starts the next paragraph.
+function splitParagraphs(source: string): string[] {
+  const paragraphs: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (let index = 0; index < source.length; index += 1) {
+    const environment = source.slice(index).match(/^\\(begin|end)\{[a-zA-Z*]+\}/);
+    if (environment) {
+      depth += environment[1] === "begin" ? 1 : -1;
+      current += environment[0];
+      index += environment[0].length - 1;
+      continue;
+    }
+    if (
+      depth === 0 &&
+      source.startsWith("\\par", index) &&
+      source[index - 1] !== "\\" &&
+      !/[a-zA-Z]/.test(source[index + 4] ?? "")
+    ) {
+      paragraphs.push(current);
+      current = "";
+      index += 3;
+      continue;
+    }
+    current += source[index];
+  }
+  paragraphs.push(current);
+  return paragraphs;
+}
+
 // A cell paragraph that holds only a display-style equation is the exported
 // form of a math block, so restore the block instead of demoting it to inline
 // math. This keeps an equation placed in a cell through a source round trip.
@@ -1871,6 +2024,8 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
   if (shortstack) {
     return { type: "paragraph", content: parseInline(shortstack[1]).content };
   }
+  const list = tableCellListToNode(paragraph);
+  if (list) return list;
   const content = parseInline(paragraph.trim()).content;
   const only = content.length === 1 ? content[0] : undefined;
   const latex = only?.type === "mathInline" ? attribute(only, "latex") ?? "" : "";
@@ -1879,6 +2034,19 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
     return { type: "mathBlock", attrs: { latex: normaliseMathBody(displayMatch[1]), numbered: false } };
   }
   return { type: "paragraph", content };
+}
+
+// A tabular may hold another tabular (a list inside a cell), so the outer
+// environment ends at its matching \end{tabular}, not at the first one.
+function matchingTabularEnd(block: string, from: number): number {
+  let depth = 1;
+  const pattern = /\\begin\{tabular\}|\\end\{tabular\}/g;
+  pattern.lastIndex = from;
+  for (let match = pattern.exec(block); match; match = pattern.exec(block)) {
+    depth += match[0] === "\\begin{tabular}" ? 1 : -1;
+    if (depth === 0) return match.index;
+  }
+  return -1;
 }
 
 // A column spec keeps its braces: p{4cm}, @{} and >{...} all wrap arguments,
@@ -1895,7 +2063,7 @@ function tabularContent(block: string): { spec: string; body: string } | null {
     spec = block.slice(index + 1, close);
     index = close + 1;
   }
-  const end = block.indexOf("\\end{tabular}", index);
+  const end = matchingTabularEnd(block, index);
   if (end < 0) return null;
   return { spec, body: block.slice(index, end) };
 }
@@ -2556,7 +2724,10 @@ export function latexToDocument(
       // \label live: a caption written inside a cell (a picture on a minipage
       // with \captionof) belongs to that picture, not to the table.
       const tabularStart = block.indexOf("\\begin{tabular}");
-      const tabularEnd = block.indexOf("\\end{tabular}");
+      const tabularEnd =
+        tabularStart >= 0
+          ? matchingTabularEnd(block, tabularStart + "\\begin{tabular}".length)
+          : -1;
       const tableFrame =
         tabularStart >= 0 && tabularEnd > tabularStart
           ? block.slice(0, tabularStart) + block.slice(tabularEnd)
@@ -2609,7 +2780,7 @@ export function latexToDocument(
                 return {
                   type: rowIndex === 0 && !headerless ? "tableHeader" : "tableCell",
                   ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
-                  content: cell.split(/(?<!\\)\\par\b/).map((paragraph) =>
+                  content: splitParagraphs(cell).map((paragraph) =>
                     tableCellParagraphToNode(paragraph.trim()),
                   ),
                 };
