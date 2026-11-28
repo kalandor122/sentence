@@ -8,6 +8,7 @@ import {
   nodeText,
   rejectRevisions,
   revisionCardPreview,
+  revisionCardPreviews,
   revisionChanges,
   revisionPreviewText,
   revisionText,
@@ -290,6 +291,31 @@ describe("tracked text comparison", () => {
     const text = revisionPreviewText(revision("mixed", before, after));
     const preview = revisionCardPreview(text.before, text.after);
     expect(text.before).not.toBe(text.after);
+    expect(preview.before).not.toBe(preview.after);
+    expect(preview.after).toContain("[sentence2026]");
+  });
+
+  it("names an atom in the middle of a revision outside both card windows", () => {
+    const base = `${"A".repeat(200)} ${"B".repeat(300)} ${"C".repeat(300)} ${"D".repeat(300)}`;
+    const before = doc(base);
+    // One revision can gather an edit at the start, an inserted citation in the
+    // middle and another edit at the end before the debounce fires. The card
+    // windows show the first and last change, so the citation is the one that
+    // used to disappear from History.
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: `X${base.slice(1, 500)} ` },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "text", text: ` ${base.slice(500, 900)}Y${base.slice(901)}` },
+          ],
+        },
+      ],
+    };
+    const preview = revisionCardPreviews(revision("mixed", before, after));
     expect(preview.before).not.toBe(preview.after);
     expect(preview.after).toContain("[sentence2026]");
   });
