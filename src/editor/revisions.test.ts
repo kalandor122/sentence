@@ -469,6 +469,33 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("keeps marking an inserted atom after a paragraph is added above it", () => {
+    const before = twoParagraphs("Intro", "Body");
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        before.content?.[0] ?? { type: "paragraph" },
+        {
+          type: "paragraph",
+          content: [...(before.content?.[1]?.content ?? []), { type: "citation", attrs: { key: "sentence2026" } }],
+        },
+      ],
+    };
+    const shifted: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "New" }] },
+        ...(withCitation.content ?? []),
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: shifted });
+    setRevisionMarks(editor, [revision(before, withCitation)]);
+
+    const citation = editor.view.dom.querySelector(".citation");
+    expect(citation?.classList.contains("sentence-revision-insertion")).toBe(true);
+    editor.destroy();
+  });
+
   it("marks an inserted empty paragraph with a paragraph symbol", () => {
     const before: SentenceDocument = {
       type: "doc",

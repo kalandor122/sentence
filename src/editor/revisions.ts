@@ -166,16 +166,23 @@ function findAtomRange(
     blockEnd = blockStart + doc.child(index).nodeSize;
   }
   let range: { node: ProseMirrorNode; from: number; to: number } | null = null;
-  doc.descendants((child, position) => {
-    if (position < blockStart || position >= blockEnd) return true;
-    if (!matchesAtom(child, type, attrs)) return true;
-    // Keep the last match: marks split text nodes, so the stored merged index
-    // can drift, and the diff attributes an extra identical atom to the final
-    // occurrence it aligns. Marking the first one would flag the atom that was
-    // already there and leave the new one unmarked.
-    range = { node: child, from: position, to: position + child.nodeSize };
-    return true;
-  });
+  const locate = (limit: number, start = 0) => {
+    doc.descendants((child, position) => {
+      if (position < start || position >= limit) return true;
+      if (!matchesAtom(child, type, attrs)) return true;
+      // Keep the last match: marks split text nodes, so the stored merged index
+      // can drift, and the diff attributes an extra identical atom to the final
+      // occurrence it aligns. Marking the first one would flag the atom that was
+      // already there and leave the new one unmarked.
+      range = { node: child, from: position, to: position + child.nodeSize };
+      return true;
+    });
+  };
+  locate(blockEnd, blockStart);
+  // Editing above the recorded block shifts its index, so the stored block can
+  // name a different paragraph and hide the inserted atom. Fall back to the
+  // whole document rather than dropping the revision's only mark.
+  if (!range) locate(doc.content.size);
   return range;
 }
 
