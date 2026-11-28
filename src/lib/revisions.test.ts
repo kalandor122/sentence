@@ -10,6 +10,7 @@ import {
   revisionCardPreview,
   revisionCardPreviews,
   revisionChanges,
+  revisionInsertedLabels,
   revisionPreviewText,
   revisionText,
   trackedShape,
@@ -149,6 +150,37 @@ describe("tracked text comparison", () => {
     expect(revisionText(before)).not.toBe(revisionText(after));
     expect(revisionText(after)).toContain("[sentence2026]");
     expect(revisionText(after)).toContain("x^2");
+  });
+
+  it("names the atoms a revision inserted for its accessible card summary", () => {
+    const before = doc("See");
+    const withCitation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+          ],
+        },
+      ],
+    };
+    const withEquation: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            ...(withCitation.content[0].content ?? []),
+            { type: "mathInline", attrs: { latex: "x^2" } },
+          ],
+        },
+      ],
+    };
+    expect(revisionInsertedLabels(revision("citation", before, withCitation))).toEqual(["[sentence2026]"]);
+    expect(revisionInsertedLabels(revision("equation", withCitation, withEquation))).toEqual(["x^2"]);
+    expect(revisionInsertedLabels(revision("text", doc("See"), doc("See also")))).toEqual([]);
   });
 
   it("identifies an empty equation in the review preview", () => {

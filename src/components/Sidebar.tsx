@@ -22,7 +22,7 @@ import {
   type BibliographyEntry,
 } from "../lib/bibliography";
 import { commentAnchors } from "../lib/comments";
-import { pendingRevisions, revisionAuthorClass, revisionCardPreviews } from "../lib/revisions";
+import { pendingRevisions, revisionAuthorClass, revisionCardPreviews, revisionInsertedLabels } from "../lib/revisions";
 import type {
   CommentThread,
   DocumentNode,
@@ -247,8 +247,16 @@ function RevisionList({
       )}
       {revisions.map((revision) => {
         const preview = revisionCardPreviews(revision);
+        const inserted = [...new Set(revisionInsertedLabels(revision))];
+        const description = inserted.length > 0
+          ? `Tracked change by ${revision.author}: inserted ${inserted.join(", ")}`
+          : `Tracked change by ${revision.author}`;
         return (
-          <article className={`revision-card ${revisionAuthorClass(revision.author)}`} key={revision.id}>
+          <article
+            className={`revision-card ${revisionAuthorClass(revision.author)}`}
+            key={revision.id}
+            aria-label={description}
+          >
             <header>
               <strong><span className="revision-dot" aria-hidden="true" />{revision.author}</strong>
               <small>{new Date(revision.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
