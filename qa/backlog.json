@@ -7499,8 +7499,9 @@
       "hint": "Repro: Create a project, put the caret at the end of a paragraph, open Home > Paragraph spacing, focus the Before (pt) field and type \"12\" one key at a time.\nActual: After the first key document.activeElement is the ProseMirror editor (the field still reads \"01\" and the popover stays open); the second key is inserted into the document instead of the field. Probe data: docText went from \"alpha beta gamma delta\\n\\nsave probe\\n\\n\" to \"...save probe\\n2\" while fieldValue stayed \"01\". The After (pt) field behaves the same. setParagraphSpacing calls editor.commands.focus() on every change.",
       "source": "explore:keyboard:paragraph spacing fields steal focus after one keystroke and send the rest of the number into the document",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T17:43:35Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T17:43:35Z",
+      "lastAttemptAt": "2026-11-28T17:43:35Z"
     },
     {
       "id": "qa-489",

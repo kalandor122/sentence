@@ -78,11 +78,12 @@ export function setParagraphSpacing(
   });
   if (!touched) {
     // Collapsed caret inside a paragraph: nodesBetween still visits it, but be safe.
-    editor.chain().focus().updateAttributes("paragraph", patch).run();
+    editor.chain().updateAttributes("paragraph", patch).run();
     return;
   }
+  // Never focus the editor here: this runs from the toolbar fields, and
+  // stealing focus mid-typing sends the rest of the number into the document.
   view.dispatch(tr);
-  editor.commands.focus();
 }
 
 /** Current paragraph's spacing, for the toolbar fields. */
