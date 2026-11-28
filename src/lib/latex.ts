@@ -1636,6 +1636,23 @@ function mathBlockFromSource(source: string, textAlign?: string): DocumentNode |
   return null;
 }
 
+// The equation dialog accepts a bare body as well as a complete display-math
+// environment. Store a complete environment with the environment and numbering
+// it declares, so the exporter writes it back once instead of wrapping it in a
+// second equation environment that amsmath rejects.
+export function displayMathSourceAttributes(
+  source: string,
+): { latex: string; environment: string; numbered: boolean } | null {
+  const node = mathBlockFromSource(source);
+  if (!node) return null;
+  const attrs = node.attrs ?? {};
+  return {
+    latex: typeof attrs.latex === "string" ? attrs.latex : source,
+    environment: typeof attrs.environment === "string" ? attrs.environment : "",
+    numbered: attrs.numbered === true,
+  };
+}
+
 // A figure placed in a quote or a list item is exported as a nested figure
 // environment. Like display math it is a block, so the surrounding text has to
 // be split around it: read as paragraph text, \begin, \caption and \end turn

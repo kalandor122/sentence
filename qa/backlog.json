@@ -7163,8 +7163,9 @@
       "hint": "Repro: 1. Create a project and type \"Nested \" in the editor.\n2. Open Insert > Equation block.\n3. Enter:\n\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}\n4. The preview is valid and Insert is enabled; click Insert.\n5. Open View > LaTeX, click Refresh from visual, and compile the generated body with the bundled Tectonic.\nActual: Insert creates a mathBlock with data-math-environment absent and data-numbered=\"false\". Refresh from visual wraps the input in an equation* block: the exported body starts with `\\begin{equation*}` followed by `\\begin{align}` and ends with `\\end{align}` then `\\end{equation*}`. Tectonic 0.17.0 stops with `! Package amsmath Error: Erroneous nesting of equation structures;` and writes no pages. The same acceptance happens for a pasted `\\begin{equation}...\\end{equation}` and `\\begin{gather}...\\end{gather}`.",
       "source": "explore:math:equation block dialog accepts a full align environment and exports it nested inside equation*, which amsmath rejects",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T22:45:39Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T22:45:39Z",
+      "lastAttemptAt": "2026-11-28T22:45:39Z"
     },
     {
       "id": "qa-454",
