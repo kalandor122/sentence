@@ -7679,8 +7679,9 @@
       "hint": "Repro: New document. Type \"before\", press Enter, then click Home > Bulleted list and type \"red\", Enter, \"green\". Drag-select from the start of \"before\" through the end of \"green\" and click Home > Bulleted list.\nActual: The \"before\" paragraph becomes a bullet and the existing bullet list is nested under it: <ul><li><p>before</p><ul><li>red</li><li>green</li></ul></li></ul>. The exported LaTeX is \\begin{itemize}\\item before\\begin{itemize}\\item red\\item green\\end{itemize}\\end{itemize}, so the PDF shows red and green as a sublist of before instead of as sibling items.",
       "source": "explore:lists:selecting a paragraph together with the list below and clicking bulleted list nests the existing list inside the new ite",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-28T20:23:33Z"
+      "attempts": 1,
+      "startedAt": "2026-11-28T20:23:33Z",
+      "lastAttemptAt": "2026-11-28T20:23:33Z"
     },
     {
       "id": "qa-500",
