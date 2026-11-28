@@ -86,6 +86,24 @@ export default function ParagraphSpacingControl({
               aria-label="Paragraph spacing"
               ref={panel}
               style={{ position: "fixed", top: anchor.top, left: anchor.left }}
+              onKeyDown={(event) => {
+                if (event.key !== "Tab") return;
+                const fields = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLElement>("input, button, select, textarea"),
+                );
+                const first = fields[0];
+                const last = fields[fields.length - 1];
+                if (!first || !last) return;
+                const active = document.activeElement;
+                // The panel is portalled to <body>, so the browser's tab order
+                // would leave it for the status bar. Keep the ends anchored to
+                // the trigger instead.
+                if ((event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
+                  event.preventDefault();
+                  setOpen(false);
+                  button.current?.focus();
+                }
+              }}
             >
           <strong>This paragraph</strong>
           <label>
