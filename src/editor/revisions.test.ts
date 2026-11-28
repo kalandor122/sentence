@@ -2,8 +2,9 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
+import { DEMO_DOCUMENT } from "../lib/defaults";
 import { documentPlainText } from "../lib/latex";
-import { revisionPreviewText, revisionText } from "../lib/revisions";
+import { revisionCardPreviews, revisionPreviewText, revisionText } from "../lib/revisions";
 import type { Revision, SentenceDocument } from "../lib/types";
 import { Citation, CommentMark, MathBlock, MathInline } from "./extensions";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
@@ -539,6 +540,47 @@ describe("tracked change decorations", () => {
       "Inserted by Ada: [sentence2026]",
       "Inserted by Ada: x^2",
     ]);
+    editor.destroy();
+  });
+
+  it("names and marks a citation and an equation appended to the demo document", () => {
+    // The History card renders a window around the change, so a short paragraph
+    // hides whether a long document's preview still carries the atom. Use the
+    // demo document the app opens with and append each atom at the caret.
+    const before = DEMO_DOCUMENT;
+    const editor = new Editor({
+      extensions: [StarterKit, CommentMark, Citation, MathInline, RevisionMarks],
+      content: before,
+    });
+    const appended = (type: string, attrs: Record<string, string>): SentenceDocument => {
+      editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type, attrs }).run();
+      return editor.getJSON() as unknown as SentenceDocument;
+    };
+    const withCitation = appended("citation", { key: "sentence2026" });
+    const withEquation = appended("mathInline", { latex: "x^2" });
+    const citationRevision = {
+      ...revision(before, withCitation),
+      id: "r1",
+      before: revisionText(before),
+      after: revisionText(withCitation),
+    };
+    const equationRevision = {
+      ...revision(withCitation, withEquation),
+      id: "r2",
+      before: revisionText(withCitation),
+      after: revisionText(withEquation),
+    };
+
+    const citationCard = revisionCardPreviews(citationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(equationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("x^2");
+
+    setRevisionMarks(editor, [citationRevision, equationRevision]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("data-revision-id"))).toEqual(["r1", "r2"]);
     editor.destroy();
   });
 
