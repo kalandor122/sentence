@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { documentPlainText } from "../lib/latex";
-import { revisionText } from "../lib/revisions";
+import { revisionPreviewText, revisionText } from "../lib/revisions";
 import type { Revision, SentenceDocument } from "../lib/types";
 import { Citation, CommentMark, MathBlock, MathInline } from "./extensions";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
@@ -455,6 +455,14 @@ describe("tracked change decorations", () => {
     expect(withCitationRevision.after).toContain("[sentence2026]");
     expect(withEquationRevision.before).not.toBe(withEquationRevision.after);
     expect(withEquationRevision.after).toContain("x^2");
+    // The History card is built from the same snapshots, so it must name each
+    // atom instead of showing identical before/after text.
+    const citationPreview = revisionPreviewText(withCitationRevision);
+    expect(citationPreview.before).not.toBe(citationPreview.after);
+    expect(citationPreview.after).toContain("[sentence2026]");
+    const equationPreview = revisionPreviewText(withEquationRevision);
+    expect(equationPreview.before).not.toBe(equationPreview.after);
+    expect(equationPreview.after).toContain("[sentence2026] x^2");
 
     setRevisionMarks(editor, [
       { ...withCitationRevision, id: "r1" },

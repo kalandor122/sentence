@@ -175,7 +175,7 @@ describe("tracked text comparison", () => {
       ],
     };
     expect(revisionText(withCitation)).toBe("See [citation]");
-    expect(revisionText(withReference)).toBe("See [citation][cross reference]");
+    expect(revisionText(withReference)).toBe("See [citation] [cross reference]");
     expect(revisionPreviewText(revision("citation", before, withCitation))).toEqual({
       before: "See",
       after: "See [citation]",
@@ -320,6 +320,15 @@ describe("tracked text comparison", () => {
     expect(citation.after).toContain("[sentence2026]");
     expect(equation.before).not.toBe(equation.after);
     expect(equation.after).toContain("x^2");
+    // The second card already names the citation in its before preview; the
+    // equation it adds must stay a separate, readable atom rather than gluing
+    // itself to the citation as "[sentence2026]x^2".
+    expect(equation.before).toBe(
+      "The central model can be expressed compactly: meaning = structure + language. [sentence2026]",
+    );
+    expect(equation.after).toBe(
+      "The central model can be expressed compactly: meaning = structure + language. [sentence2026] x^2",
+    );
   });
 
   it("names an inserted node that revisionText cannot describe beside another change", () => {

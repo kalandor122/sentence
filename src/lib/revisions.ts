@@ -352,6 +352,7 @@ export function revisionText(document: SentenceDocument): string {
       if (!part) continue;
       const atom = ATOM_NODE_TYPES.has(node.type);
       if (text && atom && !previousAtom && !/\s$/.test(text)) text += " ";
+      else if (text && previousAtom && atom) text += " ";
       else if (text && previousAtom && !atom && !/^\s/.test(part)) text += " ";
       text += part;
       previousAtom = atom;
