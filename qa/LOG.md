@@ -1407,3 +1407,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-28T19:24:14Z PUSHED main
 2026-11-28T19:24:14Z DONE qa-433 (tsc -b, npm test, smoke all green)
 2026-11-28T19:24:53Z START qa-435 on qa/qa-435-a-bulleted-or-numbered-list-inside-a-tab: A bulleted or numbered list inside a table cell is flattened into concatenated text in the exported LaTeX
+2026-11-28T19:32:04Z PUSHED main
+2026-11-28T19:32:04Z DONE qa-435 (tsc -b, npm test, smoke all green)
