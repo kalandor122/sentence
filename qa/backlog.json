@@ -6926,10 +6926,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-28T19:39:34Z",
-      "lastAttemptAt": "2026-11-28T19:39:34Z"
+      "lastAttemptAt": "2026-11-28T19:39:34Z",
+      "doneAt": "2026-11-28T19:49:47Z"
     },
     {
       "id": "qa-439",
@@ -7665,6 +7666,92 @@
       ],
       "hint": "Repro: Open the demo project, press Ctrl+End, click Insert > Image, and choose a file named not-an-image.png whose bytes are the plain text 'this is not a PNG file'. Probe qa/probes/insert-media.mjs scenario 'corrupt-image-file'.\nActual: The editor adds one figure whose <img> has naturalWidth/naturalHeight 0x0 and shows only the alt text; no toast appears and the console stays clean. View > LaTeX contains '\\includegraphics{assets/images/not-an-image.png}% Sentence alt: not-an-image.png' with no width or height option, so the exported document points at an undecodable asset with no usable size.",
       "source": "explore:insert-media:an unreadable file chosen as an image is inserted as a broken 0x0 figure with no warning",
+      "status": "open"
+    },
+    {
+      "id": "qa-499",
+      "title": "Selecting a paragraph together with the list below and clicking Bulleted list nests the existing list inside the new ite",
+      "why": "Exploratory pass on lists (functional): expected The paragraph and the two existing items become one flat bulleted list: \"before\", \"red\", \"green\" at the same level. That is what the same button does when the caret is only in \"before\".",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Type \"before\", press Enter, then click Home > Bulleted list and type \"red\", Enter, \"green\". Drag-select from the start of \"before\" through the end of \"green\" and click Home > Bulleted list.\nActual: The \"before\" paragraph becomes a bullet and the existing bullet list is nested under it: <ul><li><p>before</p><ul><li>red</li><li>green</li></ul></li></ul>. The exported LaTeX is \\begin{itemize}\\item before\\begin{itemize}\\item red\\item green\\end{itemize}\\end{itemize}, so the PDF shows red and green as a sublist of before instead of as sibling items.",
+      "source": "explore:lists:selecting a paragraph together with the list below and clicking bulleted list nests the existing list inside the new ite",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-28T20:23:33Z"
+    },
+    {
+      "id": "qa-500",
+      "title": "Clicking the highlighted list button on a selection that runs past the list turns the following paragraph into a list it",
+      "why": "Exploratory pass on lists (functional): expected The bullets are removed from \"red\" and \"green\", as they are when only those two items are selected, and \"after\" stays a paragraph.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Bulleted list, type \"red\", Enter, \"green\", press Enter twice, then type \"after\". Drag-select from \"red\" through \"after\" and click the highlighted Home > Bulleted list.\nActual: The list is left in place and \"after\" becomes a third bullet item: <ul><li>red</li><li>green</li><li>after</li></ul>, exported as \\item red \\item green \\item after. Clicking the same active button when the selection stops inside the list correctly converts red and green to paragraphs, so the paragraph outside the list is what changes the result.",
+      "source": "explore:lists:clicking the highlighted list button on a selection that runs past the list turns the following paragraph into a list it",
+      "status": "open"
+    },
+    {
+      "id": "qa-501",
+      "title": "Shift+Tab on a top-level numbered item restarts the following numbers at 1",
+      "why": "Exploratory pass on lists (content): expected \"three\" keeps the number 3 it had, as it does when the same item is unnumbered by clicking the highlighted Numbered list button: the trailing list starts at 3 and exports with \\setcounter{enumi}{2}.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Numbered list, type \"one\", Enter, \"two\", Enter, \"three\". Click at the end of \"two\" and press Shift+Tab; read the number shown on \"three\" and View > LaTeX.\nActual: \"two\" becomes an unnumbered paragraph and the trailing item is a new \\begin{enumerate} with no \\setcounter, so \"three\" is displayed as 1. in the editor and the PDF. The ribbon-button path on the same document leaves <ol start=\"3\"> and exports \\setcounter{enumi}{2}, so the two ways of removing the number disagree.",
+      "source": "explore:lists:shift+tab on a top-level numbered item restarts the following numbers at 1",
+      "status": "open"
+    },
+    {
+      "id": "qa-502",
+      "title": "A five-level list applied from the LaTeX source is accepted and exports source the bundled engine cannot compile",
+      "why": "Exploratory pass on lists (functional): expected Apply source refuses or clamps the fifth level (the editor already stops Tab at the fourth), or the exported LaTeX stays compilable.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Switch to Source and replace the document body with five nested itemize environments: \\begin{itemize}\\item L1\\begin{itemize}\\item L2\\begin{itemize}\\item L3\\begin{itemize}\\item L4\\begin{itemize}\\item L5\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}. Click Apply source, read View > LaTeX, and compile the exported source with the bundled Tectonic engine.\nActual: Apply reports \"Visual document synchronized from LaTeX.\" without a warning, the visual document has five nesting levels, and the exported source has five nested \\begin{itemize} environments. src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted exits 1 with \"LaTeX Error: Too deeply nested.\" and produces no PDF. Four levels compile, and pressing Tab for a fifth level is refused, so this path and any existing five-level document still fail.",
+      "source": "explore:lists:a five-level list applied from the latex source is accepted and exports source the bundled engine cannot compile",
+      "status": "open"
+    },
+    {
+      "id": "qa-503",
+      "title": "Applying the app's own LaTeX for a list inside a blockquote destroys the list and turns it into accent-mangled text",
+      "why": "Exploratory pass on lists (content): expected After Apply the quote still contains a bulleted list and re-exports the same \\begin{quote}\\begin{itemize}... block.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Increase indent (Ctrl+]), then Home > Bulleted list, type \"quoted one\", Enter, \"quoted two\". View > LaTeX shows the correct \\begin{quote}\\begin{itemize}... block. Switch to Source, replace the body with that quote block, click Apply source, then type a character in the quote and open View > LaTeX.\nActual: After Apply the blockquote contains one paragraph of literal text beginning \"e\u0331gin{itemize}\" (the \\b of \\begin was read as an accent), with the \\item lines as text. After typing \"X\", View > LaTeX exports inside the quote \"e\u0331gin\\{itemize\\}\\\\\\textbackslash{}item quoted one\\\\...\\textbackslash{}end\\{itemize\\}\", so the list and its structure are gone from the editor and the PDF.",
+      "source": "explore:lists:applying the app's own latex for a list inside a blockquote destroys the list and turns it into accent-mangled text",
+      "status": "open"
+    },
+    {
+      "id": "qa-504",
+      "title": "A numbered list typed as \"0.\" shows 0 in the editor but the PDF starts at 1",
+      "why": "Exploratory pass on lists (content): expected The editor and the PDF agree: both start at 0 (for example with \\setcounter{enumi}{-1}) or both start at 1.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Type \"0. zero item\", press Enter, type \"next item\". Compare the editor numbering with View > LaTeX and with the text extracted from the compiled PDF.\nActual: The editor DOM is <ol start=\"0\"> and shows \"0. zero item\" / \"1. next item\", but the exported source is a plain \\begin{enumerate} with no \\setcounter. Compiling the export with the bundled engine and running pdftotext prints \"1. zero item\" and \"2. next item\".",
+      "source": "explore:lists:a numbered list typed as \"0.\" shows 0 in the editor but the pdf starts at 1",
+      "status": "open"
+    },
+    {
+      "id": "qa-505",
+      "title": "Second- and third-level bullets use hollow circles and squares in the editor but en dashes and asterisks in the PDF",
+      "why": "Exploratory pass on lists (visual): expected The visual preview uses the same bullet glyphs as the compiled PDF.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Bulleted list, type \"B1\", Enter, \"B2\", Tab, Enter, \"B3\", Tab. Inspect the markers, then compile View > LaTeX with the bundled engine and extract the text.\nActual: The editor's list-style-type is disc, circle and square for levels 1-3 (the nested levels render as a hollow circle and a filled square), while the compiled PDF prints \"\u2022 B1\", \"\u2013 B2\" (en dash) and \"\u2217 B3\" (asterisk). The numbered list markers are matched to the article class by CSS, but the bullet markers are left at the browser defaults.",
+      "source": "explore:lists:second- and third-level bullets use hollow circles and squares in the editor but en dashes and asterisks in the pdf",
       "status": "open"
     }
   ]
