@@ -151,15 +151,6 @@ function findAtomRange(
   if (exact && matchesAtom(exact.node, type, attrs)) {
     return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
   }
-  // A later tracked edit can rewrite the atom's attributes (a corrected
-  // citation key, an edited equation body) while it stays the node this
-  // revision inserted. Its recorded attributes then no longer match, and
-  // dropping the mark would leave the reviewer with no sign of where the atom
-  // was added, so fall back to the recorded path when it still names an atom of
-  // the same type.
-  if (exact && exact.node.type.name === type) {
-    return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
-  }
   const index = path?.[0] === "content" ? path[1] : undefined;
   let blockStart = 0;
   let blockEnd = doc.content.size;
@@ -185,7 +176,19 @@ function findAtomRange(
   // name a different paragraph and hide the inserted atom. Fall back to the
   // whole document rather than dropping the revision's only mark.
   if (!range) locate(doc.content.size);
-  return range;
+  if (range) return range;
+  // A later tracked edit can rewrite the atom's attributes (a corrected
+  // citation key, an edited equation body) while it stays the node this
+  // revision inserted. Its recorded attributes then no longer match, and
+  // dropping the mark would leave the reviewer with no sign of where the atom
+  // was added, so fall back to the recorded path when it still names an atom of
+  // the same type. Look for the recorded attributes first: a new atom of the
+  // same type inserted before this one shifts the path onto that atom, and
+  // marking it would put the earlier revision's mark on the wrong insertion.
+  if (exact && exact.node.type.name === type) {
+    return { node: exact.node, from: exact.position, to: exact.position + exact.node.nodeSize };
+  }
+  return null;
 }
 
 // An atom carries what it is in its attributes, not in text, so name it in the

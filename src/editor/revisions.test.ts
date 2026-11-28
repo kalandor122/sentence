@@ -274,6 +274,53 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("keeps each inserted citation's mark when a later revision inserts one before it", () => {
+    // The second revision shifts the first citation's merged path onto the new
+    // citation. Marking whatever atom the stored path now names would put the
+    // earlier revision's mark on the wrong citation and leave the one it added
+    // unmarked, so the recorded attributes have to be located first.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }],
+    };
+    const withFirst: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "first" } },
+          ],
+        },
+      ],
+    };
+    const withBoth: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "second" } },
+            { type: "citation", attrs: { key: "first" } },
+          ],
+        },
+      ],
+    };
+    const editor = new Editor({ extensions: [StarterKit, Citation, RevisionMarks], content: withBoth });
+    setRevisionMarks(editor, [
+      { ...revision(before, withFirst), id: "r1" },
+      { ...revision(withFirst, withBoth), id: "r2" },
+    ]);
+
+    const first = editor.view.dom.querySelector('.citation[data-revision-id="r1"]');
+    const second = editor.view.dom.querySelector('.citation[data-revision-id="r2"]');
+    expect(first?.getAttribute("data-key")).toBe("first");
+    expect(second?.getAttribute("data-key")).toBe("second");
+    editor.destroy();
+  });
+
   it("marks an equation inserted inside a new paragraph as an insertion", () => {
     const before: SentenceDocument = {
       type: "doc",
