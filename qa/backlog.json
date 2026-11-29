@@ -7859,8 +7859,9 @@
       "hint": "Repro: New document. Click Home > Numbered list, type \"one\", Enter, \"two\", Enter, \"three\". Click at the end of \"two\" and press Shift+Tab; read the number shown on \"three\" and View > LaTeX.\nActual: \"two\" becomes an unnumbered paragraph and the trailing item is a new \\begin{enumerate} with no \\setcounter, so \"three\" is displayed as 1. in the editor and the PDF. The ribbon-button path on the same document leaves <ol start=\"3\"> and exports \\setcounter{enumi}{2}, so the two ways of removing the number disagree.",
       "source": "explore:lists:shift+tab on a top-level numbered item restarts the following numbers at 1",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:23:11Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:23:11Z",
+      "lastAttemptAt": "2026-11-29T03:23:11Z"
     },
     {
       "id": "qa-502",
