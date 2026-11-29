@@ -11,6 +11,7 @@ import {
   latexToDocument,
   restoreImageSources,
   uniqueImageAssetPath,
+  unrepresentableLatexFeatures,
 } from "./latex";
 import type { DocumentNode, ProjectSettings, SentenceDocument } from "./types";
 
@@ -3673,5 +3674,52 @@ describe("per-paragraph spacing", () => {
     const paragraphs = (back.document.content ?? []).filter((node) => node.type === "paragraph");
     expect(paragraphs[0]?.attrs?.spaceAfter ?? 0).toBe(0);
     expect(paragraphs[1]?.attrs?.spaceAfter).toBe(24);
+  });
+});
+
+describe("hand-written LaTeX the visual model cannot represent", () => {
+  it("names the column specification, short caption and comment a regeneration drops", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\caption[ZXFMTSHORT]{ZXFMTLONG}",
+      "\\label{tab:probe-hand}",
+      "\\begin{tabular}{|p{2cm}|r|}",
+      "\\hline",
+      "ZXFMTNAME & 9 \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "% ZXHANDCOMMENT keep this note",
+      "\\end{document}",
+    ].join("\n");
+    expect(unrepresentableLatexFeatures(source)).toEqual([
+      "the hand-written table column specification",
+      "the optional short caption",
+      "a comment",
+    ]);
+  });
+
+  it("stays quiet for the table form the visual editor writes itself", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          attrs: { caption: "ZXFMTLONG" },
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Name" }] }] },
+                { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Number" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    expect(unrepresentableLatexFeatures(documentToLatex(document, settings))).toEqual([]);
   });
 });

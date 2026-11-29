@@ -69,6 +69,7 @@ import {
   latexToDocument,
   restoreImageSources,
   uniqueImageAssetPath,
+  unrepresentableLatexFeatures,
 } from "./lib/latex";
 import {
   acceptRevisions,
@@ -639,6 +640,11 @@ export default function App() {
   // what the user sees and applying it would silently delete those edits.
   const sourceDraftDocument = useRef<string | null>(restoredDraft?.document ?? null);
   const sourceDraftWarning = useRef(false);
+  // Hand-written LaTeX the visual model cannot represent, captured when a draft
+  // is applied. Regenerating the source from the visual document drops it, so
+  // the next regeneration reports what went missing instead of rewriting the
+  // pane without notice.
+  const sourceLossFeatures = useRef<string[]>([]);
   // The visual editor unmounts in the LaTeX view. Keep the caret it had so a
   // citation or footnote inserted after coming back lands where the user was
   // working instead of at the top of the document.
@@ -809,6 +815,22 @@ export default function App() {
   const sourceDraftConflicts = (document: SentenceDocument, draftDocument: string | null) =>
     draftDocument !== null && draftDocument !== JSON.stringify(document);
 
+  const sourceLossNotice = () => {
+    const features = sourceLossFeatures.current;
+    if (features.length === 0) return null;
+    const list = features.length === 1
+      ? features[0]
+      : `${features.slice(0, -1).join(", ")} and ${features[features.length - 1]}`;
+    return `The visual editor cannot represent ${list}, so the regenerated source drops ${features.length === 1 ? "it" : "them"}.`;
+  };
+
+  const warnSourceLoss = () => {
+    const notice = sourceLossNotice();
+    if (!notice) return;
+    sourceLossFeatures.current = [];
+    setToast(notice);
+  };
+
   const activateTab = (tab: WorkspaceTab, stashCurrent = true) => {
     if (stashCurrent) stashActive();
     setWorkspace(tab.workspace);
@@ -822,6 +844,7 @@ export default function App() {
     appliedSourceText.current = tab.sourceDirty ? null : tab.source;
     sourceDraftDocument.current = tab.sourceDraftDocument;
     sourceDraftWarning.current = false;
+    sourceLossFeatures.current = [];
     setDirtyState(tab.dirty);
     setSaveState(tab.dirty ? "dirty" : "saved");
     setCompileResult(null);
@@ -848,6 +871,7 @@ export default function App() {
     setSourceDirty(false);
     sourceDraftDocument.current = null;
     sourceDraftWarning.current = false;
+    sourceLossFeatures.current = [];
     setDirtyState(false);
     setSaveState("saved");
     setCompileResult(null);
@@ -920,6 +944,7 @@ export default function App() {
     sourceDirtyRef.current = false;
     sourceDraftDocument.current = null;
     sourceDraftWarning.current = false;
+    sourceLossFeatures.current = [];
     setDirtyState(false);
     setSaveState("saved");
     setSaveError(null);
@@ -956,6 +981,7 @@ export default function App() {
           if (revision) applied = { ...applied, revisions: [revision, ...applied.revisions] };
         }
         current = applied;
+        sourceLossFeatures.current = unrepresentableLatexFeatures(sourceRef.current);
         if (stillActive()) {
           workspaceRef.current = current;
           setWorkspace(current);
@@ -1419,6 +1445,7 @@ export default function App() {
       const latex = documentToLatex(document, currentSettings);
       setSource(latex);
       sourceRef.current = latex;
+      if (mode === "split") warnSourceLoss();
     } else if (sourceDirtyRef.current && mode === "split") {
       if (sourceDraftConflicts(document, sourceDraftDocument.current)) {
         if (!sourceDraftWarning.current) {
@@ -1650,6 +1677,7 @@ export default function App() {
         commitTrackedRevision();
       }
       appliedSourceDocument.current = JSON.stringify(parsed.document);
+      sourceLossFeatures.current = unrepresentableLatexFeatures(sourceRef.current);
       setSourceDirty(false);
       sourceDirtyRef.current = false;
       sourceDraftDocument.current = null;
@@ -1716,6 +1744,7 @@ export default function App() {
         setSource(latex);
         sourceRef.current = latex;
         appliedSourceDocument.current = null;
+        warnSourceLoss();
       }
       setSourceDirty(false);
       sourceDirtyRef.current = false;
@@ -1743,6 +1772,7 @@ export default function App() {
       }
       return { ...current, settings };
     });
+    if (!sourceDirtyRef.current && mode !== "visual") warnSourceLoss();
     markDirty();
   };
 
@@ -2741,6 +2771,8 @@ export default function App() {
                           setSourceUndoableReplace((value) => value + 1);
                           if (hadDraft) {
                             setToast("LaTeX regenerated from the visual document. Press Ctrl+Z to restore the draft.");
+                          } else {
+                            warnSourceLoss();
                           }
                         }}>
                           Refresh from visual
