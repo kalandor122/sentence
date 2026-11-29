@@ -8120,9 +8120,9 @@
       ],
       "hint": "Repro: View tab > LaTeX, replace the body with 'Empty \\(\\) math.' and click Apply source. The toast says the document was synchronized. Read the source again (Refresh from visual).\nActual: The visual document contains the literal characters '\\(\\)' as text (no math node), and the regenerated source reads 'Empty \\textbackslash{}(\\textbackslash{}) math.', so the document now prints backslashes and parentheses instead of the original delimiter.",
       "source": "explore:math:valid empty inline math \\(\\) is imported as literal text and re-exported as escaped backslashes",
-      "status": "open",
+      "status": "in_progress",
       "attempts": 1,
-      "startedAt": "2026-11-29T17:16:18Z",
+      "startedAt": "2026-11-29T17:28:42Z",
       "lastAttemptAt": "2026-11-29T15:02:19Z",
       "doneAt": "2026-11-29T15:08:35Z",
       "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran"
@@ -9219,11 +9219,12 @@
       ],
       "hint": "Repro: New document. Click Home > Bulleted list, type \"parent\", press Enter, type \"kid1\", press Tab, press Enter, type \"kid2\". Drag-select \"kid1\" and \"kid2\" and click Home > Bulleted list (the button is still pressed): the two nested bullets disappear and both lines become plain paragraphs inside the \"parent\" item, which keeps its bullet. Drag-select \"kid1\" and \"kid2\" again and click Home > Bulleted list again. Read the visual document, then View > LaTeX.\nActual: The whole list is unwrapped: \"parent\", \"kid1\" and \"kid2\" all become unbulleted top-level paragraphs, the Bulleted list button reports aria-pressed=false, and the LaTeX body is just the three paragraphs separated by blank lines with no \\begin{itemize}. The equivalent sequence on a nested numbered list (parent/kid1/kid2, Numbered list clicked twice) likewise ends with three plain paragraphs and no \\begin{enumerate}.",
       "source": "explore:lists:clicking the pressed bulleted list button on two plain paragraphs inside a list item unwraps the entire list",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T17:22:03Z",
       "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran",
-      "lastAttemptAt": "2026-11-29T17:22:03Z"
+      "lastAttemptAt": "2026-11-29T17:22:03Z",
+      "doneAt": "2026-11-29T17:28:00Z"
     },
     {
       "id": "qa-586",
@@ -9275,6 +9276,18 @@
     },
     {
       "id": "qa-590",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-591",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",
