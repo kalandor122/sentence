@@ -8516,10 +8516,11 @@
       ],
       "hint": "Repro: Insert tab > Inline equation and enter the literal characters 'a\u22c5b = c\u2032 \u2295 d' (U+22C5, U+2032, U+2295). The preview shows all three symbols and Insert is enabled. Click Insert, then View tab > LaTeX: the body contains \\(a\u22c5b = c\u2032 \u2295 d\\) with the raw characters. Compile the exported document with the bundled Tectonic and inspect the log and PDF.\nActual: Tectonic exits 0 but logs 'Missing character: There is no \u22c5 (U+22C5)' and the same for \u2032 (U+2032) and \u2295 (U+2295), so the PDF prints only 'a b = c d'. The loss is invisible in the editor preview.",
       "source": "explore:math:unicode math symbols beyond the exporter's map are previewed but printed as missing glyphs in the pdf",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T08:22:45Z",
-      "lastAttemptAt": "2026-11-29T08:22:45Z"
+      "lastAttemptAt": "2026-11-29T08:22:45Z",
+      "doneAt": "2026-11-29T08:26:01Z"
     },
     {
       "id": "qa-545",
@@ -8531,7 +8532,9 @@
       ],
       "hint": "Repro: Insert tab > Equation block and enter '\\begin{alignat}{2} x&=1 & y&=2 \\end{alignat}'. The preview renders and Insert is enabled. Click Insert, then View tab > LaTeX: the body contains \\begin{equation*}\\begin{alignat}{2}...\\end{alignat}\\end{equation*}. Compile the export with the bundled Tectonic. Repeat with \\begin{alignat*}{2}.\nActual: Tectonic fails with '! Package amsmath Error: Erroneous nesting of equation structures;' for both alignat and alignat*. The same dialog normalises the supported align environment, so the failure is specific to alignat.",
       "source": "explore:math:equation block dialog accepts alignat/alignat* and exports it nested inside equation*, which amsmath rejects",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T08:26:42Z"
     },
     {
       "id": "qa-546",
