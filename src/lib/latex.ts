@@ -1254,17 +1254,30 @@ export function documentToLatex(
   const content = document.content ?? [];
   const titleIndex = titleHeadingIndex(content, settings.title);
   const bodyNodes = content.filter((_, index) => index !== titleIndex);
-  const lastBodyNode = bodyNodes.filter((node) => !isBlankParagraph(node)).at(-1);
-  // A page break as the last block asks for a blank page after the text, which
-  // is the page the editor draws. LaTeX drops a \newpage that only
-  // \end{document} follows, so the page never reaches the PDF. An empty box on
-  // the new page makes TeX ship it. A bibliography already fills that page.
-  const trailingBreak = !bibliography && lastBodyNode?.type === "pageBreak";
+  // Page breaks left at the end ask for blank pages after the text, which are
+  // the pages the editor draws. LaTeX drops a \newpage that only another
+  // \newpage or \end{document} follows, so those pages never reach the PDF. An
+  // empty box on each new page makes TeX ship it. A bibliography already fills
+  // the page after the first break.
+  let firstTrailingBreak = bodyNodes.length;
+  for (let index = bodyNodes.length - 1; index >= 0; index -= 1) {
+    const node = bodyNodes[index];
+    if (isBlankParagraph(node)) continue;
+    if (node.type !== "pageBreak") break;
+    firstTrailingBreak = index;
+  }
   const body =
     bodyNodes
-      .map((node) => blockToLatex(node, settings))
+      .map((node, index) => {
+        const part = blockToLatex(node, settings);
+        const filler =
+          !bibliography && index >= firstTrailingBreak && node.type === "pageBreak"
+            ? "\n\n\\mbox{}"
+            : "";
+        return part + filler;
+      })
       .filter((part) => part.trim().length > 0)
-      .join("\n\n") + (trailingBreak ? "\n\n\\mbox{}" : "");
+      .join("\n\n");
   const header = settings.header.trim()
     ? `\\fancyhead[C]{${escapeLatex(settings.header)}}`
     : "";
