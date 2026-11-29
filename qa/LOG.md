@@ -1688,3 +1688,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:59:50Z START qa-399 on qa/qa-399-deleting-the-whole-long-document-leaves: Deleting the whole long document leaves the single remaining page scrolled 386px down with its top off-screen
 2026-11-29T10:02:47Z PUSHED main
 2026-11-29T10:02:47Z DONE qa-399 (tsc -b, npm test, smoke all green)
+2026-11-29T10:03:26Z START qa-406 on qa/qa-406-a-failed-recent-projects-write-reports-a: A failed recent-projects write reports a fully saved document as unsaved
