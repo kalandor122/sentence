@@ -1726,3 +1726,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T12:00:37Z START qa-468 on qa/qa-468-the-edit-link-dialog-s-confirm-button-is: The Edit link dialog's confirm button is still labelled Insert
 2026-11-29T12:01:49Z PUSHED main
 2026-11-29T12:01:49Z DONE qa-468 (tsc -b, npm test, smoke all green)
+2026-11-29T12:02:29Z START qa-478 on qa/qa-478-adding-a-comment-to-a-selected-citation: Adding a comment to a selected citation creates a detached thread with a false 'text was deleted' warning

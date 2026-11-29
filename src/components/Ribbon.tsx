@@ -52,6 +52,7 @@ import TableToolbar from "./TableToolbar";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import { changeIndent } from "../editor/indent";
 import { isListActive, toggleList } from "../editor/listToggle";
+import { selectionHasText } from "../editor/selection";
 import type {
   EditorMode,
   ProjectSettings,
@@ -319,6 +320,8 @@ export default function Ribbon({
   // cannot go in a cell either: a tabular cannot nest, and the export would
   // silently flatten the inner rows into the parent cell's text.
   const inTable = Boolean(editor?.isActive("table"));
+  // A comment needs text to anchor to, so an inline atom alone cannot take one.
+  const canComment = Boolean(editor && selectionHasText(editor));
   const labelTarget: "heading" | "table" | null = editor?.isActive("heading") ? "heading" : inTable ? "table" : null;
   const activeLabel = labelTarget ? activeMarkAttribute(editor, labelTarget, "label") : "";
   const textAlign = activeTextAlign(editor);
@@ -674,7 +677,7 @@ export default function Ribbon({
         {activeTab === "Review" ? (
           <>
             <RibbonGroup label="Comments">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onAddComment}>
+              <button type="button" className="ribbon-command wide" disabled={disabled || !canComment} onClick={onAddComment}>
                 <MessageSquareText size={18} />
                 <span>New comment</span>
               </button>
