@@ -1757,3 +1757,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T13:05:41Z DONE qa-485 (tsc -b, npm test, smoke all green)
 2026-11-29T13:06:20Z IMPORTED 1 tester findings into the backlog
 2026-11-29T13:06:20Z START qa-486 on qa/qa-486-latex-parse-errors-name-no-line-and-the: LaTeX parse errors name no line and the reason disappears with the toast, leaving only a tooltip
+2026-11-29T13:13:32Z PUSHED main
+2026-11-29T13:13:32Z DONE qa-486 (tsc -b, npm test, smoke all green)
+2026-11-29T13:14:12Z IMPORTED 1 tester findings into the backlog
