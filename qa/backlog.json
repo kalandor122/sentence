@@ -7641,8 +7641,9 @@
       "hint": "Repro: 1. Put the caret at the end of the last paragraph, open References and insert a citation manually with the key 'sentence2026'. 2. With the caret after the citation, hold Shift and press ArrowLeft to select '[sentence2026]'. 3. Open Review > New comment, enter 'PROBE-ATOM-COMMENT' and click Comment. 4. Open the Review panel.\nActual: The dialog accepts the comment and the thread appears immediately detached with the note 'The text this comment was attached to was deleted, so it has no highlight in the document.' No text was deleted and the document gets no highlight for the comment.",
       "source": "explore:review:adding a comment to a selected citation creates a detached thread with a false 'text was deleted' warning",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T12:02:29Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T12:02:29Z",
+      "lastAttemptAt": "2026-11-29T12:02:29Z"
     },
     {
       "id": "qa-479",

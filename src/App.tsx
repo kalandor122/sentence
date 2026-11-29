@@ -38,6 +38,7 @@ import WorkspaceTabs, {
 import { findDocumentMatches, findTextRanges, revealFindMatch, setFindHighlight } from "./editor/find";
 import { resetEditorHistory } from "./editor/history";
 import { toggleList } from "./editor/listToggle";
+import { selectionHasText } from "./editor/selection";
 import {
   createWelcomeDocument,
   DEFAULT_SETTINGS,
@@ -2189,7 +2190,7 @@ export default function App() {
   const validateDialog = (value: string): string | null => {
     if (dialog?.kind === "comment") {
       if (!workspace || !editor) return "Open a document before adding a comment.";
-      return editor.state.selection.empty ? "Select text before adding a comment." : null;
+      return selectionHasText(editor) ? null : "Select text before adding a comment.";
     }
     if (dialog?.kind === "citation" && !isLatexCitationTarget(value)) {
       return "A BibTeX key cannot contain spaces, braces, parentheses or LaTeX special characters. Separate several keys with commas.";
@@ -2270,7 +2271,7 @@ export default function App() {
         break;
       }
       case "comment": {
-        if (!workspace || !editor || editor.state.selection.empty) break;
+        if (!workspace || !editor || !selectionHasText(editor)) break;
         const markId = crypto.randomUUID();
         editor.chain().focus().addComment(markId).run();
         const thread: CommentThread = {
