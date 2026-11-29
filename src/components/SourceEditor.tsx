@@ -282,6 +282,13 @@ export default function SourceEditor({
       restoredSelection.current = null;
       node.setSelectionRange(start, end);
     }
+    if (replaced) {
+      // Refresh from visual was clicked: the button holds the keyboard until
+      // the regenerated text has landed, so take it back once the value above
+      // is in place. Otherwise the next keystrokes and Ctrl+Z stay on the
+      // button and are lost.
+      node.focus();
+    }
     if (!activeLine) return;
     const starts = value.split("\n").slice(0, activeLine - 1).map((line) => line.length + 1);
     const offset = starts.reduce((sum, length) => sum + length, 0);

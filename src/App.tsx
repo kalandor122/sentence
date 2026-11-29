@@ -3011,10 +3011,9 @@ export default function App() {
                           } else {
                             warnSourceLoss();
                           }
-                          // The textarea is still on screen, so the regenerated
-                          // draft must keep the caret: otherwise the next typed
-                          // keystrokes stay on this button and are lost.
-                          sourceTextarea.current?.focus();
+                          // The editor takes the keyboard back once the
+                          // regenerated text is in place, so the next keystrokes
+                          // and Ctrl+Z act on the source, not this button.
                         }}>
                           Refresh from visual
                         </button>

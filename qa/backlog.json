@@ -7737,8 +7737,9 @@
       "hint": "Repro: In Source mode add any line so Apply source is enabled, click 'Refresh from visual', then type 'typed-right-after-refresh' without clicking into the textarea first.\nActual: document.activeElement remains the 'Refresh from visual' button and the textarea value is unchanged, so the typed text is dropped.",
       "source": "explore:source-editor:\u2018refresh from visual\u2019 leaves focus on the button, so typing immediately after is silently lost",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T12:51:06Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T12:51:06Z",
+      "lastAttemptAt": "2026-11-29T12:51:06Z"
     },
     {
       "id": "qa-485",
