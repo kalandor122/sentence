@@ -351,11 +351,12 @@ def cycle(dry_run: bool = False) -> str:
             changed = [l[3:].strip() for l in status.splitlines()
                        if l[3:].strip() and not l[3:].startswith("qa/")]
             if not changed:
+                # checkout first: `git checkout -- .` restores the tracked
+                # backlog too, so a status written before it is silently lost.
+                git("checkout", "main")
                 item["status"] = "blocked"
                 item["note"] = "fixer reported green but changed no file outside qa/"
                 save_backlog(data)
-                git("checkout", "--", ".")
-                git("checkout", "main")
                 log(f"NOTHING CHANGED {item['id']}: no product diff, not merged")
                 return "blocked"
             git("add", "-A")
