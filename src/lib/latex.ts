@@ -1559,13 +1559,56 @@ function decodeLatexText(value: string): string {
   return decodeLatexVerbatim(value.replace(/\{\[\}/g, "[").replace(/~/g, "\u00a0"));
 }
 
+// A source footnote is TeX: the braces of a group are grouping and never print,
+// while the braces of a command argument (or around a style declaration) belong
+// to that markup. The visual note is plain text, so the grouping braces are
+// dropped here and a typed brace or tilde stays the character it looks like.
+function footnoteSourceText(source: string): string {
+  let text = "";
+  let index = 0;
+  while (index < source.length) {
+    // Braces inside a formula are TeX, not grouping: `x^{10}` must keep its
+    // braces or the formula changes meaning.
+    if (source.startsWith("\\(", index)) {
+      const end = source.indexOf("\\)", index + 2);
+      const stop = end < 0 ? source.length : end + 2;
+      text += source.slice(index, stop);
+      index = stop;
+      continue;
+    }
+    if (source[index] === "\\") {
+      const command = /^\\(?:[a-zA-Z]+|.)/s.exec(source.slice(index))?.[0] ?? "\\";
+      text += command;
+      index += command.length;
+      continue;
+    }
+    if (source[index] === "{") {
+      const close = findMatchingBrace(source, index);
+      if (close > 0) {
+        const inner = footnoteSourceText(source.slice(index + 1, close));
+        // Braces directly after a command name are that command's argument, and
+        // a style group is markup the note keeps; any other group is grouping.
+        const argument = /\\[a-zA-Z]+$/.test(text) || parseStyleGroup(inner) !== null;
+        text += argument ? `{${inner}}` : inner;
+        index = close + 1;
+        continue;
+      }
+    }
+    text += source[index];
+    index += 1;
+  }
+  return text;
+}
+
 // A footnote note is stored as one plain-text attribute, so the exporter cannot
 // tell a dollar typed as currency from a dollar used as a formula delimiter.
 // Imported dollar math is therefore rewritten to the explicit \(...\) form,
 // which still exports as math, while escaped \$ stays a literal dollar.
 function footnoteTextFromLatex(source: string): string {
   return decodeLatexText(
-    source.replace(/(?<!\\)\$((?:\\.|[^$\\])+)\$(?!\$)/gs, "\\($1\\)"),
+    footnoteSourceText(
+      source.replace(/(?<!\\)\$((?:\\.|[^$\\])+)\$(?!\$)/gs, "\\($1\\)"),
+    ),
   );
 }
 
@@ -1662,7 +1705,9 @@ function parseInline(
     if (!buffer) return;
     content.push({
       type: "text",
-      text: decodeLatexText(buffer),
+      // A note is plain text: `~` there is the tilde the user typed, not a
+      // non-breaking space, and a line break is not TeX spacing either.
+      text: literalCommands ? decodeLatexVerbatim(buffer) : decodeLatexText(buffer),
       ...(marks?.length ? { marks } : {}),
     });
     buffer = "";
@@ -1687,7 +1732,12 @@ function parseInline(
             node.marks = [...(node.marks ?? []), style.mark];
             content.push(node);
           }
-        } else {
+          index = close + 1;
+          continue;
+        }
+        // A note field is plain text, so its braces are characters the user
+        // typed and print like any other; only a style group is markup there.
+        if (!literalCommands) {
           const nested = parseInline(
             source.slice(index + 1, close),
             dollarMath,
@@ -1701,9 +1751,9 @@ function parseInline(
             flush();
             content.push(...nested);
           }
+          index = close + 1;
+          continue;
         }
-        index = close + 1;
-        continue;
       }
     }
 

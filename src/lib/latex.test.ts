@@ -389,9 +389,9 @@ describe("LaTeX generation", () => {
     ].join("\n");
     const first = latexToDocument(source, settings).document;
     const note = first.content[0]?.content?.find((node) => node.type === "footnote");
-    // The visual note keeps the source text, but the grouping braces are not
-    // characters to print, so the export must not escape them into visible ones.
-    expect(note?.attrs?.text).toBe("The {NASA} study");
+    // A note is plain text, so the grouping braces are not characters to print
+    // and are dropped on import; a literal brace is written as `\{` in source.
+    expect(note?.attrs?.text).toBe("The NASA study");
 
     const latex = documentToLatex(first, settings);
     expect(latex).toContain("Braced note \\footnote{The NASA study} end.");
@@ -415,6 +415,44 @@ describe("LaTeX generation", () => {
     );
     expect(edited).toContain("\\footnote{The NASA study}");
     expect(edited).not.toContain("\\{");
+  });
+
+  it("keeps braces and tildes typed into a footnote as literal characters", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Literal note " },
+            {
+              type: "footnote",
+              attrs: { text: "Set {draft} 50% & #1 a_b ~home [x]" },
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\footnote{Set \\{draft\\} 50\\% \\& \\#1 a\\_b \\textasciitilde{}home [x]}",
+    );
+
+    // Escaped characters applied from source arrive as literal text, so a
+    // later visual edit has to write them back escaped instead of reading the
+    // braces as a group and the tilde as a non-breaking space.
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Escaped note \\footnote{Set \\{draft\\} and \\textasciitilde{}home 50\\%}.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs?.text).toBe("Set {draft} and ~home 50%");
+    expect(documentToLatex(parsed, settings)).toContain(
+      "\\footnote{Set \\{draft\\} and \\textasciitilde{}home 50\\%}",
+    );
   });
 
   it("keeps escaped braces in imported running text", () => {
