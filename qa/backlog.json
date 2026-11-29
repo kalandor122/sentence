@@ -7858,10 +7858,11 @@
       ],
       "hint": "Repro: New document. Click Home > Numbered list, type \"one\", Enter, \"two\", Enter, \"three\". Click at the end of \"two\" and press Shift+Tab; read the number shown on \"three\" and View > LaTeX.\nActual: \"two\" becomes an unnumbered paragraph and the trailing item is a new \\begin{enumerate} with no \\setcounter, so \"three\" is displayed as 1. in the editor and the PDF. The ribbon-button path on the same document leaves <ol start=\"3\"> and exports \\setcounter{enumi}{2}, so the two ways of removing the number disagree.",
       "source": "explore:lists:shift+tab on a top-level numbered item restarts the following numbers at 1",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T03:23:11Z",
-      "lastAttemptAt": "2026-11-29T03:23:11Z"
+      "lastAttemptAt": "2026-11-29T03:23:11Z",
+      "doneAt": "2026-11-29T03:24:52Z"
     },
     {
       "id": "qa-502",
@@ -7873,7 +7874,9 @@
       ],
       "hint": "Repro: New document. Switch to Source and replace the document body with five nested itemize environments: \\begin{itemize}\\item L1\\begin{itemize}\\item L2\\begin{itemize}\\item L3\\begin{itemize}\\item L4\\begin{itemize}\\item L5\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}. Click Apply source, read View > LaTeX, and compile the exported source with the bundled Tectonic engine.\nActual: Apply reports \"Visual document synchronized from LaTeX.\" without a warning, the visual document has five nesting levels, and the exported source has five nested \\begin{itemize} environments. src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted exits 1 with \"LaTeX Error: Too deeply nested.\" and produces no PDF. Four levels compile, and pressing Tab for a fifth level is refused, so this path and any existing five-level document still fail.",
       "source": "explore:lists:a five-level list applied from the latex source is accepted and exports source the bundled engine cannot compile",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T03:38:32Z"
     },
     {
       "id": "qa-503",
@@ -8169,6 +8172,18 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.outlineCentering` (stage `outline navigation`). By hand at 1280x800: open the 50-heading document, click into the page, press Ctrl+Home, then click the outline entry `HDOC25 Alpha section 25` once. Do not click it a second time.\nActual: The first click leaves `HDOC25` at y 736-771 in the 149-776 editor viewport: only 5px of viewport remain below the heading, so its body is entirely off-screen and the user must scroll or click again. `scrollTop` is 5,307 and the heading centre is 291px below the viewport centre; the second click on the same entry then centres it (heading at y 462-497, centre offset 17, `scrollTop` 5,581). Headings above the current position are likewise pinned to the top edge instead of being centred.",
       "source": "explore:long-document:the first outline click pins the heading to the bottom edge, leaving the section body off-screen",
+      "status": "open"
+    },
+    {
+      "id": "qa-527",
+      "title": "Hand-written LaTeX comments, table specs and short captions vanish on reload while the top bar still says Saved locally",
+      "why": "Exploratory pass on persistence (content): expected After a source draft has been autosaved, the browser workspace should either keep the raw LaTeX so the same text comes back after a reload, or the save/restore path should warn (the way 'Refresh from visual' warns) that the visual model cannot represent those features. The top bar must not read 'Saved locally' while the visible source pane contains text that is absent from the stored workspace.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document', click 'Source' in the status bar and 'document.tex' in the source header. 2) Insert before \\end{document} this valid block (X is any unique marker): '% HANDCOMMENT-X keep', '\\begin{table}[h]', '\\centering', '\\begin{tabular}{|p{2cm}|r|}', 'ZXTABLE-X & 9 \\\\', '\\end{tabular}', '\\caption[SHORTCAP-X]{Long caption X}', '\\label{tab:hand}', '\\end{table}'. 3) Wait 1.9 s: the top bar reads 'Saved locally' and the source pane still shows the comment, the |p{2cm}|r| spec and the [SHORTCAP-X] caption, but localStorage 'sentence.workspace' contains none of 'HANDCOMMENT-X', 'p{2cm}' or 'SHORTCAP-X', 'sentence.workspace.draft' has been removed, and no toast appears. 4) Reload the page. 5) Click 'Source' and 'document.tex' and read the textarea: the % comment and the SHORTCAP-X optional caption are gone, and the table is regenerated as '\\begin{tabular}{lr}' with '\\caption{Long caption X}'; the top bar still reads 'Saved locally' and no toast explains the loss. Probe evidence: `node qa/probes/persistence.mjs` phase 'hand-written-latex-reload' (saved.workspaceHasComment/workspaceHasSpec/workspaceHasShort false while saved.paneHasComment/paneHasSpec/paneHasShort true and saved.label 'Saved locally'; afterReload.hasComment/hasSpec/hasShort false, tabularLine '\\begin{tabular}{lr}', captionLine '\\caption{Long caption ...}', afterReload.label 'Saved locally', toast null).\nActual: Autosave applies the draft to the visual document and deletes the separate 'sentence.workspace.draft' key, but saveBrowserWorkspace stores only the visual model, so the hand-written % comment, the p{2cm} table column specification and the optional short caption never reach localStorage. The pane keeps showing them until the source is regenerated, and the reload regenerates it from the model without a warning; unrepresentableLatexFeatures is only surfaced by warnSourceLoss on an explicit regeneration, not by the autosave that discards the raw text.",
+      "source": "explore:persistence:hand-written latex comments, table specs and short captions vanish on reload while the top bar still says saved locally",
       "status": "open"
     }
   ]
