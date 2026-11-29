@@ -1675,3 +1675,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:14:57Z START qa-381 on qa/qa-381-focus-stays-on-refresh-from-visual-so-ty: Focus stays on 'Refresh from visual', so typing right after the click is silently dropped
 2026-11-29T09:16:18Z PUSHED main
 2026-11-29T09:16:18Z DONE qa-381 (tsc -b, npm test, smoke all green)
+2026-11-29T09:16:58Z START qa-382 on qa/qa-382-the-parse-error-toast-keeps-showing-an-e: The parse-error toast keeps showing an error after the corrected source saves successfully
