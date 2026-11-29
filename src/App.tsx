@@ -62,6 +62,7 @@ import {
 } from "./lib/exporters";
 import {
   citationKeys,
+  completeLinkAddress,
   countWords,
   displayMathSourceAttributes,
   documentHasToc,
@@ -2213,10 +2214,13 @@ export default function App() {
     if (dialog?.kind === "cross-reference" && !isLatexReferenceTarget(value)) {
       return "A label cannot contain spaces, braces, parentheses or LaTeX special characters.";
     }
-    if (dialog?.kind === "link" && editor && !editor.can().setLink({ href: normalizeLinkAddress(value) })) {
+    if (dialog?.kind === "link") {
+      const href = completeLinkAddress(value);
       // Tiptap's setLink silently refuses schemes outside its allow-list, which
       // left the dialog closing as if the address had been applied.
-      return "A link address must use a supported scheme such as http:, https: or mailto:.";
+      if (!href || (editor && !editor.can().setLink({ href: normalizeLinkAddress(href) }))) {
+        return "Enter a complete link address, such as https://example.com or mailto:name@example.com.";
+      }
     }
     return null;
   };
@@ -2265,7 +2269,7 @@ export default function App() {
       case "link": {
         linkSubmitted.current = true;
         if (!editor) break;
-        const href = normalizeLinkAddress(value);
+        const href = normalizeLinkAddress(completeLinkAddress(value) ?? value);
         if (dialog.range) {
           if (dialog.revertOnCancel) {
             // Remove the placeholder link outside the history so that a single

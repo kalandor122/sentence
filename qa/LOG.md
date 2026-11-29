@@ -1867,3 +1867,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:46:14Z PUSHED main
 2026-11-29T17:46:14Z DONE qa-509 (tsc -b, npm test, smoke all green)
 2026-11-29T17:46:54Z IMPORTED 1 tester findings into the backlog
+2026-11-29T17:46:54Z START qa-514 on qa/qa-514-add-link-accepts-an-address-with-no-host: Add link accepts an address with no host and writes a dead PDF link target

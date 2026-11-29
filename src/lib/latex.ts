@@ -62,6 +62,34 @@ export function normalizeLinkAddress(value: string): string {
   return value.replace(/[ {}]/g, (character) => encodeURIComponent(character));
 }
 
+const LINK_OPAQUE_SCHEME = /^(?:mailto|tel|sms|callto|cid|xmpp):/i;
+const LINK_HIERARCHICAL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+const LINK_SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+
+// A typed address usually arrives without a scheme, and a PDF viewer then reads
+// `example.com/path` as a file beside the document instead of a web page. A bare
+// address gets `https://`; one with no host (`https://`) is rejected because its
+// link annotation would lead nowhere.
+export function completeLinkAddress(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  // Opaque schemes carry their target after the colon; other schemes are left
+  // as entered for Tiptap's allow-list to accept or refuse.
+  if (LINK_OPAQUE_SCHEME.test(trimmed)) return trimmed;
+  if (!LINK_HIERARCHICAL_SCHEME.test(trimmed)) {
+    const scheme = LINK_SCHEME.exec(trimmed)?.[1] ?? "";
+    // A scheme candidate containing a dot is really host:port in a bare
+    // address (`example.com:8080/page`), which still needs `https://`.
+    if (scheme && !scheme.includes(".")) return trimmed;
+  }
+  const address = LINK_HIERARCHICAL_SCHEME.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    return new URL(address).hostname ? address : null;
+  } catch {
+    return null;
+  }
+}
+
 function escapeLatexUrl(value: string): string {
   return normalizeLinkAddress(value).replace(
     /[\\&%#_{}]/g,
