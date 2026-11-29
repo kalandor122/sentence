@@ -1717,3 +1717,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T11:15:05Z PUSHED main
 2026-11-29T11:15:05Z DONE qa-444 (tsc -b, npm test, smoke all green)
 2026-11-29T11:15:45Z START qa-456 on qa/qa-456-valid-math-containing-the-literal-text-k: Valid math containing the literal text "katex-error" is rejected by the dialog as unrenderable
+2026-11-29T11:17:30Z PUSHED main
+2026-11-29T11:17:30Z DONE qa-456 (tsc -b, npm test, smoke all green)
+2026-11-29T11:55:36Z EXPLORE long-document: 0 new items, agent exit 0
