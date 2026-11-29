@@ -18,8 +18,8 @@ interface TocHeading {
   unnumbered: boolean;
   shortTitle: string;
   text: string;
-  // Only the very first top-level node can be the title that the exporter
-  // turns into \maketitle and drops from the body.
+  // Only the first top-level heading can be the title that the exporter turns
+  // into \maketitle and drops from the body; an image above it does not count.
   first: boolean;
 }
 
@@ -129,8 +129,8 @@ function headingText(node: ProseMirrorNode): string {
     .trim();
 }
 
-function headingsIn(doc: ProseMirrorNode): TocHeading[] {
-  const firstNode = doc.firstChild;
+function headingsIn(doc: ProseMirrorNode, title: string): TocHeading[] {
+  const titleNode = titleHeading(doc, title)?.node ?? null;
   const headings: TocHeading[] = [];
   doc.descendants((node: ProseMirrorNode) => {
     if (node.type.name !== "heading") return;
@@ -139,10 +139,32 @@ function headingsIn(doc: ProseMirrorNode): TocHeading[] {
       unnumbered: node.attrs.unnumbered === true,
       shortTitle: typeof node.attrs.shortTitle === "string" ? node.attrs.shortTitle.trim() : "",
       text: headingText(node),
-      first: node === firstNode,
+      first: node === titleNode,
     });
   });
   return headings;
+}
+
+// A standalone image above the title heading is a figure, not body text, so
+// the heading still repeats the title. `end` is where the exporter's
+// \maketitle block ends, counted from the document start.
+export function titleHeading(
+  doc: ProseMirrorNode,
+  title: string,
+): { node: ProseMirrorNode; end: number } | null {
+  let end = 0;
+  let index = 0;
+  while (index < doc.childCount && doc.child(index).type.name === "image") {
+    end += doc.child(index).nodeSize;
+    index += 1;
+  }
+  const node = index < doc.childCount ? doc.child(index) : null;
+  const repeats =
+    node?.type.name === "heading" &&
+    title.trim().length > 0 &&
+    Number(node.attrs.level ?? 1) === 1 &&
+    headingText(node).toLocaleLowerCase() === title.trim().toLocaleLowerCase();
+  return node && repeats ? { node, end: end + node.nodeSize } : null;
 }
 
 export function tocEntries(
@@ -150,7 +172,7 @@ export function tocEntries(
   title = "",
   documentClass = tocDocumentClass(editor),
 ): TocEntry[] {
-  return tocEntriesFromHeadings(headingsIn(editor.state.doc), title, documentClass);
+  return tocEntriesFromHeadings(headingsIn(editor.state.doc, title), title, documentClass);
 }
 
 function tocList(entries: TocEntry[]): HTMLElement {
@@ -198,7 +220,7 @@ export function tocPreviewElement(
   note.textContent = TOC_COMPILE_NOTE;
   nav.append(
     heading,
-    tocList(tocEntriesFromHeadings(headingsIn(doc), title, documentClass)),
+    tocList(tocEntriesFromHeadings(headingsIn(doc, title), title, documentClass)),
     note,
   );
   return nav;

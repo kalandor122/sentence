@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { tocEntries, tocTitle, setTocTitle, setGeneratedToc, setTocDocumentClass } from "./TocBlock";
-import { Footnote, HeadingLabel, MathInline, TableOfContents } from "./extensions";
+import { Footnote, HeadingLabel, MathInline, ProjectImage, TableOfContents } from "./extensions";
 
 describe("tocEntries", () => {
   it("uses an optional short title the way the PDF contents does", () => {
@@ -126,6 +126,28 @@ describe("tocEntries", () => {
     expect(tocEntries(editor, "Another paper").map((entry) => entry.text)).toEqual([
       "Introduction",
       "Drafting with constraints",
+    ]);
+    editor.destroy();
+  });
+
+  it("still omits a title heading below an image", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, HeadingLabel, ProjectImage],
+      content: {
+        type: "doc",
+        content: [
+          { type: "image", attrs: { src: "assets/images/lead.png" } },
+          { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Introduction" }] },
+          {
+            type: "heading",
+            attrs: { level: 2 },
+            content: [{ type: "text", text: "Drafting with constraints" }],
+          },
+        ],
+      },
+    });
+    expect(tocEntries(editor, "Introduction")).toEqual([
+      { level: 2, number: "0.1", text: "Drafting with constraints" },
     ]);
     editor.destroy();
   });

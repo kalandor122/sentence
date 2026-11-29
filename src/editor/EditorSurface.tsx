@@ -62,6 +62,7 @@ import {
 import { CaptionTable } from "./table";
 import { setGeneratedToc, setTocDocumentClass, setTocTitle } from "./TocBlock";
 import { commentAnchors } from "../lib/comments";
+import { titleHeadingIndex } from "../lib/latex";
 import type {
   CommentThread,
   ProjectSettings,
@@ -482,12 +483,7 @@ export default function EditorSurface({
     }
     return false;
   };
-  const firstNode = document.content[0];
-  const repeatsTitle =
-    firstNode?.type === "heading" &&
-    Number(firstNode.attrs?.level ?? 1) === 1 &&
-    (firstNode.content ?? []).map((node) => node.text ?? "").join("").trim().toLocaleLowerCase() ===
-      settings.title.trim().toLocaleLowerCase();
+  const repeatsTitle = titleHeadingIndex(document.content ?? [], settings.title) >= 0;
   const showFrontMatter = Boolean(settings.title.trim() && !repeatsTitle);
   const authors = settings.author
     .split(/\r?\n|;/)

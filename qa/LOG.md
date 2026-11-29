@@ -1606,3 +1606,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T06:07:23Z PUSHED main
 2026-11-29T06:07:23Z DONE qa-533 (tsc -b, npm test, smoke all green)
 2026-11-29T06:25:00Z EXPLORE lists: 4 new items, agent exit 0
+2026-11-29T06:25:20Z START qa-534 on qa/qa-534-an-image-inserted-at-the-start-of-the-ti: An image inserted at the start of the title heading duplicates the title in the exported LaTeX
