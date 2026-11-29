@@ -211,6 +211,33 @@ describe("LaTeX generation", () => {
     expect(latex).toContain("\\begin{itemize}");
   });
 
+  it("writes Unicode math as commands the PDF math font can render", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Greek: " },
+            { type: "mathInline", attrs: { latex: "α=β" } },
+            { type: "text", text: " and " },
+            { type: "mathInline", attrs: { latex: "x≤∞" } },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "mathInline", attrs: { latex: "\\text{α} + α" } }],
+        },
+        { type: "mathBlock", attrs: { latex: "Γ→Δ", numbered: false } },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\(\\alpha=\\beta\\)");
+    expect(latex).toContain("\\(x\\le\\infty\\)");
+    expect(latex).toContain("\\(\\text{α} + \\alpha\\)");
+    expect(latex).toContain("\\begin{equation*}\n\\Gamma\\to\\Delta\n\\end{equation*}");
+  });
+
   it("round-trips escaped braces and ampersands inside footnotes", () => {
     const document: SentenceDocument = {
       type: "doc",

@@ -57,6 +57,174 @@ function escapeLatexUrl(value: string): string {
   return value.replace(/[\\&%#_{}]/g, (character) => URL_ESCAPES[character]);
 }
 
+// KaTeX previews the Unicode characters people type or paste into a formula,
+// but the PDF's Computer Modern math font only knows the LaTeX commands. Write
+// those characters as the commands they stand for so the built PDF shows them.
+const MATH_UNICODE: Record<string, string> = {
+  "α": "\\alpha",
+  "β": "\\beta",
+  "γ": "\\gamma",
+  "δ": "\\delta",
+  "ε": "\\varepsilon",
+  "ϵ": "\\epsilon",
+  "ζ": "\\zeta",
+  "η": "\\eta",
+  "θ": "\\theta",
+  "ϑ": "\\vartheta",
+  "ι": "\\iota",
+  "κ": "\\kappa",
+  "λ": "\\lambda",
+  "μ": "\\mu",
+  "ν": "\\nu",
+  "ξ": "\\xi",
+  "ο": "o",
+  "π": "\\pi",
+  "ϖ": "\\varpi",
+  "ρ": "\\rho",
+  "ϱ": "\\varrho",
+  "σ": "\\sigma",
+  "ς": "\\varsigma",
+  "τ": "\\tau",
+  "υ": "\\upsilon",
+  "φ": "\\varphi",
+  "ϕ": "\\phi",
+  "χ": "\\chi",
+  "ψ": "\\psi",
+  "ω": "\\omega",
+  "Γ": "\\Gamma",
+  "Δ": "\\Delta",
+  "Θ": "\\Theta",
+  "Λ": "\\Lambda",
+  "Ξ": "\\Xi",
+  "Π": "\\Pi",
+  "Σ": "\\Sigma",
+  "Υ": "\\Upsilon",
+  "Φ": "\\Phi",
+  "Ψ": "\\Psi",
+  "Ω": "\\Omega",
+  "Α": "A",
+  "Β": "B",
+  "Ε": "E",
+  "Ζ": "Z",
+  "Η": "H",
+  "Ι": "I",
+  "Κ": "K",
+  "Μ": "M",
+  "Ν": "N",
+  "Ο": "O",
+  "Ρ": "P",
+  "Τ": "T",
+  "Χ": "X",
+  "−": "-",
+  "±": "\\pm",
+  "∓": "\\mp",
+  "×": "\\times",
+  "÷": "\\div",
+  "·": "\\cdot",
+  "∗": "\\ast",
+  "∘": "\\circ",
+  "≤": "\\le",
+  "≥": "\\ge",
+  "≠": "\\ne",
+  "≈": "\\approx",
+  "≡": "\\equiv",
+  "∼": "\\sim",
+  "∝": "\\propto",
+  "∞": "\\infty",
+  "∂": "\\partial",
+  "∇": "\\nabla",
+  "√": "\\surd",
+  "∑": "\\sum",
+  "∏": "\\prod",
+  "∫": "\\int",
+  "∮": "\\oint",
+  "∈": "\\in",
+  "∉": "\\notin",
+  "∋": "\\ni",
+  "⊂": "\\subset",
+  "⊃": "\\supset",
+  "⊆": "\\subseteq",
+  "⊇": "\\supseteq",
+  "∪": "\\cup",
+  "∩": "\\cap",
+  "∅": "\\emptyset",
+  "∀": "\\forall",
+  "∃": "\\exists",
+  "¬": "\\neg",
+  "∧": "\\wedge",
+  "∨": "\\vee",
+  "→": "\\to",
+  "←": "\\leftarrow",
+  "↔": "\\leftrightarrow",
+  "⇒": "\\Rightarrow",
+  "⇐": "\\Leftarrow",
+  "⇔": "\\Leftrightarrow",
+  "∴": "\\therefore",
+  "∵": "\\because",
+  "…": "\\ldots",
+  "ℓ": "\\ell",
+  "ℏ": "\\hbar",
+  "ℝ": "\\mathbb{R}",
+  "ℕ": "\\mathbb{N}",
+  "ℤ": "\\mathbb{Z}",
+  "ℚ": "\\mathbb{Q}",
+  "ℂ": "\\mathbb{C}",
+};
+
+// A text command switches back to the text font, where a math command would be
+// invalid, so a character inside one of their arguments must stay as it is.
+const MATH_TEXT_COMMANDS = new Set([
+  "text",
+  "textrm",
+  "textnormal",
+  "textup",
+  "textsl",
+  "textsc",
+  "textbf",
+  "textit",
+  "textsf",
+  "texttt",
+  "emph",
+  "mbox",
+  "hbox",
+]);
+
+function unicodeMathToLatex(body: string): string {
+  let latex = "";
+  let textDepth = 0;
+  let pendingTextCommand = false;
+  for (let index = 0; index < body.length; index += 1) {
+    const character = body[index];
+    if (character === "\\") {
+      const command = /^\\(?:[a-zA-Z]+|.)/s.exec(body.slice(index))?.[0] ?? "\\";
+      latex += command;
+      index += command.length - 1;
+      pendingTextCommand = MATH_TEXT_COMMANDS.has(command.slice(1));
+      continue;
+    }
+    if (character === "{") {
+      if (pendingTextCommand) {
+        textDepth = 1;
+        pendingTextCommand = false;
+      } else if (textDepth > 0) {
+        textDepth += 1;
+      }
+      latex += character;
+      continue;
+    }
+    if (character === "}") {
+      if (textDepth > 0) textDepth -= 1;
+      latex += character;
+      continue;
+    }
+    if (pendingTextCommand && character !== " " && character !== "\n") {
+      pendingTextCommand = false;
+    }
+    latex += textDepth > 0 ? character : MATH_UNICODE[character] ?? character;
+  }
+  return latex;
+}
+
 // Citation keys and cross-reference labels are written verbatim into a `{...}`
 // argument and cannot be escaped there: a `\{` would become part of the key.
 // So anything that would end the group or break the line has to be refused.
@@ -406,7 +574,7 @@ function inlineContent(
         return "\\\\";
       }
       if (node.type === "mathInline") {
-        return `\\(${attribute(node, "latex") ?? ""}\\)`;
+        return `\\(${unicodeMathToLatex(attribute(node, "latex") ?? "")}\\)`;
       }
       if (node.type === "citation") {
         const note = attribute(node, "note");
@@ -490,7 +658,7 @@ function cellAlign(cell: DocumentNode): LatexColumnAlign {
 // in a cell is written as inline math in display style instead, and the
 // \displaystyle prefix is what the importer turns back into a block.
 function mathBlockInCellToLatex(node: DocumentNode): string {
-  return `\\(\\displaystyle ${normaliseMathBody(attribute(node, "latex") ?? "")}\\)`;
+  return `\\(\\displaystyle ${unicodeMathToLatex(normaliseMathBody(attribute(node, "latex") ?? ""))}\\)`;
 }
 
 // A \multicolumn span is a real table-cell attribute, not text: the cell covers
@@ -713,7 +881,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       return tableToLatex(node, settings);
     case "mathBlock": {
       const mathEnvironment = attribute(node, "environment");
-      const body = normaliseMathBody(attribute(node, "latex") ?? "");
+      const body = unicodeMathToLatex(normaliseMathBody(attribute(node, "latex") ?? ""));
       // An empty body has to stay on the same line as the environment: the
       // newlines around a non-empty body would otherwise leave a blank line,
       // which ends the paragraph and makes the environment uncompilable.
