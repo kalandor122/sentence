@@ -42,6 +42,12 @@ describe("latexHasError", () => {
     expect(latexHasError("", false)).toBe(false);
   });
 
+  it("accepts literal text that matches the old error markers", () => {
+    expect(latexHasError("\\text{katex-error}", false)).toBe(false);
+    expect(latexHasError("\\text{katex-error} x", true)).toBe(false);
+    expect(latexHasError("\\text{\\_\\_sentence\\_katex\\_error\\_\\_}", false)).toBe(false);
+  });
+
   it("ignores a \\label, which is a cross-reference target rather than math", () => {
     const labelled = "\\label{eq:energy}\nE=mc^2";
     expect(latexHasError(labelled, true)).toBe(false);

@@ -1716,3 +1716,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T11:12:06Z START qa-444 on qa/qa-444-shift-tab-in-the-first-table-cell-jumps: Shift+Tab in the first table cell jumps to the sidebar History button and discards the next keystrokes
 2026-11-29T11:15:05Z PUSHED main
 2026-11-29T11:15:05Z DONE qa-444 (tsc -b, npm test, smoke all green)
+2026-11-29T11:15:45Z START qa-456 on qa/qa-456-valid-math-containing-the-literal-text-k: Valid math containing the literal text "katex-error" is rejected by the dialog as unrenderable

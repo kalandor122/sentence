@@ -47,10 +47,8 @@ export default function MathDialog({
 
   const html = useMemo(() => renderLatex(latex, display, environment), [display, environment, latex]);
   const invalid = useMemo(
-    () =>
-      latex.trim().length > 0 &&
-      (html.includes("katex-error") || latexHasError(latex, display, environment)),
-    [display, environment, html, latex],
+    () => latex.trim().length > 0 && latexHasError(latex, display, environment),
+    [display, environment, latex],
   );
   const editing = initialLatex.trim().length > 0;
   const blankLine = useMemo(() => latexHasBlankLine(latex, environment), [environment, latex]);
