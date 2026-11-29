@@ -484,13 +484,17 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc") {
   }
   // A block atom inserted mid-heading would split the heading in two. Page
   // furniture belongs between blocks, so put it after the heading instead.
+  // At the very start of a heading the user means to push that heading to the
+  // next page (a break) or precede the first section (the contents), so put the
+  // block before the heading in that one case.
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     if ($from.node(depth).type.name === "heading") {
-      const caret = $from.pos;
+      const atStart = $from.parentOffset === 0;
+      const caret = $from.pos + (atStart ? editor.schema.nodes[type].create().nodeSize : 0);
       editor
         .chain()
         .focus()
-        .insertContentAt($from.after(depth), { type })
+        .insertContentAt(atStart ? $from.before(depth) : $from.after(depth), { type })
         .setTextSelection(caret)
         .run();
       return;
