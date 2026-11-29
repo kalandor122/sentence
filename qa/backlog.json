@@ -7586,10 +7586,11 @@
       ],
       "hint": "Repro: In the editor click Source in the status bar, place the caret before \\end{document} and insert: '\\section{Probe Hand Section}', a paragraph line, a table with '\\begin{tabular}{|p{2cm}|r|}', a row 'ZXFMTNAME & 9 \\\\', '\\caption[ZXFMTSHORT]{ZXFMTLONG}', '\\label{tab:probe-hand}' and '\\end{table}', plus a line '% ZXHANDCOMMENT keep this note'. Click Apply source (toast 'Visual document synchronized from LaTeX.'), click Visual, click at the end of the page and type ' Visual edit after the hand-written source.', then click Source.\nActual: The pane is rewritten without notice: \\begin{tabular}{|p{2cm}|r|} becomes \\begin{tabular}{lr}, \\caption[ZXFMTSHORT]{ZXFMTLONG} becomes \\caption{ZXFMTLONG}, and the '% ZXHANDCOMMENT' line disappears. Only the visual edit text, the long caption and the table cells survive; no warning toast or banner is shown.",
       "source": "explore:source-editor:a visual edit silently regenerates the source pane and drops hand-written table formatting, short captions and comments",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T02:29:26Z",
-      "lastAttemptAt": "2026-11-29T02:29:26Z"
+      "lastAttemptAt": "2026-11-29T02:29:26Z",
+      "doneAt": "2026-11-29T02:34:16Z"
     },
     {
       "id": "qa-482",
@@ -7689,7 +7690,9 @@
       ],
       "hint": "Repro: Type \"Chapter One\" and apply Heading 2, open the Outline sidebar, focus the \"Chapter One H2\" entry and press Enter. Then type \"OMEGA\".\nActual: The outline entry keeps focus: document.activeElement is BUTTON.outline-entry.level-2, and typing \"OMEGA\" leaves the editor text unchanged (outlineTyped false). The entry scrolls the page but does not move the caret or focus.",
       "source": "explore:keyboard:outline navigation with the keyboard leaves focus on the sidebar button and silently discards typing",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T02:34:57Z"
     },
     {
       "id": "qa-490",
