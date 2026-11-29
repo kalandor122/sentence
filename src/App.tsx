@@ -1299,8 +1299,14 @@ export default function App() {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setSaveError(message);
-      if (workspaceRef.current?.path === tab.path) setSaveState("error");
-      setToast(message);
+      if (workspaceRef.current?.path === tab.path) {
+        // This is the tab on screen, so keep the parse failure and its line
+        // beside the source after the toast times out, like Apply and autosave.
+        showDraftError(error);
+        setSaveState("error");
+      } else {
+        setToast(message);
+      }
       return false;
     }
   };
@@ -3110,7 +3116,15 @@ export default function App() {
         onZoomChange={setZoom}
         onModeChange={handleModeChange}
       />
-      {saveError ? <button className="save-error" type="button" title={saveError} aria-label={`Retry save: ${saveError}`} onClick={() => void handleSave()}><Save size={14} /> Retry save</button> : null}
+      {saveError ? (
+        <button className="save-error" type="button" title={saveError} aria-label={`Retry save: ${saveError}`} onClick={() => void handleSave()}>
+          <Save size={14} />
+          {/* The reason must stay readable after the toast is gone, not only in
+              the button's tooltip and accessible name. */}
+          <span className="save-error-reason">{saveError}</span>
+          <span className="save-error-action">Retry save</span>
+        </button>
+      ) : null}
       {toast ? <div className="toast" role="alert">{toast}</div> : null}
       <input
         ref={imageInput}
