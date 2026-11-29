@@ -4521,8 +4521,9 @@
       "hint": "src/styles.css: the .start-* block (from `/* Start screen */` to `.start-card`) still hard-codes warm colours. Replace each literal with the matching token from docs/DESIGN.md (--chrome, --chrome-strong, --paper, --ink, --muted, --accent, --accent-soft, --line) and keep the grid pattern but derived from --ink at low alpha. No layout changes. Acceptance: no #rrggbb literals inside the .start-* block except transparent/rgba; gate still green.",
       "source": "roadmap:start screen: replace the remaining hard-coded colours with tokens",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T06:40:53Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T06:40:53Z",
+      "lastAttemptAt": "2026-11-29T06:40:53Z"
     },
     {
       "id": "qa-284",
