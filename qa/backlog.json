@@ -6664,10 +6664,11 @@
       ],
       "hint": "Repro: Focus the Home ribbon tab (role=tab) and press End; inspect document.activeElement and the aria-selected tab. Then focus the Git tab and press Home.\nActual: Probe data: after End on Home, document.activeElement is still BUTTON#ribbon-tab-home \"Home\" and the only tab with aria-selected=\"true\" is Home. After Home on Git, focus and selection remain on Git. ArrowRight/ArrowLeft do move between tabs.",
       "source": "explore:keyboard:ribbon tablist ignores home and end, so only the arrow keys move between ribbon tabs",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T10:15:26Z",
-      "lastAttemptAt": "2026-11-29T10:15:27Z"
+      "lastAttemptAt": "2026-11-29T10:15:27Z",
+      "doneAt": "2026-11-29T10:16:30Z"
     },
     {
       "id": "qa-418",
@@ -8719,6 +8720,56 @@
       ],
       "hint": "Repro: Resize the window to 1280x420. Add a comment on the last paragraph ('The central model...'). Scroll the document to the top, then click that comment's card in the Review panel.\nActual: The card gets the active border, but the document stays at scrollTop 0 and the comment highlight remains off-screen (top 938 px inside a 247 px-tall scroller). The highlight keeps the same class and appearance, and the card shows no quoted text, so the user cannot tell which passage the thread belongs to.",
       "source": "explore:review:clicking a comment thread does not reveal the commented text",
+      "status": "open"
+    },
+    {
+      "id": "qa-557",
+      "title": "A table row with more cells than the declared columns is silently accepted and the table spec is rewritten",
+      "why": "Exploratory pass on source-editor (content): expected Apply source reports invalid LaTeX because the second row has three cells in a two-column tabular (an extra alignment tab), and leaves the draft in place; at minimum the declared \\begin{tabular}{ll} column spec and the cell alignment are preserved.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Click Source, put the caret before \\end{document}, insert this block and click Apply source:\n\\begin{table}[h]\n\\begin{tabular}{ll}\nXA1 & XB1 \\\\\nXC2 & XD2 & XE2 \\\\\n\\end{tabular}\n\\caption{Probe Extra Cell}\n\\end{table}\nThen click Visual, then Source, then Refresh from visual.\nActual: The toast reads 'Visual document synchronized from LaTeX.' The visual table's first row becomes ['', 'XA1', 'XB1'] (an empty leading cell shifts XA1 and XB1 right) and the second row ['XC2', 'XD2', 'XE2']. Refresh from visual then writes \\begin{tabular}{lll}, silently adding a column instead of reporting the extra cell. No Invalid LaTeX message appears.",
+      "source": "explore:source-editor:a table row with more cells than the declared columns is silently accepted and the table spec is rewritten",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T10:53:52Z"
+    },
+    {
+      "id": "qa-558",
+      "title": "A section heading followed by body text is rejected as an unsupported command",
+      "why": "Exploratory pass on source-editor (functional): expected Both drafts apply: the heading is imported and the following body text becomes a paragraph. These are valid LaTeX forms, and the same text applies when a blank line separates the heading/label from the body.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode insert '\\section{Probe Same Line Heading} Body text written on the heading line.' before \\end{document} and click Apply source. Repeat with '\\section{Probe Label Then Body}' on one line, '\\label{sec:probe-label-then-body}' on the next line, and 'Body immediately after the label.' on the line after that.\nActual: The same-line form fails with the toast and the persistent source banner 'Invalid LaTeX: unsupported command \"\\section\".'. The own-line-label form fails with 'Invalid LaTeX: unsupported command \"\\label\".'. The visual document is unchanged and the draft stays in the pane. Adding a blank line between the label and the body, or putting the body on the next line after a heading with no label, makes the same content apply, so the rejection depends on the line break, not on malformed LaTeX.",
+      "source": "explore:source-editor:a section heading followed by body text is rejected as an unsupported command",
+      "status": "open"
+    },
+    {
+      "id": "qa-559",
+      "title": "Valid LaTeX with a space between a control word and its argument is rejected",
+      "why": "Exploratory pass on source-editor (functional): expected Both drafts apply; a space after a control word is skipped by TeX, so these are valid documents.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode change \\begin{document} to \\begin {document} and \\end{document} to \\end {document} (TeX ignores the space), then click Apply source. Separately insert '\\section {Probe Spaced Command}' with a body line and apply.\nActual: The document draft is rejected with the toast and source banner 'Invalid LaTeX: missing \\begin{document}.' (and the \\end variant reports missing \\end{document}), while the section draft is rejected with 'Invalid LaTeX: unsupported command \"\\section\".'. The draft is kept and the visual document is not wiped. Removing the space makes both apply.",
+      "source": "explore:source-editor:valid latex with a space between a control word and its argument is rejected",
+      "status": "open"
+    },
+    {
+      "id": "qa-560",
+      "title": "The parser reads \\verb content as LaTeX, so valid inline code produces bogus structural errors",
+      "why": "Exploratory pass on source-editor (content): expected The app's normal unsupported-command diagnostic for \\verb (the one it already gives for '\\verb|%|': 'Invalid LaTeX: unsupported command \"\\verb\".'), or preservation of the inline code. It should not report a structural error about braces, math or the document end.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode insert 'Before \\verb|{| after.' before \\end{document} and click Apply source. Repeat with 'Before \\verb|$| after.' and 'Before \\verb|\\end{document}| after.'.\nActual: Apply source reports 'Invalid LaTeX: missing closing brace. (line 118)' for '\\verb|{|' even though the braces outside the verb are balanced, 'Invalid LaTeX: unclosed math delimiter \"$\"' for '\\verb|$|', and 'Invalid LaTeX: text after \\end{document} is not part of the document (\"| after.\")' for '\\verb|\\end{document}|'. The draft is kept in every case.",
+      "source": "explore:source-editor:the parser reads \\verb content as latex, so valid inline code produces bogus structural errors",
       "status": "open"
     }
   ]
