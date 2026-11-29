@@ -1,4 +1,4 @@
-import { imageAssetPath } from "./latex";
+import { imageAssetPath, titleHeadingIndex } from "./latex";
 import { FONT_CSS, SIZE_PX } from "./textStyles";
 import type {
   DocumentMark,
@@ -439,12 +439,8 @@ function exportMeta(settings: ProjectSettings): ExportMeta {
 
 function bodyNodes(document: SentenceDocument, settings: ProjectSettings): DocumentNode[] {
   const content = document.content ?? [];
-  const first = content[0];
-  const repeatsTitle =
-    first?.type === "heading" &&
-    Number(first.attrs?.level ?? 1) === 1 &&
-    plainText(first.content).toLocaleLowerCase() === settings.title.trim().toLocaleLowerCase();
-  return repeatsTitle ? content.slice(1) : content;
+  const titleIndex = titleHeadingIndex(content, settings.title);
+  return content.filter((_, index) => index !== titleIndex);
 }
 
 function authorLine(author: string): string {

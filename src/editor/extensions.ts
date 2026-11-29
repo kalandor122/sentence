@@ -13,6 +13,7 @@ import {
   tocPageBreakElement,
   tocPreviewElement,
   tocTitle,
+  titleHeading,
 } from "./TocBlock";
 
 const generatedTocKey = new PluginKey("sentenceGeneratedToc");
@@ -447,15 +448,8 @@ export const TableOfContents = Node.create({
             // export only prints one of the two.
             if (this.storage.generated && !hasPlacedToc) {
               const title = this.storage.title;
-              const first = state.doc.firstChild;
-              const repeatsTitle = Boolean(
-                first &&
-                  title.trim() &&
-                  first.type.name === "heading" &&
-                  Number(first.attrs.level ?? 1) === 1 &&
-                  first.textContent.trim().toLocaleLowerCase() === title.trim().toLocaleLowerCase(),
-              );
-              const position = repeatsTitle && first ? first.nodeSize : 0;
+              const titleEnd = titleHeading(state.doc, title)?.end;
+              const position = titleEnd ?? 0;
               decorations.push(
                 Decoration.widget(
                   position,

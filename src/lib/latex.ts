@@ -477,6 +477,23 @@ function plainText(nodes: DocumentNode[] | undefined): string {
     .trim();
 }
 
+// The first H1 that repeats the document title is the title block, not a
+// section. A standalone image above it is a figure, so it does not stop the
+// heading from being the title. Returns -1 when no node is the title.
+export function titleHeadingIndex(
+  content: DocumentNode[],
+  title: string,
+): number {
+  let index = 0;
+  while (content[index]?.type === "image") index += 1;
+  const node = content[index];
+  const repeats =
+    node?.type === "heading" &&
+    Number(node.attrs?.level ?? 1) === 1 &&
+    plainText(node.content).toLocaleLowerCase() === title.trim().toLocaleLowerCase();
+  return repeats ? index : -1;
+}
+
 // Verbatim prints what it holds: `%`, `_`, `&` and `\` are literal there, so the
 // text is written as typed. Escaping it would add backslashes the PDF shows.
 function verbatimText(nodes: DocumentNode[] | undefined): string {
@@ -1090,13 +1107,9 @@ export function documentToLatex(
     ? "\\bibliographystyle{plain}\n\\bibliography{references}"
     : "";
   const content = document.content ?? [];
-  const firstNode = content[0];
-  const repeatsTitle =
-    firstNode?.type === "heading" &&
-    Number(firstNode.attrs?.level ?? 1) === 1 &&
-    plainText(firstNode.content).toLocaleLowerCase() ===
-      settings.title.trim().toLocaleLowerCase();
-  const body = (repeatsTitle ? content.slice(1) : content)
+  const titleIndex = titleHeadingIndex(content, settings.title);
+  const body = content
+    .filter((_, index) => index !== titleIndex)
     .map((node) => blockToLatex(node, settings))
     .filter((part) => part.trim().length > 0)
     .join("\n\n");

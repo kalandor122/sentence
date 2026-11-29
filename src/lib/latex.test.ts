@@ -23,6 +23,22 @@ const settings: ProjectSettings = {
 };
 
 describe("LaTeX generation", () => {
+  it("treats a title heading as the title after an image above it", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "image", attrs: { path: "assets/images/lead.png" } },
+        { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Introduction" }] },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Drafting" }] },
+      ],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, title: "Introduction" });
+    expect(latex).toContain("\\maketitle");
+    expect(latex).toContain("\\includegraphics{assets/images/lead.png}");
+    expect(latex).not.toContain("\\section{Introduction}");
+    expect(latex).toContain("\\subsection{Drafting}");
+  });
+
   it("escapes reserved LaTeX characters", () => {
     expect(escapeLatex("50% & $5 #1 a_b {x} ~ ^")).toBe(
       "50\\% \\& \\$5 \\#1 a\\_b \\{x\\} \\textasciitilde{} \\textasciicircum{}",
