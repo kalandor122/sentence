@@ -299,6 +299,24 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("round-trips the optional number of a numbered footnote", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Numbered \\footnote[2]{manual number note} end.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs).toEqual({ text: "manual number note", number: "2" });
+
+    // A later visual edit regenerates the paragraph, so the explicit number has
+    // to survive that rewrite instead of being escaped into visible text.
+    const latex = documentToLatex(parsed, settings);
+    expect(latex).toContain("Numbered \\footnote[2]{manual number note} end.");
+    expect(latex).not.toContain("textbackslash");
+  });
+
   it("drops grouping braces in imported footnotes instead of printing them", () => {
     const source = [
       "\\documentclass{article}",

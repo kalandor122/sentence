@@ -8019,8 +8019,9 @@
       "hint": "Repro: Create a project and clear the body. Open View > LaTeX, insert `Numbered \\footnote[2]{manual number note} end.` before `\\end{document}` and click Apply source. The toast says \"Visual document synchronized from LaTeX.\", but the visual paragraph is already the literal text `Numbered \\footnote[2]{manual number note} end.` with no footnote marker. Type one character at the end and reopen View > LaTeX: the line is `Numbered \\textbackslash{}footnote[2]\\{manual number note\\} end.`. Compile the re-export and `pdftotext` prints the command itself rather than a footnote. The probe also compiles the untouched input (kept as `importFootnoteFormsOriginal`): Tectonic exits 0 and the PDF shows \"Numbered 2 end.\" with \"manual number note\" as footnote 2, so the form is valid.\nActual: Apply succeeds with a normal synchronization toast, leaves the whole command as a visible paragraph, and the re-export escapes it: no footnote exists and the PDF prints `\\footnote[2]{manual number note}` as text.",
       "source": "explore:links-cites-footnotes:apply source reports success but turns a numbered footnote (\\footnote[2]{...}) into literal escaped text",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T04:35:24Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T04:35:24Z",
+      "lastAttemptAt": "2026-11-29T04:35:24Z"
     },
     {
       "id": "qa-513",

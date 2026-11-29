@@ -611,7 +611,12 @@ function inlineContent(
           parseInline(attribute(node, "text") ?? "", false).content,
           settings,
         );
-        return `${protectFragile ? "\\protect" : ""}\\footnote{${note}}`;
+        // `\footnote[2]{...}` pins the marker to an explicit number instead of
+        // using the running counter, so the optional argument has to travel
+        // with the note or the source round trip would renumber it.
+        const number = attribute(node, "number");
+        const marker = number === null ? "" : `[${number}]`;
+        return `${protectFragile ? "\\protect" : ""}\\footnote${marker}{${note}}`;
       }
       if (node.type === "crossReference") {
         return `\\ref{${latexReferenceTarget(attribute(node, "label") ?? "")}}`;
@@ -1696,7 +1701,7 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
       continue;
     }
 
-    const footnoteMatch = remainder.match(/^(?:\\protect\s*)?\\footnote\{/);
+    const footnoteMatch = remainder.match(/^(?:\\protect\s*)?\\footnote(?:\[([^\]]*)\])?\{/);
     if (footnoteMatch) {
       const open = index + footnoteMatch[0].length - 1;
       const close = findMatchingBrace(source, open);
@@ -1704,7 +1709,10 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
         flush();
         content.push({
           type: "footnote",
-          attrs: { text: footnoteTextFromLatex(source.slice(open + 1, close)) },
+          attrs: {
+            text: footnoteTextFromLatex(source.slice(open + 1, close)),
+            ...(footnoteMatch[1] === undefined ? {} : { number: footnoteMatch[1] }),
+          },
         });
         index = close + 1;
         continue;
