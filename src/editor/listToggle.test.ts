@@ -2,10 +2,30 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS } from "../lib/defaults";
+import { documentToLatex } from "../lib/latex";
+import type { SentenceDocument } from "../lib/types";
 import { liftEmptyNestedItem, isListActive, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
 
 function createEditor(content: string): Editor {
   return new Editor({ extensions: [StarterKit], content });
+}
+
+// Input rules run from the editor view's handleTextInput prop, not from
+// insertContent, so a typed marker has to go through the view the way a
+// keystroke does.
+function typeText(editor: Editor, text: string): void {
+  for (const char of text) {
+    const view = editor.view;
+    const { from, to } = view.state.selection;
+    if (
+      !view.someProp("handleTextInput", (handler) =>
+        handler(view, from, to, char, () => view.state.tr),
+      )
+    ) {
+      view.dispatch(view.state.tr.insertText(char, from, to));
+    }
+  }
 }
 
 function paragraphs(...texts: string[]) {
@@ -684,5 +704,24 @@ describe("splitOrderedListOnEmptyItem", () => {
     filled.commands.setTextSelection(5);
     expect(splitOrderedListOnEmptyItem(filled)).toBe(false);
     filled.destroy();
+  });
+});
+
+describe("a list typed as '0. '", () => {
+  // qa-436: the input rule starts the <ol> at 0, which the editor numbers
+  // "0.", so the export has to keep that start instead of printing a plain
+  // enumerate that LaTeX numbers from 1.
+  it("keeps the 0 the editor shows in the exported LaTeX", () => {
+    const editor = createEditor("<p></p>");
+    typeText(editor, "0. zero item");
+    editor.commands.splitListItem("listItem");
+    typeText(editor, "next item");
+    expect(editor.getHTML()).toContain('<ol start="0">');
+
+    const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(latex).toContain(
+      "\\begin{enumerate}\n\\setcounter{enumi}{-1}\n\\item zero item\n\\item next item\n\\end{enumerate}",
+    );
+    editor.destroy();
   });
 });
