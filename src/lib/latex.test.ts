@@ -3400,6 +3400,26 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed.document, DEFAULT_SETTINGS)).toBe(latex);
   });
 
+  it("ships a blank page for each trailing page break", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Only page." }] },
+        { type: "pageBreak" },
+        { type: "pageBreak" },
+        { type: "paragraph" },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    // Each break needs its own empty box: without one, TeX drops the second
+    // \newpage because it lands on a page that is still empty.
+    expect(latex).toContain("Only page.\n\n\\newpage\n\n\\mbox{}\n\n\\newpage\n\n\\mbox{}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    const content = parsed.document.content ?? [];
+    expect(content.filter((node) => node.type === "pageBreak")).toHaveLength(2);
+    expect(documentToLatex(parsed.document, DEFAULT_SETTINGS)).toBe(latex);
+  });
+
   it("does not add a blank page after a page break followed by text", () => {
     const document: SentenceDocument = {
       type: "doc",

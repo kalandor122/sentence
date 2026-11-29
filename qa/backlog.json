@@ -7945,8 +7945,9 @@
       "hint": "Repro: Open the demo project. Press Ctrl+End, click Insert > Page break, and do not type after it. The sheet grows to two pages and the status bar reads '92 words 2 pages'; View > LaTeX ends with '... \\texttt{meaning = structure + language}.\\n\\n\\newpage\\n\\n\\n\\n\\end{document}'. Compile that exact source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu -X compile page-break-trailing.tex --untrusted): pdfinfo reports 'Pages: 1'. Insert a second Page break and repeat: the editor shows 3 pages and the source has two \\newpage commands, but the compiled PDF still has 1 page. Probe qa/probes/insert-media.mjs scenario 'page-break-trailing'.\nActual: One trailing page break shows 2 pages in the editor and the status bar while the compiled PDF is 1 page; two trailing breaks show 3 pages while the PDF is still 1 page. The blank page(s) the user sees before saving are not in the output.",
       "source": "explore:insert-media:trailing page breaks show blank pages and a page count the compiled pdf does not have",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:57:22Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:57:22Z",
+      "lastAttemptAt": "2026-11-29T13:57:22Z"
     },
     {
       "id": "qa-498",

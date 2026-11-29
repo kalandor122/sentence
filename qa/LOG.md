@@ -1785,3 +1785,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T13:56:42Z PUSHED main
 2026-11-29T13:56:42Z DONE qa-495 (tsc -b, npm test, smoke all green)
 2026-11-29T13:57:22Z IMPORTED 1 tester findings into the backlog
+2026-11-29T13:57:22Z START qa-497 on qa/qa-497-trailing-page-breaks-show-blank-pages-an: Trailing page breaks show blank pages and a page count the compiled PDF does not have
