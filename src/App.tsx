@@ -961,9 +961,9 @@ export default function App() {
     visualSelection.current = null;
   };
 
-  const rememberProject = (project: Workspace): string | null => {
+  const rememberProject = (project: Workspace) => {
     const path = project.path || (isDesktop ? "" : BROWSER_WORKSPACE_PATH);
-    if (!path) return null;
+    if (!path) return;
     const next = [
       { path, name: project.name, openedAt: new Date().toISOString() },
       ...recentRef.current.filter((item) => item.path !== path),
@@ -972,15 +972,10 @@ export default function App() {
     setRecent(next);
     try {
       localStorage.setItem("sentence.recent", JSON.stringify(next));
-      return null;
-    } catch (error) {
-      // Blocked or full storage must not take the editor down with it. Report
-      // it like a failed save so the existing Retry save control can recover.
-      const message = error instanceof Error ? error.message : String(error);
-      setSaveError(message);
-      setSaveState("error");
-      setToast(message);
-      return message;
+    } catch {
+      // The recent list is auxiliary: a blocked or full storage quota here must
+      // not turn a document that was written into an unsaved document. It is
+      // retried on the next save anyway.
     }
   };
 
@@ -1137,10 +1132,10 @@ export default function App() {
         setSourceUndoBoundary((value) => value + 1);
         saveBrowserDraft(null);
       }
-      const recentError = rememberProject(current);
-      setSaveError(recentError ?? draftError);
-      if (draftError || draftConflict || recentError) {
-        setSaveState(draftError || recentError ? "error" : "dirty");
+      rememberProject(current);
+      setSaveError(draftError);
+      if (draftError || draftConflict) {
+        setSaveState(draftError ? "error" : "dirty");
       } else {
         setDirtyState(false);
         setSaveState("saved");
