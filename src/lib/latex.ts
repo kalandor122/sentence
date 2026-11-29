@@ -2566,6 +2566,49 @@ function trailingDocumentText(latex: string): string | null {
   return null;
 }
 
+// The visual table model keeps one alignment per column, a caption's visible
+// text and no free-standing comments, so hand-written constructs such as a
+// ruled p{} column spec, a caption's optional short form or an explanatory
+// comment have nowhere to live. Name them when a draft is imported so the next
+// regeneration from the visual document can say what it drops instead of
+// rewriting the pane without notice.
+export function unrepresentableLatexFeatures(latex: string): string[] {
+  let body: string;
+  try {
+    body = documentBody(latex);
+  } catch {
+    return [];
+  }
+  const masked = maskVerbatim(body);
+  const features: string[] = [];
+  for (const match of masked.matchAll(/\\begin\{tabular\}(?:\s*\[[^\]]*\])?\s*\{/g)) {
+    const open = (match.index ?? 0) + match[0].length - 1;
+    const close = findMatchingBrace(masked, open);
+    if (close < 0) continue;
+    const spec = masked.slice(open + 1, close).replace(/\s+/g, "");
+    // A list inside a table cell is exported as this one-column tabular, so it
+    // is the visual model's own form rather than a hand-written specification.
+    if (spec === "@{}l@{}") continue;
+    if (spec !== columnSpecAligns(spec).join("")) {
+      features.push("the hand-written table column specification");
+      break;
+    }
+  }
+  if (/\\caption\s*\[/.test(stripBodyComments(masked))) {
+    features.push("the optional short caption");
+  }
+  const hasComment = masked.split(/\r?\n/).some((line) => {
+    for (let index = 0; index < line.length; index += 1) {
+      if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
+      const comment = line.slice(index);
+      return !comment.startsWith("% Sentence alt:") && !comment.startsWith("% Sentence table header:");
+    }
+    return false;
+  });
+  if (hasComment) features.push("a comment");
+  return features;
+}
+
 function documentBody(latex: string): string {
   const begin = "\\begin{document}";
   const end = "\\end{document}";
