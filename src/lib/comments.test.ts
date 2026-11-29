@@ -192,4 +192,31 @@ describe("restoreThreadComments", () => {
 
     expect(restoreThreadComments(restored, [before], [])).toEqual(restored);
   });
+
+  it("re-extends a live thread whose highlight a rejected deletion shortened", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph(
+          { type: "text", text: "alpha beta", marks: [comment("c1")] },
+          { type: "text", text: " gamma" },
+        ),
+      ],
+    };
+    // Rejecting the deletion of "beta" restored the word without its comment
+    // mark, leaving the live thread highlighted only around it.
+    const restored: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph(
+          { type: "text", text: "alpha ", marks: [comment("c1")] },
+          { type: "text", text: "beta gamma" },
+        ),
+      ],
+    };
+
+    const document = restoreThreadComments(restored, [before], ["c1"]);
+
+    expect(commentAnchors(document)).toEqual([{ markId: "c1", text: "alpha beta", offset: 0 }]);
+  });
 });

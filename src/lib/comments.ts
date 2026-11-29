@@ -102,24 +102,32 @@ export function commentAnchors(document: SentenceDocument): CommentAnchor[] {
 // Rejecting a tracked deletion puts the text back, but the comment mark it
 // carried was dropped with the text. The thread can still exist, so find its
 // old anchor in the revision snapshots and highlight the restored words again.
+// A thread whose mark survived only around the deletion is still live, but its
+// highlight is now shorter than the old anchor: restore the wider highlight too.
 export function restoreThreadComments(
   document: SentenceDocument,
   snapshots: Array<SentenceDocument | undefined>,
   markIds: Iterable<string>,
 ): SentenceDocument {
-  const present = new Set(commentAnchors(document).map((anchor) => anchor.markId));
-  const missing = new Set([...markIds].filter((markId) => !present.has(markId)));
-  if (missing.size === 0) return document;
-  const anchors: CommentAnchor[] = [];
+  const live = new Set(markIds);
+  const present = new Map(commentAnchors(document).map((anchor) => [anchor.markId, anchor]));
+  const anchors = new Map<string, CommentAnchor>();
   for (const snapshot of snapshots) {
     if (!snapshot) continue;
     for (const anchor of commentAnchors(snapshot)) {
-      if (!missing.has(anchor.markId)) continue;
-      if (anchors.some((found) => found.markId === anchor.markId)) continue;
-      anchors.push(anchor);
+      if (!live.has(anchor.markId)) continue;
+      const current = present.get(anchor.markId);
+      if (current) {
+        const highlighted = current.text.trim();
+        // Only repair a highlight the rejection shortened: an anchor that is
+        // already as wide must not move to a stale snapshot offset.
+        if (highlighted && (!anchor.text.includes(highlighted) || anchor.text.trim().length <= highlighted.length)) continue;
+      }
+      const found = anchors.get(anchor.markId);
+      if (!found || anchor.text.length > found.text.length) anchors.set(anchor.markId, anchor);
     }
   }
-  return anchors.length > 0 ? restoreCommentMarks(document, anchors).document : document;
+  return anchors.size > 0 ? restoreCommentMarks(document, [...anchors.values()]).document : document;
 }
 
 export function restoreCommentMarks(
