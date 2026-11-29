@@ -1666,3 +1666,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:04:25Z START qa-548 on qa/qa-548-a-backslash-path-typed-into-a-footnote-t: A backslash path typed into a footnote throws an uncaught LaTeX error, leaves the dialog open, and blocks the source vie
 2026-11-29T09:07:10Z PUSHED main
 2026-11-29T09:07:10Z DONE qa-548 (tsc -b, npm test, smoke all green)
+2026-11-29T09:07:49Z START qa-549 on qa/qa-549-braces-and-tildes-typed-into-a-footnote: Braces and tildes typed into a footnote are dropped or changed in the compiled PDF
