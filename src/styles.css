@@ -3559,8 +3559,9 @@ button:disabled {
   right: 18px;
   bottom: 66px;
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
+  max-width: min(420px, calc(100vw - 36px));
   padding: 7px 10px;
   color: #874136;
   background: #f7e8e4;
@@ -3568,6 +3569,24 @@ button:disabled {
   border-radius: 4px;
   cursor: pointer;
   font-size: 10px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.save-error > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.save-error-reason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.save-error-action {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Modal */
