@@ -2405,25 +2405,61 @@ function splitLatexBlocks(source: string): string[] {
     if (depth === 0 && headingOpen === 0 && BLOCK_COMMAND_LINE.test(line)) flush();
   }
   flush();
-  return attachHeadingLabels(blocks);
+  return attachHeadingLabels(blocks.flatMap(splitHeadingTrailingText));
+}
+
+// `\section{Title} Body text` is a heading whose paragraph starts on the same
+// line. LaTeX treats the body as a block of its own, so the heading's closing
+// brace, not the line break, ends it: split the trailing text off before the
+// block is parsed as a heading or it would be read as part of the title.
+function splitHeadingTrailingText(block: string): string[] {
+  const start = block.match(HEADING_START);
+  if (!start) return [block];
+  let index = start[0].length;
+  let depth = 1;
+  while (index < block.length) {
+    const char = block[index];
+    if (char === "\\") {
+      index += 2;
+      continue;
+    }
+    if (char === "%") {
+      // The alt text of an inline image is a comment that wraps the title onto
+      // the next line; the braces still close on that next line.
+      const newline = block.indexOf("\n", index);
+      if (newline < 0) return [block];
+      index = newline + 1;
+      continue;
+    }
+    if (char === "{") {
+      depth += 1;
+    } else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        const rest = block.slice(index + 1).trim();
+        return rest ? [block.slice(0, index + 1).trim(), rest] : [block];
+      }
+    }
+    index += 1;
+  }
+  return [block];
 }
 
 // `\section{Title}` followed by `\label{sec:title}` on the next line is the
 // same reference target as the one-line form. A heading line flushes its block
 // on its own, so the label would otherwise become a paragraph of raw LaTeX and
-// be lost on the way back out.
+// be lost on the way back out. Body text right after the label (no blank line)
+// belongs to its own paragraph, not to the label block.
 function attachHeadingLabels(blocks: string[]): string[] {
   const result: string[] = [];
   for (const block of blocks) {
     const previous = result[result.length - 1];
     const previousHeading = previous ? parseHeadingBlock(previous) : null;
-    if (
-      previous &&
-      previousHeading &&
-      !previousHeading.label &&
-      /^\\label\{[^{}]*\}$/.test(block)
-    ) {
-      result[result.length - 1] = `${previous}\n${block}`;
+    const labelMatch = block.match(/^\\label\{[^{}]*\}/);
+    if (previous && previousHeading && !previousHeading.label && labelMatch) {
+      result[result.length - 1] = `${previous}\n${labelMatch[0]}`;
+      const rest = block.slice(labelMatch[0].length).trim();
+      if (rest) result.push(rest);
       continue;
     }
     result.push(block);

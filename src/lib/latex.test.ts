@@ -2548,6 +2548,45 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}label");
   });
 
+  it("splits body text written on the heading line into its own paragraph", () => {
+    const source = [
+      "\\begin{document}",
+      "\\section{ZXSAMELINE} ZXSAMELINE BODY",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content.map((node) => node.type)).toEqual(["heading", "paragraph"]);
+    expect(parsed.content[0]?.content?.map((node) => node.text).join("")).toBe("ZXSAMELINE");
+    expect(parsed.content[1]?.content?.map((node) => node.text).join("")).toBe(
+      "ZXSAMELINE BODY",
+    );
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("\\section{ZXSAMELINE}");
+    expect(exported).toContain("ZXSAMELINE BODY");
+    expect(exported).not.toContain("\\textbackslash{}section");
+  });
+
+  it("keeps the label when body text follows it without a blank line", () => {
+    const source = [
+      "\\begin{document}",
+      "\\section{ZXLABELBODY}",
+      "\\label{sec:zxlabelbody}",
+      "ZXLABELBODY TEXT",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content.map((node) => node.type)).toEqual(["heading", "paragraph"]);
+    const heading = parsed.content[0];
+    expect(heading?.attrs).toEqual({ level: 1, label: "sec:zxlabelbody" });
+    expect(heading?.content?.map((node) => node.text).join("")).toBe("ZXLABELBODY");
+    expect(parsed.content[1]?.content?.map((node) => node.text).join("")).toBe(
+      "ZXLABELBODY TEXT",
+    );
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("\\section{ZXLABELBODY}\\label{sec:zxlabelbody}");
+    expect(exported).not.toContain("\\textbackslash{}label");
+  });
+
   it("keeps a starred section unnumbered instead of escaping its command", () => {
     const source = [
       "\\begin{document}",
