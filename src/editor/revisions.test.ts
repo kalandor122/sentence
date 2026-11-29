@@ -4,7 +4,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { DEMO_DOCUMENT } from "../lib/defaults";
 import { documentPlainText } from "../lib/latex";
-import { revisionCardPreviews, revisionPreviewText, revisionText } from "../lib/revisions";
+import { revisionCardPreviews, revisionPreviewText, revisionText, trackedShape } from "../lib/revisions";
 import type { Revision, SentenceDocument } from "../lib/types";
 import { Citation, CommentMark, MathBlock, MathInline } from "./extensions";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
@@ -1115,6 +1115,54 @@ describe("tracked change decorations", () => {
       before: revisionText(withCitation),
       after: revisionText(withEquation),
     };
+
+    const citationCard = revisionCardPreviews(citationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(equationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("x^2");
+
+    setRevisionMarks(editor, [citationRevision, equationRevision]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    editor.destroy();
+  });
+
+  it("records the report's reproduction steps as named, marked insertions", () => {
+    // The app decides whether an edit is a revision from trackedShape and
+    // stores the previews from revisionText, so an atom-only edit has to move
+    // both: otherwise no card is created (or the card reads as a no-op) and the
+    // document has nothing to mark.
+    const before = JSON.parse(JSON.stringify(DEMO_DOCUMENT)) as SentenceDocument;
+    const editor = new Editor({
+      extensions: [StarterKit, CommentMark, Citation, MathInline, RevisionMarks],
+      content: before,
+    });
+    const append = (node: { type: string; attrs: Record<string, string> }) => {
+      editor.chain().insertContentAt(editor.state.doc.content.size - 1, node).run();
+      return editor.getJSON() as unknown as SentenceDocument;
+    };
+    const withCitation = append({ type: "citation", attrs: { key: "sentence2026" } });
+    const citationRevision: Revision = {
+      ...revision(before, withCitation),
+      id: "r1",
+      before: revisionText(before),
+      after: revisionText(withCitation),
+    };
+    const withEquation = append({ type: "mathInline", attrs: { latex: "x^2" } });
+    const equationRevision: Revision = {
+      ...revision(withCitation, withEquation),
+      id: "r2",
+      before: revisionText(withCitation),
+      after: revisionText(withEquation),
+    };
+
+    expect(trackedShape(withCitation)).not.toBe(trackedShape(before));
+    expect(trackedShape(withEquation)).not.toBe(trackedShape(withCitation));
 
     const citationCard = revisionCardPreviews(citationRevision);
     expect(citationCard.before).not.toBe(citationCard.after);
