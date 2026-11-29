@@ -8251,8 +8251,9 @@
       "hint": "Repro: Open a project, click Home > Add link to open the dialog, click the dialog's padding beside the title (the SECTION itself takes focus), then press Shift+Tab and Enter.\nActual: After clicking the dialog padding document.activeElement is the SECTION.modal (inside the dialog), but Shift+Tab moves focus to the status bar's \"Zoom in\" button behind the backdrop (document.activeElement is a BUTTON outside .modal). Pressing Enter then zooms the page from 100% to 110% while the dialog is still open (one .modal remains). Tab from the same container focus does go to the dialog's Close button, so only the backward wrap leaks.",
       "source": "explore:keyboard:shift+tab from the dialog's own container leaves the modal open behind and moves focus to background controls",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T05:49:02Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T05:49:02Z",
+      "lastAttemptAt": "2026-11-29T05:49:02Z"
     },
     {
       "id": "qa-529",
