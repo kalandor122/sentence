@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { FolderOpen, Save, X } from "lucide-react";
 import {
@@ -2455,6 +2456,18 @@ export default function App() {
     });
   };
 
+  // Escape belongs to the find bar while it is open: both writing surfaces have
+  // their own Escape shortcut that leaves the pane (the visual page hands focus
+  // to the next control, which in Split is the LaTeX textarea). Taking the key
+  // in the capture phase keeps that shortcut from running, so closing Find
+  // returns focus to the pane the bar is over.
+  const closeFindOnEscape = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Escape" || !find.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeFind();
+  };
+
   const moveFind = (step: number) => {
     if (!findMatches.length) return;
     const next = (activeFindIndex + step + findMatches.length) % findMatches.length;
@@ -2853,6 +2866,7 @@ export default function App() {
             {mode === "visual" || mode === "split" ? (
               <section
                 className="editor-column"
+                onKeyDownCapture={closeFindOnEscape}
                 onFocusCapture={() => setFindPane("visual")}
                 onPointerDownCapture={() => setFindPane("visual")}
               >
@@ -2893,6 +2907,7 @@ export default function App() {
             {mode === "source" || mode === "split" ? (
               <section
                 className="source-column"
+                onKeyDownCapture={closeFindOnEscape}
                 onFocusCapture={() => setFindPane("source")}
                 onPointerDownCapture={() => setFindPane("source")}
               >
