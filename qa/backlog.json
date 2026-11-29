@@ -6376,10 +6376,11 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `stages.clearAll`. At 1280x800 with the 50-heading/3,600-word document, press Ctrl+A then Backspace. The status bar correctly drops to `0 words / 1 page`, the outline count goes to 0 and the sheet shrinks to one page (1,123px), but the scroller stays at scrollTop 416 of a 606px range: the page's top edge is at y=-386 relative to the editor viewport (page spans -386 to 737 in the 627px viewport). The top 386px of the page, including the top margin, are off-screen.\nActual: The old scroll offset survives the shrink; the viewport ends up looking at the lower part of the single blank page with no page top edge visible.",
       "source": "explore:long-document:deleting the whole long document leaves the single remaining page scrolled 386px down with its top off-screen",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:59:50Z",
-      "lastAttemptAt": "2026-11-29T09:59:50Z"
+      "lastAttemptAt": "2026-11-29T09:59:50Z",
+      "doneAt": "2026-11-29T10:02:45Z"
     },
     {
       "id": "qa-400",
@@ -6487,7 +6488,9 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document' and wait for the top bar to read 'Saved locally'. 2) In the devtools console run: const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'sentence.recent') throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return orig.call(this, key, value); }; . 3) Type a unique marker at the end of the document and wait 1.6 s: the top bar shows 'Editing' with a 'Retry save: The quota has been exceeded.' button and an error toast, while localStorage['sentence.workspace'] already contains the marker (check with JSON.parse(localStorage.getItem('sentence.workspace'))). 4) Reload: the marker is still in the editor and the bar now reads 'Saved locally'. 5) For the boot variant, apply the same override before the page loads (Playwright page.addInitScript / CDP Page.addScriptToEvaluateOnNewDocument) and reload: the unchanged, restored document displays 'Not saved' with the same Retry save control and error toast, even though its text is present in the editor and in localStorage. Probe evidence: qa/probes/persistence.mjs phases 'recent-write-failure' (storedHasMarker true, editorHasMarker true, indicator label 'Editing', retry 'Retry save: The quota has been exceeded.') and 'recent-boot-indicator' (label 'Not saved', retry present, hasAlpha true, storedHasAlpha true).\nActual: In persist() the result of rememberProject(current) is assigned to recentError and, if set, saveError is populated and saveState is forced to 'error' (src/App.tsx:999-1002), so the heading renders 'Editing' while dirty is true. On boot the workspace effect calls rememberProject (src/App.tsx:1175-1177); with dirty false the TopBar renders 'Not saved' (src/components/TopBar.tsx:41). The 'Retry save' control cannot clear the state while the recent-list key stays unwritable, even though the document itself is persisted and survives a reload.",
       "source": "explore:persistence:a failed recent-projects write reports a fully saved document as unsaved",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T10:03:26Z"
     },
     {
       "id": "qa-407",
