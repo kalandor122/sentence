@@ -1774,3 +1774,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T13:37:25Z DONE qa-492 (tsc -b, npm test, smoke all green)
 2026-11-29T13:38:05Z IMPORTED 1 tester findings into the backlog
 2026-11-29T13:38:05Z START qa-493 on qa/qa-493-comment-cards-in-the-review-panel-are-st: Comment cards in the Review panel are still mouse-only
+2026-11-29T13:44:48Z PUSHED main
+2026-11-29T13:44:48Z DONE qa-493 (tsc -b, npm test, smoke all green)
+2026-11-29T13:45:27Z IMPORTED 1 tester findings into the backlog

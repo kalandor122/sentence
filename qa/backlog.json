@@ -7880,10 +7880,11 @@
       ],
       "hint": "Repro: Create a comment, open the Review rail, and Tab through the comment cards.\nActual: Both cards are ARTICLE elements with tabIndex -1, role null and an onclick but no keyboard handler. Tab visits only the Resolve comment, Delete comment and Reply buttons, so selecting a comment remains a mouse-only action.",
       "source": "explore:keyboard:comment cards in the review panel are still mouse-only",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T13:38:05Z",
-      "lastAttemptAt": "2026-11-29T13:38:05Z"
+      "lastAttemptAt": "2026-11-29T13:38:05Z",
+      "doneAt": "2026-11-29T13:44:46Z"
     },
     {
       "id": "qa-494",
@@ -7895,7 +7896,9 @@
       ],
       "hint": "Repro: Press Ctrl+Alt+2, focus the references.bib button in the source file switcher and press Enter, then read the textarea and the two switcher buttons.\nActual: Both buttons are plain buttons with role, aria-selected and aria-pressed all null; only the CSS class active marks the file. After Enter on references.bib the textarea shows @article{sentence2026, ... but its aria-label remains \"LaTeX source\".",
       "source": "explore:keyboard:latex source file switcher exposes no selected state and the textarea stays named \"latex source\" for references.bib",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T13:45:27Z"
     },
     {
       "id": "qa-495",
@@ -8999,6 +9002,18 @@
     },
     {
       "id": "qa-573",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-574",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",
