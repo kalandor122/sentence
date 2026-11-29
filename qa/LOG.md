@@ -1540,3 +1540,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T03:14:27Z PUSHED main
 2026-11-29T03:14:27Z DONE qa-491 (tsc -b, npm test, smoke all green)
 2026-11-29T03:15:06Z START qa-496 on qa/qa-496-undoing-a-contents-insertion-made-while: Undoing a Contents insertion made while 'Generate table of contents' is on leaves the document with no table of contents
+2026-11-29T03:17:35Z PUSHED main
+2026-11-29T03:17:35Z DONE qa-496 (tsc -b, npm test, smoke all green)

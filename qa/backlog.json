@@ -7786,10 +7786,11 @@
       ],
       "hint": "Repro: Open the demo project. Click the Settings (avatar) button at the top right, tick 'Generate table of contents' under Document, and click 'Close properties'. The page gains a contents preview at the top and the status bar reads '92 words 2 pages'. Press Ctrl+End in the editor, then References > Table of contents (toast: 'Table of contents moved to the cursor.'; the status bar now reads '92 words 1 page'). Click once in the page body and press Ctrl+Z once. Probe qa/probes/insert-media.mjs scenario 'toc-generated-undo'.\nActual: The placed contents block disappears but nothing replaces it: the page has no [data-toc] block and no generated contents, the status bar reads '92 words 1 page', View > LaTeX contains no \\tableofcontents at all, and 'Generate table of contents' is still unchecked. A second Ctrl+Z does not restore it either; only re-opening Properties and ticking the switch by hand brings the contents page back.",
       "source": "explore:insert-media:undoing a contents insertion made while 'generate table of contents' is on leaves the document with no table of contents",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T03:15:06Z",
-      "lastAttemptAt": "2026-11-29T03:15:06Z"
+      "lastAttemptAt": "2026-11-29T03:15:06Z",
+      "doneAt": "2026-11-29T03:17:33Z"
     },
     {
       "id": "qa-497",
@@ -7841,7 +7842,9 @@
       ],
       "hint": "Repro: New document. Click Home > Bulleted list, type \"red\", Enter, \"green\", press Enter twice, then type \"after\". Drag-select from \"red\" through \"after\" and click the highlighted Home > Bulleted list.\nActual: The list is left in place and \"after\" becomes a third bullet item: <ul><li>red</li><li>green</li><li>after</li></ul>, exported as \\item red \\item green \\item after. Clicking the same active button when the selection stops inside the list correctly converts red and green to paragraphs, so the paragraph outside the list is what changes the result.",
       "source": "explore:lists:clicking the highlighted list button on a selection that runs past the list turns the following paragraph into a list it",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T03:18:14Z"
     },
     {
       "id": "qa-501",
