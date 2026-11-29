@@ -8234,10 +8234,11 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document', click 'Source' in the status bar and 'document.tex' in the source header. 2) Insert before \\end{document} this valid block (X is any unique marker): '% HANDCOMMENT-X keep', '\\begin{table}[h]', '\\centering', '\\begin{tabular}{|p{2cm}|r|}', 'ZXTABLE-X & 9 \\\\', '\\end{tabular}', '\\caption[SHORTCAP-X]{Long caption X}', '\\label{tab:hand}', '\\end{table}'. 3) Wait 1.9 s: the top bar reads 'Saved locally' and the source pane still shows the comment, the |p{2cm}|r| spec and the [SHORTCAP-X] caption, but localStorage 'sentence.workspace' contains none of 'HANDCOMMENT-X', 'p{2cm}' or 'SHORTCAP-X', 'sentence.workspace.draft' has been removed, and no toast appears. 4) Reload the page. 5) Click 'Source' and 'document.tex' and read the textarea: the % comment and the SHORTCAP-X optional caption are gone, and the table is regenerated as '\\begin{tabular}{lr}' with '\\caption{Long caption X}'; the top bar still reads 'Saved locally' and no toast explains the loss. Probe evidence: `node qa/probes/persistence.mjs` phase 'hand-written-latex-reload' (saved.workspaceHasComment/workspaceHasSpec/workspaceHasShort false while saved.paneHasComment/paneHasSpec/paneHasShort true and saved.label 'Saved locally'; afterReload.hasComment/hasSpec/hasShort false, tabularLine '\\begin{tabular}{lr}', captionLine '\\caption{Long caption ...}', afterReload.label 'Saved locally', toast null).\nActual: Autosave applies the draft to the visual document and deletes the separate 'sentence.workspace.draft' key, but saveBrowserWorkspace stores only the visual model, so the hand-written % comment, the p{2cm} table column specification and the optional short caption never reach localStorage. The pane keeps showing them until the source is regenerated, and the reload regenerates it from the model without a warning; unrepresentableLatexFeatures is only surfaced by warnSourceLoss on an explicit regeneration, not by the autosave that discards the raw text.",
       "source": "explore:persistence:hand-written latex comments, table specs and short captions vanish on reload while the top bar still says saved locally",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T05:40:00Z",
-      "lastAttemptAt": "2026-11-29T05:40:00Z"
+      "lastAttemptAt": "2026-11-29T05:40:00Z",
+      "doneAt": "2026-11-29T05:48:21Z"
     },
     {
       "id": "qa-528",
@@ -8249,7 +8250,9 @@
       ],
       "hint": "Repro: Open a project, click Home > Add link to open the dialog, click the dialog's padding beside the title (the SECTION itself takes focus), then press Shift+Tab and Enter.\nActual: After clicking the dialog padding document.activeElement is the SECTION.modal (inside the dialog), but Shift+Tab moves focus to the status bar's \"Zoom in\" button behind the backdrop (document.activeElement is a BUTTON outside .modal). Pressing Enter then zooms the page from 100% to 110% while the dialog is still open (one .modal remains). Tab from the same container focus does go to the dialog's Close button, so only the backward wrap leaks.",
       "source": "explore:keyboard:shift+tab from the dialog's own container leaves the modal open behind and moves focus to background controls",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T05:49:02Z"
     },
     {
       "id": "qa-529",
