@@ -8577,8 +8577,9 @@
       "hint": "Repro: Create/open a project and clear the body (Ctrl+A, Backspace, twice). Type `Path note ` in the body, then Insert > Footnote, enter `Open C:\\Users\\name`, and press Enter (or click Insert). The footnote marker 1 is inserted, but the Insert footnote dialog stays open with no validation message. Click Cancel, type `MORE` (the text appears), then press Ctrl+Alt+2. The LaTeX source pane never opens. The browser console logs `pageerror: Invalid LaTeX: unsupported command \"\\Users\".` once for the submit and once per typed keystroke (4 for `MORE`), plus once for the view switch. Re-opening the footnote, changing the note to `cleaned note`, and pressing Update repairs it: Ctrl+Alt+2 then opens the source with `\\footnote{cleaned note}`. Control: typing `Open C:\\Users\\name` directly into a paragraph and pressing Ctrl+Alt+2 opens the source with no error and exports `Open C:\\textbackslash{}Users\\textbackslash{}name`.\nActual: The note is parsed as LaTeX. `\\Users` is rejected as an unsupported command, the Insert/Update submit throws before the dialog closes, and every later visual edit throws the same uncaught error. Ctrl+Alt+2 does not open the source pane because the same export call throws.",
       "source": "explore:links-cites-footnotes:a backslash path typed into a footnote throws an uncaught latex error, leaves the dialog open, and blocks the source vie",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T09:04:25Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T09:04:25Z",
+      "lastAttemptAt": "2026-11-29T09:04:25Z"
     },
     {
       "id": "qa-549",

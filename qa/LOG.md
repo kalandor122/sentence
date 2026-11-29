@@ -1663,3 +1663,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:32:03Z PUSHED main
 2026-11-29T08:32:03Z DONE qa-344 (tsc -b, npm test, smoke all green)
 2026-11-29T09:04:05Z EXPLORE links-cites-footnotes: 6 new items, agent exit 0
+2026-11-29T09:04:25Z START qa-548 on qa/qa-548-a-backslash-path-typed-into-a-footnote-t: A backslash path typed into a footnote throws an uncaught LaTeX error, leaves the dialog open, and blocks the source vie

@@ -302,6 +302,32 @@ describe("LaTeX generation", () => {
     expect(latex).not.toContain("\\footnote{Cost is \\(5 and \\)10 total}");
   });
 
+  it("escapes a backslash path typed into a footnote instead of reading it as a command", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Path note " },
+            { type: "footnote", attrs: { text: "Open C:\\Users\\name" } },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\footnote{Open C:\\textbackslash{}Users\\textbackslash{}name}",
+    );
+
+    const parsed = latexToDocument(latex, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs?.text).toBe("Open C:\\Users\\name");
+    expect(documentToLatex(parsed, settings)).toContain(
+      "\\footnote{Open C:\\textbackslash{}Users\\textbackslash{}name}",
+    );
+  });
+
   it("keeps imported dollar math in a footnote while escaped dollars stay text", () => {
     const latex = [
       "\\documentclass{article}",
