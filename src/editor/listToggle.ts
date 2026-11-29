@@ -503,6 +503,14 @@ function restoreListItem(
   // Where the paragraph's own text now starts, relative to contentStart.
   let shift: number;
   if (next && next.type.name === listType) {
+    // Prepending to the trailing sublist keeps its start, so the restored item
+    // takes the next number and shifts every child below it up by one. Start
+    // the sublist one earlier so the item lands on the number it had before.
+    const start = Number(next.attrs.start ?? 1);
+    const baseStart = Number.isSafeInteger(start) && start > 1 ? start : 1;
+    if (baseStart > 1) {
+      tr = tr.setNodeMarkup(blockStart, undefined, { ...next.attrs, start: baseStart - 1 });
+    }
     tr.insert(blockStart + 1, newItem);
     shift = 2;
   } else if (previous && previous.type.name === listType) {

@@ -8367,8 +8367,9 @@
       "hint": "Repro: New document. Click Home > Numbered list, type \"one\", press Enter, type \"two\", press Tab, press Enter, type \"three\". Click \"two\" and click the highlighted Home > Numbered list button (its number disappears). Click the now-plain \"two\" and click Home > Numbered list again. Read the nested labels and compile View > LaTeX with the bundled Tectonic engine.\nActual: After the second click the nested list is <ol start=\"2\"> with two and three and exports as \\begin{enumerate}\\setcounter{enumii}{1}\\item two\\item three\\end{enumerate}; the compiled PDF prints \"(b) two\" and \"(c) three\". Before the two clicks the same nested list had no start attribute (start=1). The removal itself is correct: it leaves the trailing one-item list at start=2, but re-adding the item prepends it to that list without dropping the start back to 1.",
       "source": "explore:lists:removing a number from the first child of a nested numbered list and adding it back shifts both children one label up",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T06:31:23Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T06:31:23Z",
+      "lastAttemptAt": "2026-11-29T06:31:23Z"
     },
     {
       "id": "qa-537",
