@@ -8322,10 +8322,11 @@
       ],
       "hint": "Repro: Open the demo project, press Ctrl+End and then Enter. In the new empty paragraph type '- ONE' (this starts a bulleted list), press Enter, type 'TWO', press Enter, type 'THREE'. Click the second list item so the caret is in 'TWO', press End, then click Insert > Page break. Probe qa/probes/insert-media.mjs, scenario 'page-break-inside-list'.\nActual: The break is placed after the entire list: the page shows ONE, TWO, THREE and then the Page break band, and View > LaTeX reads '\\item ONE', '\\item TWO', '\\item THREE', '\\end{itemize}', '\\newpage'. Nothing separates TWO from THREE, so the item below the caret stays on the first page.",
       "source": "explore:insert-media:a page break inserted inside a list lands after the whole list, past the items below the caret",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T06:02:26Z",
-      "lastAttemptAt": "2026-11-29T06:02:26Z"
+      "lastAttemptAt": "2026-11-29T06:02:26Z",
+      "doneAt": "2026-11-29T06:07:21Z"
     },
     {
       "id": "qa-534",
@@ -8337,7 +8338,9 @@
       ],
       "hint": "Repro: Open the demo project. Click the Settings (avatar) button at the top right, change Title to 'Introduction' (the text of the first heading), and close the properties panel. View > LaTeX now has \\title{Introduction} and \\maketitle but no \\section{Introduction}. Go back to Visual, press Ctrl+End, click References > Table of contents and note that it lists only '0.1 Drafting with constraints'. Click the Introduction heading, press Home, then click Insert > Image and choose a PNG. Probe qa/probes/insert-media.mjs, scenario 'image-before-title-heading'.\nActual: The image lands before the heading and View > LaTeX gains '\\section{Introduction}' after '\\maketitle': the title is no longer only the title block but is also written as numbered section 1. The contents preview also changes from ['0.1 Drafting with constraints'] to ['1 Introduction', '1.1 Drafting with constraints'].",
       "source": "explore:insert-media:an image inserted at the start of the title heading duplicates the title in the exported latex",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T06:25:20Z"
     },
     {
       "id": "qa-535",
@@ -8349,6 +8352,54 @@
       ],
       "hint": "Repro: Open the demo project, press Ctrl+End and type 'BEFORE-CANCEL '. Click Insert > Image and cancel the file chooser without choosing a file. Without clicking back into the document, type 'LOSTAFTERCANCEL'. Probe qa/probes/insert-media.mjs, scenario 'image-picker-and-caption'.\nActual: document.activeElement is the ribbon button 'Image' (BUTTON, class 'ribbon-command wide'), and typing 'LOSTAFTERCANCEL' adds nothing to the page: the paragraph still ends with 'BEFORE-CANCEL '.",
       "source": "explore:insert-media:cancelling the image picker leaves focus on the ribbon button, so the next typed text is lost",
+      "status": "open"
+    },
+    {
+      "id": "qa-536",
+      "title": "Removing a number from the first child of a nested numbered list and adding it back shifts both children one label up",
+      "why": "Exploratory pass on lists (content): expected The restored item takes its original place, so the nested list shows and prints (a) two and (b) three, as it did before the two clicks.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Numbered list, type \"one\", press Enter, type \"two\", press Tab, press Enter, type \"three\". Click \"two\" and click the highlighted Home > Numbered list button (its number disappears). Click the now-plain \"two\" and click Home > Numbered list again. Read the nested labels and compile View > LaTeX with the bundled Tectonic engine.\nActual: After the second click the nested list is <ol start=\"2\"> with two and three and exports as \\begin{enumerate}\\setcounter{enumii}{1}\\item two\\item three\\end{enumerate}; the compiled PDF prints \"(b) two\" and \"(c) three\". Before the two clicks the same nested list had no start attribute (start=1). The removal itself is correct: it leaves the trailing one-item list at start=2, but re-adding the item prepends it to that list without dropping the start back to 1.",
+      "source": "explore:lists:removing a number from the first child of a nested numbered list and adding it back shifts both children one label up",
+      "status": "open"
+    },
+    {
+      "id": "qa-537",
+      "title": "Tab is swallowed in a bulleted list inside a table cell, so it neither nests the item nor moves to the next cell",
+      "why": "Exploratory pass on lists (functional): expected Tab in the list either nests \"b\" under \"a\" or walks to the next table cell, as Tab does from a plain paragraph in the same cell, so \"afterTab\" does not become another item of the first cell's list.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Open Insert > Insert table. Click the first cell, click Home > Bulleted list, type \"a\", press Enter, type \"b\", press Tab, press Enter, then type \"afterTab\". For comparison, clear the document, insert another table, type \"plain\" in the first cell without a list, and press Tab.\nActual: Tab leaves the first cell's <ul><li><p>a</p></li><li><p>b</p></li></ul> unchanged and the selection at the end of \"b\" in row 1 cell 0; pressing Enter and typing then adds \"afterTab\" as a third sibling item in that cell. In the control run, Tab from a plain paragraph in the same first cell moves the caret to row 1 cell 1.",
+      "source": "explore:lists:tab is swallowed in a bulleted list inside a table cell, so it neither nests the item nor moves to the next cell",
+      "status": "open"
+    },
+    {
+      "id": "qa-538",
+      "title": "A numbered list typed as \"0.\" shows 0 in the editor but exports from 1, and outdenting an item renumbers the rest from 1",
+      "why": "Exploratory pass on lists (content): expected The editor and the PDF agree on 0, 1, 2, and outdenting \"one\" leaves \"two\" numbered 2.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Type \"0. zero\", press Enter, type \"one\", press Enter, type \"two\". Compile View > LaTeX with the bundled Tectonic engine. Then click \"one\", press End, press Shift+Tab, and read the number on \"zero\" and \"two\" plus the exported LaTeX.\nActual: The editor DOM is <ol start=\"0\"> and shows 0., 1., 2., but the export is a plain \\begin{enumerate} with no \\setcounter and the compiled PDF prints \"1. zero\" and \"2. one\". After Shift+Tab on \"one\" the trailing list is <ol start=\"3\"> and exports with \\setcounter{enumi}{2}, so the compiled PDF prints \"1. zero\" (the remaining first item keeps the clamp) and \"3. two\".",
+      "source": "explore:lists:a numbered list typed as \"0.\" shows 0 in the editor but exports from 1, and outdenting an item renumbers the rest from 1",
+      "status": "open"
+    },
+    {
+      "id": "qa-539",
+      "title": "Nested bullet levels use disc, circle and square in the editor while the PDF prints an en dash, an asterisk and a middle",
+      "why": "Exploratory pass on lists (visual): expected The editor shows the same bullet glyphs as the article class at every level it allows.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Bulleted list, type \"B1\", press Enter, type \"B2\", press Tab, press Enter, type \"B3\", press Tab, press Enter, type \"B4\", press Tab. Compare the four markers with the PDF from compiling View > LaTeX with the bundled Tectonic engine.\nActual: The editor's list-style-type is disc, circle, square and square at depths 1-4 (filled disc, hollow circle, filled square, filled square), while the compiled PDF prints \"\u2022 B1\", \"\u2013 B2\", \"\u2217 B3\" and \"\u00b7 B4\".",
+      "source": "explore:lists:nested bullet levels use disc, circle and square in the editor while the pdf prints an en dash, an asterisk and a middle",
       "status": "open"
     }
   ]
