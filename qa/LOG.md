@@ -1845,3 +1845,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:14:01Z REQUEUE qa-523 -> superseded (already fixed as qa-486 (parse error line + persistent reason, merge b480f23))
 2026-11-29T17:14:01Z REQUEUE qa-538 -> superseded (already fixed as qa-504 (merge d753b2e, listToggle.ts + tests))
 2026-11-29T17:14:01Z REQUEUE qa-539 -> superseded (already fixed as qa-505 (merge 28cfa14, styles.css nested list markers))
+2026-11-29T17:15:09Z NOTHING CHANGED qa-585: no product diff, not merged
+2026-11-29T17:16:18Z IMPORTED 1 tester findings into the backlog
