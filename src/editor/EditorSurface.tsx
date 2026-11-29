@@ -1021,6 +1021,20 @@ export default function EditorSurface({
       const removed = history
         ? removedCommentIds(transaction.before.toJSON() as SentenceDocument, json)
         : [];
+      // Clearing a long manuscript collapses the sheet to one page, but the
+      // scroll offset from the deleted pages survives the shrink and leaves the
+      // remaining page's top edge off-screen. Put the view back at the top of
+      // the page, as a newly created document shows it.
+      if (
+        transaction.before.textContent.trim().length > 0 &&
+        current.state.doc.textContent.trim().length === 0
+      ) {
+        const scroller = scrollRef.current;
+        if (scroller) {
+          scroller.scrollTop = 0;
+          scrollTopRef.current = 0;
+        }
+      }
       lastEmittedDocument.current = json;
       onUpdate(json, removed.length > 0 ? removed : undefined);
     },

@@ -1685,3 +1685,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:55:14Z START qa-554 on qa/qa-554-a-tracked-table-row-insertion-has-no-mar: A tracked table row insertion has no mark in the document and only placeholder symbols in History
 2026-11-29T09:59:10Z PUSHED main
 2026-11-29T09:59:10Z DONE qa-554 (tsc -b, npm test, smoke all green)
+2026-11-29T09:59:50Z START qa-399 on qa/qa-399-deleting-the-whole-long-document-leaves: Deleting the whole long document leaves the single remaining page scrolled 386px down with its top off-screen
