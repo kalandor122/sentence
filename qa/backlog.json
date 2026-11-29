@@ -8202,10 +8202,11 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.orphanHeading` (stage `heading before page-spanning body`). By hand at 1280x800: paste three paragraphs of 100, 100 and 140 words, then an H2 `ORPHANHEAD`, then a single 2,800-word paragraph (all on A4 with normal margins).\nActual: On the 1,123px A4 sheet the `ORPHANHEAD` text sits at y 980-1003 of page 1 while the page's content area ends at y 1,027; the 2,800-word paragraph starts at y 97 on page 2. The heading is stranded at the bottom of page 1 with its body entirely on the next page, and the status bar still reports 6 pages.",
       "source": "explore:long-document:a heading before a body block taller than a page is left alone at the bottom of the previous page",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T05:04:10Z",
-      "lastAttemptAt": "2026-11-29T05:04:10Z"
+      "lastAttemptAt": "2026-11-29T05:04:10Z",
+      "doneAt": "2026-11-29T05:10:18Z"
     },
     {
       "id": "qa-526",
@@ -8217,7 +8218,9 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.outlineCentering` (stage `outline navigation`). By hand at 1280x800: open the 50-heading document, click into the page, press Ctrl+Home, then click the outline entry `HDOC25 Alpha section 25` once. Do not click it a second time.\nActual: The first click leaves `HDOC25` at y 736-771 in the 149-776 editor viewport: only 5px of viewport remain below the heading, so its body is entirely off-screen and the user must scroll or click again. `scrollTop` is 5,307 and the heading centre is 291px below the viewport centre; the second click on the same entry then centres it (heading at y 462-497, centre offset 17, `scrollTop` 5,581). Headings above the current position are likewise pinned to the top edge instead of being centred.",
       "source": "explore:long-document:the first outline click pins the heading to the bottom edge, leaving the section body off-screen",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T05:29:08Z"
     },
     {
       "id": "qa-527",
@@ -8277,6 +8280,54 @@
       ],
       "hint": "Repro: Open a project, choose Paper > Create arXiv ZIP to open the \"arXiv submission package\" dialog, then press Enter once.\nActual: Focus lands on the header \"Close\" button. Pressing Enter closes the dialog (one .modal becomes zero) without exporting and without any feedback, while the enabled \"Build and export ZIP\" button is still two Tab presses away.",
       "source": "explore:keyboard:the arxiv export dialog opens with focus on close, so pressing enter immediately dismisses it instead of exporting",
+      "status": "open"
+    },
+    {
+      "id": "qa-532",
+      "title": "Clicking Table of contents again selects the block, so the next keystroke deletes it",
+      "why": "Exploratory pass on insert-media (functional): expected The second command only points at the existing contents (for example by scrolling to it) and leaves the document intact: typing X must not replace the block, the page must still contain the contents, and View > LaTeX must still contain exactly one \\tableofcontents.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project. Press Ctrl+End, then References > Table of contents. A contents block appears after the last paragraph with the entries '1 Introduction' and '1.1 Drafting with constraints'. Click References > Table of contents a second time: the toast says 'The document already has a table of contents.' and the block is highlighted. Without clicking back into the document, type X. Probe qa/probes/insert-media.mjs, scenario 'table-of-contents'.\nActual: The highlighted contents block is replaced by a paragraph containing 'X'. The page has no [data-toc] block left and View > LaTeX has no \\tableofcontents at all; the toast still says the document already has a table of contents while the block is gone.",
+      "source": "explore:insert-media:clicking table of contents again selects the block, so the next keystroke deletes it",
+      "status": "open"
+    },
+    {
+      "id": "qa-533",
+      "title": "A page break inserted inside a list lands after the whole list, past the items below the caret",
+      "why": "Exploratory pass on insert-media (functional): expected The page break appears at the caret, after 'TWO' (splitting the list so 'THREE' follows the break), or the command is unavailable inside a list as it is inside a table. In either case the item below the caret must end up after the break.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project, press Ctrl+End and then Enter. In the new empty paragraph type '- ONE' (this starts a bulleted list), press Enter, type 'TWO', press Enter, type 'THREE'. Click the second list item so the caret is in 'TWO', press End, then click Insert > Page break. Probe qa/probes/insert-media.mjs, scenario 'page-break-inside-list'.\nActual: The break is placed after the entire list: the page shows ONE, TWO, THREE and then the Page break band, and View > LaTeX reads '\\item ONE', '\\item TWO', '\\item THREE', '\\end{itemize}', '\\newpage'. Nothing separates TWO from THREE, so the item below the caret stays on the first page.",
+      "source": "explore:insert-media:a page break inserted inside a list lands after the whole list, past the items below the caret",
+      "status": "open"
+    },
+    {
+      "id": "qa-534",
+      "title": "An image inserted at the start of the title heading duplicates the title in the exported LaTeX",
+      "why": "Exploratory pass on insert-media (content): expected The first heading that repeats the project title is still treated as the title after a picture is placed above it, so the export keeps only \\maketitle and no \\section{Introduction}, and the contents preview still excludes that heading.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project. Click the Settings (avatar) button at the top right, change Title to 'Introduction' (the text of the first heading), and close the properties panel. View > LaTeX now has \\title{Introduction} and \\maketitle but no \\section{Introduction}. Go back to Visual, press Ctrl+End, click References > Table of contents and note that it lists only '0.1 Drafting with constraints'. Click the Introduction heading, press Home, then click Insert > Image and choose a PNG. Probe qa/probes/insert-media.mjs, scenario 'image-before-title-heading'.\nActual: The image lands before the heading and View > LaTeX gains '\\section{Introduction}' after '\\maketitle': the title is no longer only the title block but is also written as numbered section 1. The contents preview also changes from ['0.1 Drafting with constraints'] to ['1 Introduction', '1.1 Drafting with constraints'].",
+      "source": "explore:insert-media:an image inserted at the start of the title heading duplicates the title in the exported latex",
+      "status": "open"
+    },
+    {
+      "id": "qa-535",
+      "title": "Cancelling the image picker leaves focus on the ribbon button, so the next typed text is lost",
+      "why": "Exploratory pass on insert-media (ux): expected Cancelling the picker leaves the document focused, so the next keystrokes continue at the caret (the paragraph should end with 'BEFORE-CANCEL LOSTAFTERCANCEL').",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project, press Ctrl+End and type 'BEFORE-CANCEL '. Click Insert > Image and cancel the file chooser without choosing a file. Without clicking back into the document, type 'LOSTAFTERCANCEL'. Probe qa/probes/insert-media.mjs, scenario 'image-picker-and-caption'.\nActual: document.activeElement is the ribbon button 'Image' (BUTTON, class 'ribbon-command wide'), and typing 'LOSTAFTERCANCEL' adds nothing to the page: the paragraph still ends with 'BEFORE-CANCEL '.",
+      "source": "explore:insert-media:cancelling the image picker leaves focus on the ribbon button, so the next typed text is lost",
       "status": "open"
     }
   ]
