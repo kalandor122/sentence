@@ -1777,3 +1777,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T13:44:48Z PUSHED main
 2026-11-29T13:44:48Z DONE qa-493 (tsc -b, npm test, smoke all green)
 2026-11-29T13:45:27Z IMPORTED 1 tester findings into the backlog
+2026-11-29T13:45:27Z START qa-494 on qa/qa-494-latex-source-file-switcher-exposes-no-se: LaTeX source file switcher exposes no selected state and the textarea stays named "LaTeX source" for references.bib

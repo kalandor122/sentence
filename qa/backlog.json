@@ -7897,8 +7897,9 @@
       "hint": "Repro: Press Ctrl+Alt+2, focus the references.bib button in the source file switcher and press Enter, then read the textarea and the two switcher buttons.\nActual: Both buttons are plain buttons with role, aria-selected and aria-pressed all null; only the CSS class active marks the file. After Enter on references.bib the textarea shows @article{sentence2026, ... but its aria-label remains \"LaTeX source\".",
       "source": "explore:keyboard:latex source file switcher exposes no selected state and the textarea stays named \"latex source\" for references.bib",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:45:27Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:45:27Z",
+      "lastAttemptAt": "2026-11-29T13:45:27Z"
     },
     {
       "id": "qa-495",
