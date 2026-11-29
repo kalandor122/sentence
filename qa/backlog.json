@@ -8267,8 +8267,9 @@
       "hint": "Repro: Open a project, click in the page, press Ctrl+F, type \"attention\", press Ctrl+Alt+2, then type \"QQQ\".\nActual: The find bar stays open showing \"attention\" and \"1/1\", but focus is the LaTeX source textarea. Typing \"QQQ\" inserts three characters into document.tex (the source grows by 3 and contains QQQ) while the find query stays \"attention\". Escape afterwards closes the bar and leaves focus in the source, so the accidental edit stays in the draft.",
       "source": "explore:keyboard:switching view mode while find is open moves focus into the new pane, so the next keystrokes edit the document instead o",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T05:50:53Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T05:50:53Z",
+      "lastAttemptAt": "2026-11-29T05:50:53Z"
     },
     {
       "id": "qa-530",

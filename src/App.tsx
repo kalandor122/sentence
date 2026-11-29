@@ -736,6 +736,20 @@ export default function App() {
   }, [source, sourceDirty]);
 
   useEffect(() => {
+    if (find.open) {
+      // The Find bar belongs to the pane being entered, so React remounts it
+      // there and the query field loses the keyboard. Give it straight back:
+      // otherwise the next keystrokes edit the document underneath the open
+      // search. This also covers the second pass of this effect when leaving
+      // the visual view unmounts the editor and changes its dependency.
+      focusVisualOnSwitch.current = false;
+      const input = findInput.current;
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+      return;
+    }
     if (mode === "source") {
       // A mode switch remounts the textarea, so the caret (and the keyboard
       // focus the source view owns) must be handed back explicitly.
