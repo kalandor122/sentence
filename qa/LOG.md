@@ -1704,3 +1704,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T10:53:52Z START qa-557 on qa/qa-557-a-table-row-with-more-cells-than-the-dec: A table row with more cells than the declared columns is silently accepted and the table spec is rewritten
 2026-11-29T10:56:27Z PUSHED main
 2026-11-29T10:56:27Z DONE qa-557 (tsc -b, npm test, smoke all green)
+2026-11-29T10:57:07Z START qa-558 on qa/qa-558-a-section-heading-followed-by-body-text: A section heading followed by body text is rejected as an unsupported command

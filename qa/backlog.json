@@ -8749,8 +8749,9 @@
       "hint": "Repro: In Source mode insert '\\section{Probe Same Line Heading} Body text written on the heading line.' before \\end{document} and click Apply source. Repeat with '\\section{Probe Label Then Body}' on one line, '\\label{sec:probe-label-then-body}' on the next line, and 'Body immediately after the label.' on the line after that.\nActual: The same-line form fails with the toast and the persistent source banner 'Invalid LaTeX: unsupported command \"\\section\".'. The own-line-label form fails with 'Invalid LaTeX: unsupported command \"\\label\".'. The visual document is unchanged and the draft stays in the pane. Adding a blank line between the label and the body, or putting the body on the next line after a heading with no label, makes the same content apply, so the rejection depends on the line break, not on malformed LaTeX.",
       "source": "explore:source-editor:a section heading followed by body text is rejected as an unsupported command",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T10:57:07Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T10:57:07Z",
+      "lastAttemptAt": "2026-11-29T10:57:07Z"
     },
     {
       "id": "qa-559",
