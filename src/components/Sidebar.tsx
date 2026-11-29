@@ -91,6 +91,9 @@ function CommentThreadCard({
   const [reply, setReply] = useState("");
   const replyButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  // aria-current alone is not surfaced for an article, so describe the active
+  // card too: screen readers then hear "Selected comment" on the Tab stop.
+  const selectionNoteId = `comment-selected-${thread.id}`;
 
   useEffect(() => {
     if (!replyOpen && restoreFocus.current) {
@@ -118,6 +121,7 @@ function CommentThreadCard({
       tabIndex={0}
       aria-label={`Comment by ${thread.author}`}
       aria-current={active ? "true" : undefined}
+      aria-describedby={active ? selectionNoteId : undefined}
       onClick={() => onSelected(thread.markId)}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
@@ -218,6 +222,7 @@ function CommentThreadCard({
           Reply
         </button>
       )}
+      {active ? <span id={selectionNoteId} className="visually-hidden">Selected comment</span> : null}
     </article>
   );
 }

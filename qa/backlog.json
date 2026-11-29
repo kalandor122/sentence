@@ -7881,8 +7881,9 @@
       "hint": "Repro: Create a comment, open the Review rail, and Tab through the comment cards.\nActual: Both cards are ARTICLE elements with tabIndex -1, role null and an onclick but no keyboard handler. Tab visits only the Resolve comment, Delete comment and Reply buttons, so selecting a comment remains a mouse-only action.",
       "source": "explore:keyboard:comment cards in the review panel are still mouse-only",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:38:05Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:38:05Z",
+      "lastAttemptAt": "2026-11-29T13:38:05Z"
     },
     {
       "id": "qa-494",
