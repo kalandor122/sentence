@@ -8307,8 +8307,9 @@
       "hint": "Repro: Open the demo project. Press Ctrl+End, then References > Table of contents. A contents block appears after the last paragraph with the entries '1 Introduction' and '1.1 Drafting with constraints'. Click References > Table of contents a second time: the toast says 'The document already has a table of contents.' and the block is highlighted. Without clicking back into the document, type X. Probe qa/probes/insert-media.mjs, scenario 'table-of-contents'.\nActual: The highlighted contents block is replaced by a paragraph containing 'X'. The page has no [data-toc] block left and View > LaTeX has no \\tableofcontents at all; the toast still says the document already has a table of contents while the block is gone.",
       "source": "explore:insert-media:clicking table of contents again selects the block, so the next keystroke deletes it",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T05:57:48Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T05:57:48Z",
+      "lastAttemptAt": "2026-11-29T05:57:48Z"
     },
     {
       "id": "qa-533",
