@@ -8062,10 +8062,11 @@
       ],
       "hint": "Repro: 1. Open http://localhost:1420, create a project, click at the end of the last body paragraph and open Review > Track changes. 2. Click back into the document at the end of the paragraph, type 'PROBE-ACCEPT' and wait about 2.5 s. 3. Open the History panel and click Accept on the tracked change. 4. Without clicking back into the document, type 'PROBE-AFTER-ACCEPT'. Repeat with Reject on a second tracked insertion.\nActual: After the Accept/Reject click document.activeElement is BODY. None of 'PROBE-AFTER-ACCEPT' reaches the document, so the whole sentence is silently lost. Reject behaves identically: focus is BODY and the next typing is discarded.",
       "source": "explore:review:accepting or rejecting the last tracked change drops keyboard focus to <body>, and the next keystrokes are silently disc",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T04:44:51Z",
-      "lastAttemptAt": "2026-11-29T04:44:51Z"
+      "lastAttemptAt": "2026-11-29T04:44:51Z",
+      "doneAt": "2026-11-29T04:47:52Z"
     },
     {
       "id": "qa-516",
@@ -8077,7 +8078,9 @@
       ],
       "hint": "Repro: 1. Open a project, triple-click the first body paragraph and type 'alpha beta gamma.'. 2. Click at the start of that paragraph, press Home, hold Shift and press ArrowRight 10 times to select 'alpha beta'; Review > New comment, enter 'PROBE-PARTIAL' and click Comment. 3. Open Review > Track changes, click at the start of the paragraph, press Home, then ArrowRight 6 times and Shift+ArrowRight 10 times to select 'beta gamma'. Press Backspace. 4. Wait about 2.5 s, open History and click Reject on the card.\nActual: The paragraph text is restored, and the thread is still shown as attached (not detached), but its highlight covers only 'alpha '; the restored 'beta' is no longer highlighted. The reviewer sees a comment that covers less text than it did before the rejected change.",
       "source": "explore:review:rejecting a tracked deletion that partially covers a commented phrase restores the text but truncates the comment highli",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T04:48:33Z"
     },
     {
       "id": "qa-517",
