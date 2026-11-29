@@ -174,4 +174,39 @@ describe("CommentMark", () => {
     editor.destroy();
     reloaded.destroy();
   });
+
+  it("removes only the requested comment mark and keeps typing undoable", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, CommentMark],
+      content: "<p>A sentence</p>",
+    });
+    const ids = () => {
+      const found: string[] = [];
+      editor.state.doc.descendants((node) => {
+        for (const mark of node.marks) {
+          if (mark.type.name === "comment") found.push(mark.attrs.markId as string);
+        }
+      });
+      return found;
+    };
+
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    editor.commands.insertContent(" KEEP-ME");
+    editor.commands.setTextSelection({ from: 1, to: 11 });
+    editor.commands.addComment("first");
+    editor.commands.setTextSelection({ from: 1, to: 11 });
+    editor.commands.addComment("second");
+    expect(editor.commands.removeComment("first")).toBe(true);
+    expect(ids()).toEqual(["second"]);
+
+    // Undo restores the removed mark, then the two comment additions unwind,
+    // and the typing before both comments is still reachable.
+    editor.commands.undo();
+    expect(ids().sort()).toEqual(["first", "second"]);
+    editor.commands.undo();
+    editor.commands.undo();
+    editor.commands.undo();
+    expect(editor.getText()).toBe("A sentence");
+    editor.destroy();
+  });
 });

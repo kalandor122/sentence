@@ -671,8 +671,9 @@ export default function App() {
   // History before it fires. Keep the same pending revision object that the
   // document marks use, so History lists it and Accept/Reject can act on it.
   const liveRevisionRef = useRef<Revision | null>(null);
-  // Threads whose comment mark an undo removed. Keeping them lets a redo bring
-  // the thread back with the highlight instead of leaving it threadless.
+  // Threads whose comment mark a history step removed. Keeping them lets an
+  // undo or redo bring the thread back with the highlight instead of leaving it
+  // threadless.
   const undoneCommentThreads = useRef<CommentThread[]>([]);
 
   useEffect(() => {
@@ -1411,17 +1412,17 @@ export default function App() {
     markDirty();
   };
 
-  const handleDocumentUpdate = (document: SentenceDocument, undoneComments: string[] = []) => {
+  const handleDocumentUpdate = (document: SentenceDocument, removedComments: string[] = []) => {
     const before = workspaceRef.current?.document;
     if (!isDesktop && before === document) return;
     const currentSettings = workspaceRef.current?.settings;
-    // Undo removes a comment's mark along with its thread. A redo puts the mark
-    // back, so its stashed thread returns with it rather than leaving a
-    // highlight no thread explains.
-    if (undoneComments.length > 0) {
-      const removed = (workspaceRef.current?.comments ?? []).filter((thread) => undoneComments.includes(thread.markId));
+    // A history step can remove a comment's mark along with its thread. An undo
+    // puts the mark back, so its stashed thread returns with it rather than
+    // leaving a highlight no thread explains.
+    if (removedComments.length > 0) {
+      const removed = (workspaceRef.current?.comments ?? []).filter((thread) => removedComments.includes(thread.markId));
       undoneCommentThreads.current = [...removed, ...undoneCommentThreads.current];
-      setActiveCommentId((id) => (id && undoneComments.includes(id) ? null : id));
+      setActiveCommentId((id) => (id && removedComments.includes(id) ? null : id));
     }
     const liveMarks = undoneCommentThreads.current.length > 0
       ? new Set(commentAnchors(document).map((anchor) => anchor.markId))
@@ -1433,8 +1434,8 @@ export default function App() {
       undoneCommentThreads.current = undoneCommentThreads.current.filter((thread) => !liveMarks.has(thread.markId));
     }
     const keepThreads = (threads: CommentThread[]) => {
-      const kept = undoneComments.length > 0
-        ? threads.filter((thread) => !undoneComments.includes(thread.markId))
+      const kept = removedComments.length > 0
+        ? threads.filter((thread) => !removedComments.includes(thread.markId))
         : threads;
       return restoredThreads.length > 0 ? [...restoredThreads, ...kept] : kept;
     };
@@ -2724,9 +2725,19 @@ export default function App() {
           onDeleteComment={(id) => {
             const thread = workspace.comments.find((item) => item.id === id);
             if (!thread) return;
+            // Removing the mark is an editor edit, so Ctrl+Z puts it back.
+            // Stash the thread (with its replies) before that edit lands; the
+            // undo handler restores it when the mark reappears.
+            if (editor) {
+              undoneCommentThreads.current = [
+                thread,
+                ...undoneCommentThreads.current.filter((item) => item.id !== thread.id),
+              ];
+              editor.chain().removeComment(thread.markId).run();
+            }
             setWorkspace((current) => current ? {
               ...current,
-              document: withoutCommentMark(current.document, thread.markId),
+              document: editor ? current.document : withoutCommentMark(current.document, thread.markId),
               comments: current.comments.filter((item) => item.id !== id),
             } : current);
             if (activeCommentId === thread.markId) setActiveCommentId(null);

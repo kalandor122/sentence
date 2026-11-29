@@ -512,6 +512,7 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     comment: {
       addComment: (markId: string) => ReturnType;
+      removeComment: (markId: string) => ReturnType;
     };
   }
 }
@@ -536,6 +537,19 @@ export const CommentMark = Mark.create({
         state.doc.nodesBetween(from, to, (node, pos) => {
           if (!node.isText) return;
           tr.addMark(Math.max(pos, from), Math.min(pos + node.nodeSize, to), mark);
+        });
+        return true;
+      },
+      removeComment: (markId: string) => ({ tr, state }) => {
+        state.doc.descendants((node, pos) => {
+          if (!node.isText) return;
+          const mark = node.marks.find(
+            (candidate) => candidate.type.name === "comment" && candidate.attrs.markId === markId,
+          );
+          if (!mark) return;
+          // Remove this thread's mark only, so an overlapping comment on the
+          // same text keeps its highlight.
+          tr.removeMark(pos, pos + node.nodeSize, mark);
         });
         return true;
       },
