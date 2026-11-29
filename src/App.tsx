@@ -658,6 +658,9 @@ export default function App() {
   const [arxivResult, setArxivResult] = useState<ArxivPackageResult | null>(null);
   const [tracking, setTracking] = useState(false);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  // Selecting the same thread again must still reveal it, so every panel click
+  // bumps a counter instead of relying on the id changing.
+  const [commentReveal, setCommentReveal] = useState(0);
   const [gitAuthor, setGitAuthor] = useState<GitAuthor>(() => {
     try {
       return JSON.parse(localStorage.getItem("sentence.gitAuthor") ?? "null") ?? { name: "", email: "" };
@@ -2895,6 +2898,7 @@ export default function App() {
           }}
           onCommentSelected={(id) => {
             setActiveCommentId(id);
+            setCommentReveal((count) => count + 1);
             setSidebarPanel("comments");
           }}
           onResolveComment={(id, resolved) => {
@@ -2968,6 +2972,8 @@ export default function App() {
                     document={workspace.document}
                     settings={workspace.settings}
                     comments={workspace.comments}
+                    activeCommentId={activeCommentId}
+                    commentReveal={commentReveal}
                     revisions={editorRevisions}
                     editable
                     zoom={zoom}
@@ -2977,6 +2983,7 @@ export default function App() {
                     onStateChange={() => setEditorVersion((version) => version + 1)}
                     onCommentSelected={(id) => {
                       setActiveCommentId(id);
+                      setCommentReveal((count) => count + 1);
                       setSidebarOpen(true);
                       setSidebarPanel("comments");
                     }}

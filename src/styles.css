@@ -1701,6 +1701,14 @@ button:disabled {
   cursor: pointer;
 }
 
+/* The thread selected in the Review panel, so the commented range itself shows
+   which words the card refers to. */
+.comment-highlight-active {
+  background: #edd199;
+  border-bottom-color: #a9741f;
+  box-shadow: 0 0 0 1px #c08a33;
+}
+
 /* Tracked changes. Author colours are shared by document marks and review cards. */
 
 .revision-author-0 { --revision-color: #356f8c; --revision-wash: #e6f1f6; }
