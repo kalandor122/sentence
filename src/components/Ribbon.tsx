@@ -65,6 +65,7 @@ import {
   TEXT_SIZES,
   type TextColorOption,
 } from "../lib/textStyles";
+import { nextTabIndex } from "../lib/tabKeys";
 
 const TABS: RibbonTab[] = ["File", "Home", "Insert", "Layout", "References", "Review", "Paper", "View", "Git"];
 
@@ -337,12 +338,8 @@ export default function Ribbon({
   ];
 
   function handleTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
-    let nextIndex: number;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
-    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
-    else if (event.key === "Home") nextIndex = 0;
-    else if (event.key === "End") nextIndex = TABS.length - 1;
-    else return;
+    const nextIndex = nextTabIndex(event.key, index, TABS.length);
+    if (nextIndex === null) return;
     event.preventDefault();
     onTabChange(TABS[nextIndex]);
     tabRefs.current[nextIndex]?.focus();
