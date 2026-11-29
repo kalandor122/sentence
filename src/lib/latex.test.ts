@@ -1665,6 +1665,30 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\begin{equation*}\n\\begin{align}");
   });
 
+  it("stores a complete alignat environment with its column count without nesting it", () => {
+    for (const environment of ["alignat", "alignat*"]) {
+      const attributes = displayMathSourceAttributes(
+        `\\begin{${environment}}{2}\nx &= 1 & y &= 2\n\\end{${environment}}`,
+      );
+      expect(attributes).toEqual({
+        latex: "{2}\nx &= 1 & y &= 2",
+        environment,
+        numbered: false,
+      });
+      const exported = documentToLatex(
+        {
+          type: "doc",
+          content: [{ type: "mathBlock", attrs: attributes ?? {} }],
+        },
+        settings,
+      );
+      expect(exported).toContain(
+        `\\begin{${environment}}{2}\nx &= 1 & y &= 2\n\\end{${environment}}`,
+      );
+      expect(exported).not.toContain("\\begin{equation*}\n\\begin{alignat");
+    }
+  });
+
   it("stores a complete numbered equation typed into the dialog as numbered display math", () => {
     expect(displayMathSourceAttributes("\\begin{equation}\na = b\n\\end{equation}")).toEqual({
       latex: "a = b",

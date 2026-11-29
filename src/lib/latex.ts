@@ -998,17 +998,22 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
     case "mathBlock": {
       const mathEnvironment = attribute(node, "environment");
       const body = unicodeMathToLatex(normaliseMathBody(attribute(node, "latex") ?? ""));
-      // An empty body has to stay on the same line as the environment: the
-      // newlines around a non-empty body would otherwise leave a blank line,
-      // which ends the paragraph and makes the environment uncompilable.
       const environment = mathEnvironment
         ? mathEnvironment
         : node.attrs?.numbered === true
           ? "equation"
           : "equation*";
-      const content = body
-        ? `\\begin{${environment}}\n${body}\n\\end{${environment}}`
-        : `\\begin{${environment}}\\end{${environment}}`;
+      // alignat takes a mandatory column count. It travels at the start of the
+      // body so the preview can wrap the body with it, and is written on the
+      // \begin line, where amsmath expects it rather than as a stray group.
+      const argument = environment.startsWith("alignat") ? body.match(/^\{[^{}]*\}/)?.[0] ?? "" : "";
+      const rows = argument ? body.slice(argument.length).trim() : body;
+      // An empty body has to stay on the same line as the environment: the
+      // newlines around a non-empty body would otherwise leave a blank line,
+      // which ends the paragraph and makes the environment uncompilable.
+      const content = rows
+        ? `\\begin{${environment}}${argument}\n${rows}\n\\end{${environment}}`
+        : `\\begin{${environment}}${argument}\\end{${environment}}`;
       return wrapAlignment(node, content);
     }
     case "pageBreak":
@@ -1965,7 +1970,7 @@ const DISPLAY_MATH_BODY =
 // `\\` row syntax is only valid inside that same environment. Keep the
 // environment name with the math block so it is editable and written back
 // verbatim instead of being read as paragraph text and escaped on export.
-const MATH_BLOCK_ENVIRONMENTS = ["align", "align*", "gather", "gather*"];
+const MATH_BLOCK_ENVIRONMENTS = ["align", "align*", "alignat", "alignat*", "gather", "gather*"];
 
 // Environments the parser turns into a node. A block that opens with any other
 // environment would be read as paragraph text and escaped on export, so an
@@ -1974,6 +1979,8 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "abstract",
   "align",
   "align*",
+  "alignat",
+  "alignat*",
   "center",
   "document",
   "enumerate",
@@ -2100,7 +2107,7 @@ function figureImageNode(source: string): DocumentNode {
 // node for the same reason the delimited forms are: read as paragraph text, its
 // `&` and `\\` would be escaped on export.
 const MATH_ENVIRONMENT_BODY =
-  /\\begin\{(align\*?|gather\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}/;
+  /\\begin\{(align\*?|alignat\*?|gather\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}/;
 
 function nextBodyBlock(
   text: string,

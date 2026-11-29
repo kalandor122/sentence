@@ -1656,3 +1656,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:22:45Z START qa-544 on qa/qa-544-unicode-math-symbols-beyond-the-exporter: Unicode math symbols beyond the exporter's map are previewed but printed as missing glyphs in the PDF
 2026-11-29T08:26:03Z PUSHED main
 2026-11-29T08:26:03Z DONE qa-544 (tsc -b, npm test, smoke all green)
+2026-11-29T08:26:42Z START qa-545 on qa/qa-545-equation-block-dialog-accepts-alignat-al: Equation block dialog accepts alignat/alignat* and exports it nested inside equation*, which amsmath rejects

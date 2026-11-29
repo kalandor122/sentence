@@ -8533,8 +8533,9 @@
       "hint": "Repro: Insert tab > Equation block and enter '\\begin{alignat}{2} x&=1 & y&=2 \\end{alignat}'. The preview renders and Insert is enabled. Click Insert, then View tab > LaTeX: the body contains \\begin{equation*}\\begin{alignat}{2}...\\end{alignat}\\end{equation*}. Compile the export with the bundled Tectonic. Repeat with \\begin{alignat*}{2}.\nActual: Tectonic fails with '! Package amsmath Error: Erroneous nesting of equation structures;' for both alignat and alignat*. The same dialog normalises the supported align environment, so the failure is specific to alignat.",
       "source": "explore:math:equation block dialog accepts alignat/alignat* and exports it nested inside equation*, which amsmath rejects",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T08:26:42Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T08:26:42Z",
+      "lastAttemptAt": "2026-11-29T08:26:42Z"
     },
     {
       "id": "qa-546",
