@@ -7,6 +7,7 @@ import {
   documentPlainText,
   documentToLatex,
   escapeLatex,
+  hasCitations,
   isLatexCitationTarget,
   isLatexReferenceTarget,
   latexToDocument,
@@ -749,6 +750,43 @@ describe("LaTeX generation", () => {
     expect(exported).toBe(latex);
     expect(exported).not.toContain("\\textbackslash{}bibliographystyle");
     expect(exported).not.toContain("\\textbackslash{}bibliography");
+  });
+
+  it("adds the bibliography for a citation typed into a footnote", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Cites in note " },
+            { type: "footnote", attrs: { text: "\\cite{sentence2026}" } },
+            { type: "text", text: "X" },
+          ],
+        },
+      ],
+    };
+    expect(hasCitations(document)).toBe(true);
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("Cites in note \\footnote{\\cite{sentence2026}}X");
+    expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
+
+    const parsed = latexToDocument(latex, settings).document;
+    expect(hasCitations(parsed)).toBe(true);
+  });
+
+  it("keeps a note without a citation out of the bibliography decision", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "footnote", attrs: { text: "A useful note" } }],
+        },
+      ],
+    };
+    expect(hasCitations(document)).toBe(false);
+    expect(documentToLatex(document, settings)).not.toContain("\\bibliography{references}");
   });
 
   it("round-trips \\texttt as inline code without dropping the body", () => {
