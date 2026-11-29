@@ -1868,3 +1868,15 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:46:14Z DONE qa-509 (tsc -b, npm test, smoke all green)
 2026-11-29T17:46:54Z IMPORTED 1 tester findings into the backlog
 2026-11-29T17:46:54Z START qa-514 on qa/qa-514-add-link-accepts-an-address-with-no-host: Add link accepts an address with no host and writes a dead PDF link target
+2026-11-29T17:51:25Z PUSHED main
+2026-11-29T17:51:25Z DONE qa-514 (tsc -b, npm test, smoke all green)
+2026-11-29T17:51:45Z SUPERVISE start
+2026-11-29T17:53:56Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-11-29T17:54:16Z IMPORTED 1 tester findings into the backlog
+2026-11-29T17:54:16Z REQUEUE qa-587 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z REQUEUE qa-588 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z REQUEUE qa-589 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z REQUEUE qa-590 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z REQUEUE qa-591 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z REQUEUE qa-592 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z REQUEUE qa-593 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
