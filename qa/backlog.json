@@ -7874,10 +7874,11 @@
       ],
       "hint": "Repro: New document. Switch to Source and replace the document body with five nested itemize environments: \\begin{itemize}\\item L1\\begin{itemize}\\item L2\\begin{itemize}\\item L3\\begin{itemize}\\item L4\\begin{itemize}\\item L5\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}. Click Apply source, read View > LaTeX, and compile the exported source with the bundled Tectonic engine.\nActual: Apply reports \"Visual document synchronized from LaTeX.\" without a warning, the visual document has five nesting levels, and the exported source has five nested \\begin{itemize} environments. src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted exits 1 with \"LaTeX Error: Too deeply nested.\" and produces no PDF. Four levels compile, and pressing Tab for a fifth level is refused, so this path and any existing five-level document still fail.",
       "source": "explore:lists:a five-level list applied from the latex source is accepted and exports source the bundled engine cannot compile",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T03:38:32Z",
-      "lastAttemptAt": "2026-11-29T03:38:32Z"
+      "lastAttemptAt": "2026-11-29T03:38:32Z",
+      "doneAt": "2026-11-29T03:41:11Z"
     },
     {
       "id": "qa-503",
@@ -7889,7 +7890,9 @@
       ],
       "hint": "Repro: New document. Click Home > Increase indent (Ctrl+]), then Home > Bulleted list, type \"quoted one\", Enter, \"quoted two\". View > LaTeX shows the correct \\begin{quote}\\begin{itemize}... block. Switch to Source, replace the body with that quote block, click Apply source, then type a character in the quote and open View > LaTeX.\nActual: After Apply the blockquote contains one paragraph of literal text beginning \"e\u0331gin{itemize}\" (the \\b of \\begin was read as an accent), with the \\item lines as text. After typing \"X\", View > LaTeX exports inside the quote \"e\u0331gin\\{itemize\\}\\\\\\textbackslash{}item quoted one\\\\...\\textbackslash{}end\\{itemize\\}\", so the list and its structure are gone from the editor and the PDF.",
       "source": "explore:lists:applying the app's own latex for a list inside a blockquote destroys the list and turns it into accent-mangled text",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T03:41:52Z"
     },
     {
       "id": "qa-504",
