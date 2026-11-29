@@ -496,6 +496,48 @@ describe("removing one numbered item", () => {
   });
 });
 
+describe("restoring a numbered item left inside an item", () => {
+  function caretAfter(editor: Editor, text: string) {
+    let pos = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (pos >= 0) return false;
+      if (node.isText && node.text === text) pos = offset + node.nodeSize;
+      return pos < 0;
+    });
+    expect(pos).toBeGreaterThan(0);
+    editor.commands.setTextSelection(pos);
+  }
+
+  it("puts the item back at the number it had", () => {
+    const editor = createEditor(
+      "<ol><li><p>one</p><ol><li><p>two</p></li><li><p>three</p></li></ol></li></ol>",
+    );
+    caretAfter(editor, "two");
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      '<ol><li><p>one</p><p>two</p><ol start="2"><li><p>three</p></li></ol></li></ol>',
+    );
+    caretAfter(editor, "two");
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ol><li><p>one</p><ol><li><p>two</p></li><li><p>three</p></li></ol></li></ol>",
+    );
+    editor.destroy();
+  });
+
+  it("steps an explicit start back by one", () => {
+    const editor = createEditor(
+      '<ol><li><p>one</p><p>two</p><ol start="5"><li><p>three</p></li></ol></li></ol>',
+    );
+    caretAfter(editor, "two");
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      '<ol><li><p>one</p><ol start="4"><li><p>two</p></li><li><p>three</p></li></ol></li></ol>',
+    );
+    editor.destroy();
+  });
+});
+
 describe("splitListItemKeepingSublist", () => {
   it("adds a sibling after the sublist instead of adopting it", () => {
     const editor = createEditor(
