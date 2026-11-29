@@ -7335,8 +7335,9 @@
       "hint": "Repro: Create a project and clear the body. Insert > Contents (the Insert tab's Contents button). Press Ctrl+End, Enter, type \"Footnote Heading\", then Home > Apply heading. Click at the end of the heading and Insert > Footnote with \"Toc heading note\". Open View > LaTeX, compile the export with the bundled Tectonic, and run `pdftotext` on the PDF.\nActual: The visual contents block becomes \"1 Footnote Heading\" (the footnote marker is rendered inside the TOC). The exported source is `\\section{Footnote Heading\\protect\\footnote{Toc heading note}}`. The compiled PDF contains \"Toc heading note\" twice: the contents page shows \"1 Footnote Heading\" plus a footnote numbered 2, and the section page shows the heading with the note numbered 1. pdftotext reads \"Contents 1 Footnote Heading1 1 Footnote Heading2 ... Toc heading note Toc heading note\".",
       "source": "explore:links-cites-footnotes:a footnote in a heading that the table of contents lists is duplicated and leaves a marker in the contents entry",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T00:09:26Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T00:09:26Z",
+      "lastAttemptAt": "2026-11-29T00:09:26Z"
     },
     {
       "id": "qa-465",

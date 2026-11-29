@@ -241,8 +241,10 @@ describe("LaTeX generation", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
+    // The optional short title keeps the note out of the .toc, where it would
+    // otherwise be printed a second time with its marker in the contents.
     expect(latex).toContain(
-      "\\section{Heading footnote\\protect\\footnote{Heading note}}",
+      "\\section[Heading footnote]{Heading footnote\\protect\\footnote{Heading note}}",
     );
     expect(latex).toContain("Body \\footnote{Body note}");
 
@@ -253,7 +255,7 @@ describe("LaTeX generation", () => {
       "Heading note",
     );
     expect(documentToLatex(parsed, settings)).toContain(
-      "\\section{Heading footnote\\protect\\footnote{Heading note}}",
+      "\\section[Heading footnote]{Heading footnote\\protect\\footnote{Heading note}}",
     );
   });
 

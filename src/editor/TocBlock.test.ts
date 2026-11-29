@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { tocEntries, tocTitle, setTocTitle, setGeneratedToc, setTocDocumentClass } from "./TocBlock";
-import { HeadingLabel, MathInline, TableOfContents } from "./extensions";
+import { Footnote, HeadingLabel, MathInline, TableOfContents } from "./extensions";
 
 describe("tocEntries", () => {
   it("uses an optional short title the way the PDF contents does", () => {
@@ -29,6 +29,27 @@ describe("tocEntries", () => {
       "Short Intro",
       "Plain Subsection",
     ]);
+    editor.destroy();
+  });
+
+  it("keeps a heading's footnote out of its contents entry", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, HeadingLabel, Footnote],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "heading",
+            attrs: { level: 1 },
+            content: [
+              { type: "text", text: "Footnote Heading" },
+              { type: "footnote", attrs: { text: "Toc heading note" } },
+            ],
+          },
+        ],
+      },
+    });
+    expect(tocEntries(editor)).toEqual([{ level: 1, number: "1", text: "Footnote Heading" }]);
     editor.destroy();
   });
 
