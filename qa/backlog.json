@@ -8219,8 +8219,9 @@
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.outlineCentering` (stage `outline navigation`). By hand at 1280x800: open the 50-heading document, click into the page, press Ctrl+Home, then click the outline entry `HDOC25 Alpha section 25` once. Do not click it a second time.\nActual: The first click leaves `HDOC25` at y 736-771 in the 149-776 editor viewport: only 5px of viewport remain below the heading, so its body is entirely off-screen and the user must scroll or click again. `scrollTop` is 5,307 and the heading centre is 291px below the viewport centre; the second click on the same entry then centres it (heading at y 462-497, centre offset 17, `scrollTop` 5,581). Headings above the current position are likewise pinned to the top edge instead of being centred.",
       "source": "explore:long-document:the first outline click pins the heading to the bottom edge, leaving the section body off-screen",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T05:29:08Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T05:29:08Z",
+      "lastAttemptAt": "2026-11-29T05:29:08Z"
     },
     {
       "id": "qa-527",
