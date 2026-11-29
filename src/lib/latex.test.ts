@@ -299,6 +299,24 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("keeps a label inside an imported footnote as a reference target", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Labelled \\footnote{\\label{fn:one}labelled note} end.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs?.text).toBe("\\label{fn:one}labelled note");
+
+    // A visual edit regenerates the paragraph, so the label has to stay a
+    // \label target instead of being escaped into text the PDF prints.
+    const latex = documentToLatex(parsed, settings);
+    expect(latex).toContain("Labelled \\footnote{\\label{fn:one}labelled note} end.");
+    expect(latex).not.toContain("\\textbackslash{}label");
+  });
+
   it("round-trips the optional number of a numbered footnote", () => {
     const source = [
       "\\documentclass{article}",
