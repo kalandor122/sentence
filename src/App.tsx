@@ -1913,7 +1913,11 @@ export default function App() {
       }
       return { ...current, settings };
     });
-    if (!sourceDirtyRef.current && mode !== "visual") warnSourceLoss();
+    // Settings also regenerate the source, so a preserved hand-written comment
+    // or table spec is dropped here too. Warn in every view: the visual view
+    // hides the source pane, so this toast is the only sign before the user
+    // switches back and finds the text gone.
+    if (!sourceDirtyRef.current) warnSourceLoss();
     markDirty();
   };
 
