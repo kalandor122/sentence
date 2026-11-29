@@ -7656,10 +7656,11 @@
       ],
       "hint": "Repro: 1. Open a project and put the caret at the end of the last paragraph. 2. Open Review and click Track changes. 3. Type a single space and wait about 2.5 s. 4. Open History.\nActual: The card's before and after previews are both '...meaning = structure + language.' with no visible difference, although the document does contain the extra space and its inline insertion mark is a space. The change cannot be identified from the card and cannot be distinguished from a no-op.",
       "source": "explore:review:a tracked insertion of only a space produces a history card with identical before/after previews",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T12:05:59Z",
-      "lastAttemptAt": "2026-11-29T12:05:59Z"
+      "lastAttemptAt": "2026-11-29T12:05:59Z",
+      "doneAt": "2026-11-29T12:13:28Z"
     },
     {
       "id": "qa-480",
@@ -7671,7 +7672,9 @@
       ],
       "hint": "Repro: 1. Open a project. 2. Open the Review tab. 3. Click Track changes and read the toast.\nActual: The toast reads 'Tracked changes is on.'",
       "source": "explore:review:the tracking toggle toast says 'tracked changes is on.' instead of 'track changes is on.'",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T12:14:10Z"
     },
     {
       "id": "qa-481",
