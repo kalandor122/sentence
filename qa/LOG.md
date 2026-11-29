@@ -1651,3 +1651,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:12:35Z PUSHED main
 2026-11-29T08:12:35Z DONE qa-542 (tsc -b, npm test, smoke all green)
 2026-11-29T08:13:15Z START qa-543 on qa/qa-543-math-dialog-accepts-mathtools-commands-t: Math dialog accepts mathtools commands the exporter's package detector misses, so the preamble omits mathtools
+2026-11-29T08:22:05Z PUSHED main
+2026-11-29T08:22:05Z DONE qa-543 (tsc -b, npm test, smoke all green)
