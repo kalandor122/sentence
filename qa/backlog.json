@@ -7842,10 +7842,11 @@
       ],
       "hint": "Repro: New document. Click Home > Bulleted list, type \"red\", Enter, \"green\", press Enter twice, then type \"after\". Drag-select from \"red\" through \"after\" and click the highlighted Home > Bulleted list.\nActual: The list is left in place and \"after\" becomes a third bullet item: <ul><li>red</li><li>green</li><li>after</li></ul>, exported as \\item red \\item green \\item after. Clicking the same active button when the selection stops inside the list correctly converts red and green to paragraphs, so the paragraph outside the list is what changes the result.",
       "source": "explore:lists:clicking the highlighted list button on a selection that runs past the list turns the following paragraph into a list it",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T03:18:14Z",
-      "lastAttemptAt": "2026-11-29T03:18:14Z"
+      "lastAttemptAt": "2026-11-29T03:18:14Z",
+      "doneAt": "2026-11-29T03:22:29Z"
     },
     {
       "id": "qa-501",
@@ -7857,7 +7858,9 @@
       ],
       "hint": "Repro: New document. Click Home > Numbered list, type \"one\", Enter, \"two\", Enter, \"three\". Click at the end of \"two\" and press Shift+Tab; read the number shown on \"three\" and View > LaTeX.\nActual: \"two\" becomes an unnumbered paragraph and the trailing item is a new \\begin{enumerate} with no \\setcounter, so \"three\" is displayed as 1. in the editor and the PDF. The ribbon-button path on the same document leaves <ol start=\"3\"> and exports \\setcounter{enumi}{2}, so the two ways of removing the number disagree.",
       "source": "explore:lists:shift+tab on a top-level numbered item restarts the following numbers at 1",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T03:23:11Z"
     },
     {
       "id": "qa-502",
