@@ -1673,3 +1673,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:14:17Z PUSHED main
 2026-11-29T09:14:17Z DONE qa-550 (tsc -b, npm test, smoke all green)
 2026-11-29T09:14:57Z START qa-381 on qa/qa-381-focus-stays-on-refresh-from-visual-so-ty: Focus stays on 'Refresh from visual', so typing right after the click is silently dropped
+2026-11-29T09:16:18Z PUSHED main
+2026-11-29T09:16:18Z DONE qa-381 (tsc -b, npm test, smoke all green)

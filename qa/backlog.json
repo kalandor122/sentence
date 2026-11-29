@@ -6088,10 +6088,11 @@
       ],
       "hint": "Repro: Source mode. Edit the text so Apply source is enabled and click 'Refresh from visual'. Without clicking the textarea first, type 'typed-right-after-refresh'.\nActual: document.activeElement remains the 'Refresh from visual' button and the textarea value never receives the typed text.",
       "source": "explore:source-editor:focus stays on 'refresh from visual', so typing right after the click is silently dropped",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:14:57Z",
-      "lastAttemptAt": "2026-11-29T09:14:57Z"
+      "lastAttemptAt": "2026-11-29T09:14:57Z",
+      "doneAt": "2026-11-29T09:16:16Z"
     },
     {
       "id": "qa-382",
@@ -6103,7 +6104,9 @@
       ],
       "hint": "Repro: In Source mode add '\\section{Unclosed probe' before \\end{document} and click Apply source (toast: 'Invalid LaTeX: missing closing brace.'). Change the line to '\\section{Repaired probe}' and wait ~1.6 s for the autosave.\nActual: The save-error button disappears, Apply source disables and the visual document shows 'Repaired probe', but the toast still reads 'Invalid LaTeX: missing closing brace.' until its 4 s timeout; it is still on screen after switching to Visual.",
       "source": "explore:source-editor:the parse-error toast keeps showing an error after the corrected source saves successfully",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:16:58Z"
     },
     {
       "id": "qa-383",
