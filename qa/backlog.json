@@ -7704,10 +7704,11 @@
       ],
       "hint": "Repro: In Source mode insert 'Link probe: \\href{https://example.com/a_b}{Example \\emph{site}}.' before \\end{document}, click Apply source, then click Refresh from visual.\nActual: The link is duplicated into two consecutive commands with the same URL: '\\href{https://example.com/a\\_b}{Example }\\href{https://example.com/a\\_b}{\\textit{site}}'. With \\textbf link text the same probe produced three consecutive \\href commands.",
       "source": "explore:source-editor:a link containing formatted text is split into several duplicate \\href commands on the round trip",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T12:16:29Z",
-      "lastAttemptAt": "2026-11-29T12:16:29Z"
+      "lastAttemptAt": "2026-11-29T12:16:29Z",
+      "doneAt": "2026-11-29T12:18:48Z"
     },
     {
       "id": "qa-483",
@@ -8815,6 +8816,44 @@
       ],
       "hint": "Repro: In Source mode insert 'Before \\verb|{| after.' before \\end{document} and click Apply source. Repeat with 'Before \\verb|$| after.' and 'Before \\verb|\\end{document}| after.'.\nActual: Apply source reports 'Invalid LaTeX: missing closing brace. (line 118)' for '\\verb|{|' even though the braces outside the verb are balanced, 'Invalid LaTeX: unclosed math delimiter \"$\"' for '\\verb|$|', and 'Invalid LaTeX: text after \\end{document} is not part of the document (\"| after.\")' for '\\verb|\\end{document}|'. The draft is kept in every case.",
       "source": "explore:source-editor:the parser reads \\verb content as latex, so valid inline code produces bogus structural errors",
+      "status": "open"
+    },
+    {
+      "id": "qa-561",
+      "title": "Editing a document setting in the visual view silently deletes restored hand-written LaTeX from the source",
+      "why": "Exploratory pass on persistence (content): expected Changing a setting regenerates the LaTeX, so it should warn the way a visual edit and 'Refresh from visual' do ('The visual editor cannot represent a comment, so the regenerated source drops it.'), or leave the restored hand-written source in place until the document itself changes. Text that the reload deliberately preserved must not be rewritten out of the source pane silently.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) In the status bar click 'Source', put the caret before \\end{document} and add a line '% KEEP-ME keep', then wait 1.7 s until the top bar reads 'Saved locally'. 3) Reload the page, click 'Source': the % KEEP-ME line is still shown (the reload preserves it) and the top bar reads 'Saved locally'. 4) Switch back to 'Visual', open View > Document properties and type any new Title. 5) Wait 400 ms: the top bar reads 'Editing' and no toast appears; click 'Source' and the % KEEP-ME line is gone, with no warning. 6) Reload and open Source again: the line is still gone while the top bar reads 'Saved locally'. Probe evidence: `node qa/probes/persistence.mjs` phase 'settings-after-restored-source' (saved.storedHasComment true, preserved.hasComment true, afterSetting.hasComment false, afterSetting.toast null, afterReload.hasComment false, afterReload.label 'Saved locally').\nActual: handleSettingsChange regenerates `source` from documentToLatex whenever no source draft is open, but calls warnSourceLoss() only when the view is not 'visual'. In the visual view the preserved % comment is dropped at once with no toast; appliedSourceDocument still matches the unchanged document, so opening Source afterwards neither regenerates nor warns, and the regenerated text is then autosaved. The unrepresentable-feature warning machinery that fires for visual edits (verified in the same run: toast 'The visual editor cannot represent a comment, so the regenerated source drops it.') is bypassed on this path.",
+      "source": "explore:persistence:editing a document setting in the visual view silently deletes restored hand-written latex from the source",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T12:41:46Z"
+    },
+    {
+      "id": "qa-562",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-563",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
       "status": "open"
     }
   ]
