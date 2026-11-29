@@ -159,6 +159,13 @@ const MATH_PACKAGE_COMMANDS: Array<{ package: string; command: RegExp }> = [
   { package: "mathrsfs", command: /\\mathscr(?![a-zA-Z])/ },
   { package: "bm", command: /\\bm(?![a-zA-Z])/ },
   { package: "cancel", command: /\\(?:bcancel|xcancel|cancelto|cancel)(?![a-zA-Z])/ },
+  // KaTeX also previews the lap, bracket and stretchy-arrow commands from
+  // mathtools, so the export has to load it for those formulas as well.
+  {
+    package: "mathtools",
+    command:
+      /\\(?:mathllap|mathrlap|mathclap|coloneqq|overbracket|underbracket|xleftrightarrow|xLeftrightarrow|xhookleftarrow|xhookrightarrow|xmapsto|xrightharpoondown|xrightharpoonup|xleftharpoondown|xleftharpoonup|xrightleftharpoons|xleftrightharpoons)(?![a-zA-Z])/,
+  },
 ];
 
 function nodesUseMathCommand(

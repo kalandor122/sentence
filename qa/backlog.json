@@ -7931,8 +7931,9 @@
       "hint": "Repro: Insert tab > Inline equation, enter \\mathscr{A}, click Insert. Repeat for \\bm{x} and \\cancel{x}. All three are accepted with a normal preview (no error, Insert enabled). View tab > LaTeX: the body has \\(\\mathscr{A}\\)\\(\\bm{x}\\)\\(\\cancel{x}\\) and the preamble has amsmath,amssymb but no mathrsfs, bm or cancel. Compile the exported document with the bundled Tectonic.\nActual: All three insertions succeed, but compiling the export fails three times with '! Undefined control sequence.' (one per command).",
       "source": "explore:math:math dialog accepts \\mathscr, \\bm and \\cancel but the exported preamble loads none of their packages, so the pdf does no",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:47:12Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:47:12Z",
+      "lastAttemptAt": "2026-11-29T03:47:12Z"
     },
     {
       "id": "qa-507",

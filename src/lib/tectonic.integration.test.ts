@@ -37,6 +37,21 @@ describe("bundled Tectonic PDF pipeline", () => {
               { type: "citation", attrs: { key: "sentence2026" } },
             ],
           },
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Package-backed math also compiles. " },
+              {
+                type: "mathInline",
+                attrs: { latex: "\\mathscr{A}\\bm{x}\\cancel{x}" },
+              },
+              { type: "text", text: " " },
+              {
+                type: "mathInline",
+                attrs: { latex: "\\mathclap{y}\\coloneqq\\xleftrightarrow{f}" },
+              },
+            ],
+          },
         ],
       };
       const source = documentToLatex(citedDocument, {
