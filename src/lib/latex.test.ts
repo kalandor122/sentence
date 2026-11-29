@@ -11,6 +11,7 @@ import {
   isLatexCitationTarget,
   isLatexReferenceTarget,
   latexToDocument,
+  normalizeLinkAddress,
   restoreImageSources,
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
@@ -1318,6 +1319,46 @@ describe("LaTeX generation", () => {
         attrs: { href },
       });
     }
+  });
+
+  it("percent-encodes spaces and braces in a link address before export", () => {
+    const rawHrefs = [
+      "https://space.example.org/a b",
+      "https://brace.example.org/a{b}",
+    ];
+    expect(rawHrefs.map(normalizeLinkAddress)).toEqual([
+      "https://space.example.org/a%20b",
+      "https://brace.example.org/a%7Bb%7D",
+    ]);
+    // An already encoded address is left alone rather than encoded twice.
+    expect(normalizeLinkAddress("https://space.example.org/a%20b")).toBe(
+      "https://space.example.org/a%20b",
+    );
+    expect(normalizeLinkAddress("https://example.org/a_b?x=1&y=2")).toBe(
+      "https://example.org/a_b?x=1&y=2",
+    );
+
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: rawHrefs.map((href, index) => ({
+            type: "text",
+            text: `word${index}`,
+            marks: [{ type: "link", attrs: { href } }],
+          })),
+        },
+      ],
+    };
+    // The encoder writes a real percent sign, so the URL escaper has to protect
+    // it for LaTeX; hyperref turns `\%` back into `%` in the PDF annotation.
+    expect(documentToLatex(document, settings)).toContain(
+      "\\href{https://space.example.org/a\\%20b}{word0}",
+    );
+    expect(documentToLatex(document, settings)).toContain(
+      "\\href{https://brace.example.org/a\\%7Bb\\%7D}{word1}",
+    );
   });
 
   it("keeps a bracket that starts a list item as printed text", () => {
