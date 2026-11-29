@@ -9069,8 +9069,9 @@
       "hint": "Repro: Open the demo project. Click at the end of the first paragraph ('...from one mind into another.') and press End, then click Insert > Page break twice. The editor shows two Page break bands and three page sheets (page count 3). View > LaTeX contains two \\newpage commands in a row with nothing between them: '...another.\\n\\n\\newpage\\n\\n\\newpage\\n\\n\\subsection{Drafting with constraints}...'. Compile that exact exported source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --outdir <dir> document.tex); pdfinfo reports 'Pages: 2'. Probe qa/probes/insert-media.mjs, scenario 'consecutive-page-breaks'.\nActual: The export has two consecutive \\newpage commands with no content or \\mbox{} between them. Tectonic drops the second break: the PDF has 2 pages while the editor and status bar show 3, so the blank page vanishes from the output.",
       "source": "explore:insert-media:two consecutive page breaks in the middle of the document lose the blank page in the pdf",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T14:31:41Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T14:31:41Z",
+      "lastAttemptAt": "2026-11-29T14:31:41Z"
     },
     {
       "id": "qa-578",

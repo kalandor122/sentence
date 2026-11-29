@@ -1244,6 +1244,17 @@ function isBlankParagraph(node: DocumentNode): boolean {
   );
 }
 
+// LaTeX drops a \newpage when the page it starts stays empty, which is the case
+// when the next thing it finds is another \newpage or \end{document}. Blank
+// paragraphs print nothing, so they do not fill the page either.
+function followedByPageBreak(nodes: DocumentNode[], index: number): boolean {
+  for (let next = index + 1; next < nodes.length; next += 1) {
+    if (isBlankParagraph(nodes[next])) continue;
+    return nodes[next].type === "pageBreak";
+  }
+  return true;
+}
+
 export function documentToLatex(
   document: SentenceDocument,
   settings: ProjectSettings,
@@ -1270,8 +1281,13 @@ export function documentToLatex(
     bodyNodes
       .map((node, index) => {
         const part = blockToLatex(node, settings);
+        // A break also needs the box when another break follows it, wherever it
+        // sits: the page it starts would otherwise stay empty and TeX drops it,
+        // so the blank sheet the editor draws never reaches the PDF.
         const filler =
-          !bibliography && index >= firstTrailingBreak && node.type === "pageBreak"
+          node.type === "pageBreak" &&
+          (!bibliography || index < firstTrailingBreak) &&
+          followedByPageBreak(bodyNodes, index)
             ? "\n\n\\mbox{}"
             : "";
         return part + filler;
