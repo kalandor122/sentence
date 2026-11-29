@@ -1553,3 +1553,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T03:41:13Z PUSHED main
 2026-11-29T03:41:13Z DONE qa-502 (tsc -b, npm test, smoke all green)
 2026-11-29T03:41:52Z START qa-503 on qa/qa-503-applying-the-app-s-own-latex-for-a-list: Applying the app's own LaTeX for a list inside a blockquote destroys the list and turns it into accent-mangled text
+2026-11-29T03:46:33Z PUSHED main
+2026-11-29T03:46:33Z DONE qa-503 (tsc -b, npm test, smoke all green)
