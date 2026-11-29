@@ -2768,13 +2768,36 @@ function stripBodyComments(source: string): string {
   return lines.join("\n");
 }
 
-function assertBalancedEnvironments(source: string): void {
-  const stack: string[] = [];
+// A parse failure with a line the source pane can point at. Structural errors
+// found while scanning the source know their position; everything else stays a
+// plain Error so callers do not invent a line they cannot verify.
+export class LatexParseError extends Error {
+  readonly line: number;
+
+  constructor(message: string, line: number) {
+    super(line > 0 ? `${message} (line ${line})` : message);
+    this.name = "LatexParseError";
+    this.line = line;
+  }
+}
+
+function lineNumberAt(source: string, offset: number): number {
+  let line = 1;
+  for (let index = 0; index < offset && index < source.length; index += 1) {
+    if (source[index] === "\n") line += 1;
+  }
+  return line;
+}
+
+function assertBalancedEnvironments(source: string, firstLine = 1): void {
+  const stack: { name: string; line: number }[] = [];
   const pattern = /\\(begin|end)\{([a-zA-Z*]+)\}/g;
   let verbatim: string | null = null;
+  const rawLines = source.split(/\r?\n/);
 
-  for (const rawLine of source.split(/\r?\n/)) {
-    let line: string = verbatim ? rawLine : stripLatexComment(rawLine);
+  for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex += 1) {
+    let line: string = verbatim ? rawLines[lineIndex] : stripLatexComment(rawLines[lineIndex]);
+    const lineNumber = firstLine + lineIndex;
     if (verbatim) {
       const close = line.indexOf(`\\end{${verbatim}}`);
       if (close < 0) continue;
@@ -2788,7 +2811,7 @@ function assertBalancedEnvironments(source: string): void {
       const command = match[1];
       const name = match[2];
       if (command === "begin") {
-        stack.push(name);
+        stack.push({ name, line: lineNumber });
         if (
           name === "verbatim" &&
           !line.includes(`\\end{verbatim}`, index + match[0].length)
@@ -2796,24 +2819,32 @@ function assertBalancedEnvironments(source: string): void {
           verbatim = name;
           break;
         }
-      } else if (stack.pop() !== name) {
-        throw new Error(`Invalid LaTeX: unbalanced environment "${name}".`);
+      } else {
+        const open = stack.pop();
+        if (open?.name !== name) {
+          throw new LatexParseError(`Invalid LaTeX: unbalanced environment "${name}".`, lineNumber);
+        }
       }
     }
   }
   if (stack.length > 0) {
-    throw new Error(
-      `Invalid LaTeX: unbalanced environment "${stack[stack.length - 1]}".`,
+    const open = stack[stack.length - 1];
+    throw new LatexParseError(
+      `Invalid LaTeX: unbalanced environment "${open.name}".`,
+      open.line,
     );
   }
 }
 
-function assertBalancedBraces(source: string): void {
+function assertBalancedBraces(source: string, firstLine = 1): void {
   let depth = 0;
+  const openLines: number[] = [];
   let verbatim: string | null = null;
+  const rawLines = source.split(/\r?\n/);
 
-  for (const rawLine of source.split(/\r?\n/)) {
-    let line: string = verbatim ? rawLine : stripLatexComment(rawLine);
+  for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex += 1) {
+    let line: string = verbatim ? rawLines[lineIndex] : stripLatexComment(rawLines[lineIndex]);
+    const lineNumber = firstLine + lineIndex;
     if (verbatim) {
       const close = line.indexOf(`\\end{${verbatim}}`);
       if (close < 0) continue;
@@ -2824,9 +2855,15 @@ function assertBalancedBraces(source: string): void {
       const character = line[index];
       if (character !== "{" && character !== "}") continue;
       if (precedingBackslashes(line, index) % 2 === 1) continue;
-      depth += character === "{" ? 1 : -1;
+      if (character === "{") {
+        depth += 1;
+        openLines.push(lineNumber);
+        continue;
+      }
+      depth -= 1;
+      openLines.pop();
       if (depth < 0) {
-        throw new Error("Invalid LaTeX: unexpected closing brace.");
+        throw new LatexParseError("Invalid LaTeX: unexpected closing brace.", lineNumber);
       }
     }
     const verbatimStart = line.match(/\\begin\{verbatim\}/);
@@ -2841,14 +2878,16 @@ function assertBalancedBraces(source: string): void {
     }
   }
   if (depth > 0) {
-    throw new Error("Invalid LaTeX: missing closing brace.");
+    // Point at the outermost brace still open: that is where the construct the
+    // user has to fix begins, even when later lines added nested braces.
+    throw new LatexParseError("Invalid LaTeX: missing closing brace.", openLines[0]);
   }
 }
 
 // An unclosed math delimiter is not body text: LaTeX refuses to compile it, and
 // reading it as text turns the delimiter into escaped literal characters on the
 // way back out. Report it like an unbalanced brace instead.
-function assertBalancedMath(source: string): void {
+function assertBalancedMath(source: string, firstLine = 1): void {
   let dollars = 0;
   // `$$` opens display math as one delimiter, not as two inline dollars, so it
   // needs a partner of its own. Counting the two `$` separately makes a lone
@@ -2857,9 +2896,17 @@ function assertBalancedMath(source: string): void {
   let parenOpen = false;
   let bracketOpen = false;
   let verbatim: string | null = null;
+  // The line each delimiter was opened on, so the error points at the formula
+  // the user has to finish rather than at the line where the scan gave up.
+  let dollarsLine = 0;
+  let displayLine = 0;
+  let parenLine = 0;
+  let bracketLine = 0;
+  const rawLines = source.split(/\r?\n/);
 
-  for (const rawLine of source.split(/\r?\n/)) {
-    let line: string = verbatim ? rawLine : stripLatexComment(rawLine);
+  for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex += 1) {
+    let line: string = verbatim ? rawLines[lineIndex] : stripLatexComment(rawLines[lineIndex]);
+    const lineNumber = firstLine + lineIndex;
     if (verbatim) {
       const close = line.indexOf(`\\end{${verbatim}}`);
       if (close < 0) continue;
@@ -2870,10 +2917,12 @@ function assertBalancedMath(source: string): void {
       if (line[index] === "$") {
         if (precedingBackslashes(line, index) % 2 === 1) continue;
         if (line[index + 1] === "$") {
+          if (!displayOpen) displayLine = lineNumber;
           displayOpen = !displayOpen;
           index += 1;
           continue;
         }
+        if (dollars % 2 === 0) dollarsLine = lineNumber;
         dollars += 1;
         continue;
       }
@@ -2889,21 +2938,23 @@ function assertBalancedMath(source: string): void {
       }
       if (command === "(" || command === ")") {
         if (command === "(" && parenOpen) {
-          throw new Error('Invalid LaTeX: unclosed math delimiter "\\(".');
+          throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "\\(".', parenLine);
         }
         if (command === ")" && !parenOpen) {
-          throw new Error('Invalid LaTeX: unexpected closing math delimiter "\\)".');
+          throw new LatexParseError('Invalid LaTeX: unexpected closing math delimiter "\\)".', lineNumber);
         }
         parenOpen = command === "(";
+        if (parenOpen) parenLine = lineNumber;
       } else if (command === "[" || command === "]") {
         // \\[2pt] is a line-break length, so only the outer backslash counts.
         if (command === "[" && bracketOpen) {
-          throw new Error('Invalid LaTeX: unclosed math delimiter "\\[".');
+          throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "\\[".', bracketLine);
         }
         if (command === "]" && !bracketOpen) {
-          throw new Error('Invalid LaTeX: unexpected closing math delimiter "\\]".');
+          throw new LatexParseError('Invalid LaTeX: unexpected closing math delimiter "\\]".', lineNumber);
         }
         bracketOpen = command === "[";
+        if (bracketOpen) bracketLine = lineNumber;
       } else {
         continue;
       }
@@ -2923,31 +2974,31 @@ function assertBalancedMath(source: string): void {
     // there is unbalanced rather than a formula continuing on the next line.
     if (!line.trim()) {
       if (displayOpen) {
-        throw new Error('Invalid LaTeX: unclosed math delimiter "$$".');
+        throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "$$".', displayLine);
       }
       if (dollars % 2 === 1) {
-        throw new Error('Invalid LaTeX: unclosed math delimiter "$".');
+        throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "$".', dollarsLine);
       }
       if (parenOpen) {
-        throw new Error('Invalid LaTeX: unclosed math delimiter "\\(".');
+        throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "\\(".', parenLine);
       }
       if (bracketOpen) {
-        throw new Error('Invalid LaTeX: unclosed math delimiter "\\[".');
+        throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "\\[".', bracketLine);
       }
       dollars = 0;
     }
   }
   if (dollars % 2 === 1) {
-    throw new Error('Invalid LaTeX: unclosed math delimiter "$".');
+    throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "$".', dollarsLine);
   }
   if (displayOpen) {
-    throw new Error('Invalid LaTeX: unclosed math delimiter "$$".');
+    throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "$$".', displayLine);
   }
   if (parenOpen) {
-    throw new Error('Invalid LaTeX: unclosed math delimiter "\\(".');
+    throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "\\(".', parenLine);
   }
   if (bracketOpen) {
-    throw new Error('Invalid LaTeX: unclosed math delimiter "\\[".');
+    throw new LatexParseError('Invalid LaTeX: unclosed math delimiter "\\[".', bracketLine);
   }
 }
 
@@ -3028,7 +3079,7 @@ function trailingDocumentText(latex: string): string | null {
 export function unrepresentableLatexFeatures(latex: string): string[] {
   let body: string;
   try {
-    body = documentBody(latex);
+    body = documentBody(latex).body;
   } catch {
     return [];
   }
@@ -3062,7 +3113,7 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   return features;
 }
 
-function documentBody(latex: string): string {
+function documentBody(latex: string): { body: string; startLine: number } {
   const begin = "\\begin{document}";
   const end = "\\end{document}";
   const beginIndex = findDocumentDelimiter(latex, begin, 0);
@@ -3080,7 +3131,11 @@ function documentBody(latex: string): string {
       `Invalid LaTeX: text after \\end{document} is not part of the document ("${snippet}"). Move it before \\end{document}.`,
     );
   }
-  return latex.slice(beginIndex + begin.length, endIndex);
+  const bodyStart = beginIndex + begin.length;
+  return {
+    body: latex.slice(bodyStart, endIndex),
+    startLine: lineNumberAt(latex, bodyStart),
+  };
 }
 
 // `\section{Title}\label{sec:title}` puts a reference target on the same line
@@ -3207,10 +3262,10 @@ export function latexToDocument(
     extractCustomPreamble(latex, settings, { type: "doc", content: [] }),
   );
 
-  const body = documentBody(latex);
-  assertBalancedEnvironments(body);
-  assertBalancedBraces(body);
-  assertBalancedMath(body);
+  const { body, startLine } = documentBody(latex);
+  assertBalancedEnvironments(body, startLine);
+  assertBalancedBraces(body, startLine);
+  assertBalancedMath(body, startLine);
   const source = stripBodyComments(body)
     .replace(/\\begin\{abstract\}[\s\S]*?\\end\{abstract\}/g, "")
     .replace(/\\keywords\{[^}]*\}/g, "")

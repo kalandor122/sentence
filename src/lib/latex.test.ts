@@ -1025,7 +1025,7 @@ describe("LaTeX generation", () => {
       "\\end{document}",
     ].join("\n");
     expect(() => latexToDocument(heading, DEFAULT_SETTINGS)).toThrow(
-      "Invalid LaTeX: missing closing brace.",
+      "Invalid LaTeX: missing closing brace. (line 2)",
     );
   });
 

@@ -6121,8 +6121,9 @@
       "hint": "Repro: In Source mode insert '\\section{Unclosed probe' before \\end{document}, click Apply source, then read the toast and the line gutter and wait ~4 s.\nActual: The toast says only 'Invalid LaTeX: missing closing brace.', no gutter line is highlighted (0 elements with the active class), and after ~4 s the toast is gone with no 'Invalid LaTeX' text anywhere on the page; only a 'Retry save' button remains, with the reason hidden in its tooltip/aria-label.",
       "source": "explore:source-editor:latex parse errors are transient and never say which line failed",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T09:20:39Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T09:20:39Z",
+      "lastAttemptAt": "2026-11-29T09:20:39Z"
     },
     {
       "id": "qa-384",

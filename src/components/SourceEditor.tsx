@@ -5,6 +5,10 @@ interface SourceEditorProps {
   value: string;
   onChange: (value: string) => void;
   activeLine?: number;
+  // Line a parse error points at. Kept separate from activeLine because a
+  // diagnostic is a deliberate jump; an autosave failure must not move the caret
+  // or the selection out from under the user.
+  errorLine?: number;
   readOnly?: boolean;
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   // One stack per file: document.tex and references.bib share this textarea, so
@@ -42,6 +46,7 @@ export default function SourceEditor({
   value,
   onChange,
   activeLine,
+  errorLine,
   readOnly = false,
   textareaRef,
   historyRef,
@@ -284,11 +289,21 @@ export default function SourceEditor({
     node.scrollTop = Math.max(0, (activeLine - 3) * lineHeight);
   }, [activeLine, historyKey, value, undoableReplace]);
 
+  useEffect(() => {
+    if (!errorLine) return;
+    const node = textarea.current;
+    if (!node) return;
+    const lineHeight = 22;
+    const top = Math.max(0, (errorLine - 3) * lineHeight);
+    node.scrollTop = top;
+    if (gutter.current) gutter.current.scrollTop = top;
+  }, [errorLine]);
+
   return (
     <div className="source-editor">
       <div className="source-gutter" ref={gutter} aria-hidden="true">
         {Array.from({ length: lines }, (_, index) => (
-          <span key={index} className={activeLine === index + 1 ? "active" : ""}>
+          <span key={index} className={activeLine === index + 1 || errorLine === index + 1 ? "active" : ""}>
             {index + 1}
           </span>
         ))}
