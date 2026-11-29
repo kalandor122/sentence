@@ -7707,8 +7707,9 @@
       "hint": "Repro: Press Ctrl+Alt+3 for Split view, click the references.bib tab in the source pane, press Ctrl+F and type \"alpha\".\nActual: Two find bars and two Find inputs appear. Focus lands in the right-hand bar over references.bib (x=914), and both bars show \"1/1\" although the bibliography text contains no \"alpha\"; the match is the visual document. Escape then returns focus to the visual editor, not the source pane.",
       "source": "explore:keyboard:split view shows two find bars and the bar over references.bib reports matches from the visual document",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:08:40Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:08:40Z",
+      "lastAttemptAt": "2026-11-29T03:08:40Z"
     },
     {
       "id": "qa-491",
