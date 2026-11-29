@@ -7723,8 +7723,9 @@
       "hint": "Repro: Open a project, choose References in the sidebar, focus the \"Delete sentence2026\" button and press Enter. Then press Tab once, focus Cancel, and press Escape.\nActual: The confirmation appears but document.activeElement is BODY. Tab reaches Cancel, but Escape on Cancel leaves the confirmation open. Confirming Delete removes the entry and again leaves document.activeElement as BODY (entries 0, confirmation 0).",
       "source": "explore:keyboard:bibliography delete confirmation and deletion drop keyboard focus to <body>, and escape does not cancel the confirmation",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:12:26Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:12:26Z",
+      "lastAttemptAt": "2026-11-29T03:12:26Z"
     },
     {
       "id": "qa-492",

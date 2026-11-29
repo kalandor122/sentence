@@ -316,6 +316,26 @@ function ReferencesPanel({
   );
   const [query, setQuery] = useState("");
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  // Opening the inline confirmation moves the keyboard into it, so Enter on the
+  // Delete button lands on Cancel instead of the destructive action.
+  useEffect(() => {
+    if (confirmKey) cancelRef.current?.focus();
+  }, [confirmKey]);
+
+  const cancelConfirm = () => {
+    setConfirmKey(null);
+    // The confirmation's own controls disappear with it, so put focus back on the
+    // trigger, or on the search field once that entry's trigger is gone.
+    window.requestAnimationFrame(() => {
+      if (confirmTriggerRef.current?.isConnected) confirmTriggerRef.current.focus();
+      else searchRef.current?.focus();
+    });
+  };
+
   const needle = query.trim().toLowerCase();
   const visible = needle
     ? entries.filter((entry) =>
@@ -367,6 +387,7 @@ function ReferencesPanel({
         }}>
           <Search size={13} aria-hidden="true" />
           <input
+            ref={searchRef}
             autoFocus
             type="search"
             aria-label="Search bibliography"
@@ -396,12 +417,22 @@ function ReferencesPanel({
             <strong>{entry.title || "Untitled reference"}</strong>
             <p>{[entry.author, entry.year].filter(Boolean).join(" · ") || "No author or year"}</p>
             {confirmKey === entry.key ? (
-              <div className="bib-confirm" role="group" aria-label={`Delete ${entry.key}?`}>
+              <div
+                className="bib-confirm"
+                role="group"
+                aria-label={`Delete ${entry.key}?`}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  cancelConfirm();
+                }}
+              >
                 <span>Delete this entry?</span>
-                <button type="button" className="secondary-button small" onClick={() => setConfirmKey(null)}>Cancel</button>
+                <button ref={cancelRef} type="button" className="secondary-button small" onClick={cancelConfirm}>Cancel</button>
                 <button type="button" className="primary-button small" onClick={() => {
                   onChange(removeBibliographyEntry(bibliography, entry.key));
-                  setConfirmKey(null);
+                  cancelConfirm();
                 }}>Delete</button>
               </div>
             ) : (
@@ -416,7 +447,10 @@ function ReferencesPanel({
                   Cite
                 </button>
                 <IconButton label={`Edit ${entry.key}`} compact onClick={() => onEditEntry(entry)}><Pencil size={13} /></IconButton>
-                <IconButton label={`Delete ${entry.key}`} compact className="danger" onClick={() => setConfirmKey(entry.key)}><Trash2 size={13} /></IconButton>
+                <IconButton label={`Delete ${entry.key}`} compact className="danger" onClick={(event) => {
+                  confirmTriggerRef.current = event.currentTarget;
+                  setConfirmKey(entry.key);
+                }}><Trash2 size={13} /></IconButton>
               </div>
             )}
           </article>
