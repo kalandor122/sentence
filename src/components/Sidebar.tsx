@@ -115,7 +115,17 @@ function CommentThreadCard({
   return (
     <article
       className={`comment-thread ${thread.resolved ? "resolved" : ""} ${active ? "active" : ""} ${anchored ? "" : "detached"}`}
+      tabIndex={0}
+      aria-label={`Comment by ${thread.author}`}
+      aria-current={active ? "true" : undefined}
       onClick={() => onSelected(thread.markId)}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelected(thread.markId);
+        }
+      }}
     >
       <header>
         <span className="author-avatar">{thread.author.slice(0, 1).toUpperCase()}</span>
