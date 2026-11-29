@@ -54,8 +54,19 @@ const URL_ESCAPES: Record<string, string> = {
   "}": "\\}",
 };
 
+// A space or brace cannot travel through \href unchanged: hyperref copies a raw
+// space into the PDF annotation, and the escaped braces become literal
+// backslashes there. Percent-encoding them keeps the address and the clickable
+// target in step.
+export function normalizeLinkAddress(value: string): string {
+  return value.replace(/[ {}]/g, (character) => encodeURIComponent(character));
+}
+
 function escapeLatexUrl(value: string): string {
-  return value.replace(/[\\&%#_{}]/g, (character) => URL_ESCAPES[character]);
+  return normalizeLinkAddress(value).replace(
+    /[\\&%#_{}]/g,
+    (character) => URL_ESCAPES[character],
+  );
 }
 
 // KaTeX previews the Unicode characters people type or paste into a formula,

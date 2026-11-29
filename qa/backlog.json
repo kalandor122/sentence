@@ -7465,8 +7465,9 @@
       "hint": "Repro: Create a project and clear the body. Type \"word0\", select it, Home > Add link, enter `https://space.example.org/a b`, Insert. Add \"word1\", link it to `https://brace.example.org/a{b}` the same way. Open View > LaTeX and compile; dump the PDF link annotations with `pdftohtml -xml -stdout -i -noframes <pdf>`.\nActual: Both links are accepted with no error. The export is `\\href{https://space.example.org/a b}{word0}` and `\\href{https://brace.example.org/a\\{b\\}}{word1}`. The PDF annotations are `href=\"https://space.example.org/a b\"` (raw space) and `href=\"https://brace.example.org/a\\{b\\}\"` (literal backslashes), so the clickable target is not the address.",
       "source": "explore:links-cites-footnotes:the add link dialog accepts addresses that produce malformed pdf link targets (space and braces)",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T11:55:56Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T11:55:56Z",
+      "lastAttemptAt": "2026-11-29T11:55:56Z"
     },
     {
       "id": "qa-468",

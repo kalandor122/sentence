@@ -72,6 +72,7 @@ import {
   latexReferenceTarget,
   latexToDocument,
   LatexParseError,
+  normalizeLinkAddress,
   restoreImageSources,
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
@@ -2196,7 +2197,7 @@ export default function App() {
     if (dialog?.kind === "cross-reference" && !isLatexReferenceTarget(value)) {
       return "A label cannot contain spaces, braces, parentheses or LaTeX special characters.";
     }
-    if (dialog?.kind === "link" && editor && !editor.can().setLink({ href: value })) {
+    if (dialog?.kind === "link" && editor && !editor.can().setLink({ href: normalizeLinkAddress(value) })) {
       // Tiptap's setLink silently refuses schemes outside its allow-list, which
       // left the dialog closing as if the address had been applied.
       return "A link address must use a supported scheme such as http:, https: or mailto:.";
@@ -2248,21 +2249,22 @@ export default function App() {
       case "link": {
         linkSubmitted.current = true;
         if (!editor) break;
+        const href = normalizeLinkAddress(value);
         if (dialog.range) {
           if (dialog.revertOnCancel) {
             // Remove the placeholder link outside the history so that a single
             // Ctrl+Z below removes the link instead of falling back to `https://`.
             editor.chain().setTextSelection(dialog.range).unsetMark("link").setMeta("addToHistory", false).run();
           }
-          editor.chain().focus().setTextSelection(dialog.range).extendMarkRange("link").setLink({ href: value }).run();
+          editor.chain().focus().setTextSelection(dialog.range).extendMarkRange("link").setLink({ href }).run();
         } else if (dialog.insertAtCaret) {
           editor.chain().focus().insertContent({
             type: "text",
-            text: value,
-            marks: [{ type: "link", attrs: { href: value } }],
+            text: href,
+            marks: [{ type: "link", attrs: { href } }],
           }).run();
         } else {
-          editor.chain().focus().extendMarkRange("link").setLink({ href: value }).run();
+          editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
         }
         caretAfterLink(editor);
         break;
