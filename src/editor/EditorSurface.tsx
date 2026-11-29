@@ -888,10 +888,11 @@ export default function EditorSurface({
         if (!marker) return false;
         return editAtom(view, marker);
       },
-      // A citation, cross-reference, footnote or equation is an atom, so
-      // clicking it selects the whole node and the next keystroke would replace
-      // it with body text. Typing while the atom is selected lands beside it
-      // instead; removing it stays an explicit Backspace/Delete.
+      // A citation, cross-reference, footnote, equation or contents block is
+      // an atom, so clicking it selects the whole node and the next keystroke
+      // would replace it with body text. Typing while the atom is selected
+      // lands beside it instead; removing it stays an explicit
+      // Backspace/Delete.
       handleTextInput(view, _from, _to, text) {
         const { selection } = view.state;
         if (!(selection instanceof NodeSelection)) return false;
@@ -902,6 +903,20 @@ export default function EditorSurface({
           const position = selection.to;
           const paragraph = view.state.schema.nodes.paragraph.create(null, view.state.schema.text(text));
           const transaction = view.state.tr.insert(position, paragraph).scrollIntoView();
+          transaction.setSelection(TextSelection.create(transaction.doc, position + 1 + text.length));
+          view.dispatch(transaction);
+          return true;
+        }
+        if (name === "toc") {
+          // The contents block has no text either. Reusing a following text
+          // block keeps typing at the caret; a contents that ends the document
+          // grows the paragraph the keystroke needs.
+          const position = selection.to;
+          const transaction = view.state.tr;
+          if (!view.state.doc.nodeAt(position)?.isTextblock) {
+            transaction.insert(position, view.state.schema.nodes.paragraph.create());
+          }
+          transaction.insertText(text, position + 1).scrollIntoView();
           transaction.setSelection(TextSelection.create(transaction.doc, position + 1 + text.length));
           view.dispatch(transaction);
           return true;
