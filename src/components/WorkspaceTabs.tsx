@@ -1,5 +1,6 @@
 import { FilePlus2, FileText, FolderOpen, X } from "lucide-react";
 import { useRef, type KeyboardEvent } from "react";
+import { nextTabIndex } from "../lib/tabKeys";
 
 export interface WorkspaceTabInfo {
   path: string;
@@ -30,11 +31,7 @@ export default function WorkspaceTabs({ tabs, activePath, onSelect, onClose, onN
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let next: number | null = null;
-    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
+    const next = nextTabIndex(event.key, index, tabs.length);
     if (next === null) return;
     event.preventDefault();
     onSelect(tabs[next].path);

@@ -7913,8 +7913,9 @@
       "hint": "Repro: Focus the Home ribbon tab and press End; then click Git, focus it and press Home.\nActual: After End on Home, focus and aria-selected remain on Home. After Home on Git, focus and aria-selected remain on Git. ArrowLeft and ArrowRight do move between tabs.",
       "source": "explore:keyboard:ribbon tablist ignores home and end",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:50:47Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:50:47Z",
+      "lastAttemptAt": "2026-11-29T13:50:47Z"
     },
     {
       "id": "qa-496",

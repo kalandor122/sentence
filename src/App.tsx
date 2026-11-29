@@ -54,6 +54,7 @@ import {
   type BibliographyEntry,
 } from "./lib/bibliography";
 import { commentAnchors, restoreCommentMarks, restoreThreadComments } from "./lib/comments";
+import { nextTabIndex } from "./lib/tabKeys";
 import {
   documentToHtml,
   documentToMarkdown,
@@ -1714,11 +1715,7 @@ export default function App() {
   const sourceTabId = (file: (typeof sourceFiles)[number]) => `source-tab-${file.replace(".", "-")}`;
 
   const handleSourceTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-    let next: number | null = null;
-    if (event.key === "ArrowRight") next = (index + 1) % sourceFiles.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + sourceFiles.length) % sourceFiles.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = sourceFiles.length - 1;
+    const next = nextTabIndex(event.key, index, sourceFiles.length);
     if (next === null) return;
     event.preventDefault();
     setSourceFile(sourceFiles[next]);
