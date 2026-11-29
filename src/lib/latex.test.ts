@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
 import {
+  completeLinkAddress,
   countWords,
   displayMathSourceAttributes,
   documentLabels,
@@ -1376,6 +1377,19 @@ describe("LaTeX generation", () => {
         attrs: { href },
       });
     }
+  });
+
+  it("completes a scheme-less link address and rejects one with no host", () => {
+    expect(completeLinkAddress("example.com/path")).toBe("https://example.com/path");
+    expect(completeLinkAddress(" www.example.org ")).toBe("https://www.example.org");
+    // A port belongs to the host, not to a made-up scheme.
+    expect(completeLinkAddress("example.com:8080/page")).toBe("https://example.com:8080/page");
+    expect(completeLinkAddress("https://example.com/a b")).toBe("https://example.com/a b");
+    expect(completeLinkAddress("mailto:name@example.com")).toBe("mailto:name@example.com");
+    expect(completeLinkAddress("javascript:alert(1)")).toBe("javascript:alert(1)");
+    expect(completeLinkAddress("https://")).toBeNull();
+    expect(completeLinkAddress("ftp://")).toBeNull();
+    expect(completeLinkAddress("not a url")).toBeNull();
   });
 
   it("percent-encodes spaces and braces in a link address before export", () => {

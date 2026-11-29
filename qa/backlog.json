@@ -8219,8 +8219,9 @@
       "hint": "Repro: Create a project and clear the body. Type \"Placeholder word\", select \"word\", press Ctrl+K, enter `https://` and press Enter: the dialog closes with no error and the word becomes a link. View > LaTeX shows `\\href{https://}{word}`; compiling the export and running `pdftohtml -xml -stdout` reports `<a href=\"https://\">`. The same flow with `example.com/path` is accepted and the PDF annotation is `href=\"example.com/path.pdf\"` (a relative file, not the website).\nActual: Both addresses are accepted without any warning; the PDF targets are `https://` and `example.com/path.pdf`, which lead nowhere.",
       "source": "explore:links-cites-footnotes:add link accepts an address with no host and writes a dead pdf link target",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T17:46:54Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T17:46:54Z",
+      "lastAttemptAt": "2026-11-29T17:46:54Z"
     },
     {
       "id": "qa-515",
