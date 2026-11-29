@@ -402,7 +402,8 @@ function inlineContent(
         return `\\(${attribute(node, "latex") ?? ""}\\)`;
       }
       if (node.type === "citation") {
-        return `\\cite{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
+        const note = attribute(node, "note");
+        return `\\cite${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
       }
       if (node.type === "footnote") {
         if (skipFootnotes) return "";
@@ -1443,10 +1444,16 @@ function parseInline(source: string): InlineParseResult {
       continue;
     }
 
-    const citeMatch = remainder.match(/^\\cite\{([^}]*)\}/);
+    const citeMatch = remainder.match(/^\\cite(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (citeMatch) {
       flush();
-      content.push({ type: "citation", attrs: { key: citationKeys(citeMatch[1]).join(",") } });
+      content.push({
+        type: "citation",
+        attrs: {
+          key: citationKeys(citeMatch[2]).join(","),
+          ...(citeMatch[1] === undefined ? {} : { note: citeMatch[1] }),
+        },
+      });
       index += citeMatch[0].length;
       continue;
     }

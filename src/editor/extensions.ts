@@ -263,6 +263,7 @@ export const Citation = Node.create({
   addAttributes() {
     return {
       key: { default: "" },
+      note: { default: null },
     };
   },
 
@@ -272,6 +273,7 @@ export const Citation = Node.create({
         tag: "span[data-citation]",
         getAttrs: (element) => ({
           key: element.getAttribute("data-key") ?? element.textContent?.replace(/^\[|\]$/g, "") ?? "",
+          note: element.getAttribute("data-note"),
         }),
       },
     ];
@@ -279,11 +281,13 @@ export const Citation = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     const key = stringAttribute({ attrs: HTMLAttributes }, "key");
+    const note = typeof HTMLAttributes.note === "string" ? HTMLAttributes.note : null;
     return [
       "span",
       mergeAttributes(HTMLAttributes, {
         "data-citation": "",
         "data-key": key,
+        ...(note === null ? {} : { "data-note": note }),
         class: "citation",
         title: `Citation: ${key}`,
       }),
