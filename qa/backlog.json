@@ -4728,10 +4728,11 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420, click 'New document' and wait for 'Saved locally'. 2) In the devtools console run: const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'sentence.recent') throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return orig.call(this, key, value); }; . 3) Type a unique marker at the end of the document and wait 1.6 s. 4) Read the top bar and localStorage['sentence.workspace'], then reload. Probe evidence: qa/probes/persistence.mjs phase 'recent-write-failure' (storedHasMarker true, editorHasMarker true, indicator label 'Editing', retry 'Retry save: The quota has been exceeded.'; after reload the marker is still present and the label is 'Saved locally').\nActual: persist() treats rememberProject's failure as a save error: saveState becomes 'error' and dirty stays true, so the heading renders 'Editing' with the Retry save control even though localStorage['sentence.workspace'] already contains the typed text and a reload restores it. Clicking Retry cannot clear the state while sentence.recent remains unwritable.",
       "source": "explore:persistence:the document is reported unsaved when only the recent-projects list write fails",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T07:21:08Z",
-      "lastAttemptAt": "2026-11-29T07:21:08Z"
+      "lastAttemptAt": "2026-11-29T07:21:08Z",
+      "doneAt": "2026-11-29T07:23:26Z"
     },
     {
       "id": "qa-297",
@@ -4791,7 +4792,9 @@
       ],
       "hint": "Repro: Open a project, press Ctrl+Alt+3 for Split, then press Ctrl+F from the visual page. Two identical find bars appear, one in each pane: the probe counts 2 .find-bar elements, 2 role=search landmarks and 2 inputs named \"Find\"; focus lands in the source pane's copy (barParent source-column). After typing a query and pressing Escape, focus goes to the visual editor. Repeat with the caret in the LaTeX textarea: Ctrl+F focuses the source-pane bar, but Escape still returns focus to the visual editor instead of the textarea.\nActual: Probe data in Split mode: find 2, findInputs 2, searchLandmarks 2; the Ctrl+F ref points at the source-column bar even when the caret was in the visual pane; Escape from a find opened over the LaTeX textarea sets activeElement to DIV .sentence-editor (visual) rather than the LaTeX textarea.",
       "source": "explore:keyboard:split view renders two find bars and always returns find focus to the visual pane",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T07:24:07Z"
     },
     {
       "id": "qa-301",

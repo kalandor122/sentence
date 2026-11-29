@@ -1629,3 +1629,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T07:20:28Z PUSHED main
 2026-11-29T07:20:28Z DONE qa-540 (tsc -b, npm test, smoke all green)
 2026-11-29T07:21:08Z START qa-296 on qa/qa-296-the-document-is-reported-unsaved-when-on: The document is reported unsaved when only the recent-projects list write fails
+2026-11-29T07:23:28Z PUSHED main
+2026-11-29T07:23:28Z DONE qa-296 (tsc -b, npm test, smoke all green)
