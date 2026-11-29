@@ -7503,8 +7503,9 @@
       "hint": "Repro: 1. Open http://localhost:1420, create a project, and put the caret at the end of the last paragraph. 2. Open the Review tab and click Track changes. 3. Type 'PROBE-ACCEPT' and wait about 2.5 s. 4. Open History and click Accept on the tracked change. 5. Without clicking back into the document, type 'PROBE-AFTER-ACCEPT'.\nActual: After the click document.activeElement is BODY. The typed text never reaches the document (the paragraph still ends with 'PROBE-ACCEPT'), so the whole sentence is silently lost. Clicking the document first makes the same typing work.",
       "source": "explore:review:accepting a tracked change drops keyboard focus to <body>, and the next keystrokes are silently discarded",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T02:18:26Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T02:18:26Z",
+      "lastAttemptAt": "2026-11-29T02:18:26Z"
     },
     {
       "id": "qa-476",
