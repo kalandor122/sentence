@@ -6824,7 +6824,9 @@
       ],
       "hint": "Repro: Open the demo project, press Ctrl+End and click Insert > Page break. Do not type after it. The editor shows two page sheets (sheetHeight 2246 px for two 1123 px pages) and the status bar reads '92 words 2 pages'; page two contains only two empty paragraphs. View > LaTeX ends with '... language}.\\n\\n\\newpage\\n\\n\\n\\n\\end{document}'. Compile that exact source with the bundled Tectonic engine: pdfinfo reports Pages: 1, because \\newpage followed by \\end{document} ships no second page. Probe qa/probes/insert-media.mjs scenario 'page-break-at-end'.\nActual: The visual sheet and the status bar count 2 pages, but the compiled PDF is 1 page; the second page the user sees (and the '2 pages' count) never reaches the output.",
       "source": "explore:insert-media:a page break left as the last block shows a second blank page and '2 pages' while the exported pdf has one page",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T11:00:22Z"
     },
     {
       "id": "qa-428",
@@ -8748,10 +8750,11 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Probe Same Line Heading} Body text written on the heading line.' before \\end{document} and click Apply source. Repeat with '\\section{Probe Label Then Body}' on one line, '\\label{sec:probe-label-then-body}' on the next line, and 'Body immediately after the label.' on the line after that.\nActual: The same-line form fails with the toast and the persistent source banner 'Invalid LaTeX: unsupported command \"\\section\".'. The own-line-label form fails with 'Invalid LaTeX: unsupported command \"\\label\".'. The visual document is unchanged and the draft stays in the pane. Adding a blank line between the label and the body, or putting the body on the next line after a heading with no label, makes the same content apply, so the rejection depends on the line break, not on malformed LaTeX.",
       "source": "explore:source-editor:a section heading followed by body text is rejected as an unsupported command",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T10:57:07Z",
-      "lastAttemptAt": "2026-11-29T10:57:07Z"
+      "lastAttemptAt": "2026-11-29T10:57:07Z",
+      "doneAt": "2026-11-29T10:59:41Z"
     },
     {
       "id": "qa-559",
