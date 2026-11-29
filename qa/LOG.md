@@ -1618,3 +1618,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T06:36:09Z START qa-258 on qa/qa-258-colour-palettes-never-expose-the-applied: Colour palettes never expose the applied text colour
 2026-11-29T06:38:19Z PUSHED main
 2026-11-29T06:38:19Z DONE qa-258 (tsc -b, npm test, smoke all green)
+2026-11-29T06:38:59Z START qa-282 on qa/qa-282-parse-error-toast-stays-on-screen-after: Parse-error toast stays on screen after the corrected source autosaves successfully

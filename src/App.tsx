@@ -1084,6 +1084,14 @@ export default function App() {
           draftApplied = true;
         }
         setSaveError(null);
+        // A previous autosave reported this draft's parse error in the toast.
+        // Now that the same draft parses and saves, clear that stale notice
+        // instead of leaving it up until its timeout expires, as long as no
+        // newer message has replaced it in the meantime.
+        const recoveredError = draftSaveError.current;
+        if (recoveredError !== null) {
+          setToast((current) => current === recoveredError ? null : current);
+        }
       } catch (error) {
         // An unapplied draft can be hidden behind the visual editor. Letting
         // that parse block every later autosave would leave visible edits
