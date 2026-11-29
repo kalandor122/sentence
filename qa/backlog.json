@@ -7690,10 +7690,11 @@
       ],
       "hint": "Repro: Type \"Chapter One\" and apply Heading 2, open the Outline sidebar, focus the \"Chapter One H2\" entry and press Enter. Then type \"OMEGA\".\nActual: The outline entry keeps focus: document.activeElement is BUTTON.outline-entry.level-2, and typing \"OMEGA\" leaves the editor text unchanged (outlineTyped false). The entry scrolls the page but does not move the caret or focus.",
       "source": "explore:keyboard:outline navigation with the keyboard leaves focus on the sidebar button and silently discards typing",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T02:34:57Z",
-      "lastAttemptAt": "2026-11-29T02:34:57Z"
+      "lastAttemptAt": "2026-11-29T02:34:57Z",
+      "doneAt": "2026-11-29T02:37:30Z"
     },
     {
       "id": "qa-490",
@@ -8109,6 +8110,44 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Probe Timeout Error' before \\end{document}, click Apply source, and wait about 4.3 s.\nActual: After the toast is gone the page body contains no 'Invalid LaTeX' or 'missing closing brace' text. The only remnant is a 'Retry save' button whose title and aria-label are 'Retry save: Invalid LaTeX: missing closing brace.', so the reason is available only on hover or to a screen reader.",
       "source": "explore:source-editor:the latex parse-error reason disappears when the toast times out, leaving only a tooltip",
+      "status": "open"
+    },
+    {
+      "id": "qa-524",
+      "title": "Pasting a section at the end of a paragraph glues the first heading into the paragraph and drops it from the outline and",
+      "why": "Exploratory pass on long-document (content): expected Both pasted headings become heading blocks: the current paragraph is split before the pasted section, the outline gains two entries, and the LaTeX has two `\\subsubsection{NEWH0x inserted}` commands.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.pasteInsideParagraph` (stage `paste section into paragraph`). By hand at 1280x800: create a project, paste the probe's 50-heading / 3,150-word document, click immediately after the last word of the paragraph beginning `PARA25MARK` (block end), then paste a section made of `<h3>NEWH01 inserted</h3><p>NEWPARA01MARK ...</p><h3>NEWH02 inserted</h3><p>NEWPARA02MARK ...</p>`.\nActual: Only `NEWH02` becomes a heading. `NEWH01 inserted` is appended as body text to the current paragraph with no separating space (`...the same protocol every single day without any exceptionNEWH01 inserted`), so the outline has 51 entries instead of 52 and the LaTeX contains one `\\subsubsection{NEWH` instead of two; the source has `...without any exceptionNEWH01 inserted\\n\\nNEWPARA01MARK ...`, so `NEWH01` is exported as run-together body text instead of a heading.",
+      "source": "explore:long-document:pasting a section at the end of a paragraph glues the first heading into the paragraph and drops it from the outline and",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T02:59:19Z"
+    },
+    {
+      "id": "qa-525",
+      "title": "A heading before a body block taller than a page is left alone at the bottom of the previous page",
+      "why": "Exploratory pass on long-document (visual): expected The heading moves to the next page together with the start of its body, so the reader never sees a section heading with no text beneath it.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.orphanHeading` (stage `heading before page-spanning body`). By hand at 1280x800: paste three paragraphs of 100, 100 and 140 words, then an H2 `ORPHANHEAD`, then a single 2,800-word paragraph (all on A4 with normal margins).\nActual: On the 1,123px A4 sheet the `ORPHANHEAD` text sits at y 980-1003 of page 1 while the page's content area ends at y 1,027; the 2,800-word paragraph starts at y 97 on page 2. The heading is stranded at the bottom of page 1 with its body entirely on the next page, and the status bar still reports 6 pages.",
+      "source": "explore:long-document:a heading before a body block taller than a page is left alone at the bottom of the previous page",
+      "status": "open"
+    },
+    {
+      "id": "qa-526",
+      "title": "The first outline click pins the heading to the bottom edge, leaving the section body off-screen",
+      "why": "Exploratory pass on long-document (ux): expected One click on an outline entry brings that section into view near the middle of the editor with its following paragraph visible, which is what the onHeadingClick centring code intends (and what a second click actually achieves).",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.outlineCentering` (stage `outline navigation`). By hand at 1280x800: open the 50-heading document, click into the page, press Ctrl+Home, then click the outline entry `HDOC25 Alpha section 25` once. Do not click it a second time.\nActual: The first click leaves `HDOC25` at y 736-771 in the 149-776 editor viewport: only 5px of viewport remain below the heading, so its body is entirely off-screen and the user must scroll or click again. `scrollTop` is 5,307 and the heading centre is 291px below the viewport centre; the second click on the same entry then centres it (heading at y 462-497, centre offset 17, `scrollTop` 5,581). Headings above the current position are likewise pinned to the top edge instead of being centred.",
+      "source": "explore:long-document:the first outline click pins the heading to the bottom edge, leaving the section body off-screen",
       "status": "open"
     }
   ]
