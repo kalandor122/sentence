@@ -958,6 +958,11 @@ button:disabled {
   transform: scale(1.14);
 }
 
+.color-swatch[aria-checked="true"] {
+  outline: 2px solid #4e8067;
+  outline-offset: 1px;
+}
+
 .color-swatch.none {
   grid-column: 1 / -1;
   width: auto;
