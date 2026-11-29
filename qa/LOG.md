@@ -1583,3 +1583,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T04:57:16Z START qa-517 on qa/qa-517-deleting-a-comment-is-immediate-and-cann: Deleting a comment is immediate and cannot be undone, and Ctrl+Z no longer reaches earlier typing
 2026-11-29T05:03:30Z PUSHED main
 2026-11-29T05:03:30Z DONE qa-517 (tsc -b, npm test, smoke all green)
+2026-11-29T05:04:10Z START qa-525 on qa/qa-525-a-heading-before-a-body-block-taller-tha: A heading before a body block taller than a page is left alone at the bottom of the previous page
