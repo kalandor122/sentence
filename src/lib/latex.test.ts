@@ -3288,6 +3288,60 @@ describe("LaTeX generation", () => {
     expect(parsed.document.content[2]?.content?.[0]?.text).toBe("Second page.");
   });
 
+  it("ships the blank page a trailing page break asks for", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Only page." }] },
+        { type: "pageBreak" },
+        { type: "paragraph" },
+        { type: "paragraph" },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    // LaTeX ignores a \newpage followed only by \end{document}; the empty box
+    // makes the output routine ship the page the editor shows.
+    expect(latex).toContain("Only page.\n\n\\newpage\n\n\\mbox{}");
+    expect(latex.trimEnd()).toMatch(/\\mbox\{\}\s*\\end\{document\}$/);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    const last = parsed.document.content[parsed.document.content.length - 1];
+    expect(last?.type).toBe("pageBreak");
+    // Applying the source again keeps the break alone at the end and writes the
+    // filler once, rather than importing it as literal text.
+    expect(documentToLatex(parsed.document, DEFAULT_SETTINGS)).toBe(latex);
+  });
+
+  it("does not add a blank page after a page break followed by text", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First page." }] },
+        { type: "pageBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Second page." }] },
+      ],
+    };
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("\\mbox{}");
+  });
+
+  it("lets the bibliography fill the page after a trailing page break", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "sentence2026" } },
+            { type: "text", text: "." },
+          ],
+        },
+        { type: "pageBreak" },
+        { type: "paragraph" },
+      ],
+    };
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("\\mbox{}");
+  });
+
   it("round-trips inserted tables of contents without duplicating the generated one", () => {
     const document: SentenceDocument = {
       type: "doc",

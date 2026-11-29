@@ -6825,8 +6825,9 @@
       "hint": "Repro: Open the demo project, press Ctrl+End and click Insert > Page break. Do not type after it. The editor shows two page sheets (sheetHeight 2246 px for two 1123 px pages) and the status bar reads '92 words 2 pages'; page two contains only two empty paragraphs. View > LaTeX ends with '... language}.\\n\\n\\newpage\\n\\n\\n\\n\\end{document}'. Compile that exact source with the bundled Tectonic engine: pdfinfo reports Pages: 1, because \\newpage followed by \\end{document} ships no second page. Probe qa/probes/insert-media.mjs scenario 'page-break-at-end'.\nActual: The visual sheet and the status bar count 2 pages, but the compiled PDF is 1 page; the second page the user sees (and the '2 pages' count) never reaches the output.",
       "source": "explore:insert-media:a page break left as the last block shows a second blank page and '2 pages' while the exported pdf has one page",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T11:00:22Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T11:00:22Z",
+      "lastAttemptAt": "2026-11-29T11:00:22Z"
     },
     {
       "id": "qa-428",
