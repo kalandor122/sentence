@@ -1653,3 +1653,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:13:15Z START qa-543 on qa/qa-543-math-dialog-accepts-mathtools-commands-t: Math dialog accepts mathtools commands the exporter's package detector misses, so the preamble omits mathtools
 2026-11-29T08:22:05Z PUSHED main
 2026-11-29T08:22:05Z DONE qa-543 (tsc -b, npm test, smoke all green)
+2026-11-29T08:22:45Z START qa-544 on qa/qa-544-unicode-math-symbols-beyond-the-exporter: Unicode math symbols beyond the exporter's map are previewed but printed as missing glyphs in the PDF

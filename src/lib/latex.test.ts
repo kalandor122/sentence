@@ -239,6 +239,8 @@ describe("LaTeX generation", () => {
             { type: "mathInline", attrs: { latex: "α=β" } },
             { type: "text", text: " and " },
             { type: "mathInline", attrs: { latex: "x≤∞" } },
+            { type: "text", text: " plus " },
+            { type: "mathInline", attrs: { latex: "a⋅b = c′ ⊕ d" } },
           ],
         },
         {
@@ -251,6 +253,7 @@ describe("LaTeX generation", () => {
     const latex = documentToLatex(document, settings);
     expect(latex).toContain("\\(\\alpha=\\beta\\)");
     expect(latex).toContain("\\(x\\le\\infty\\)");
+    expect(latex).toContain("\\(a\\cdot b = c\\prime \\oplus d\\)");
     expect(latex).toContain("\\(\\text{α} + \\alpha\\)");
     expect(latex).toContain("\\begin{equation*}\n\\Gamma\\to\\Delta\n\\end{equation*}");
   });

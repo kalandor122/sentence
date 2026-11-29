@@ -122,7 +122,10 @@ const MATH_UNICODE: Record<string, string> = {
   "×": "\\times",
   "÷": "\\div",
   "·": "\\cdot",
+  "⋅": "\\cdot",
   "∗": "\\ast",
+  "′": "\\prime",
+  "⊕": "\\oplus",
   "∘": "\\circ",
   "≤": "\\le",
   "≥": "\\ge",
@@ -221,7 +224,16 @@ function unicodeMathToLatex(body: string): string {
     if (pendingTextCommand && character !== " " && character !== "\n") {
       pendingTextCommand = false;
     }
-    latex += textDepth > 0 ? character : MATH_UNICODE[character] ?? character;
+    const command = textDepth > 0 ? undefined : MATH_UNICODE[character];
+    if (!command) {
+      latex += character;
+      continue;
+    }
+    latex += command;
+    // A control word would swallow a following letter (a\cdotb is not \cdot b).
+    if (/[a-zA-Z]$/.test(command) && /[a-zA-Z]/.test(body[index + 1] ?? "")) {
+      latex += " ";
+    }
   }
   return latex;
 }
