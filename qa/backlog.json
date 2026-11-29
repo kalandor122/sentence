@@ -6633,8 +6633,9 @@
       "hint": "Repro: Create a comment, open the Review rail, and inspect the .comment-thread cards. Click the second card: its class changes from no \"active\" to \"active\" (the comment is selected). Now Tab through the panel: focus visits the other rail buttons and then the Resolve comment, Delete comment and Reply buttons, never the card itself.\nActual: Probe data for the cards: tag ARTICLE, tabIndex -1, role null, hasClick true, hasKey false. A click moves the active flag to the second card, but no focusable control performs the same action.",
       "source": "explore:keyboard:comment cards in the review panel are mouse-only: the article is not focusable and has no keyboard path to select a comm",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T10:08:46Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T10:08:46Z",
+      "lastAttemptAt": "2026-11-29T10:08:46Z"
     },
     {
       "id": "qa-416",
