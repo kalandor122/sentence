@@ -8095,8 +8095,9 @@
       "hint": "Repro: 1. Open a project and type ' KEEP-ME' at the end of the last body paragraph. 2. Select 'A sentence' in the first paragraph, open Review > New comment, enter 'PROBE-DELETE-UNDO' and click Comment. 3. In the Review panel click the trash icon on that thread (no confirmation appears). 4. Press Ctrl+Z twice. For the control, repeat steps 1-2 without deleting the comment and press Ctrl+Z twice.\nActual: After the deletion, two Ctrl+Z presses leave the document unchanged: the deleted thread does not return and 'KEEP-ME' remains in the document. In the control run without the deletion, the same two Ctrl+Z presses remove 'KEEP-ME'. The thread and its replies are therefore lost permanently, and the editor no longer undoes the typing that came before the comment.",
       "source": "explore:review:deleting a comment is immediate and cannot be undone, and ctrl+z no longer reaches earlier typing",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T04:57:16Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T04:57:16Z",
+      "lastAttemptAt": "2026-11-29T04:57:16Z"
     },
     {
       "id": "qa-518",

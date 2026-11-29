@@ -83,9 +83,9 @@ interface EditorSurfaceProps {
   editable?: boolean;
   zoom: number;
   onZoomChange: Dispatch<SetStateAction<number>>;
-  // undoneComments carries the comment marks an undo removed from the
+  // removedComments carries the comment marks a history step removed from the
   // document, so their threads can go with the highlight.
-  onUpdate: (document: SentenceDocument, undoneComments?: string[]) => void;
+  onUpdate: (document: SentenceDocument, removedComments?: string[]) => void;
   onReady: (editor: Editor | null) => void;
   onStateChange: () => void;
   onCommentSelected: (markId: string) => void;
@@ -1001,19 +1001,17 @@ export default function EditorSurface({
       // Tiptap defers focus from toolbar commands, so a Delete table click emits
       // a real one-step edit while the editor is still unfocused.
       if (![transaction, ...appendedTransactions].some((tr) => tr.steps.length > 0)) return;
-      // A comment whose mark an undo removed no longer has a highlight, so its
-      // thread must be dropped too instead of looking like deleted text.
-      // prosemirror-history keys its meta "history$" and records whether the
-      // transaction is an undo (redo: false) or a redo.
+      // A comment whose mark a history step removed no longer has a highlight,
+      // so its thread must be dropped too instead of looking like deleted text.
+      // This covers undo and redo: undoing a comment deletion restores the mark
+      // (and its thread), redoing it removes both again.
+      // prosemirror-history keys its meta "history$".
       const history = transaction.getMeta("history$");
-      const undone = history?.redo === false;
+      const removed = history
+        ? removedCommentIds(transaction.before.toJSON() as SentenceDocument, json)
+        : [];
       lastEmittedDocument.current = json;
-      onUpdate(
-        json,
-        undone
-          ? removedCommentIds(transaction.before.toJSON() as SentenceDocument, json)
-          : undefined,
-      );
+      onUpdate(json, removed.length > 0 ? removed : undefined);
     },
     onTransaction: () => {
       onStateChange();
