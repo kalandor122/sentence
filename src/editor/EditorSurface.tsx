@@ -1162,7 +1162,6 @@ export default function EditorSurface({
       const rows = Array.from(table.querySelectorAll("tr")) as HTMLElement[];
       if (rows.length === 0) return false;
       const sheetRect = sheet.getBoundingClientRect();
-      const zoom = sheet.offsetHeight ? sheetRect.height / sheet.offsetHeight : 1;
       const planned = pageRowShifts(
         rows.map((row) => {
           const rect = row.getBoundingClientRect();
@@ -1203,6 +1202,8 @@ export default function EditorSurface({
     };
     const snapToPages = () => {
       resetSnap();
+      const sheetRect = sheet.getBoundingClientRect();
+      const zoom = sheet.offsetHeight ? sheetRect.height / sheet.offsetHeight : 1;
       // Keep the child index so the generated :nth-child rules keep pointing at
       // the same block when page-break wrappers sit among them.
       const blocks = Array.from(dom.children) as HTMLElement[];
@@ -1239,8 +1240,6 @@ export default function EditorSurface({
       // gap between two lines keeps the model as one paragraph while moving the
       // rest of the text to the next page's top margin.
       const planGaps = () => {
-        const sheetRect = sheet.getBoundingClientRect();
-        const zoom = sheet.offsetHeight ? sheetRect.height / sheet.offsetHeight : 1;
         const gaps: Array<{ pos: number; height: number }> = [];
         let gapShift = 0;
         for (const block of blocks) {
@@ -1305,15 +1304,28 @@ export default function EditorSurface({
             // Keep a heading on the same page as the body it introduces. An
             // explicit page break right after the heading is left alone.
             const next = block.nextElementSibling as HTMLElement | null;
-            const nextBox =
-              next && !next.hasAttribute("data-page-break") ? contentBox(next) : null;
-            if (nextBox && nextBox.height <= geometry.contentHeight) {
-              const pageTop = Math.floor(Math.max(0, box.top) / geometry.height) * geometry.height;
-              const nextPageTop =
-                Math.floor(Math.max(0, nextBox.top) / geometry.height) * geometry.height;
-              overflow =
-                nextPageTop !== pageTop ||
-                nextBox.top + nextBox.height > contentBottomLimit(nextBox.top);
+            if (next && !next.hasAttribute("data-page-break")) {
+              const nextBox = contentBox(next);
+              const pageTop =
+                Math.floor(Math.max(0, box.top) / geometry.height) * geometry.height;
+              if (nextBox.height > geometry.contentHeight) {
+                // A body taller than a page cannot move as a whole, so its line
+                // gaps can push the first line onto the next page while its box
+                // stays where it was. The page that holds that first line is
+                // the one the heading has to share, or the heading is left
+                // alone at the foot of the previous page.
+                const first = textLines(next, zoom)[0];
+                const firstTop = offsetWithin(next, sheet) + (first?.top ?? 0);
+                const firstPageTop =
+                  Math.floor(Math.max(0, firstTop) / geometry.height) * geometry.height;
+                overflow = firstPageTop !== pageTop;
+              } else {
+                const nextPageTop =
+                  Math.floor(Math.max(0, nextBox.top) / geometry.height) * geometry.height;
+                overflow =
+                  nextPageTop !== pageTop ||
+                  nextBox.top + nextBox.height > contentBottomLimit(nextBox.top);
+              }
             }
           }
           if (!overflow) continue;
