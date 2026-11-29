@@ -4505,8 +4505,9 @@
       "hint": "Repro: Switch to Source and insert 'Text with { a missing closing brace' before \\end{document}. Wait about 1.2s for autosave: the toast 'Invalid LaTeX: missing closing brace.' and the Retry save button appear. Change the line to 'Text with a repaired brace' and wait for the next autosave (about 1.2s). The Retry save button clears and the document saves, but the error toast still shows the old 'Invalid LaTeX: missing closing brace.' message until its original 4s timeout expires.\nActual: After the successful save the save-error control is gone and the word count advances (111 to 116), yet the toast keeps displaying the stale parse error 'Invalid LaTeX: missing closing brace.'; no success path clears it early.",
       "source": "explore:source-editor:parse-error toast stays on screen after the corrected source autosaves successfully",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T06:38:59Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T06:38:59Z",
+      "lastAttemptAt": "2026-11-29T06:38:59Z"
     },
     {
       "id": "qa-283",
