@@ -651,13 +651,14 @@ export function revisionPreviewText(revision: Revision): { before: string; after
   if (revision.before !== revision.after) return { before: revision.before, after: revision.after };
   // Last resort: describe the recorded change, so a card whose snapshots print
   // the same text still identifies the inserted atom instead of reading as an
-  // empty edit.
+  // empty edit. A description the snapshot already prints is not added again:
+  // replacing a typed "[key]" with the real citation prints the same label on
+  // both sides, and repeating it would make the preview claim the key twice.
   const changes = changePreviewText(revisionChanges(revision));
   if (!changes.before && !changes.after) return snapshots;
-  return {
-    before: changes.before ? `${snapshots.before}${snapshots.before ? " " : ""}${changes.before}` : snapshots.before,
-    after: changes.after ? `${snapshots.after}${snapshots.after ? " " : ""}${changes.after}` : snapshots.after,
-  };
+  const withChange = (snapshot: string, change: string) =>
+    !change || snapshot.includes(change) ? snapshot : `${snapshot}${snapshot ? " " : ""}${change}`;
+  return { before: withChange(snapshots.before, changes.before), after: withChange(snapshots.after, changes.after) };
 }
 
 export function documentChanges(before: SentenceDocument, after: SentenceDocument): Change[] {
