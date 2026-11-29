@@ -21,6 +21,9 @@ PROMPT=$(cat "$PROMPT_FILE")
 
 die() { echo "herdr-run: $*" >&2; [ -n "${PANE:-}" ] && herdr pane close "$PANE" >/dev/null 2>&1; exit 1; }
 
+# No server, no panes: better a loud failure than two blocked attempts.
+herdr status >/dev/null 2>&1 || die "herdr server is not running (open a herdr client, or run: herdr server)"
+
 # one workspace for all QA panes, created once and reused
 WS=$(herdr workspace list | jq -r --arg l "$WS_LABEL" '.result.workspaces[]? | select(.label==$l) | .workspace_id' | head -1)
 [ -n "$WS" ] || WS=$(herdr workspace create --cwd "$ROOT" --label "$WS_LABEL" --no-focus | jq -r '.result.workspace.workspace_id')
