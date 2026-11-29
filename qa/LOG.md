@@ -1766,3 +1766,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T13:31:01Z EXPLORE keyboard: 2 new items, agent exit 0
 2026-11-29T13:31:21Z IMPORTED 1 tester findings into the backlog
 2026-11-29T13:31:21Z START qa-569 on qa/qa-569-escape-in-the-paragraph-spacing-popover: Escape in the paragraph-spacing popover also closes the Properties panel behind it
+2026-11-29T13:34:27Z PUSHED main
+2026-11-29T13:34:27Z DONE qa-569 (tsc -b, npm test, smoke all green)
+2026-11-29T13:35:06Z IMPORTED 1 tester findings into the backlog
