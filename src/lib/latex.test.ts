@@ -3186,6 +3186,24 @@ describe("LaTeX generation", () => {
     expect(latex).toContain("\\usepackage{cancel}");
     expect(latex).toContain("\\(\\mathscr{A}\\)\\(\\bm{x}\\)");
 
+    const mathtoolsLatex = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "mathInline", attrs: { latex: "\\mathllap{x}y\\coloneqq" } },
+              { type: "mathBlock", attrs: { latex: "\\xleftrightarrow{f}" } },
+            ],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(mathtoolsLatex).toContain("\\usepackage{mathtools}");
+    expect(mathtoolsLatex).not.toContain("\\usepackage{mathrsfs}");
+
     const plainLatex = documentToLatex(
       {
         type: "doc",
@@ -3201,6 +3219,7 @@ describe("LaTeX generation", () => {
     expect(plainLatex).not.toContain("usepackage{bm}");
     expect(plainLatex).not.toContain("usepackage{mathrsfs}");
     expect(plainLatex).not.toContain("usepackage{cancel}");
+    expect(plainLatex).not.toContain("usepackage{mathtools}");
   });
 
   it("generates and parses arXiv paper metadata", () => {
