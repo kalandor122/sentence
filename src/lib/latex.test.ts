@@ -265,6 +265,40 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("keeps dollar amounts typed into a footnote as literal text", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Price note " },
+            { type: "footnote", attrs: { text: "Cost is $5 and $10 total" } },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\footnote{Cost is \\$5 and \\$10 total}");
+    expect(latex).not.toContain("\\footnote{Cost is \\(5 and \\)10 total}");
+  });
+
+  it("keeps imported dollar math in a footnote while escaped dollars stay text", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Price note \\footnote{Cost is \\$5 and $x$ total} end.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(latex, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs?.text).toBe("Cost is $5 and \\(x\\) total");
+
+    expect(documentToLatex(parsed, settings)).toContain(
+      "\\footnote{Cost is \\$5 and \\(x\\) total}",
+    );
+  });
+
   it("drops grouping braces in imported footnotes instead of printing them", () => {
     const source = [
       "\\documentclass{article}",

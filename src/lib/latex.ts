@@ -604,8 +604,13 @@ function inlineContent(
         // source was imported (for example \textit inside \footnote) is still
         // written as characters. Reading them through the inline parser keeps
         // that markup as LaTeX instead of escaping it into visible
-        // \textbackslash{} command names.
-        const note = inlineContent(parseInline(attribute(node, "text") ?? "").content, settings);
+        // \textbackslash{} command names. Dollars typed into the note are text,
+        // not implicit formula delimiters; imported dollar math is rewritten to
+        // the explicit \(...\) form by footnoteTextFromLatex below.
+        const note = inlineContent(
+          parseInline(attribute(node, "text") ?? "", false).content,
+          settings,
+        );
         return `${protectFragile ? "\\protect" : ""}\\footnote{${note}}`;
       }
       if (node.type === "crossReference") {
@@ -1460,6 +1465,16 @@ function decodeLatexText(value: string): string {
   return decodeLatexVerbatim(value.replace(/\{\[\}/g, "[").replace(/~/g, "\u00a0"));
 }
 
+// A footnote note is stored as one plain-text attribute, so the exporter cannot
+// tell a dollar typed as currency from a dollar used as a formula delimiter.
+// Imported dollar math is therefore rewritten to the explicit \(...\) form,
+// which still exports as math, while escaped \$ stays a literal dollar.
+function footnoteTextFromLatex(source: string): string {
+  return decodeLatexText(
+    source.replace(/(?<!\\)\$((?:\\.|[^$\\])+)\$(?!\$)/gs, "\\($1\\)"),
+  );
+}
+
 function commandArgument(source: string, command: string): string | null {
   const start = source.indexOf(command);
   if (start < 0) return null;
@@ -1516,7 +1531,7 @@ interface InlineParseResult {
   content: DocumentNode[];
 }
 
-function parseInline(source: string): InlineParseResult {
+function parseInline(source: string, dollarMath = true): InlineParseResult {
   const content: DocumentNode[] = [];
   let index = 0;
   let buffer = "";
@@ -1546,12 +1561,12 @@ function parseInline(source: string): InlineParseResult {
         const style = parseStyleGroup(source.slice(index + 1, close));
         if (style) {
           flush();
-          for (const node of parseInline(style.body).content) {
+          for (const node of parseInline(style.body, dollarMath).content) {
             node.marks = [...(node.marks ?? []), style.mark];
             content.push(node);
           }
         } else {
-          const nested = parseInline(source.slice(index + 1, close)).content;
+          const nested = parseInline(source.slice(index + 1, close), dollarMath).content;
           // A plain group stays part of the running text, so `{[}draft]` reads
           // back as one string instead of being split around the dropped braces.
           if (nested.every((node) => node.type === "text" && !node.marks?.length)) {
@@ -1573,7 +1588,7 @@ function parseInline(source: string): InlineParseResult {
       const hex = close > 0 ? HIGHLIGHT_BY_LATEX[colorboxMatch[1]] : null;
       if (close > 0 && hex) {
         flush();
-        for (const node of parseInline(source.slice(open + 1, close)).content) {
+        for (const node of parseInline(source.slice(open + 1, close), dollarMath).content) {
           node.marks = [
             ...(node.marks ?? []),
             { type: "highlight", attrs: { color: hex } },
@@ -1598,7 +1613,7 @@ function parseInline(source: string): InlineParseResult {
         cursor += 1;
       }
       const inner = source.slice(start, cursor - 1);
-      const nested = parseInline(inner).content;
+      const nested = parseInline(inner, dollarMath).content;
       const markType: Record<string, string> = {
         textbf: "bold",
         textit: "italic",
@@ -1633,7 +1648,7 @@ function parseInline(source: string): InlineParseResult {
           type: "link",
           attrs: { href: decodeLatexVerbatim(source.slice(urlOpen + 1, urlClose)) },
         };
-        for (const node of parseInline(source.slice(textOpen + 1, textClose)).content) {
+        for (const node of parseInline(source.slice(textOpen + 1, textClose), dollarMath).content) {
           node.marks = [...(node.marks ?? []), linkMark];
           content.push(node);
         }
@@ -1659,7 +1674,7 @@ function parseInline(source: string): InlineParseResult {
     // Math may continue on the next line (a block never contains a blank line),
     // so a dollar-delimited formula must not stop at the line break the way
     // running text does.
-    const dollarMathMatch = remainder.match(/^\$((?:\\.|[^$\\])+)\$(?!\$)/s);
+    const dollarMathMatch = dollarMath && remainder.match(/^\$((?:\\.|[^$\\])+)\$(?!\$)/s);
     if (dollarMathMatch) {
       flush();
       content.push({ type: "mathInline", attrs: { latex: dollarMathMatch[1] } });
@@ -1689,7 +1704,7 @@ function parseInline(source: string): InlineParseResult {
         flush();
         content.push({
           type: "footnote",
-          attrs: { text: decodeLatexText(source.slice(open + 1, close)) },
+          attrs: { text: footnoteTextFromLatex(source.slice(open + 1, close)) },
         });
         index = close + 1;
         continue;

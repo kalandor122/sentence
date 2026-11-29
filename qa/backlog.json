@@ -8003,8 +8003,9 @@
       "hint": "Repro: Create a project and clear the body. Press Ctrl+End, Enter, type \"Price note \", then Insert > Footnote, enter `Cost is $5 and $10 total` and click Insert. Open View > LaTeX: the note is exported as `\\footnote{Cost is \\(5 and \\)10 total}`. Compile the export with the bundled Tectonic and run `pdftotext`; the note line reads \"Cost is 5and10 total\" (both dollar signs and the spaces are gone). The same string typed directly into a normal paragraph exports as `Cost is \\$5 and \\$10 total` and the PDF prints \"Cost is $5 and $10 total\".\nActual: The pair of dollar signs is parsed as an inline equation on export, so the note renders as math \"5 and 10\" with the dollars and their spacing lost.",
       "source": "explore:links-cites-footnotes:dollar amounts typed into a footnote are converted to inline math in the pdf",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T04:09:21Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T04:09:21Z",
+      "lastAttemptAt": "2026-11-29T04:09:21Z"
     },
     {
       "id": "qa-512",

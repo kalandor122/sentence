@@ -1564,3 +1564,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T04:02:16Z START qa-510 on qa/qa-510-no-label-control-exists-and-the-cross-re: No label control exists, and the cross-reference dialog accepts an undefined label without warning, so the PDF prints ??
 2026-11-29T04:08:42Z PUSHED main
 2026-11-29T04:08:42Z DONE qa-510 (tsc -b, npm test, smoke all green)
+2026-11-29T04:09:21Z START qa-511 on qa/qa-511-dollar-amounts-typed-into-a-footnote-are: Dollar amounts typed into a footnote are converted to inline math in the PDF
