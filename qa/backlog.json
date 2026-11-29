@@ -7930,10 +7930,11 @@
       ],
       "hint": "Repro: Insert tab > Inline equation, enter \\mathscr{A}, click Insert. Repeat for \\bm{x} and \\cancel{x}. All three are accepted with a normal preview (no error, Insert enabled). View tab > LaTeX: the body has \\(\\mathscr{A}\\)\\(\\bm{x}\\)\\(\\cancel{x}\\) and the preamble has amsmath,amssymb but no mathrsfs, bm or cancel. Compile the exported document with the bundled Tectonic.\nActual: All three insertions succeed, but compiling the export fails three times with '! Undefined control sequence.' (one per command).",
       "source": "explore:math:math dialog accepts \\mathscr, \\bm and \\cancel but the exported preamble loads none of their packages, so the pdf does no",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T03:47:12Z",
-      "lastAttemptAt": "2026-11-29T03:47:12Z"
+      "lastAttemptAt": "2026-11-29T03:47:12Z",
+      "doneAt": "2026-11-29T03:58:12Z"
     },
     {
       "id": "qa-507",
@@ -7945,7 +7946,9 @@
       ],
       "hint": "Repro: Insert tab > Inline equation, type or paste the literal characters \u03b1=\u03b2 (do not use the \u03b1 template button, which inserts \\alpha). The dialog shows '\u03b1=\u03b2' and enables Insert. Click Insert, then View tab > LaTeX: the body contains \\(\u03b1=\u03b2\\). Compile that document with the app's preamble (fontspec + amsmath/amssymb) using the bundled Tectonic.\nActual: The export writes the raw Unicode characters into math mode. Tectonic compiles the document but reports 'could not represent character \"\u03b1\" (0x3b1) in font cmmi10' and 'Missing character: There is no ... in font cmmi10' (same for \u03b2), so the PDF prints only '='. The visual preview showed the Greek letters, so the loss is invisible until the PDF is built.",
       "source": "explore:math:unicode maths is accepted and previewed, but exported as raw characters that the pdf math font cannot render",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T03:58:53Z"
     },
     {
       "id": "qa-508",

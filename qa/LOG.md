@@ -1556,3 +1556,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T03:46:33Z PUSHED main
 2026-11-29T03:46:33Z DONE qa-503 (tsc -b, npm test, smoke all green)
 2026-11-29T03:47:12Z START qa-506 on qa/qa-506-math-dialog-accepts-mathscr-bm-and-cance: Math dialog accepts \mathscr, \bm and \cancel but the exported preamble loads none of their packages, so the PDF does no
+2026-11-29T03:58:14Z PUSHED main
+2026-11-29T03:58:14Z DONE qa-506 (tsc -b, npm test, smoke all green)
