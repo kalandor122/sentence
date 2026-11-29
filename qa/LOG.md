@@ -1707,3 +1707,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T10:57:07Z START qa-558 on qa/qa-558-a-section-heading-followed-by-body-text: A section heading followed by body text is rejected as an unsupported command
 2026-11-29T10:59:42Z PUSHED main
 2026-11-29T10:59:42Z DONE qa-558 (tsc -b, npm test, smoke all green)
+2026-11-29T11:00:22Z START qa-427 on qa/qa-427-a-page-break-left-as-the-last-block-show: A page break left as the last block shows a second blank page and '2 pages' while the exported PDF has one page

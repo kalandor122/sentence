@@ -1187,6 +1187,18 @@ export function documentHasToc(document: SentenceDocument): boolean {
   return (document.content ?? []).some((node) => node.type === "toc");
 }
 
+// The editor keeps a trailing empty paragraph after the last block, so a page
+// break left at the end is followed by paragraphs that print nothing. They
+// must not hide the break that ends the document.
+function isBlankParagraph(node: DocumentNode): boolean {
+  return (
+    node.type === "paragraph" &&
+    (node.content ?? []).every(
+      (child) => child.type === "text" && !(child.text ?? "").trim(),
+    )
+  );
+}
+
 export function documentToLatex(
   document: SentenceDocument,
   settings: ProjectSettings,
@@ -1196,11 +1208,18 @@ export function documentToLatex(
     : "";
   const content = document.content ?? [];
   const titleIndex = titleHeadingIndex(content, settings.title);
-  const body = content
-    .filter((_, index) => index !== titleIndex)
-    .map((node) => blockToLatex(node, settings))
-    .filter((part) => part.trim().length > 0)
-    .join("\n\n");
+  const bodyNodes = content.filter((_, index) => index !== titleIndex);
+  const lastBodyNode = bodyNodes.filter((node) => !isBlankParagraph(node)).at(-1);
+  // A page break as the last block asks for a blank page after the text, which
+  // is the page the editor draws. LaTeX drops a \newpage that only
+  // \end{document} follows, so the page never reaches the PDF. An empty box on
+  // the new page makes TeX ship it. A bibliography already fills that page.
+  const trailingBreak = !bibliography && lastBodyNode?.type === "pageBreak";
+  const body =
+    bodyNodes
+      .map((node) => blockToLatex(node, settings))
+      .filter((part) => part.trim().length > 0)
+      .join("\n\n") + (trailingBreak ? "\n\n\\mbox{}" : "");
   const header = settings.header.trim()
     ? `\\fancyhead[C]{${escapeLatex(settings.header)}}`
     : "";
@@ -3309,6 +3328,10 @@ export function latexToDocument(
     .replace(/\\bibliographystyle\{[^}]*\}\s*/g, "")
     .replace(/\\bibliography\{[^}]*\}\s*/g, "")
     .replace(/\\tableofcontents\\newpage/g, "")
+    // The exporter writes an empty box after a trailing page break so LaTeX
+    // ships the blank page the editor shows. It prints nothing, so dropping it
+    // keeps the break as the document's last block when the source is applied.
+    .replace(/\\newpage\s*\\mbox\{\}/g, "\\newpage")
     .trim();
   const blocks = splitLatexBlocks(expandPreambleMacros(source, macros));
   const content: DocumentNode[] = [];
