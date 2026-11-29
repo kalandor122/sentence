@@ -8057,8 +8057,9 @@
       "hint": "Repro: New document. Type \"0. zero item\", press Enter, type \"next item\". Compare the editor numbering with View > LaTeX and with the text extracted from the compiled PDF.\nActual: The editor DOM is <ol start=\"0\"> and shows \"0. zero item\" / \"1. next item\", but the exported source is a plain \\begin{enumerate} with no \\setcounter. Compiling the export with the bundled engine and running pdftotext prints \"1. zero item\" and \"2. next item\".",
       "source": "explore:lists:a numbered list typed as \"0.\" shows 0 in the editor but the pdf starts at 1",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T14:51:05Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T14:51:05Z",
+      "lastAttemptAt": "2026-11-29T14:51:05Z"
     },
     {
       "id": "qa-505",
