@@ -473,6 +473,29 @@ describe("LaTeX generation", () => {
     expect(latex).not.toContain("\\{NASA\\}");
   });
 
+  it("drops grouping braces inside a text command instead of printing them", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Nested probe: \\textbf{bold {inner} run} end.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings).document;
+    const paragraph = parsed.content[0];
+    // The braces are grouping: the bold run reads as one plain string with no
+    // literal braces in it, even though the group sits inside the argument.
+    const bold = paragraph?.content?.find((node) =>
+      node.marks?.some((mark) => mark.type === "bold"),
+    );
+    expect(bold?.text).toBe("bold inner run");
+    expect(paragraph?.content?.map((node) => node.text ?? "").join("")).toBe(
+      "Nested probe: bold inner run end.",
+    );
+    const latex = documentToLatex(parsed, settings);
+    expect(latex).toContain("Nested probe: \\textbf{bold inner run} end.");
+    expect(latex).not.toContain("\\{inner\\}");
+  });
+
   it("protects a footnote inside a heading and round-trips it", () => {
     const document: SentenceDocument = {
       type: "doc",
