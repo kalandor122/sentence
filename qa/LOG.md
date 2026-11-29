@@ -1552,3 +1552,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T03:38:32Z START qa-502 on qa/qa-502-a-five-level-list-applied-from-the-latex: A five-level list applied from the LaTeX source is accepted and exports source the bundled engine cannot compile
 2026-11-29T03:41:13Z PUSHED main
 2026-11-29T03:41:13Z DONE qa-502 (tsc -b, npm test, smoke all green)
+2026-11-29T03:41:52Z START qa-503 on qa/qa-503-applying-the-app-s-own-latex-for-a-list: Applying the app's own LaTeX for a list inside a blockquote destroys the list and turns it into accent-mangled text

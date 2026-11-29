@@ -7891,8 +7891,9 @@
       "hint": "Repro: New document. Click Home > Increase indent (Ctrl+]), then Home > Bulleted list, type \"quoted one\", Enter, \"quoted two\". View > LaTeX shows the correct \\begin{quote}\\begin{itemize}... block. Switch to Source, replace the body with that quote block, click Apply source, then type a character in the quote and open View > LaTeX.\nActual: After Apply the blockquote contains one paragraph of literal text beginning \"e\u0331gin{itemize}\" (the \\b of \\begin was read as an accent), with the \\item lines as text. After typing \"X\", View > LaTeX exports inside the quote \"e\u0331gin\\{itemize\\}\\\\\\textbackslash{}item quoted one\\\\...\\textbackslash{}end\\{itemize\\}\", so the list and its structure are gone from the editor and the PDF.",
       "source": "explore:lists:applying the app's own latex for a list inside a blockquote destroys the list and turns it into accent-mangled text",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:41:52Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:41:52Z",
+      "lastAttemptAt": "2026-11-29T03:41:52Z"
     },
     {
       "id": "qa-504",
