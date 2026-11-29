@@ -7672,10 +7672,11 @@
       ],
       "hint": "Repro: 1. Open a project. 2. Open the Review tab. 3. Click Track changes and read the toast.\nActual: The toast reads 'Tracked changes is on.'",
       "source": "explore:review:the tracking toggle toast says 'tracked changes is on.' instead of 'track changes is on.'",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T12:14:10Z",
-      "lastAttemptAt": "2026-11-29T12:14:10Z"
+      "lastAttemptAt": "2026-11-29T12:14:10Z",
+      "doneAt": "2026-11-29T12:15:48Z"
     },
     {
       "id": "qa-481",
@@ -7703,7 +7704,9 @@
       ],
       "hint": "Repro: In Source mode insert 'Link probe: \\href{https://example.com/a_b}{Example \\emph{site}}.' before \\end{document}, click Apply source, then click Refresh from visual.\nActual: The link is duplicated into two consecutive commands with the same URL: '\\href{https://example.com/a\\_b}{Example }\\href{https://example.com/a\\_b}{\\textit{site}}'. With \\textbf link text the same probe produced three consecutive \\href commands.",
       "source": "explore:source-editor:a link containing formatted text is split into several duplicate \\href commands on the round trip",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T12:16:29Z"
     },
     {
       "id": "qa-483",
