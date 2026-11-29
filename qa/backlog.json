@@ -8137,11 +8137,12 @@
       ],
       "hint": "Repro: Insert tab > Inline equation and enter \\text{katex-error}. The text is valid LaTeX/KaTeX (it compiles and renders in the preview), but the preview turns red, the alert says 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled.\nActual: The dialog flags it as unrenderable because renderLatex's output contains the literal text 'katex-error' (the same substring used to detect a KaTeX error span), so a valid formula can never be inserted.",
       "source": "explore:math:math dialog rejects the valid formula \\text{katex-error} because validation searches the rendered html for the string ka",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T17:41:38Z",
       "lastAttemptAt": "2026-11-29T17:41:38Z",
-      "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran"
+      "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran",
+      "doneAt": "2026-11-29T17:46:12Z"
     },
     {
       "id": "qa-510",
@@ -8217,7 +8218,9 @@
       ],
       "hint": "Repro: Create a project and clear the body. Type \"Placeholder word\", select \"word\", press Ctrl+K, enter `https://` and press Enter: the dialog closes with no error and the word becomes a link. View > LaTeX shows `\\href{https://}{word}`; compiling the export and running `pdftohtml -xml -stdout` reports `<a href=\"https://\">`. The same flow with `example.com/path` is accepted and the PDF annotation is `href=\"example.com/path.pdf\"` (a relative file, not the website).\nActual: Both addresses are accepted without any warning; the PDF targets are `https://` and `example.com/path.pdf`, which lead nowhere.",
       "source": "explore:links-cites-footnotes:add link accepts an address with no host and writes a dead pdf link target",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T17:46:54Z"
     },
     {
       "id": "qa-515",
@@ -9300,6 +9303,18 @@
     },
     {
       "id": "qa-592",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-593",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",

@@ -1864,3 +1864,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:40:59Z DONE qa-508 (tsc -b, npm test, smoke all green)
 2026-11-29T17:41:38Z IMPORTED 1 tester findings into the backlog
 2026-11-29T17:41:38Z START qa-509 on qa/qa-509-math-dialog-rejects-the-valid-formula-te: Math dialog rejects the valid formula \text{katex-error} because validation searches the rendered HTML for the string ka
+2026-11-29T17:46:14Z PUSHED main
+2026-11-29T17:46:14Z DONE qa-509 (tsc -b, npm test, smoke all green)
+2026-11-29T17:46:54Z IMPORTED 1 tester findings into the backlog
