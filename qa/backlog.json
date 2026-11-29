@@ -8306,10 +8306,11 @@
       ],
       "hint": "Repro: Open the demo project. Press Ctrl+End, then References > Table of contents. A contents block appears after the last paragraph with the entries '1 Introduction' and '1.1 Drafting with constraints'. Click References > Table of contents a second time: the toast says 'The document already has a table of contents.' and the block is highlighted. Without clicking back into the document, type X. Probe qa/probes/insert-media.mjs, scenario 'table-of-contents'.\nActual: The highlighted contents block is replaced by a paragraph containing 'X'. The page has no [data-toc] block left and View > LaTeX has no \\tableofcontents at all; the toast still says the document already has a table of contents while the block is gone.",
       "source": "explore:insert-media:clicking table of contents again selects the block, so the next keystroke deletes it",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T05:57:48Z",
-      "lastAttemptAt": "2026-11-29T05:57:48Z"
+      "lastAttemptAt": "2026-11-29T05:57:48Z",
+      "doneAt": "2026-11-29T06:01:45Z"
     },
     {
       "id": "qa-533",
@@ -8321,7 +8322,9 @@
       ],
       "hint": "Repro: Open the demo project, press Ctrl+End and then Enter. In the new empty paragraph type '- ONE' (this starts a bulleted list), press Enter, type 'TWO', press Enter, type 'THREE'. Click the second list item so the caret is in 'TWO', press End, then click Insert > Page break. Probe qa/probes/insert-media.mjs, scenario 'page-break-inside-list'.\nActual: The break is placed after the entire list: the page shows ONE, TWO, THREE and then the Page break band, and View > LaTeX reads '\\item ONE', '\\item TWO', '\\item THREE', '\\end{itemize}', '\\newpage'. Nothing separates TWO from THREE, so the item below the caret stays on the first page.",
       "source": "explore:insert-media:a page break inserted inside a list lands after the whole list, past the items below the caret",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T06:02:26Z"
     },
     {
       "id": "qa-534",
