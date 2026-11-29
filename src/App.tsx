@@ -2774,7 +2774,7 @@ export default function App() {
           if (!next) commitTrackedRevision();
           setTracking(next);
           revisionBaseline.current = next ? workspaceRef.current?.document ?? null : null;
-          setToast(next ? "Tracked changes is on." : "Tracked changes is off.");
+          setToast(next ? "Track changes is on." : "Track changes is off.");
           // The toggle lives on the ribbon, so clicking it takes the keyboard away
           // from the document and the next keystrokes go nowhere. Hand it back.
           focusWritingSurface();
