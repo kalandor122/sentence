@@ -1559,3 +1559,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T03:58:14Z PUSHED main
 2026-11-29T03:58:14Z DONE qa-506 (tsc -b, npm test, smoke all green)
 2026-11-29T03:58:53Z START qa-507 on qa/qa-507-unicode-maths-is-accepted-and-previewed: Unicode maths is accepted and previewed, but exported as raw characters that the PDF math font cannot render
+2026-11-29T04:01:37Z PUSHED main
+2026-11-29T04:01:37Z DONE qa-507 (tsc -b, npm test, smoke all green)
