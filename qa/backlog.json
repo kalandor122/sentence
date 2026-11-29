@@ -4121,8 +4121,9 @@
       "hint": "Repro: Select some text, go to the Home tab, focus \"Text color\", press ArrowDown twice (No color then Black) and Enter. The text turns black and focus returns to the editor. Reopen the palette with ArrowDown: none of the ten swatches has aria-checked or aria-selected, and the trigger is still named only \"Text color\" with no value or aria-valuetext. The applied colour is conveyed only by the CSS colour bar under the icon.\nActual: Probe data after applying Black: trigger {label:\"Text color\", value:null, expanded:\"true\"}; every swatch has checked:null and selected:null, including Black.",
       "source": "explore:keyboard:colour palettes never expose the applied text colour",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T06:36:09Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T06:36:09Z",
+      "lastAttemptAt": "2026-11-29T06:36:09Z"
     },
     {
       "id": "qa-259",

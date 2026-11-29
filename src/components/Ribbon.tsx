@@ -161,6 +161,7 @@ function ColorPalette({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<number | null>(null);
+  const activeLabel = colors.find((color) => color.key === activeColor)?.label ?? activeColor;
 
   const swatches = () =>
     Array.from(popoverRef.current?.querySelectorAll<HTMLButtonElement>(".color-swatch") ?? []);
@@ -218,7 +219,7 @@ function ColorPalette({
           }
           focusSwatch(event.key === "ArrowDown" ? 0 : -1);
         }}
-        aria-label={label}
+        aria-label={activeLabel ? `${label}: ${activeLabel}` : label}
         aria-haspopup="menu"
         aria-expanded={open}
       >
@@ -246,7 +247,8 @@ function ColorPalette({
           >
             <button
               type="button"
-              role="menuitem"
+              role="menuitemradio"
+              aria-checked={!activeColor}
               className="color-swatch none"
               onClick={() => {
                 onPick(null);
@@ -259,7 +261,8 @@ function ColorPalette({
               <button
                 key={color.key}
                 type="button"
-                role="menuitem"
+                role="menuitemradio"
+                aria-checked={color.key === activeColor}
                 className="color-swatch"
                 style={{ background: color.key }}
                 title={color.label}
