@@ -913,6 +913,49 @@ export default function EditorSurface({
         view.dispatch(transaction);
         return true;
       },
+      // A pasted section arrives as a slice that is open on both sides, so
+      // ProseMirror splices its first block into the paragraph at the caret: a
+      // copied heading became run-together body text and vanished from the
+      // outline. Splitting the paragraph and inserting the blocks between the
+      // halves keeps every pasted heading a heading. Pasting a single block of
+      // the paragraph's own type stays an inline continuation, the way pasting
+      // text does.
+      handlePaste(view, _event, slice) {
+        const { selection } = view.state;
+        if (!selection.empty) return false;
+        const { $from } = selection;
+        const parent = $from.parent;
+        if (!parent.isTextblock) return false;
+        const content = slice.content;
+        const first = content.firstChild;
+        if (!first || !first.isBlock) return false;
+        if (content.childCount === 1 && first.type === parent.type) return false;
+        const depth = $from.depth - 1;
+        const container = $from.node(depth);
+        const index = $from.index(depth);
+        const empty = parent.content.size === 0;
+        const fits = empty
+          ? container.canReplace(index, index + 1, content)
+          : container.canReplace(index + 1, index + 1, content);
+        if (!fits) return false;
+        const tail = empty ? null : parent.content.cut($from.parentOffset);
+        // Deleting the text after the caret moves the paragraph's end left, so
+        // the insertion point is the block boundary minus that tail.
+        const insertAt = (empty ? $from.before() : $from.after()) - (tail ? tail.size : 0);
+        const transaction = view.state.tr;
+        if (empty) {
+          transaction.replaceWith(insertAt, $from.after(), content);
+        } else {
+          transaction.delete($from.pos, $from.end()).insert(insertAt, content);
+        }
+        if (tail && tail.size) transaction.insert(insertAt + content.size, parent.copy(tail));
+        const caret = insertAt + content.size;
+        transaction
+          .setSelection(Selection.near(transaction.doc.resolve(caret), tail && tail.size ? 1 : -1))
+          .scrollIntoView();
+        view.dispatch(transaction);
+        return true;
+      },
       // Keyboard access to the same editors: select the atom with the arrow
       // keys and press Enter.
       handleKeyDown(view, event) {

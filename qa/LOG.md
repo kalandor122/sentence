@@ -1530,3 +1530,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T02:37:32Z PUSHED main
 2026-11-29T02:37:32Z DONE qa-489 (tsc -b, npm test, smoke all green)
 2026-11-29T02:59:00Z EXPLORE long-document: 3 new items, agent exit 0
+2026-11-29T02:59:20Z START qa-524 on qa/qa-524-pasting-a-section-at-the-end-of-a-paragr: Pasting a section at the end of a paragraph glues the first heading into the paragraph and drops it from the outline and
