@@ -6376,7 +6376,9 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `stages.clearAll`. At 1280x800 with the 50-heading/3,600-word document, press Ctrl+A then Backspace. The status bar correctly drops to `0 words / 1 page`, the outline count goes to 0 and the sheet shrinks to one page (1,123px), but the scroller stays at scrollTop 416 of a 606px range: the page's top edge is at y=-386 relative to the editor viewport (page spans -386 to 737 in the 627px viewport). The top 386px of the page, including the top margin, are off-screen.\nActual: The old scroll offset survives the shrink; the viewport ends up looking at the lower part of the single blank page with no page top edge visible.",
       "source": "explore:long-document:deleting the whole long document leaves the single remaining page scrolled 386px down with its top off-screen",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:59:50Z"
     },
     {
       "id": "qa-400",
@@ -8672,10 +8674,11 @@
       ],
       "hint": "Repro: Open the demo workspace. Click at the end of the last paragraph ('The central model...'), then click Insert > Insert table to add a 3x3 table. Click Review > Track changes. Click inside the first table cell, then click Add row below in the table toolbar. Wait about 2 s and open the History panel.\nActual: The table gains a row, but no .sentence-revision-insertion or .sentence-revision-deletion element is rendered anywhere (0 marks), including after the revision is committed. The History card shows only 'structure + language.' followed by a run of paragraph placeholders (10 \u00b6 before, 13 \u00b6 after), so nothing identifies the inserted row. Rejecting the card removes the row correctly.",
       "source": "explore:review:a tracked table row insertion has no mark in the document and only placeholder symbols in history",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:55:14Z",
-      "lastAttemptAt": "2026-11-29T09:55:14Z"
+      "lastAttemptAt": "2026-11-29T09:55:14Z",
+      "doneAt": "2026-11-29T09:59:08Z"
     },
     {
       "id": "qa-555",
