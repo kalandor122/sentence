@@ -2287,9 +2287,17 @@ export default function App() {
     });
     const base64 = dataUrl.split(",")[1] ?? "";
     const size = await measureImage(dataUrl);
-    const dimensions: Record<string, string> = size
-      ? { naturalWidth: String(size.width), naturalHeight: String(size.height) }
-      : {};
+    // A file that the browser cannot decode would become a figure with no
+    // picture and an \includegraphics with no size, so refuse it up front
+    // instead of adding a broken image to the document.
+    if (!size) {
+      setToast(`“${file.name}” is not a readable image. Choose a PNG or JPEG file.`);
+      return;
+    }
+    const dimensions: Record<string, string> = {
+      naturalWidth: String(size.width),
+      naturalHeight: String(size.height),
+    };
     if (isDesktop && current.path) {
       try {
         const relative = await importImage(current.path, file.name, base64);
