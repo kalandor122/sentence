@@ -6088,7 +6088,9 @@
       ],
       "hint": "Repro: Source mode. Edit the text so Apply source is enabled and click 'Refresh from visual'. Without clicking the textarea first, type 'typed-right-after-refresh'.\nActual: document.activeElement remains the 'Refresh from visual' button and the textarea value never receives the typed text.",
       "source": "explore:source-editor:focus stays on 'refresh from visual', so typing right after the click is silently dropped",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:14:57Z"
     },
     {
       "id": "qa-382",
@@ -8608,10 +8610,11 @@
       ],
       "hint": "Repro: Clear the body, type `Cites in note `, then Insert > Footnote and enter `\\cite{sentence2026}`. Press Insert and type `X`. View > LaTeX contains `Cites in note \\footnote{\\cite{sentence2026}}X` but no `\\bibliography{references}` line, even though references.bib contains `sentence2026`. Compiling the export and running pdftotext prints the footnote as `[?]` and the PDF has no reference list. The same happens after applying source with `Note \\footnote{See \\cite{sentence2026}.}` and making one visual edit.\nActual: The bibliography decision (`hasCitations`) only walks citation nodes in the document tree. A citation stored in a footnote's plain-text note is invisible to it, so the exported document cites a key with no bibliography and prints [?].",
       "source": "explore:links-cites-footnotes:a citation inside a footnote is exported without a bibliography, so the pdf prints [?]",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:12:39Z",
-      "lastAttemptAt": "2026-11-29T09:12:39Z"
+      "lastAttemptAt": "2026-11-29T09:12:39Z",
+      "doneAt": "2026-11-29T09:14:15Z"
     },
     {
       "id": "qa-551",
