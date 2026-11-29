@@ -1679,3 +1679,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:20:00Z PUSHED main
 2026-11-29T09:20:00Z DONE qa-382 (tsc -b, npm test, smoke all green)
 2026-11-29T09:20:39Z START qa-383 on qa/qa-383-latex-parse-errors-are-transient-and-nev: LaTeX parse errors are transient and never say which line failed
+2026-11-29T09:26:25Z PUSHED main
+2026-11-29T09:26:25Z DONE qa-383 (tsc -b, npm test, smoke all green)
+2026-11-29T09:54:55Z EXPLORE review: 3 new items, agent exit 0

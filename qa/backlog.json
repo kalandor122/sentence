@@ -6120,10 +6120,11 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Unclosed probe' before \\end{document}, click Apply source, then read the toast and the line gutter and wait ~4 s.\nActual: The toast says only 'Invalid LaTeX: missing closing brace.', no gutter line is highlighted (0 elements with the active class), and after ~4 s the toast is gone with no 'Invalid LaTeX' text anywhere on the page; only a 'Retry save' button remains, with the reason hidden in its tooltip/aria-label.",
       "source": "explore:source-editor:latex parse errors are transient and never say which line failed",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:20:39Z",
-      "lastAttemptAt": "2026-11-29T09:20:39Z"
+      "lastAttemptAt": "2026-11-29T09:20:39Z",
+      "doneAt": "2026-11-29T09:26:23Z"
     },
     {
       "id": "qa-384",
@@ -8659,6 +8660,44 @@
       ],
       "hint": "Repro: Clear the body and type `Visit https://example.org/end. Next`. The URL stays plain text: the editor contains no `<a>` element and the LaTeX source has no `\\href` for it. Typing `Visit https://example.org/path and more` auto-links the URL (control), so autolink works except when the address is followed directly by a period.\nActual: No link is created at all when the typed address is immediately followed by `.`.",
       "source": "explore:links-cites-footnotes:a url followed by a sentence-ending period is not auto-linked",
+      "status": "open"
+    },
+    {
+      "id": "qa-554",
+      "title": "A tracked table row insertion has no mark in the document and only placeholder symbols in History",
+      "why": "Exploratory pass on review (visual): expected The added row is marked in the document the way other tracked structural edits are, and the History card names the row or its cells so the reviewer can see which change to accept or reject.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo workspace. Click at the end of the last paragraph ('The central model...'), then click Insert > Insert table to add a 3x3 table. Click Review > Track changes. Click inside the first table cell, then click Add row below in the table toolbar. Wait about 2 s and open the History panel.\nActual: The table gains a row, but no .sentence-revision-insertion or .sentence-revision-deletion element is rendered anywhere (0 marks), including after the revision is committed. The History card shows only 'structure + language.' followed by a run of paragraph placeholders (10 \u00b6 before, 13 \u00b6 after), so nothing identifies the inserted row. Rejecting the card removes the row correctly.",
+      "source": "explore:review:a tracked table row insertion has no mark in the document and only placeholder symbols in history",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:55:14Z"
+    },
+    {
+      "id": "qa-555",
+      "title": "Commenting a selected citation creates a detached thread with a false deleted-text warning",
+      "why": "Exploratory pass on review (functional): expected The comment either attaches to the selected citation or the dialog refuses a comment on a non-text selection with a clear message.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo workspace. Put the caret at the end of the last paragraph. Open the References panel and click Cite to insert [sentence2026]. Press Shift+Left to select the citation. On the Review tab click New comment, type 'Citation probe comment', and click Comment.\nActual: A comment thread appears in the Review panel with the body 'Citation probe comment' and the note 'The text this comment was attached to was deleted, so it has no highlight in the document.' Nothing was deleted, the citation is still in the paragraph, and the thread has no highlight.",
+      "source": "explore:review:commenting a selected citation creates a detached thread with a false deleted-text warning",
+      "status": "open"
+    },
+    {
+      "id": "qa-556",
+      "title": "Clicking a comment thread does not reveal the commented text",
+      "why": "Exploratory pass on review (ux): expected The document scrolls the commented passage into view and/or gives it a visible selected state so the reviewer can see what the comment refers to.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Resize the window to 1280x420. Add a comment on the last paragraph ('The central model...'). Scroll the document to the top, then click that comment's card in the Review panel.\nActual: The card gets the active border, but the document stays at scrollTop 0 and the comment highlight remains off-screen (top 938 px inside a 247 px-tall scroller). The highlight keeps the same class and appearance, and the card shows no quoted text, so the user cannot tell which passage the thread belongs to.",
+      "source": "explore:review:clicking a comment thread does not reveal the commented text",
       "status": "open"
     }
   ]
