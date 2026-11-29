@@ -7534,10 +7534,11 @@
       ],
       "hint": "Repro: 1. Open a project and put the caret at the end of the last paragraph. 2. Open the Review tab and click Track changes. 3. Without clicking back into the document, immediately type 'PROBE-AFTER-TOGGLE'.\nActual: document.activeElement remains the Track changes BUTTON and none of the typed text appears in the document. After clicking the document, typing works, proving the initial keystrokes were lost.",
       "source": "explore:review:enabling track changes leaves focus on the ribbon button, so the first typed text is silently discarded",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T02:24:56Z",
-      "lastAttemptAt": "2026-11-29T02:24:56Z"
+      "lastAttemptAt": "2026-11-29T02:24:56Z",
+      "doneAt": "2026-11-29T02:28:45Z"
     },
     {
       "id": "qa-478",
@@ -7585,7 +7586,9 @@
       ],
       "hint": "Repro: In the editor click Source in the status bar, place the caret before \\end{document} and insert: '\\section{Probe Hand Section}', a paragraph line, a table with '\\begin{tabular}{|p{2cm}|r|}', a row 'ZXFMTNAME & 9 \\\\', '\\caption[ZXFMTSHORT]{ZXFMTLONG}', '\\label{tab:probe-hand}' and '\\end{table}', plus a line '% ZXHANDCOMMENT keep this note'. Click Apply source (toast 'Visual document synchronized from LaTeX.'), click Visual, click at the end of the page and type ' Visual edit after the hand-written source.', then click Source.\nActual: The pane is rewritten without notice: \\begin{tabular}{|p{2cm}|r|} becomes \\begin{tabular}{lr}, \\caption[ZXFMTSHORT]{ZXFMTLONG} becomes \\caption{ZXFMTLONG}, and the '% ZXHANDCOMMENT' line disappears. Only the visual edit text, the long caption and the table cells survive; no warning toast or banner is shown.",
       "source": "explore:source-editor:a visual edit silently regenerates the source pane and drops hand-written table formatting, short captions and comments",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T02:29:26Z"
     },
     {
       "id": "qa-482",
