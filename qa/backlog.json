@@ -7865,8 +7865,9 @@
       "hint": "Repro: Open a project and click the branch pill in the top bar to open the Git panel, then inspect the visible input and textarea elements.\nActual: Four visible fields expose only placeholders: author name (\"Your name\"), author email (\"you@example.com\"), commit message (\"Summarize your changes\") and remote URL (\"https://github.com/owner/repository.git\"). None has a label, aria-label or aria-labelledby; the visible section headings do not label the controls.",
       "source": "explore:keyboard:git panel text fields have no labels, only placeholder text",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:35:06Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:35:06Z",
+      "lastAttemptAt": "2026-11-29T13:35:06Z"
     },
     {
       "id": "qa-493",

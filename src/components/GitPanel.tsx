@@ -144,7 +144,7 @@ export default function GitPanel({
           <section className="git-section publish-section">
             <h3>Publish to GitHub</h3>
             <div className="inline-create">
-              <input value={repositoryName} onChange={(event) => setRepositoryName(event.target.value)} placeholder="repository-name" />
+              <input aria-label="New repository name" value={repositoryName} onChange={(event) => setRepositoryName(event.target.value)} placeholder="repository-name" />
               <button className="primary-button" type="button" disabled={!repositoryName.trim() || busy} onClick={() => onPublish(repositoryName.trim(), privateRepository)}>
                 Publish
               </button>
@@ -185,12 +185,13 @@ export default function GitPanel({
           <h3>Commit</h3>
           {!author.name || !author.email ? (
             <div className="git-identity-fields">
-              <input value={author.name} placeholder="Your name" onChange={(event) => onAuthorChange({ name: event.target.value })} />
-              <input value={author.email} placeholder="you@example.com" onChange={(event) => onAuthorChange({ email: event.target.value })} />
+              <input aria-label="Author name" value={author.name} placeholder="Your name" onChange={(event) => onAuthorChange({ name: event.target.value })} />
+              <input aria-label="Author email" value={author.email} placeholder="you@example.com" onChange={(event) => onAuthorChange({ email: event.target.value })} />
             </div>
           ) : null}
           <textarea
             className="commit-message"
+            aria-label="Commit message"
             rows={3}
             placeholder="Summarize your changes"
             value={commitMessage}
@@ -215,6 +216,7 @@ export default function GitPanel({
           <h3>Remote</h3>
           <div className="remote-field">
             <input
+              aria-label="Remote repository URL"
               value={remoteUrl}
               placeholder="https://github.com/owner/repository.git"
               onChange={(event) => setRemoteUrl(event.target.value)}
@@ -254,7 +256,7 @@ export default function GitPanel({
                 ))}
               </div>
               <div className="inline-create">
-                <input value={branchName} placeholder="new-branch" onChange={(event) => setBranchName(event.target.value)} />
+                <input aria-label="New branch name" value={branchName} placeholder="new-branch" onChange={(event) => setBranchName(event.target.value)} />
                 <button className="secondary-button" type="button" disabled={!branchName.trim() || busy} onClick={() => { onCreateBranch(branchName.trim()); setBranchName(""); }}>Create</button>
               </div>
             </>
