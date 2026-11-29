@@ -136,6 +136,11 @@ interface Workspace {
   comments: CommentThread[];
   revisions: Revision[];
   git: GitState;
+  // Browser-only: the LaTeX text the workspace was last stored with. The
+  // visual model cannot represent hand-written comments, table specs or short
+  // captions, so keeping the text here is what lets the source pane come back
+  // after a reload with the same content it showed when it said Saved locally.
+  source?: string;
 }
 
 // Inactive tabs keep their whole snapshot in memory (including un-applied
@@ -207,6 +212,7 @@ function loadBrowserWorkspace(): Workspace | null {
       settings: { ...DEFAULT_SETTINGS, ...saved.settings },
       comments: Array.isArray(saved.comments) ? saved.comments : [],
       revisions: Array.isArray(saved.revisions) ? saved.revisions : [],
+      source: typeof saved.source === "string" && saved.source.length > 0 ? saved.source : undefined,
       git: {
         ...EMPTY_GIT_STATE,
         ...saved.git,
@@ -218,8 +224,8 @@ function loadBrowserWorkspace(): Workspace | null {
   }
 }
 
-function saveBrowserWorkspace(project: Workspace): void {
-  localStorage.setItem(BROWSER_WORKSPACE_KEY, JSON.stringify({ ...project, path: "" }));
+function saveBrowserWorkspace(project: Workspace, source: string): void {
+  localStorage.setItem(BROWSER_WORKSPACE_KEY, JSON.stringify({ ...project, path: "", source }));
 }
 
 // An unapplied LaTeX draft is not part of the workspace: the workspace always
@@ -551,12 +557,30 @@ export default function App() {
   // render, so opening Source shows the user's text instead of regenerated
   // LaTeX. Only restore it into a workspace that is actually on screen.
   const [restoredDraft] = useState<BrowserDraft | null>(() => workspace ? loadBrowserDraft() : null);
+  // The LaTeX the browser workspace was last saved with. It is kept beside the
+  // visual model so a reload can show the same source text instead of
+  // regenerating it (which drops hand-written comments and table specs).
+  const [restoredSource] = useState<{
+    source: string;
+    document: string;
+    lossFeatures: string[];
+  } | null>(() => {
+    if (!workspace?.source || restoredDraft) return null;
+    return {
+      source: workspace.source,
+      document: JSON.stringify(workspace.document),
+      lossFeatures: unrepresentableLatexFeatures(workspace.source),
+    };
+  });
   const workspaceRef = useRef<Workspace | null>(workspace);
   const [tabs, setTabsState] = useState<WorkspaceTab[]>([]);
   const tabsRef = useRef<WorkspaceTab[]>(tabs);
   const dirtyRef = useRef(false);
-  const [source, setSource] = useState(() =>
-    restoredDraft?.source ?? (workspace ? documentSource(workspace.document, workspace.settings) : ""));
+  const [source, setSource] = useState(() => {
+    if (restoredDraft) return restoredDraft.source;
+    if (restoredSource) return restoredSource.source;
+    return workspace ? documentSource(workspace.document, workspace.settings) : "";
+  });
   const sourceRef = useRef(source);
   const [sourceFile, setSourceFile] = useState<"document.tex" | "references.bib">("document.tex");
   const [sourceDirty, setSourceDirty] = useState(restoredDraft !== null);
@@ -636,7 +660,7 @@ export default function App() {
   // Document the current clean source was last applied from. Re-entering the
   // source view regenerates LaTeX from the document, which would rewrite a
   // hand-written draft (and drop its undo history) even though nothing changed.
-  const appliedSourceDocument = useRef<string | null>(null);
+  const appliedSourceDocument = useRef<string | null>(restoredSource?.document ?? null);
   // LaTeX text the clean source pane holds. Undoing a draft edit back to
   // exactly this text leaves nothing to apply.
   const appliedSourceText = useRef<string | null>(restoredDraft ? null : source);
@@ -648,8 +672,9 @@ export default function App() {
   // Hand-written LaTeX the visual model cannot represent, captured when a draft
   // is applied. Regenerating the source from the visual document drops it, so
   // the next regeneration reports what went missing instead of rewriting the
-  // pane without notice.
-  const sourceLossFeatures = useRef<string[]>([]);
+  // pane without notice. A restored source is lossy by definition when the
+  // stored text differs from what the visual model generates.
+  const sourceLossFeatures = useRef<string[]>(restoredSource?.lossFeatures ?? []);
   // The visual editor unmounts in the LaTeX view. Keep the caret it had so a
   // citation or footnote inserted after coming back lands where the user was
   // working instead of at the top of the document.
@@ -913,9 +938,9 @@ export default function App() {
     }
   };
 
-  const persistBrowser = (project: Workspace): boolean => {
+  const persistBrowser = (project: Workspace, source = documentSource(project.document, project.settings)): boolean => {
     try {
-      saveBrowserWorkspace(project);
+      saveBrowserWorkspace(project, source);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -927,7 +952,7 @@ export default function App() {
   };
 
   const adoptWorkspace = (project: Workspace) => {
-    const latex = documentSource(project.document, project.settings);
+    const latex = project.source ?? documentSource(project.document, project.settings);
     if (isDesktop && project.path) {
       stashActive();
       replaceTab({
@@ -950,7 +975,9 @@ export default function App() {
     sourceDirtyRef.current = false;
     sourceDraftDocument.current = null;
     sourceDraftWarning.current = false;
-    sourceLossFeatures.current = [];
+    sourceLossFeatures.current = project.source ? unrepresentableLatexFeatures(project.source) : [];
+    appliedSourceText.current = latex;
+    appliedSourceDocument.current = project.source ? JSON.stringify(project.document) : null;
     setDirtyState(false);
     setSaveState("saved");
     setSaveError(null);
@@ -960,7 +987,7 @@ export default function App() {
     setActiveCommentId(null);
     revisionBaseline.current = null;
     visualSelection.current = null;
-    if (!isDesktop) persistBrowser(project);
+    if (!isDesktop) persistBrowser(project, latex);
     rememberProject(project);
   };
 
@@ -1036,12 +1063,15 @@ export default function App() {
     const sourceDraftAtStart = sourceDraftDocument.current;
     // An invalid or outdated draft is never written; fall back to LaTeX
     // generated from the document that is actually on screen, and keep the
-    // draft so the user can still choose Apply source.
-    const latex = sourceDirtyRef.current && !draftError && !draftConflict
-      ? sourceRef.current
-      : documentSource(current.document, current.settings);
+    // draft so the user can still choose Apply source. Otherwise the pane is
+    // the source of truth: after a clean draft has been applied it still holds
+    // the hand-written comments and table specs the visual model cannot
+    // represent, and regenerating here would drop them from the next save.
+    const latex = draftError || draftConflict
+      ? documentSource(current.document, current.settings)
+      : sourceRef.current;
     if (!isDesktop) {
-      if (!persistBrowser(current)) return null;
+      if (!persistBrowser(current, latex)) return null;
       if (draftApplied) {
         setSourceDirty(false);
         sourceDirtyRef.current = false;
