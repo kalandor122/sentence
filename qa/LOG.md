@@ -1851,3 +1851,7 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:18:36Z IMPORTED 1 tester findings into the backlog
 2026-11-29T17:18:36Z START qa-509 on qa/qa-509-math-dialog-rejects-the-valid-formula-te: Math dialog rejects the valid formula \text{katex-error} because validation searches the rendered HTML for the string ka
 2026-11-29T17:19:45Z NOTHING CHANGED qa-509: no product diff, not merged
+2026-11-29T17:22:03Z IMPORTED 1 tester findings into the backlog
+2026-11-29T17:22:03Z REQUEUE qa-585 -> open (retry on the pinned model: the free tier was exhausted, the fixer never ran)
+2026-11-29T17:22:03Z REQUEUE qa-508 -> open (retry on the pinned model: the free tier was exhausted, the fixer never ran)
+2026-11-29T17:22:03Z REQUEUE qa-509 -> open (retry on the pinned model: the free tier was exhausted, the fixer never ran)
