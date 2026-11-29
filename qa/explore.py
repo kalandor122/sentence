@@ -134,10 +134,21 @@ def main() -> None:
     area = pick_area(sys.argv[1] if len(sys.argv) > 1 else None)
     print(f"{now()} EXPLORE {area['id']}", flush=True)
 
-    out = subprocess.run(["opencode", "run", "--standalone", "-m", MODEL, prompt(area)],
-                         cwd=ROOT, capture_output=True, text=True, timeout=3600)
-    (QA / "cycles").mkdir(exist_ok=True)
-    (QA / "cycles" / f"explore-{area['id']}.log").write_text(out.stdout + out.stderr)
+    if os.environ.get("QA_FIXER") == "herdr":
+        tmp = QA / "cycles" / f"explore-{area['id']}.prompt"
+        tmp.parent.mkdir(exist_ok=True)
+        tmp.write_text(prompt(area))
+        out = subprocess.run([str(QA / "herdr-run.sh"), f"tester-{area['id']}", str(tmp)],
+                             cwd=ROOT, capture_output=True, text=True, timeout=1800)
+        pane_log = QA / "cycles" / f"tester-{area['id']}.log"
+        pane_text = pane_log.read_text() if pane_log.exists() else ""
+        (QA / "cycles" / f"explore-{area['id']}.log").write_text(
+            out.stdout + out.stderr + ("\n\n--- pane ---\n" + pane_text if pane_text else ""))
+    else:
+        out = subprocess.run(["opencode", "run", "--standalone", "-m", MODEL, prompt(area)],
+                             cwd=ROOT, capture_output=True, text=True, timeout=3600)
+        (QA / "cycles").mkdir(exist_ok=True)
+        (QA / "cycles" / f"explore-{area['id']}.log").write_text(out.stdout + out.stderr)
 
     findings_file = FINDINGS / f"{area['id']}.json"
     added = merge(area["id"], findings_file) if findings_file.exists() else 0

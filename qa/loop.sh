@@ -10,6 +10,9 @@ while true; do
   if [ $((i % 6)) -eq 1 ]; then
     python3 qa/explore.py || echo "$(date -Is) explore pass failed"
   fi
+  if [ $((i % 5)) -eq 0 ]; then
+    python3 qa/supervisor.py || echo "$(date -Is) supervisor pass failed"
+  fi
   python3 qa/cycle.py --cycles 1
   sleep 20
 done

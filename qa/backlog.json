@@ -8120,10 +8120,11 @@
       ],
       "hint": "Repro: View tab > LaTeX, replace the body with 'Empty \\(\\) math.' and click Apply source. The toast says the document was synchronized. Read the source again (Refresh from visual).\nActual: The visual document contains the literal characters '\\(\\)' as text (no math node), and the regenerated source reads 'Empty \\textbackslash{}(\\textbackslash{}) math.', so the document now prints backslashes and parentheses instead of the original delimiter.",
       "source": "explore:math:valid empty inline math \\(\\) is imported as literal text and re-exported as escaped backslashes",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T15:02:19Z",
-      "lastAttemptAt": "2026-11-29T15:02:19Z"
+      "lastAttemptAt": "2026-11-29T15:02:19Z",
+      "doneAt": "2026-11-29T15:08:35Z"
     },
     {
       "id": "qa-509",

@@ -21,6 +21,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -144,12 +145,29 @@ RULES
 - Accessibility and keyboard behaviour are part of "done" for UI work.
 - Do not commit, do not create branches, do not run git.
 
+Subagents available in this repo (fresh context each, read-only):
+- `scout` — when the hint does not name the file, ask scout where the code lives instead
+  of grepping the repo yourself.
+- `reviewer` — before you reply, ask reviewer to review your uncommitted diff. If it
+  answers FAIL, fix exactly the lines it names and ask it once more. Do not argue with
+  it and do not restate your reasoning to it.
+Never end your turn with "the subagent is running, I will report back": a subagent's
+answer arrives in a later round, so keep working until you have used it.
+
 When finished, reply with at most 6 lines: files changed, and what a user can now do that they could not before."""
 
 
 def run_fixer(item: dict, failures: str | None, timeout: int = 2400) -> tuple[int, str]:
-    p = subprocess.run(["opencode", "run", "--standalone", "-m", MODEL, prompt_for(item, failures)],
-                       cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    prompt = prompt_for(item, failures)
+    if os.environ.get("QA_FIXER") == "herdr":
+        # ponytail: visible pane + real state machine instead of a blind subprocess.
+        tmp = Path(tempfile.gettempdir()) / f"qa-{item['id']}.prompt"
+        tmp.write_text(prompt)
+        p = subprocess.run([str(QA / "herdr-run.sh"), f"fix-{item['id']}", str(tmp)],
+                           cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+    else:
+        p = subprocess.run(["opencode", "run", "--standalone", "-m", MODEL, prompt],
+                           cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     return p.returncode, (p.stdout + p.stderr)
 
 
@@ -326,6 +344,20 @@ def cycle(dry_run: bool = False) -> str:
 
         green, detail = verify()
         if green:
+            # A "green" fix that changed no product file is a no-op merge. qa-508
+            # was closed that way with the bug still in the code: the supervisor
+            # caught it, this stops the next one.
+            _, status = git("status", "--porcelain", "-uall")
+            changed = [l[3:].strip() for l in status.splitlines()
+                       if l[3:].strip() and not l[3:].startswith("qa/")]
+            if not changed:
+                item["status"] = "blocked"
+                item["note"] = "fixer reported green but changed no file outside qa/"
+                save_backlog(data)
+                git("checkout", "--", ".")
+                git("checkout", "main")
+                log(f"NOTHING CHANGED {item['id']}: no product diff, not merged")
+                return "blocked"
             git("add", "-A")
             commit_code, commit_out = git("commit", "-m", f"{item['id']}: {item['title']}")
             if commit_code != 0:

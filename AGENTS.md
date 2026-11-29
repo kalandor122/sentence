@@ -65,6 +65,10 @@ run `qa/smoke.mjs` (Playwright gate) → take the highest-severity open item fro
 `npx tsc -b` + `npm test` + smoke → commit and merge to `main` only if green.
 Every fourth cycle runs `qa/explore.py`, where an agent writes a Playwright probe
 for an untested area (`qa/areas.json`) and files findings into the backlog.
+Every fifth cycle runs `qa/supervisor.py`, a third agent that reads the newest
+merged diffs, `qa/report.json` and the backlog, then queues status overrides in
+`qa/requeue.json` (applied by `cycle.py` under its lock) and appends its verdict
+to `qa/SUPERVISOR.md`. It cannot merge, push, or edit `src/`: it judges.
 When the backlog empties, `qa/roadmap.json` is promoted into it.
 
 - Stop: `touch qa/STOP` (loop exits between cycles; systemd keeps it stopped).

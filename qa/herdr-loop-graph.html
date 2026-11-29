@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sentence QA loop on Herdr</title>
+<style>
+  svg { font-family: inherit; max-width: 100%; height: auto; color: var(--foreground, #1f2328); }
+  .b { fill: none; stroke: currentColor; stroke-opacity: .28; stroke-width: 1.4; }
+  .acc { stroke: var(--accent, currentColor); stroke-opacity: .85; }
+  .lbl { fill: currentColor; font-size: 12.5px; }
+  .ann { fill: currentColor; fill-opacity: .55; font-size: 10.5px; font-family: ui-monospace, monospace; }
+  .hd { fill: currentColor; fill-opacity: .55; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; }
+  .fl { stroke: currentColor; stroke-opacity: .38; stroke-width: 1.4; fill: none; marker-end: url(#a); }
+  .plain { marker-end: none; }
+  .st { fill: currentColor; font-size: 12px; font-weight: 600; }
+</style>
+<svg viewBox="0 0 1000 690" role="img" aria-label="Herdr-based QA loop: per-item cycle on the left; agent states, explore fan-out and the supervisor on the right">
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,1 L7,4 L0,7 z" fill="currentColor" fill-opacity=".55"/>
+    </marker>
+  </defs>
+
+  <text class="hd" x="40" y="16">one cycle = one item = one worktree</text>
+
+  <!-- left lane: the per-item cycle -->
+  <rect class="b" rx="8" x="40" y="28" width="315" height="40"/>
+  <text class="lbl" x="56" y="53">loop.sh tick · STOP flag?</text>
+  <text class="ann" x="371" y="53">qa/STOP → exit 0</text>
+
+  <rect class="b" rx="8" x="40" y="86" width="315" height="40"/>
+  <text class="lbl" x="56" y="111">gate: tsc -b · npm test · smoke</text>
+  <text class="ann" x="371" y="111">herdr pane run $GATE</text>
+
+  <rect class="b" rx="8" x="40" y="144" width="315" height="40"/>
+  <text class="lbl" x="56" y="169">pick highest-severity open item</text>
+  <text class="ann" x="371" y="169">qa/backlog.json</text>
+
+  <rect class="b" rx="8" x="40" y="202" width="315" height="40"/>
+  <text class="lbl" x="56" y="227">worktree per item (branch qa/&lt;id&gt;)</text>
+  <text class="ann" x="371" y="227">herdr worktree create</text>
+
+  <rect class="b" rx="8" x="40" y="260" width="315" height="40"/>
+  <text class="lbl" x="56" y="285">fixer pane: opencode, auto-approve</text>
+  <text class="ann" x="371" y="285">agent start fixer --auto</text>
+
+  <rect class="b" rx="8" x="40" y="318" width="315" height="40"/>
+  <text class="lbl" x="56" y="343">prompt, then wait on real state</text>
+  <text class="ann" x="371" y="343">agent prompt · agent wait 20m</text>
+
+  <rect class="b" rx="8" x="40" y="376" width="315" height="40"/>
+  <text class="lbl" x="56" y="401">verify: tsc · test · smoke again</text>
+  <text class="ann" x="371" y="401">pane run $GATE</text>
+
+  <rect class="b acc" rx="8" x="40" y="434" width="315" height="40"/>
+  <text class="lbl" x="56" y="459">green → merge --no-ff + push</text>
+  <text class="ann" x="371" y="459">red → WIP commit, blocked</text>
+
+  <rect class="b" rx="8" x="40" y="492" width="315" height="40"/>
+  <text class="lbl" x="56" y="517">log DONE/PUSHED · close pane · drop tree</text>
+  <text class="ann" x="371" y="517">qa/LOG.md</text>
+
+  <!-- spine -->
+  <path class="fl" d="M197,68 V84"/>
+  <path class="fl" d="M197,126 V142"/>
+  <path class="fl" d="M197,184 V200"/>
+  <path class="fl" d="M197,242 V258"/>
+  <path class="fl" d="M197,300 V316"/>
+  <path class="fl" d="M197,358 V374"/>
+  <path class="fl" d="M197,416 V432"/>
+  <path class="fl" d="M197,474 V490"/>
+  <text class="ann" x="40" y="556">↻ back to the top of the loop, one item per tick, 20s between cycles</text>
+
+  <!-- right: state routing -->
+  <text class="hd" x="600" y="16">agent state → driver action</text>
+
+  <rect class="b" rx="8" x="600" y="28" width="360" height="34"/>
+  <text class="st" x="614" y="50">working</text>
+  <text class="ann" x="686" y="50" style="font-size:11px">hold the pane, let the turn finish</text>
+
+  <rect class="b" rx="8" x="600" y="70" width="360" height="34"/>
+  <text class="st" x="614" y="92">blocked</text>
+  <text class="ann" x="686" y="92" style="font-size:11px">approval/question → notify, keep WIP</text>
+
+  <rect class="b" rx="8" x="600" y="112" width="360" height="34"/>
+  <text class="st" x="614" y="134">idle · done</text>
+  <text class="ann" x="702" y="134" style="font-size:11px">turn over → verify</text>
+
+  <rect class="b" rx="8" x="600" y="154" width="360" height="34"/>
+  <text class="st" x="614" y="176">timeout</text>
+  <text class="ann" x="690" y="176" style="font-size:11px">close pane, WIP commit, keep the log</text>
+
+  <text class="ann" x="600" y="212">replaces `opencode run`: same work, visible,</text>
+  <text class="ann" x="600" y="226">bounded, and readable after the fact.</text>
+
+  <line x1="600" y1="244" x2="960" y2="244" stroke="currentColor" stroke-opacity=".25"/>
+
+  <!-- right: explore fan-out -->
+  <text class="hd" x="600" y="268">explore fan-out · 1 cycle in 6</text>
+
+  <rect class="b" rx="8" x="600" y="280" width="360" height="38"/>
+  <text class="lbl" x="614" y="304">pick 3 untested areas (qa/areas.json)</text>
+
+  <rect class="b" rx="8" x="600" y="348" width="110" height="38"/>
+  <text class="lbl" x="616" y="372">tester A</text>
+  <rect class="b" rx="8" x="725" y="348" width="110" height="38"/>
+  <text class="lbl" x="741" y="372">tester B</text>
+  <rect class="b" rx="8" x="850" y="348" width="110" height="38"/>
+  <text class="lbl" x="866" y="372">tester C</text>
+
+  <path class="fl" d="M780,318 V332 H655 V346"/>
+  <path class="fl" d="M780,318 V346"/>
+  <path class="fl" d="M780,318 V332 H905 V346"/>
+
+  <rect class="b" rx="8" x="600" y="416" width="360" height="38"/>
+  <text class="lbl" x="614" y="440">qa/findings/&lt;area&gt;.json</text>
+
+  <rect class="b acc" rx="8" x="600" y="474" width="360" height="38"/>
+  <text class="lbl" x="614" y="498">triage → backlog (dedupe by title)</text>
+
+  <path class="fl" d="M655,386 V400 H780 V414"/>
+  <path class="fl" d="M780,386 V414"/>
+  <path class="fl" d="M905,386 V400 H780 V414"/>
+  <path class="fl" d="M780,454 V472"/>
+
+  <!-- right: supervisor, the third role -->
+  <line x1="600" y1="536" x2="960" y2="536" stroke="currentColor" stroke-opacity=".25"/>
+  <text class="hd" x="600" y="560">supervisor · 1 cycle in 5 · judges, never merges</text>
+
+  <rect class="b" rx="8" x="600" y="572" width="360" height="44"/>
+  <text class="lbl" x="614" y="592">reads the newest merged diffs, report.json,</text>
+  <text class="lbl" x="614" y="608">the queue, and the wip branches</text>
+
+  <rect class="b acc" rx="8" x="600" y="632" width="360" height="44"/>
+  <text class="lbl" x="614" y="652">qa/requeue.json + qa/SUPERVISOR.md</text>
+  <text class="ann" x="614" y="667">cycle.py applies requeues under its lock</text>
+  <path class="fl" d="M780,616 V630"/>
+</svg>
