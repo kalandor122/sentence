@@ -6377,8 +6377,9 @@
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `stages.clearAll`. At 1280x800 with the 50-heading/3,600-word document, press Ctrl+A then Backspace. The status bar correctly drops to `0 words / 1 page`, the outline count goes to 0 and the sheet shrinks to one page (1,123px), but the scroller stays at scrollTop 416 of a 606px range: the page's top edge is at y=-386 relative to the editor viewport (page spans -386 to 737 in the 627px viewport). The top 386px of the page, including the top margin, are off-screen.\nActual: The old scroll offset survives the shrink; the viewport ends up looking at the lower part of the single blank page with no page top edge visible.",
       "source": "explore:long-document:deleting the whole long document leaves the single remaining page scrolled 386px down with its top off-screen",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T09:59:50Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T09:59:50Z",
+      "lastAttemptAt": "2026-11-29T09:59:50Z"
     },
     {
       "id": "qa-400",
