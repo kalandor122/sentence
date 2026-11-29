@@ -721,6 +721,57 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("rejects a command outside the supported subset instead of reading it as text", () => {
+    const cases: Array<[string, string]> = [
+      ["vspace", "Before space.\\vspace{1em}After space."],
+      ["url", "Visit \\url{https://example.org/zx} now."],
+      ["noindent", "\\noindent ZXNOINDENT paragraph."],
+      ["caption", "A line before. \\caption{ZXCAPTION} A line after."],
+    ];
+    for (const [name, line] of cases) {
+      const source = ["\\begin{document}", line, "\\end{document}"].join("\n");
+      expect(() => latexToDocument(source, DEFAULT_SETTINGS)).toThrow(
+        `Invalid LaTeX: unsupported command "\\${name}".`,
+      );
+    }
+  });
+
+  it("keeps the escaped characters escapeLatex writes readable", () => {
+    const source = [
+      "\\begin{document}",
+      "Tilde \\textasciitilde{} caret \\textasciicircum{} slash \\textbackslash{} end.",
+      "\\end{document}",
+    ].join("\n");
+    const document = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(documentPlainText(document)).toBe("Tilde ~ caret ^ slash \\ end.");
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\textasciitilde{}");
+    expect(exported).toContain("\\textasciicircum{}");
+  });
+
+  it("keeps a letter accent that is a whole control word", () => {
+    const source = [
+      "\\begin{document}",
+      "A \\v s and \\c{c}a and \\H{o}.",
+      "\\end{document}",
+    ].join("\n");
+    expect(documentPlainText(latexToDocument(source, DEFAULT_SETTINGS).document)).toBe(
+      "A \u0161 and \u00e7a and \u0151.",
+    );
+  });
+
+  it("keeps an escaped backslash from gaining another escape layer", () => {
+    const source = [
+      "\\begin{document}",
+      "See \\textbackslash{}noindent here.",
+      "\\end{document}",
+    ].join("\n");
+    const document = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("See \\textbackslash{}noindent here.");
+    expect(exported).not.toContain("textbackslash{}textbackslash");
+  });
+
   it("keeps a cases environment inside display math", () => {
     const source = [
       "\\begin{document}",

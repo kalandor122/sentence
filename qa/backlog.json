@@ -8039,8 +8039,9 @@
       "hint": "Repro: In the editor click Source, put the caret before \\end{document}, add the paragraph 'Before space.\\vspace{1em}After space.' and click Apply source. Repeat in separate drafts with 'Visit \\url{https://example.org/zx} now.', '\\noindent ZXNOINDENT paragraph.', and 'A line before. \\caption{ZXCAPTION} A line after.'.\nActual: Apply source completes and disables the button (for the vspace and noindent cases the toast read 'Visual document synchronized from LaTeX.'), and the visual page plus the regenerated LaTeX show 'Before space.\u0161pace1emAfter space.', 'Visit r\u0306lhttps://example.org/zx now.', and 'A line before. a\u0327ptionZXCAPTION A line after.'. '\\noindent' is exported as '\\textbackslash{}noindent' and gains another 'textbackslash' layer on each later Apply/regeneration (the line accumulated ten layers in the probe). No 'Invalid LaTeX' error is shown for any of them.",
       "source": "explore:source-editor:hand-written latex commands outside the visual model are silently rewritten into accented text instead of being reported",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T02:12:40Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T02:12:40Z",
+      "lastAttemptAt": "2026-11-29T02:12:40Z"
     },
     {
       "id": "qa-520",
