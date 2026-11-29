@@ -70,7 +70,9 @@ export default function Modal({
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
-      const outside = !dialog.contains(active);
+      // The dialog section itself is focusable (tabIndex -1) for clicks on its
+      // padding, so treat it like an outside focus and wrap in either direction.
+      const outside = !dialog.contains(active) || active === dialog;
       if (event.shiftKey ? outside || active === first : outside || active === last) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
