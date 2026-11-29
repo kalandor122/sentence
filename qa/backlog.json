@@ -7784,10 +7784,11 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.clearLong` (stage `clear long document`). Or by hand at 1280x800: create a project, select all text in the page and paste 50 headings plus 50 paragraphs (3,150 words, 11 pages), click into the page, then press Ctrl+A and Backspace. The status bar settles on `0 words / 1 page` and the outline empties, but `document.querySelector('.visual-editor-scroll').scrollTop` stays at 416 of a 606px range. The sheet top is 386px above the editor viewport (page spans -386..737 in the 627px viewport), so only the lower part of the single page is visible. Typing then shows the placeholder/caret at the top of the viewport without moving the page.\nActual: The scroller keeps a non-zero offset after the sheet shrinks from 11 pages to 1. The page top is 386px above the viewport (scrollTop 416, max 606) and the paper title/frontmatter above the empty body are hidden; the empty document's placeholder is visible at the top of the viewport instead.",
       "source": "explore:long-document:clearing a long document leaves the new single page scrolled with its top edge off-screen",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T13:14:12Z",
-      "lastAttemptAt": "2026-11-29T13:14:12Z"
+      "lastAttemptAt": "2026-11-29T13:14:12Z",
+      "doneAt": "2026-11-29T13:20:30Z"
     },
     {
       "id": "qa-488",
@@ -8927,6 +8928,44 @@
     },
     {
       "id": "qa-568",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-569",
+      "title": "Escape in the paragraph-spacing popover also closes the Properties panel behind it",
+      "why": "Exploratory pass on keyboard (ux): expected Escape dismisses only the topmost overlay (the spacing popover). The Properties panel stays open and focus returns to the Paragraph spacing button.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project with New document. In the Layout ribbon tab, focus Document properties and press Enter to open the Properties side panel. In the Home ribbon tab, focus Paragraph spacing and press Enter; the popover opens with focus in its Before (pt) field. Press Escape once.\nActual: Both overlays close on the same keystroke: the spacing popover disappears and the Properties panel (.inspector) is also removed (inspector count 1 -> 0, spacing count 1 -> 0). Focus does return to the Paragraph spacing button, but the user has to reopen Properties. The panel's Escape handler only stands down for .modal-backdrop and .find-bar, so a portalled .spacing-panel dismisses it too.",
+      "source": "explore:keyboard:escape in the paragraph-spacing popover also closes the properties panel behind it",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T13:31:21Z"
+    },
+    {
+      "id": "qa-570",
+      "title": "Dialogs with no autofocused field open on their Close button, so the first Enter dismisses them",
+      "why": "Exploratory pass on keyboard (ux): expected Focus starts on the dialog's first enabled control (the arXiv dialog's Edit paper properties action, or the Connect GitHub client-ID field/Continue button) or on the dialog container, so an immediate Enter cannot close the dialog.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project. Choose the Paper ribbon tab, focus Create arXiv ZIP and press Enter: the dialog opens with the focus ring on its header Close button. Press Enter once. Then click the branch pill in the top bar, focus Continue with GitHub and press Enter: the Connect GitHub dialog also opens with focus on Close.\nActual: Both dialogs put focus on their header Close button. In the arXiv dialog a single Enter closes it (modal count 1 -> 0) with no export, no error and no toast, while the footer's Edit paper properties action is still unvisited. Connect GitHub likewise opens with 'Close' focused.",
+      "source": "explore:keyboard:dialogs with no autofocused field open on their close button, so the first enter dismisses them",
+      "status": "open"
+    },
+    {
+      "id": "qa-571",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",
