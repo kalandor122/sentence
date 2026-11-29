@@ -1004,6 +1004,45 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("names and marks atoms inserted through the editor's inline-atom helper", () => {
+    // References > Insert citation and Insert > Inline equation both place the
+    // atom after the caret and leave the selection past it. With the caret at
+    // the end of the demo's last paragraph, each atom still needs its own card
+    // preview and its own insertion mark.
+    const before = DEMO_DOCUMENT;
+    const editor = new Editor({
+      extensions: [StarterKit, CommentMark, Citation, MathInline, RevisionMarks],
+      content: before,
+    });
+    const insertAtom = (type: "citation" | "mathInline", attrs: Record<string, string>) => {
+      const { selection } = editor.state;
+      const position = selection.empty ? selection.from : selection.to;
+      editor.chain().insertContentAt(position, { type, attrs }).setTextSelection(position + 1).run();
+    };
+    editor.chain().setTextSelection(editor.state.doc.content.size - 1).run();
+    insertAtom("citation", { key: "sentence2026" });
+    const withCitation = editor.getJSON() as unknown as SentenceDocument;
+    const citationRevision = { ...revision(before, withCitation), id: "r1" };
+    insertAtom("mathInline", { latex: "x^2" });
+    const withEquation = editor.getJSON() as unknown as SentenceDocument;
+    const equationRevision = { ...revision(withCitation, withEquation), id: "r2" };
+
+    const citationCard = revisionCardPreviews(citationRevision);
+    expect(citationCard.before).not.toBe(citationCard.after);
+    expect(citationCard.after).toContain("[sentence2026]");
+    const equationCard = revisionCardPreviews(equationRevision);
+    expect(equationCard.before).not.toBe(equationCard.after);
+    expect(equationCard.after).toContain("x^2");
+
+    setRevisionMarks(editor, [citationRevision, equationRevision]);
+    const marks = Array.from(editor.view.dom.querySelectorAll<HTMLElement>(".sentence-revision-insertion"));
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Inserted by Ada: [sentence2026]",
+      "Inserted by Ada: x^2",
+    ]);
+    editor.destroy();
+  });
+
   it("keeps naming and marking atoms after the revision is persisted and reloaded", () => {
     // The app records before/after with revisionText and the workspace is stored
     // as JSON, so a project reopened from disk or localStorage must still show
