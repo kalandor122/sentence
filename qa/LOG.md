@@ -1533,3 +1533,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T02:59:20Z START qa-524 on qa/qa-524-pasting-a-section-at-the-end-of-a-paragr: Pasting a section at the end of a paragraph glues the first heading into the paragraph and drops it from the outline and
 2026-11-29T03:08:00Z PUSHED main
 2026-11-29T03:08:00Z DONE qa-524 (tsc -b, npm test, smoke all green)
+2026-11-29T03:08:40Z START qa-490 on qa/qa-490-split-view-shows-two-find-bars-and-the-b: Split view shows two find bars and the bar over references.bib reports matches from the visual document

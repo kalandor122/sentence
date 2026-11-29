@@ -569,6 +569,9 @@ export default function App() {
     showReplace: false,
     current: 0,
   });
+  // Split view shows two panes over one Find state. The bar belongs to the pane
+  // the user opened it from, so it edits and navigates that pane's text.
+  const [findPane, setFindPane] = useState<"visual" | "source">("visual");
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>("Home");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarPanel, setSidebarPanel] = useState<SidebarPanel>("outline");
@@ -1752,6 +1755,9 @@ export default function App() {
       sourceDraftWarning.current = false;
     }
     setMode(nextMode);
+    // The Find bar belongs to the pane the user is moving into, so it does not
+    // stay parked over the pane they just left.
+    setFindPane(nextMode === "source" ? "source" : "visual");
     focusVisualOnSwitch.current = nextMode === "visual";
   };
 
@@ -2288,22 +2294,36 @@ export default function App() {
     () => (editor ? findDocumentMatches(editor.state.doc, find.query) : []),
     [editor, editorVersion, find.query],
   );
-  const findMatches = mode === "source" ? findRanges : visualFindMatches;
+  // In Split the bar follows the pane it was opened from instead of always
+  // searching the visual document.
+  const activeFindPane = mode === "split" ? findPane : mode === "source" ? "source" : "visual";
+  const findMatches = activeFindPane === "source" ? findRanges : visualFindMatches;
   const activeFindIndex = findMatches.length ? Math.min(find.current, findMatches.length - 1) : 0;
   const findPosition = findMatches.length ? `${activeFindIndex + 1}/${findMatches.length}` : "No matches";
 
   useEffect(() => {
     if (!editor || (!find.open && !find.query)) return;
     setFindHighlight(editor, find.open ? find.query : "", find.open ? activeFindIndex : 0);
-    if (find.open && mode !== "source") {
+    if (find.open && activeFindPane === "visual") {
       const range = visualFindMatches[activeFindIndex]?.ranges[0];
       if (range) revealFindMatch(editor, range);
     }
-  }, [editor, find.open, find.query, activeFindIndex, mode]);
+  }, [editor, find.open, find.query, activeFindIndex, activeFindPane]);
 
   const openFind = (withReplace: boolean) => {
+    // In Split, the pane that owns the keyboard owns the Find bar too. Clicking
+    // a source tab leaves focus in the source column, so Ctrl+F there searches
+    // the bibliography rather than the visual page.
+    const active = document.activeElement;
+    const focusedPane: "visual" | "source" | null =
+      active instanceof HTMLElement
+        ? active.closest(".source-column") ? "source" : active.closest(".editor-column") ? "visual" : null
+        : null;
+    const pane: "visual" | "source" =
+      mode === "source" ? "source" : mode === "split" ? focusedPane ?? findPane : "visual";
+    setFindPane(pane);
     let selected = "";
-    if (mode === "source") {
+    if (pane === "source") {
       const textarea = sourceTextarea.current;
       if (textarea) selected = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
     } else if (editor && !editor.state.selection.empty) {
@@ -2337,7 +2357,7 @@ export default function App() {
   const closeFind = () => {
     setFind((current) => ({ ...current, open: false }));
     window.requestAnimationFrame(() => {
-      if (mode === "source") sourceTextarea.current?.focus();
+      if (activeFindPane === "source") sourceTextarea.current?.focus();
       else editor?.commands.focus();
     });
   };
@@ -2346,7 +2366,7 @@ export default function App() {
     if (!findMatches.length) return;
     const next = (activeFindIndex + step + findMatches.length) % findMatches.length;
     setFind((current) => ({ ...current, current: next }));
-    if (mode === "source") {
+    if (activeFindPane === "source") {
       const range = findRanges[next];
       const textarea = sourceTextarea.current;
       if (range && textarea) {
@@ -2369,7 +2389,7 @@ export default function App() {
 
   const replaceFind = (all: boolean) => {
     if (!find.query) return;
-    if (mode === "source") {
+    if (activeFindPane === "source") {
       if (!findRanges.length) return;
       const targets = all ? [...findRanges].reverse() : [findRanges[activeFindIndex]];
       let next = findSource;
@@ -2725,8 +2745,12 @@ export default function App() {
         <main className="document-stage" id="document-stage">
           <div className={`editor-workspace layout-${mode} ${previewOpen ? "with-preview" : ""}`}>
             {mode === "visual" || mode === "split" ? (
-              <section className="editor-column">
-                {findBar}
+              <section
+                className="editor-column"
+                onFocusCapture={() => setFindPane("visual")}
+                onPointerDownCapture={() => setFindPane("visual")}
+              >
+                {activeFindPane === "visual" ? findBar : null}
                 {sidebarOpen ? null : (
                   <button className="restore-sidebar" type="button" onClick={() => setSidebarOpen(true)} title="Show navigation">
                     <FolderOpen size={15} />
@@ -2761,8 +2785,12 @@ export default function App() {
               </section>
             ) : null}
             {mode === "source" || mode === "split" ? (
-              <section className="source-column">
-                {findBar}
+              <section
+                className="source-column"
+                onFocusCapture={() => setFindPane("source")}
+                onPointerDownCapture={() => setFindPane("source")}
+              >
+                {activeFindPane === "source" ? findBar : null}
                 <header className="source-header">
                   <div className="source-file-tabs">
                     <button type="button" className={sourceFile === "document.tex" ? "active" : ""} onClick={() => setSourceFile("document.tex")}>document.tex</button>
