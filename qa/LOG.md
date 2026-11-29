@@ -1729,3 +1729,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T12:02:29Z START qa-478 on qa/qa-478-adding-a-comment-to-a-selected-citation: Adding a comment to a selected citation creates a detached thread with a false 'text was deleted' warning
 2026-11-29T12:05:20Z PUSHED main
 2026-11-29T12:05:20Z DONE qa-478 (tsc -b, npm test, smoke all green)
+2026-11-29T12:05:59Z START qa-479 on qa/qa-479-a-tracked-insertion-of-only-a-space-prod: A tracked insertion of only a space produces a History card with identical before/after previews
