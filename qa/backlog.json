@@ -7736,10 +7736,11 @@
       ],
       "hint": "Repro: In Source mode add any line so Apply source is enabled, click 'Refresh from visual', then type 'typed-right-after-refresh' without clicking into the textarea first.\nActual: document.activeElement remains the 'Refresh from visual' button and the textarea value is unchanged, so the typed text is dropped.",
       "source": "explore:source-editor:\u2018refresh from visual\u2019 leaves focus on the button, so typing immediately after is silently lost",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T12:51:06Z",
-      "lastAttemptAt": "2026-11-29T12:51:06Z"
+      "lastAttemptAt": "2026-11-29T12:51:06Z",
+      "doneAt": "2026-11-29T12:56:39Z"
     },
     {
       "id": "qa-485",
@@ -7751,7 +7752,9 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Probe Unclosed Error' before \\end{document} and click Apply source (toast: 'Invalid LaTeX: missing closing brace.'). Change the line to '\\section{Probe Repaired Error}' and wait about 1.8 s for the autosave.\nActual: The Retry-save control disappears and Apply source disables (the Visual page shows 'Probe Repaired Error'), but the toast still reads 'Invalid LaTeX: missing closing brace.' until its 4 s timeout, including after switching to Visual.",
       "source": "explore:source-editor:the parse-error toast stays on screen after the corrected source has saved successfully",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T12:57:21Z"
     },
     {
       "id": "qa-486",
@@ -8879,6 +8882,18 @@
     },
     {
       "id": "qa-565",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-566",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",

@@ -1749,3 +1749,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T12:50:27Z DONE qa-483 (tsc -b, npm test, smoke all green)
 2026-11-29T12:51:06Z IMPORTED 1 tester findings into the backlog
 2026-11-29T12:51:06Z START qa-484 on qa/qa-484-refresh-from-visual-leaves-focus-on-the: ‘Refresh from visual’ leaves focus on the button, so typing immediately after is silently lost
+2026-11-29T12:56:41Z PUSHED main
+2026-11-29T12:56:41Z DONE qa-484 (tsc -b, npm test, smoke all green)
+2026-11-29T12:57:21Z IMPORTED 1 tester findings into the backlog
