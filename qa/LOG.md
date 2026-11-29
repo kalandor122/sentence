@@ -1526,3 +1526,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T02:29:26Z START qa-481 on qa/qa-481-a-visual-edit-silently-regenerates-the-s: A visual edit silently regenerates the source pane and drops hand-written table formatting, short captions and comments
 2026-11-29T02:34:18Z PUSHED main
 2026-11-29T02:34:18Z DONE qa-481 (tsc -b, npm test, smoke all green)
+2026-11-29T02:34:57Z START qa-489 on qa/qa-489-outline-navigation-with-the-keyboard-lea: Outline navigation with the keyboard leaves focus on the sidebar button and silently discards typing

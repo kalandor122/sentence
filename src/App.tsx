@@ -2644,6 +2644,19 @@ export default function App() {
           onAddBibliographyEntry={() => setBibliographyEntry(null)}
           onEditBibliographyEntry={(entry) => setBibliographyEntry(entry)}
           onHeadingClick={(position) => {
+            // Move the caret into the heading too: activating an outline entry
+            // is a navigation, so the next keystroke must land in the document
+            // instead of the sidebar button that kept focus.
+            if (editor && !editor.isDestroyed) {
+              let index = 0;
+              let target: number | null = null;
+              editor.state.doc.descendants((node, pos) => {
+                if (target !== null) return false;
+                if (node.type.name === "heading" && index++ === position) target = pos + 1;
+                return target === null;
+              });
+              if (target !== null) editor.chain().focus().setTextSelection(target).run();
+            }
             const heading = document.querySelectorAll<HTMLElement>(".sentence-editor h1, .sentence-editor h2, .sentence-editor h3")[position];
             if (!heading) return;
             // Pagination pads a heading that has to move past a page boundary,

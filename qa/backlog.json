@@ -7691,8 +7691,9 @@
       "hint": "Repro: Type \"Chapter One\" and apply Heading 2, open the Outline sidebar, focus the \"Chapter One H2\" entry and press Enter. Then type \"OMEGA\".\nActual: The outline entry keeps focus: document.activeElement is BUTTON.outline-entry.level-2, and typing \"OMEGA\" leaves the editor text unchanged (outlineTyped false). The entry scrolls the page but does not move the caret or focus.",
       "source": "explore:keyboard:outline navigation with the keyboard leaves focus on the sidebar button and silently discards typing",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T02:34:57Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T02:34:57Z",
+      "lastAttemptAt": "2026-11-29T02:34:57Z"
     },
     {
       "id": "qa-490",
