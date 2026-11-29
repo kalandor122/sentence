@@ -8949,8 +8949,9 @@
       "hint": "Repro: Open a project with New document. In the Layout ribbon tab, focus Document properties and press Enter to open the Properties side panel. In the Home ribbon tab, focus Paragraph spacing and press Enter; the popover opens with focus in its Before (pt) field. Press Escape once.\nActual: Both overlays close on the same keystroke: the spacing popover disappears and the Properties panel (.inspector) is also removed (inspector count 1 -> 0, spacing count 1 -> 0). Focus does return to the Paragraph spacing button, but the user has to reopen Properties. The panel's Escape handler only stands down for .modal-backdrop and .find-bar, so a portalled .spacing-panel dismisses it too.",
       "source": "explore:keyboard:escape in the paragraph-spacing popover also closes the properties panel behind it",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:31:21Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:31:21Z",
+      "lastAttemptAt": "2026-11-29T13:31:21Z"
     },
     {
       "id": "qa-570",
