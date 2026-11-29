@@ -1637,3 +1637,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T07:31:14Z START qa-301 on qa/qa-301-colour-palettes-never-expose-the-applied: Colour palettes never expose the applied text colour to assistive technology
 2026-11-29T07:33:55Z PUSHED main
 2026-11-29T07:33:55Z DONE qa-301 (tsc -b, npm test, smoke all green)
+2026-11-29T07:34:35Z START qa-311 on qa/qa-311-an-unreadable-image-file-is-inserted-as: An unreadable image file is inserted as a broken figure with no warning and an unsized \includegraphics

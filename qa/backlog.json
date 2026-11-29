@@ -4969,8 +4969,9 @@
       "hint": "Repro: In the demo project press Ctrl+End and click Insert > Image. Choose a file named not-an-image.png whose bytes are plain text ('this is not a PNG file') rather than a PNG. The editor inserts one figure whose img has naturalWidth/naturalHeight 0x0 and displays only the alt text; no toast appears. View > LaTeX contains '\\includegraphics{assets/images/not-an-image.png}% Sentence alt: not-an-image.png' with no width or height.\nActual: The picker completes without an error: the visual document gains 1 figure with an undecodable data URL (natural 0x0), toast is null, and the exported source references assets/images/not-an-image.png with no size, which cannot produce the intended picture in the PDF. Probe qa/probes/insert-media.mjs scenario 'corrupt-image-file'.",
       "source": "explore:insert-media:an unreadable image file is inserted as a broken figure with no warning and an unsized \\includegraphics",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T07:34:35Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T07:34:35Z",
+      "lastAttemptAt": "2026-11-29T07:34:35Z"
     },
     {
       "id": "qa-312",
