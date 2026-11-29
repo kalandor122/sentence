@@ -1489,3 +1489,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T00:15:01Z PUSHED main
 2026-11-29T00:15:01Z DONE qa-465 (tsc -b, npm test, smoke all green)
 2026-11-29T00:15:41Z START qa-466 on qa/qa-466-grouping-braces-in-an-imported-footnote: Grouping braces in an imported footnote are escaped after a visual edit, so the PDF prints the braces
+2026-11-29T00:22:35Z PUSHED main
+2026-11-29T00:22:35Z DONE qa-466 (tsc -b, npm test, smoke all green)
+2026-11-29T01:04:51Z EXPLORE review: 4 new items, agent exit 0

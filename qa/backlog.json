@@ -7366,10 +7366,11 @@
       ],
       "hint": "Repro: Create a project and clear the body. View > LaTeX, insert `Braced note \\footnote{The {NASA} study} end.` before `\\end{document}`, and click Apply source. The visual footnote is \"The {NASA} study\" and the paragraph is \"Braced note 1 end.\". Type one character at the end of the document, open View > LaTeX, compile the export and run `pdftotext`.\nActual: The re-exported line is `Braced note \\footnote{The \\{NASA\\} study} end.X`; the compiled PDF prints \"The {NASA} study\" with the braces visible.",
       "source": "explore:links-cites-footnotes:grouping braces in an imported footnote are escaped after a visual edit, so the pdf prints the braces",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T00:15:41Z",
-      "lastAttemptAt": "2026-11-29T00:15:41Z"
+      "lastAttemptAt": "2026-11-29T00:15:41Z",
+      "doneAt": "2026-11-29T00:22:33Z"
     },
     {
       "id": "qa-467",
@@ -7405,7 +7406,9 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T01:05:10Z"
     },
     {
       "id": "qa-470",
@@ -7953,6 +7956,54 @@
       ],
       "hint": "Repro: Create a project and clear the body. Type \"Placeholder word\", select \"word\", press Ctrl+K, enter `https://` and press Enter: the dialog closes with no error and the word becomes a link. View > LaTeX shows `\\href{https://}{word}`; compiling the export and running `pdftohtml -xml -stdout` reports `<a href=\"https://\">`. The same flow with `example.com/path` is accepted and the PDF annotation is `href=\"example.com/path.pdf\"` (a relative file, not the website).\nActual: Both addresses are accepted without any warning; the PDF targets are `https://` and `example.com/path.pdf`, which lead nowhere.",
       "source": "explore:links-cites-footnotes:add link accepts an address with no host and writes a dead pdf link target",
+      "status": "open"
+    },
+    {
+      "id": "qa-515",
+      "title": "Accepting or rejecting the last tracked change drops keyboard focus to <body>, and the next keystrokes are silently disc",
+      "why": "Exploratory pass on review (functional): expected Accept keeps the caret in the editor, so the typed text is appended to the document (the same typing works after clicking the document first). The same holds for Reject.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1. Open http://localhost:1420, create a project, click at the end of the last body paragraph and open Review > Track changes. 2. Click back into the document at the end of the paragraph, type 'PROBE-ACCEPT' and wait about 2.5 s. 3. Open the History panel and click Accept on the tracked change. 4. Without clicking back into the document, type 'PROBE-AFTER-ACCEPT'. Repeat with Reject on a second tracked insertion.\nActual: After the Accept/Reject click document.activeElement is BODY. None of 'PROBE-AFTER-ACCEPT' reaches the document, so the whole sentence is silently lost. Reject behaves identically: focus is BODY and the next typing is discarded.",
+      "source": "explore:review:accepting or rejecting the last tracked change drops keyboard focus to <body>, and the next keystrokes are silently disc",
+      "status": "open"
+    },
+    {
+      "id": "qa-516",
+      "title": "Rejecting a tracked deletion that partially covers a commented phrase restores the text but truncates the comment highli",
+      "why": "Exploratory pass on review (functional): expected The rejected deletion restores 'alpha beta gamma.' and the comment keeps its original 'alpha beta' highlight, because the thread is still live.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1. Open a project, triple-click the first body paragraph and type 'alpha beta gamma.'. 2. Click at the start of that paragraph, press Home, hold Shift and press ArrowRight 10 times to select 'alpha beta'; Review > New comment, enter 'PROBE-PARTIAL' and click Comment. 3. Open Review > Track changes, click at the start of the paragraph, press Home, then ArrowRight 6 times and Shift+ArrowRight 10 times to select 'beta gamma'. Press Backspace. 4. Wait about 2.5 s, open History and click Reject on the card.\nActual: The paragraph text is restored, and the thread is still shown as attached (not detached), but its highlight covers only 'alpha '; the restored 'beta' is no longer highlighted. The reviewer sees a comment that covers less text than it did before the rejected change.",
+      "source": "explore:review:rejecting a tracked deletion that partially covers a commented phrase restores the text but truncates the comment highli",
+      "status": "open"
+    },
+    {
+      "id": "qa-517",
+      "title": "Deleting a comment is immediate and cannot be undone, and Ctrl+Z no longer reaches earlier typing",
+      "why": "Exploratory pass on review (functional): expected Either deleting a comment is confirmed/undoable, or at minimum Ctrl+Z still undoes document typing from before the comment; the thread and its replies should not be lost by a single stray click.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1. Open a project and type ' KEEP-ME' at the end of the last body paragraph. 2. Select 'A sentence' in the first paragraph, open Review > New comment, enter 'PROBE-DELETE-UNDO' and click Comment. 3. In the Review panel click the trash icon on that thread (no confirmation appears). 4. Press Ctrl+Z twice. For the control, repeat steps 1-2 without deleting the comment and press Ctrl+Z twice.\nActual: After the deletion, two Ctrl+Z presses leave the document unchanged: the deleted thread does not return and 'KEEP-ME' remains in the document. In the control run without the deletion, the same two Ctrl+Z presses remove 'KEEP-ME'. The thread and its replies are therefore lost permanently, and the editor no longer undoes the typing that came before the comment.",
+      "source": "explore:review:deleting a comment is immediate and cannot be undone, and ctrl+z no longer reaches earlier typing",
+      "status": "open"
+    },
+    {
+      "id": "qa-518",
+      "title": "Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document",
+      "why": "Exploratory pass on review (ux): expected Clicking a thread scrolls the commented text into view and marks the range active, so the reviewer can see what the comment refers to.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1. Open a project and add a comment to 'A sentence' in the first paragraph (Review > New comment). 2. Scroll the editor to the bottom so the commented sentence is above the visible page area. 3. In the Review panel, click the comment card.\nActual: The editor's scrollTop stays at its maximum (606), the comment highlight remains off-screen (its box is at y=22 while the editor viewport starts at y=149), and its class stays 'comment-highlight'. Only a subtle border change on the card occurs, so comments on off-screen text cannot be located from the panel.",
+      "source": "explore:review:clicking a comment thread in the review panel does not reveal or mark the commented text in the document",
       "status": "open"
     }
   ]
