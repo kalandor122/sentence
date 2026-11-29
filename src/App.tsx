@@ -76,6 +76,7 @@ import {
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
 } from "./lib/latex";
+import { RECENT_PROJECTS_KEY, writeRecentProjects } from "./lib/recent";
 import {
   acceptRevisions,
   pendingRevisions,
@@ -190,7 +191,7 @@ interface FindState {
 
 function loadRecent(): RecentProject[] {
   try {
-    const value = JSON.parse(localStorage.getItem("sentence.recent") ?? "[]") as RecentProject[];
+    const value = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) ?? "[]") as RecentProject[];
     return Array.isArray(value) ? value.slice(0, 8) : [];
   } catch {
     return [];
@@ -1002,13 +1003,7 @@ export default function App() {
     ].slice(0, 8);
     recentRef.current = next;
     setRecent(next);
-    try {
-      localStorage.setItem("sentence.recent", JSON.stringify(next));
-    } catch {
-      // The recent list is auxiliary: a blocked or full storage quota here must
-      // not turn a document that was written into an unsaved document. It is
-      // retried on the next save anyway.
-    }
+    writeRecentProjects(next);
   };
 
   const persistBrowser = (project: Workspace, source = documentSource(project.document, project.settings)): boolean => {
