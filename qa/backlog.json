@@ -7640,10 +7640,11 @@
       ],
       "hint": "Repro: 1. Put the caret at the end of the last paragraph, open References and insert a citation manually with the key 'sentence2026'. 2. With the caret after the citation, hold Shift and press ArrowLeft to select '[sentence2026]'. 3. Open Review > New comment, enter 'PROBE-ATOM-COMMENT' and click Comment. 4. Open the Review panel.\nActual: The dialog accepts the comment and the thread appears immediately detached with the note 'The text this comment was attached to was deleted, so it has no highlight in the document.' No text was deleted and the document gets no highlight for the comment.",
       "source": "explore:review:adding a comment to a selected citation creates a detached thread with a false 'text was deleted' warning",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T12:02:29Z",
-      "lastAttemptAt": "2026-11-29T12:02:29Z"
+      "lastAttemptAt": "2026-11-29T12:02:29Z",
+      "doneAt": "2026-11-29T12:05:18Z"
     },
     {
       "id": "qa-479",
@@ -7655,7 +7656,9 @@
       ],
       "hint": "Repro: 1. Open a project and put the caret at the end of the last paragraph. 2. Open Review and click Track changes. 3. Type a single space and wait about 2.5 s. 4. Open History.\nActual: The card's before and after previews are both '...meaning = structure + language.' with no visible difference, although the document does contain the extra space and its inline insertion mark is a space. The change cannot be identified from the card and cannot be distinguished from a no-op.",
       "source": "explore:review:a tracked insertion of only a space produces a history card with identical before/after previews",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T12:05:59Z"
     },
     {
       "id": "qa-480",
