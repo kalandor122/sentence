@@ -1503,10 +1503,11 @@ export default function App() {
     // text while History still says the change was accepted.
     if (editor) resetEditorHistory(editor);
     markDirty();
-    // Accepting removes the focused Accept button, which drops focus on <body>
-    // where the next keystrokes vanish. Hand the keyboard back to the text once
-    // the card is gone, at the caret the user left there.
-    window.requestAnimationFrame(focusWritingSurface);
+    // Accepting removes the focused Accept button, which would drop focus on
+    // <body> where the next keystrokes vanish. Hand the keyboard back to the
+    // text at the caret the user left there, before React removes the card, so
+    // typing starts working again without waiting for the next frame.
+    focusWritingSurface();
   };
 
   const rejectTrackedChanges = (ids: string[]) => {
@@ -1546,8 +1547,9 @@ export default function App() {
     if (editor) resetEditorHistory(editor);
     markDirty();
     // The focused Reject button disappears with the card, so without this the
-    // keyboard would be left on <body> and the next keystrokes dropped.
-    window.requestAnimationFrame(focusWritingSurface);
+    // keyboard would be left on <body> and the next keystrokes dropped. Focus
+    // the text now rather than next frame so immediate typing is not lost.
+    focusWritingSurface();
   };
 
   const activeRevisionIds = () => {
