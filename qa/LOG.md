@@ -1549,3 +1549,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T03:24:54Z PUSHED main
 2026-11-29T03:24:54Z DONE qa-501 (tsc -b, npm test, smoke all green)
 2026-11-29T03:38:12Z EXPLORE persistence: 1 new items, agent exit 0
+2026-11-29T03:38:32Z START qa-502 on qa/qa-502-a-five-level-list-applied-from-the-latex: A five-level list applied from the LaTeX source is accepted and exports source the bundled engine cannot compile
