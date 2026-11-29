@@ -7753,8 +7753,9 @@
       "hint": "Repro: In Source mode insert '\\section{Probe Unclosed Error' before \\end{document} and click Apply source (toast: 'Invalid LaTeX: missing closing brace.'). Change the line to '\\section{Probe Repaired Error}' and wait about 1.8 s for the autosave.\nActual: The Retry-save control disappears and Apply source disables (the Visual page shows 'Probe Repaired Error'), but the toast still reads 'Invalid LaTeX: missing closing brace.' until its 4 s timeout, including after switching to Visual.",
       "source": "explore:source-editor:the parse-error toast stays on screen after the corrected source has saved successfully",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T12:57:21Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T12:57:21Z",
+      "lastAttemptAt": "2026-11-29T12:57:21Z"
     },
     {
       "id": "qa-486",

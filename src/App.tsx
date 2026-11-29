@@ -933,13 +933,16 @@ export default function App() {
   };
 
   const clearDraftErrorToast = () => {
-    const stale = draftErrorToast.current;
+    const stale = draftErrorToast.current ?? draftSaveError.current;
     draftErrorToast.current = null;
     setSourceParseError(null);
-    if (stale === null) return;
-    // Only take down the notice this error put up; a newer message has its own
-    // reason to stay on screen.
-    setToast((current) => current === stale ? null : current);
+    // The draft parsed and saved, so a parse notice still on screen is stale
+    // even when the ref that recorded it was lost (a save retried from another
+    // path, or an earlier recovery that reset the ref). Other messages have
+    // their own reason to stay.
+    setToast((current) =>
+      current !== null && (current === stale || current.startsWith("Invalid LaTeX:")) ? null : current,
+    );
   };
 
   const activateTab = (tab: WorkspaceTab, stashCurrent = true) => {
