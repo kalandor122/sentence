@@ -145,11 +145,46 @@ describe("toggling a paragraph together with a list below it", () => {
     editor.destroy();
   });
 
-  it("joins a paragraph selected below a list", () => {
-    const editor = createEditor("<ul><li><p>red</p></li></ul><p>after</p>");
+  it("removes the bullets from a list the selection runs past", () => {
+    const editor = createEditor(
+      "<ul><li><p>red</p></li><li><p>green</p></li></ul><p>after</p>",
+    );
     selectRange(editor, "red", "after");
+    // Starts in the list, so the button is pressed and toggles the bullets off.
+    expect(isListActive(editor, "bulletList")).toBe(true);
     expect(toggleList(editor, "bulletList")).toBe(true);
-    expect(getHTML(editor)).toBe("<ul><li><p>red</p></li><li><p>after</p></li></ul>");
+    expect(getHTML(editor)).toBe("<p>red</p><p>green</p><p>after</p>");
+    expect(
+      editor.state.doc.textBetween(
+        editor.state.selection.from,
+        editor.state.selection.to,
+        "\n",
+      ),
+    ).toBe("red\ngreen\nafter");
+    editor.destroy();
+  });
+
+  it("leaves the items above the selection bulleted", () => {
+    const editor = createEditor(
+      "<ul><li><p>red</p></li><li><p>green</p></li></ul><p>after</p>",
+    );
+    selectRange(editor, "green", "after");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ul><li><p>red</p></li></ul><p>green</p><p>after</p>",
+    );
+    editor.destroy();
+  });
+
+  it("keeps the numbers of the items above the selection", () => {
+    const editor = createEditor(
+      "<ol><li><p>one</p></li><li><p>two</p></li><li><p>three</p></li></ol><p>after</p>",
+    );
+    selectRange(editor, "two", "after");
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      '<ol><li><p>one</p></li></ol><p>two</p><p>three</p><p>after</p>',
+    );
     editor.destroy();
   });
 

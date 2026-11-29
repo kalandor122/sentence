@@ -47,11 +47,14 @@ export function isListActive(editor: Editor, listType: "bulletList" | "orderedLi
     return selection.node.type.name === listType;
   }
   // A selection inside one block belongs to that block, so it is no more
-  // bulleted than the same block with a collapsed caret.
+  // bulleted than the same block with a collapsed caret. A selection that
+  // starts in a list stays that list's toggle even when it runs past the end,
+  // because toggling then takes the bullet off the items it covers.
   if (!selection.empty) {
     if (selection instanceof TextSelection && selection.$from.sameParent(selection.$to)) {
       return markerListType(selection.$from) === listType;
     }
+    if (markerListType(selection.$from) === listType) return true;
     return editor.isActive(listType);
   }
   return markerListType(selection.$from) === listType;
@@ -373,6 +376,64 @@ export function removeListItem(
   return true;
 }
 
+/**
+ * A selection that starts in a list and runs past its end is still a toggle
+ * off: only the items it covers should lose their bullet, and the blocks below
+ * the list must stay as they are. The cross-block toggle would instead adopt
+ * those blocks into the list, making the paragraph after the selection a new
+ * item. Lift the selected items out of the list on their own.
+ */
+function removeListPastEnd(
+  editor: Editor,
+  listType: "bulletList" | "orderedList",
+): boolean {
+  if (!editor.isEditable) return false;
+  const { state } = editor;
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || selection.empty) return false;
+  const { $from, $to } = selection;
+  if ($from.depth < 3) return false;
+  if (markerListType($from) !== listType) return false;
+  const fromList = findInnermostList($from, listType);
+  if (!fromList) return false;
+  const list = fromList.node;
+  const listPos = $from.before(fromList.depth);
+  const listEnd = listPos + list.nodeSize;
+  // A selection that stays inside the list is removeListItem's job, and one
+  // that starts above the list is a toggle on, not off.
+  if ($to.pos <= listEnd) return false;
+
+  const itemDepth = fromList.depth + 1;
+  if ($from.depth < itemDepth) return false;
+  const items = listItems(list);
+  const fromIndex = $from.index(fromList.depth);
+  if (fromIndex >= items.length) return false;
+
+  const blocks = liftSelectedItems(
+    list,
+    listPos,
+    listType,
+    { first: fromIndex, last: items.length - 1 },
+    $from.pos,
+    listEnd,
+  );
+  const liftedPos = listPos + (fromIndex > 0 ? blocks[0].nodeSize : 0);
+
+  const itemStart = $from.start(itemDepth);
+  const offsetFrom = $from.pos - itemStart;
+  const tr = state.tr.replaceWith(listPos, listEnd, blocks);
+  const end = tr.doc.content.size;
+  tr.setSelection(
+    TextSelection.between(
+      tr.doc.resolve(Math.min(liftedPos + offsetFrom, end)),
+      tr.doc.resolve(Math.min(tr.mapping.map($to.pos), end)),
+    ),
+  );
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.commands.focus();
+  return true;
+}
+
 // Retag list nodes (including nested sublists) without touching their items,
 // so a full-document toggle converts lists in place instead of wrapping every
 // selected block - including paragraphs and nested lists - in a new list.
@@ -537,6 +598,7 @@ export function toggleList(editor: Editor, listType: "bulletList" | "orderedList
     }
   }
   if (removeListItem(editor, listType)) return true;
+  if (removeListPastEnd(editor, listType)) return true;
   if (restoreListItem(editor, listType)) return true;
   if (toggleListAcrossBlocks(editor, listType)) return true;
   const cmd = listType === "bulletList" ? "toggleBulletList" : "toggleOrderedList";

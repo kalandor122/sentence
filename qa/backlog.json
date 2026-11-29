@@ -7843,8 +7843,9 @@
       "hint": "Repro: New document. Click Home > Bulleted list, type \"red\", Enter, \"green\", press Enter twice, then type \"after\". Drag-select from \"red\" through \"after\" and click the highlighted Home > Bulleted list.\nActual: The list is left in place and \"after\" becomes a third bullet item: <ul><li>red</li><li>green</li><li>after</li></ul>, exported as \\item red \\item green \\item after. Clicking the same active button when the selection stops inside the list correctly converts red and green to paragraphs, so the paragraph outside the list is what changes the result.",
       "source": "explore:lists:clicking the highlighted list button on a selection that runs past the list turns the following paragraph into a list it",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:18:14Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:18:14Z",
+      "lastAttemptAt": "2026-11-29T03:18:14Z"
     },
     {
       "id": "qa-501",
