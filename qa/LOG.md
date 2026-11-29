@@ -1760,3 +1760,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T13:13:32Z PUSHED main
 2026-11-29T13:13:32Z DONE qa-486 (tsc -b, npm test, smoke all green)
 2026-11-29T13:14:12Z IMPORTED 1 tester findings into the backlog
+2026-11-29T13:14:12Z START qa-487 on qa/qa-487-clearing-a-long-document-leaves-the-new: Clearing a long document leaves the new single page scrolled with its top edge off-screen

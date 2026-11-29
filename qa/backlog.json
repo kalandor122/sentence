@@ -7785,8 +7785,9 @@
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.clearLong` (stage `clear long document`). Or by hand at 1280x800: create a project, select all text in the page and paste 50 headings plus 50 paragraphs (3,150 words, 11 pages), click into the page, then press Ctrl+A and Backspace. The status bar settles on `0 words / 1 page` and the outline empties, but `document.querySelector('.visual-editor-scroll').scrollTop` stays at 416 of a 606px range. The sheet top is 386px above the editor viewport (page spans -386..737 in the 627px viewport), so only the lower part of the single page is visible. Typing then shows the placeholder/caret at the top of the viewport without moving the page.\nActual: The scroller keeps a non-zero offset after the sheet shrinks from 11 pages to 1. The page top is 386px above the viewport (scrollTop 416, max 606) and the paper title/frontmatter above the empty body are hidden; the empty document's placeholder is visible at the top of the viewport instead.",
       "source": "explore:long-document:clearing a long document leaves the new single page scrolled with its top edge off-screen",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T13:14:12Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T13:14:12Z",
+      "lastAttemptAt": "2026-11-29T13:14:12Z"
     },
     {
       "id": "qa-488",
