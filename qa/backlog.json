@@ -7480,10 +7480,11 @@
       ],
       "hint": "Repro: Create a project, type \"LinkFlow alpha\", select \"alpha\", Home > Add link, enter `https://first.example.org`, click Insert. Click the linked word, then Home > Add link again.\nActual: The dialog title is \"Edit link\" and the address is prefilled, but its buttons are \"Remove link\", \"Cancel\", \"Insert\"; clicking Insert updates the existing link. The probe records the button list as [\"\", \"Remove link\", \"Cancel\", \"Insert\"] (the empty entry is the Close icon).",
       "source": "explore:links-cites-footnotes:the edit link dialog's confirm button is still labelled insert",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T12:00:37Z",
-      "lastAttemptAt": "2026-11-29T12:00:37Z"
+      "lastAttemptAt": "2026-11-29T12:00:37Z",
+      "doneAt": "2026-11-29T12:01:47Z"
     },
     {
       "id": "qa-469",
@@ -7639,7 +7640,9 @@
       ],
       "hint": "Repro: 1. Put the caret at the end of the last paragraph, open References and insert a citation manually with the key 'sentence2026'. 2. With the caret after the citation, hold Shift and press ArrowLeft to select '[sentence2026]'. 3. Open Review > New comment, enter 'PROBE-ATOM-COMMENT' and click Comment. 4. Open the Review panel.\nActual: The dialog accepts the comment and the thread appears immediately detached with the note 'The text this comment was attached to was deleted, so it has no highlight in the document.' No text was deleted and the document gets no highlight for the comment.",
       "source": "explore:review:adding a comment to a selected citation creates a detached thread with a false 'text was deleted' warning",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T12:02:29Z"
     },
     {
       "id": "qa-479",
