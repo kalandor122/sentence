@@ -1711,6 +1711,7 @@ export default function App() {
   };
 
   const sourceFiles = ["document.tex", "references.bib"] as const;
+  const sourceTabId = (file: (typeof sourceFiles)[number]) => `source-tab-${file.replace(".", "-")}`;
 
   const handleSourceTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number | null = null;
@@ -2982,6 +2983,7 @@ export default function App() {
                       <button
                         type="button"
                         role="tab"
+                        id={sourceTabId("document.tex")}
                         aria-selected={sourceFile === "document.tex"}
                         aria-controls="source-editor-panel"
                         tabIndex={sourceFile === "document.tex" ? 0 : -1}
@@ -2992,6 +2994,7 @@ export default function App() {
                       <button
                         type="button"
                         role="tab"
+                        id={sourceTabId("references.bib")}
                         aria-selected={sourceFile === "references.bib"}
                         aria-controls="source-editor-panel"
                         tabIndex={sourceFile === "references.bib" ? 0 : -1}
@@ -3044,6 +3047,7 @@ export default function App() {
                   historyRef={sourceHistory}
                   historyKey={sourceFile}
                   fileName={sourceFile}
+                  tabId={sourceTabId(sourceFile)}
                   undoBoundary={sourceUndoBoundary}
                   undoableReplace={sourceUndoableReplace}
                 />

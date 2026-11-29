@@ -18,6 +18,8 @@ interface SourceEditorProps {
   // Name of the file shown in the pane, so the textarea's accessible name says
   // which of the two files the user is editing.
   fileName?: string;
+  // Id of the selected file tab, so assistive technology ties the panel to it.
+  tabId?: string;
   undoBoundary?: number;
   // Bumped when the app replaces the text with something the user can undo
   // (Refresh from visual), as opposed to a rewrite that starts a new baseline.
@@ -55,6 +57,7 @@ export default function SourceEditor({
   historyRef,
   historyKey = "document.tex",
   fileName = "document.tex",
+  tabId,
   undoBoundary,
   undoableReplace,
 }: SourceEditorProps) {
@@ -311,7 +314,13 @@ export default function SourceEditor({
   }, [errorLine]);
 
   return (
-    <div className="source-editor" role="tabpanel" id="source-editor-panel" aria-label={`${fileName} source`}>
+    <div
+      className="source-editor"
+      role="tabpanel"
+      id="source-editor-panel"
+      aria-labelledby={tabId}
+      aria-label={tabId ? undefined : `${fileName} source`}
+    >
       <div className="source-gutter" ref={gutter} aria-hidden="true">
         {Array.from({ length: lines }, (_, index) => (
           <span key={index} className={activeLine === index + 1 || errorLine === index + 1 ? "active" : ""}>
