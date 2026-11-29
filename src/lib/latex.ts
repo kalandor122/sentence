@@ -686,53 +686,87 @@ function applyMarks(text: string, marks: DocumentMark[] | undefined): string {
 // is written to the .toc, where the unexpanded text breaks \@sect with an
 // "extra }". \protect keeps it working in that moving argument, and the import
 // below accepts the protected form so the source round-trips.
+// The link a text node belongs to, or null for unlinked text. Only text nodes
+// carry a link: a mark on any other inline node was always ignored.
+function textLinkHref(node: DocumentNode): string | null {
+  if (node.type !== "text") return null;
+  const link = node.marks?.find((mark) => mark.type === "link");
+  if (!link) return null;
+  const href = link.attrs?.href;
+  return typeof href === "string" ? href : "";
+}
+
+// A link over formatted text arrives as several text nodes: "Example " linked
+// and "site" linked and italic. Each node would write its own \href, so the
+// link is opened once per run of linked text and the emphasis lives inside it.
 function inlineContent(
   nodes: DocumentNode[] | undefined,
   settings: ProjectSettings,
   protectFragile = false,
   skipFootnotes = false,
 ): string {
-  return (nodes ?? [])
-    .map((node) => {
-      if (node.type === "text") {
-        return applyMarks(node.text ?? "", node.marks);
-      }
-      if (node.type === "hardBreak") {
-        return "\\\\";
-      }
-      if (node.type === "mathInline") {
-        return `\\(${unicodeMathToLatex(attribute(node, "latex") ?? "")}\\)`;
-      }
-      if (node.type === "citation") {
-        const note = attribute(node, "note");
-        return `\\cite${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
-      }
-      if (node.type === "footnote") {
-        if (skipFootnotes) return "";
-        // The note is a plain-text attribute, so inline markup it held when the
-        // source was imported (for example \textit inside \footnote) is still
-        // written as characters. Reading them through the inline parser keeps
-        // that markup as LaTeX instead of escaping it into visible
-        // \textbackslash{} command names. Dollars typed into the note are text,
-        // not implicit formula delimiters; imported dollar math is rewritten to
-        // the explicit \(...\) form by footnoteTextFromLatex below.
-        const note = footnoteNoteToLatex(attribute(node, "text") ?? "", settings);
-        // `\footnote[2]{...}` pins the marker to an explicit number instead of
-        // using the running counter, so the optional argument has to travel
-        // with the note or the source round trip would renumber it.
-        const number = attribute(node, "number");
-        const marker = number === null ? "" : `[${number}]`;
-        return `${protectFragile ? "\\protect" : ""}\\footnote${marker}{${note}}`;
-      }
-      if (node.type === "crossReference") {
-        return `\\ref{${latexReferenceTarget(attribute(node, "label") ?? "")}}`;
-      }
-      if (node.type === "inlineImage") {
-        return inlineImageToLatex(node, settings, true);
-      }
-      return inlineContent(node.content, settings, protectFragile, skipFootnotes);
-    })
-    .join("");
+  const list = nodes ?? [];
+  let rendered = "";
+  for (let index = 0; index < list.length; index += 1) {
+    const href = textLinkHref(list[index]);
+    let end = index + 1;
+    if (href !== null) {
+      while (end < list.length && textLinkHref(list[end]) === href) end += 1;
+    }
+    const body = list
+      .slice(index, end)
+      .map((node) => inlineNodeToLatex(node, settings, protectFragile, skipFootnotes))
+      .join("");
+    rendered += href === null ? body : `\\href{${escapeLatexUrl(href)}}{${body}}`;
+    index = end - 1;
+  }
+  return rendered;
+}
+
+function inlineNodeToLatex(
+  node: DocumentNode,
+  settings: ProjectSettings,
+  protectFragile: boolean,
+  skipFootnotes: boolean,
+): string {
+  if (node.type === "text") {
+    const marks = node.marks?.filter((mark) => mark.type !== "link");
+    return applyMarks(node.text ?? "", marks);
+  }
+  if (node.type === "hardBreak") {
+    return "\\\\";
+  }
+  if (node.type === "mathInline") {
+    return `\\(${unicodeMathToLatex(attribute(node, "latex") ?? "")}\\)`;
+  }
+  if (node.type === "citation") {
+    const note = attribute(node, "note");
+    return `\\cite${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
+  }
+  if (node.type === "footnote") {
+    if (skipFootnotes) return "";
+    // The note is a plain-text attribute, so inline markup it held when the
+    // source was imported (for example \textit inside \footnote) is still
+    // written as characters. Reading them through the inline parser keeps
+    // that markup as LaTeX instead of escaping it into visible
+    // \textbackslash{} command names. Dollars typed into the note are text,
+    // not implicit formula delimiters; imported dollar math is rewritten to
+    // the explicit \(...\) form by footnoteTextFromLatex below.
+    const note = footnoteNoteToLatex(attribute(node, "text") ?? "", settings);
+    // `\footnote[2]{...}` pins the marker to an explicit number instead of
+    // using the running counter, so the optional argument has to travel
+    // with the note or the source round trip would renumber it.
+    const number = attribute(node, "number");
+    const marker = number === null ? "" : `[${number}]`;
+    return `${protectFragile ? "\\protect" : ""}\\footnote${marker}{${note}}`;
+  }
+  if (node.type === "crossReference") {
+    return `\\ref{${latexReferenceTarget(attribute(node, "label") ?? "")}}`;
+  }
+  if (node.type === "inlineImage") {
+    return inlineImageToLatex(node, settings, true);
+  }
+  return inlineContent(node.content, settings, protectFragile, skipFootnotes);
 }
 
 // Inline images have no caption and no float, so they also work inside a

@@ -1735,3 +1735,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T12:14:10Z START qa-480 on qa/qa-480-the-tracking-toggle-toast-says-tracked-c: The tracking toggle toast says 'Tracked changes is on.' instead of 'Track changes is on.'
 2026-11-29T12:15:49Z PUSHED main
 2026-11-29T12:15:49Z DONE qa-480 (tsc -b, npm test, smoke all green)
+2026-11-29T12:16:29Z START qa-482 on qa/qa-482-a-link-containing-formatted-text-is-spli: A link containing formatted text is split into several duplicate \href commands on the round trip
