@@ -224,8 +224,10 @@ function serializeInline(
         }
         case "footnote": {
           const note = attribute(node, "text");
+          const number = attribute(node, "number");
+          const marker = number ? ` data-number="${escapeHtml(number)}"` : "";
           return mode === "html"
-            ? `<span class="footnote" data-note="${escapeHtml(note)}">[note: ${escapeHtml(note)}]</span>`
+            ? `<span class="footnote"${marker} data-note="${escapeHtml(note)}">[note: ${escapeHtml(note)}]</span>`
             : `[note: ${escapeMarkdownText(note)}]`;
         }
         case "crossReference": {
@@ -675,7 +677,14 @@ function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
     }
     if (child.attrs.class === "footnote") {
       flush();
-      nodes.push({ type: "footnote", attrs: { text: child.attrs["data-note"] ?? "" } });
+      const number = child.attrs["data-number"];
+      nodes.push({
+        type: "footnote",
+        attrs: {
+          text: child.attrs["data-note"] ?? "",
+          ...(number ? { number } : {}),
+        },
+      });
       return;
     }
     if (child.attrs.class === "cross-reference") {

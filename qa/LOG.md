@@ -1568,3 +1568,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T04:12:10Z PUSHED main
 2026-11-29T04:12:10Z DONE qa-511 (tsc -b, npm test, smoke all green)
 2026-11-29T04:35:05Z EXPLORE keyboard: 4 new items, agent exit 0
+2026-11-29T04:35:24Z START qa-512 on qa/qa-512-apply-source-reports-success-but-turns-a: Apply source reports success but turns a numbered footnote (\footnote[2]{...}) into literal escaped text

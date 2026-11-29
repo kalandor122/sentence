@@ -306,6 +306,9 @@ export const Footnote = Node.create({
   addAttributes() {
     return {
       text: { default: "" },
+      // `\footnote[2]{...}` pins the marker to an explicit number. It stays
+      // null for an ordinary footnote, which follows the running counter.
+      number: { default: null },
     };
   },
 
@@ -319,6 +322,7 @@ export const Footnote = Node.create({
         tag: "sup[data-footnote]",
         getAttrs: (element) => ({
           text: element.getAttribute("data-text") ?? "",
+          number: element.getAttribute("data-number"),
         }),
       },
     ];
@@ -326,15 +330,17 @@ export const Footnote = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     const text = stringAttribute({ attrs: HTMLAttributes }, "text");
+    const number = stringAttribute({ attrs: HTMLAttributes }, "number");
     return [
       "sup",
       mergeAttributes(HTMLAttributes, {
         "data-footnote": "",
         "data-text": text,
+        ...(number ? { "data-number": number } : {}),
         class: "footnote",
         title: text,
       }),
-      "1",
+      number || "1",
     ];
   },
 });
