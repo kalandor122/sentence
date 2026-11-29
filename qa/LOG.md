@@ -1626,3 +1626,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T06:42:31Z DONE qa-283 (tsc -b, npm test, smoke all green)
 2026-11-29T07:11:50Z EXPLORE tables: 1 new items, agent exit 0
 2026-11-29T07:12:09Z START qa-540 on qa/qa-540-table-toolbar-overflows-the-1280px-windo: Table toolbar overflows the 1280px window, hiding Delete table and clipping the Caption field
+2026-11-29T07:20:28Z PUSHED main
+2026-11-29T07:20:28Z DONE qa-540 (tsc -b, npm test, smoke all green)

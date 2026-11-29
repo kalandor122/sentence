@@ -4728,7 +4728,9 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420, click 'New document' and wait for 'Saved locally'. 2) In the devtools console run: const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'sentence.recent') throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return orig.call(this, key, value); }; . 3) Type a unique marker at the end of the document and wait 1.6 s. 4) Read the top bar and localStorage['sentence.workspace'], then reload. Probe evidence: qa/probes/persistence.mjs phase 'recent-write-failure' (storedHasMarker true, editorHasMarker true, indicator label 'Editing', retry 'Retry save: The quota has been exceeded.'; after reload the marker is still present and the label is 'Saved locally').\nActual: persist() treats rememberProject's failure as a save error: saveState becomes 'error' and dirty stays true, so the heading renders 'Editing' with the Retry save control even though localStorage['sentence.workspace'] already contains the typed text and a reload restores it. Clicking Retry cannot clear the state while sentence.recent remains unwritable.",
       "source": "explore:persistence:the document is reported unsaved when only the recent-projects list write fails",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T07:21:08Z"
     },
     {
       "id": "qa-297",
@@ -8432,10 +8434,11 @@
       ],
       "hint": "Repro: Create a project at the 1280x800 default window size. Insert tab > Insert table (3x3, header row). Click any body cell so the contextual Table toolbar appears above the ribbon. Look at the toolbar's right edge without scrolling it horizontally. Measured in qa/probes/tables.mjs (scenario 23), screenshot qa/shots/probe-tables-toolbar.png.\nActual: At 1280px the toolbar is 1421px wide (scrollWidth 1421 vs clientWidth 1280, 141px overflow). The 'Table caption' input spans x=1228..1378, so its right 98px is cut off at the window edge, and the trash-can 'Delete table' button spans x=1380..1404, entirely outside the viewport. Both are only reachable by horizontally scrolling the 32px-high toolbar, which shows no obvious horizontal-scroll affordance.",
       "source": "explore:tables:table toolbar overflows the 1280px window, hiding delete table and clipping the caption field",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T07:12:09Z",
-      "lastAttemptAt": "2026-11-29T07:12:09Z"
+      "lastAttemptAt": "2026-11-29T07:12:09Z",
+      "doneAt": "2026-11-29T07:20:26Z"
     }
   ]
 }
