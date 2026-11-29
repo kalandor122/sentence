@@ -8120,11 +8120,12 @@
       ],
       "hint": "Repro: View tab > LaTeX, replace the body with 'Empty \\(\\) math.' and click Apply source. The toast says the document was synchronized. Read the source again (Refresh from visual).\nActual: The visual document contains the literal characters '\\(\\)' as text (no math node), and the regenerated source reads 'Empty \\textbackslash{}(\\textbackslash{}) math.', so the document now prints backslashes and parentheses instead of the original delimiter.",
       "source": "explore:math:valid empty inline math \\(\\) is imported as literal text and re-exported as escaped backslashes",
-      "status": "done",
+      "status": "open",
       "attempts": 1,
       "startedAt": "2026-11-29T15:02:19Z",
       "lastAttemptAt": "2026-11-29T15:02:19Z",
-      "doneAt": "2026-11-29T15:08:35Z"
+      "doneAt": "2026-11-29T15:08:35Z",
+      "note": "merge 6c4c8ef / commit b717bf8 touch only qa/LOG.md and qa/backlog.json: no src or test change, so the empty \\(\\) round trip was never fixed. Reopen and require a latex.test.ts case."
     },
     {
       "id": "qa-509",
@@ -8300,7 +8301,8 @@
       ],
       "hint": "Repro: In Source mode insert before \\end{document}: 'Link probe: \\href{https://example.com/a_b}{Example \\emph{site}}.', click Apply source, then click Refresh from visual.\nActual: The regenerated LaTeX contains two commands with the same URL: 'Link probe: \\href{https://example.com/a\\_b}{Example }\\href{https://example.com/a\\_b}{\\textit{site}}.' (2 occurrences).",
       "source": "explore:source-editor:a link whose text contains formatting is split into two duplicate \\href commands",
-      "status": "open"
+      "status": "superseded",
+      "note": "already fixed as qa-482 (merge 8ad3b7a, src/App.tsx + styles.css)"
     },
     {
       "id": "qa-521",
@@ -8312,7 +8314,8 @@
       ],
       "hint": "Repro: In Source mode add any line so Apply source is enabled, click 'Refresh from visual', then type 'typed-after-refresh' without clicking into the textarea first.\nActual: document.activeElement remains the 'Refresh from visual' button and the textarea value is unchanged, so the typed text is lost. The discarded draft can still be restored with Ctrl+Z after clicking the textarea.",
       "source": "explore:source-editor:'refresh from visual' leaves focus on its button, so typing immediately afterwards is silently dropped",
-      "status": "open"
+      "status": "superseded",
+      "note": "already fixed as qa-484 (Refresh from visual focus)"
     },
     {
       "id": "qa-522",
@@ -8324,7 +8327,8 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Probe Unclosed Error' before \\end{document} and click Apply source.\nActual: The toast says only 'Invalid LaTeX: missing closing brace.'; no body text or toast contains a line number, and no source-gutter line has the active class (0 matching elements).",
       "source": "explore:source-editor:latex parse errors name no line and no gutter line is highlighted",
-      "status": "open"
+      "status": "superseded",
+      "note": "already fixed as qa-486 (parse error line + persistent reason, merge b480f23)"
     },
     {
       "id": "qa-523",
@@ -8336,7 +8340,8 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Probe Timeout Error' before \\end{document}, click Apply source, and wait about 4.3 s.\nActual: After the toast is gone the page body contains no 'Invalid LaTeX' or 'missing closing brace' text. The only remnant is a 'Retry save' button whose title and aria-label are 'Retry save: Invalid LaTeX: missing closing brace.', so the reason is available only on hover or to a screen reader.",
       "source": "explore:source-editor:the latex parse-error reason disappears when the toast times out, leaving only a tooltip",
-      "status": "open"
+      "status": "superseded",
+      "note": "already fixed as qa-486 (parse error line + persistent reason, merge b480f23)"
     },
     {
       "id": "qa-524",
@@ -8560,7 +8565,8 @@
       ],
       "hint": "Repro: New document. Type \"0. zero\", press Enter, type \"one\", press Enter, type \"two\". Compile View > LaTeX with the bundled Tectonic engine. Then click \"one\", press End, press Shift+Tab, and read the number on \"zero\" and \"two\" plus the exported LaTeX.\nActual: The editor DOM is <ol start=\"0\"> and shows 0., 1., 2., but the export is a plain \\begin{enumerate} with no \\setcounter and the compiled PDF prints \"1. zero\" and \"2. one\". After Shift+Tab on \"one\" the trailing list is <ol start=\"3\"> and exports with \\setcounter{enumi}{2}, so the compiled PDF prints \"1. zero\" (the remaining first item keeps the clamp) and \"3. two\".",
       "source": "explore:lists:a numbered list typed as \"0.\" shows 0 in the editor but exports from 1, and outdenting an item renumbers the rest from 1",
-      "status": "open"
+      "status": "superseded",
+      "note": "already fixed as qa-504 (merge d753b2e, listToggle.ts + tests)"
     },
     {
       "id": "qa-539",
@@ -8572,7 +8578,8 @@
       ],
       "hint": "Repro: New document. Click Home > Bulleted list, type \"B1\", press Enter, type \"B2\", press Tab, press Enter, type \"B3\", press Tab, press Enter, type \"B4\", press Tab. Compare the four markers with the PDF from compiling View > LaTeX with the bundled Tectonic engine.\nActual: The editor's list-style-type is disc, circle, square and square at depths 1-4 (filled disc, hollow circle, filled square, filled square), while the compiled PDF prints \"\u2022 B1\", \"\u2013 B2\", \"\u2217 B3\" and \"\u00b7 B4\".",
       "source": "explore:lists:nested bullet levels use disc, circle and square in the editor while the pdf prints an en dash, an asterisk and a middle",
-      "status": "open"
+      "status": "superseded",
+      "note": "already fixed as qa-505 (merge 28cfa14, styles.css nested list markers)"
     },
     {
       "id": "qa-540",
@@ -8692,7 +8699,8 @@
       ],
       "hint": "Repro: Insert tab > Inline equation and enter '\\text{katex-error}'. The preview shows the text 'katex-error', but the preview is marked invalid, the alert says 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled. The same formula compiles with the bundled Tectonic. '\\text{__sentence_katex_error__}' is rejected too.\nActual: The dialog reports the valid formula as unrenderable and disables Insert because the rendered HTML contains the literal string 'katex-error' (the same marker used to detect a KaTeX error span).",
       "source": "explore:math:valid formula containing the text katex-error is rejected by the math dialog as unrenderable",
-      "status": "open"
+      "status": "superseded",
+      "note": "same katex-error math-dialog defect as qa-509"
     },
     {
       "id": "qa-548",
@@ -8816,7 +8824,8 @@
       ],
       "hint": "Repro: Resize the window to 1280x420. Add a comment on the last paragraph ('The central model...'). Scroll the document to the top, then click that comment's card in the Review panel.\nActual: The card gets the active border, but the document stays at scrollTop 0 and the comment highlight remains off-screen (top 938 px inside a 247 px-tall scroller). The highlight keeps the same class and appearance, and the card shows no quoted text, so the user cannot tell which passage the thread belongs to.",
       "source": "explore:review:clicking a comment thread does not reveal the commented text",
-      "status": "open"
+      "status": "superseded",
+      "note": "same comment-thread reveal defect as qa-518"
     },
     {
       "id": "qa-557",
@@ -8912,7 +8921,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-564",
@@ -8924,7 +8934,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-565",
@@ -8936,7 +8947,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-566",
@@ -8948,7 +8960,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-567",
@@ -8960,7 +8973,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-568",
@@ -8972,7 +8986,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-569",
@@ -9012,7 +9027,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-572",
@@ -9024,7 +9040,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-573",
@@ -9036,7 +9053,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-574",
@@ -9048,7 +9066,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-575",
@@ -9060,7 +9079,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-576",
@@ -9072,7 +9092,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-577",
@@ -9116,7 +9137,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-580",
@@ -9128,7 +9150,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-581",
@@ -9140,7 +9163,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-582",
@@ -9152,7 +9176,8 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-583",
@@ -9164,10 +9189,50 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
       "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
-      "status": "open"
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
     },
     {
       "id": "qa-584",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "superseded",
+      "note": "exact duplicate of qa-562"
+    },
+    {
+      "id": "qa-585",
+      "title": "Clicking the pressed Bulleted list button on two plain paragraphs inside a list item unwraps the entire list",
+      "why": "Exploratory pass on lists (functional): expected The two selected paragraphs regain bullets as nested items under \"parent\" (clicking the same button on a single such paragraph restores it), and the parent item keeps its bullet.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document. Click Home > Bulleted list, type \"parent\", press Enter, type \"kid1\", press Tab, press Enter, type \"kid2\". Drag-select \"kid1\" and \"kid2\" and click Home > Bulleted list (the button is still pressed): the two nested bullets disappear and both lines become plain paragraphs inside the \"parent\" item, which keeps its bullet. Drag-select \"kid1\" and \"kid2\" again and click Home > Bulleted list again. Read the visual document, then View > LaTeX.\nActual: The whole list is unwrapped: \"parent\", \"kid1\" and \"kid2\" all become unbulleted top-level paragraphs, the Bulleted list button reports aria-pressed=false, and the LaTeX body is just the three paragraphs separated by blank lines with no \\begin{itemize}. The equivalent sequence on a nested numbered list (parent/kid1/kid2, Numbered list clicked twice) likewise ends with three plain paragraphs and no \\begin{enumerate}.",
+      "source": "explore:lists:clicking the pressed bulleted list button on two plain paragraphs inside a list item unwraps the entire list",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T17:14:01Z"
+    },
+    {
+      "id": "qa-586",
+      "title": "Equation dialog rejects every standard math delimiter, including the \\(...\\) form the app itself exports",
+      "why": "Exploratory pass on math (ux): expected The dialog previews the formula and enables Insert (stripping the delimiters before storing it, as it already does for a complete \\begin{...} environment), because these are valid LaTeX spellings that the source importer accepts and the exporter produces.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project in the editor. Insert tab > Equation block, type \\[x^2\\] in the LaTeX source field. Then repeat with $$x^2$$ in Equation block, and with $x^2$ and \\(x^2\\) in Inline equation. For contrast, View tab > LaTeX, put $$a^2+b^2=c^2$$ in the body and click Apply source: it imports as a display equation, and every equation the app inserts is written back as \\(...\\).\nActual: All four inputs are shown in red with 'This LaTeX could not be rendered. Check the syntax and try again.', the textarea gets aria-invalid=true and the Insert/Update button stays disabled. Only a bare body or a full \\begin{...} environment can be inserted through the dialog.",
+      "source": "explore:math:equation dialog rejects every standard math delimiter, including the \\(...\\) form the app itself exports",
+      "status": "open"
+    },
+    {
+      "id": "qa-587",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",
