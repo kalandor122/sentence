@@ -7350,10 +7350,11 @@
       ],
       "hint": "Repro: Create a project and clear the body. View > LaTeX, insert `Optional \\cite[p.~5]{sentence2026} cite.` before `\\end{document}`, and click Apply source. Type one character at the end of the visual document, then open View > LaTeX. Compile the export with Tectonic and run `pdftotext`.\nActual: Apply reports \"Visual document synchronized from LaTeX.\" and creates zero citation nodes. The visual paragraph is \"Optional i\u0327te[p. 5]{sentence2026} cite.\"; the re-exported line is `Optional i\u0327te[p.~5]\\{sentence2026\\} cite.X`, and the PDF prints the same corrupted text instead of a citation (the `\\c` in `\\cite` is consumed as a cedilla accent). The probe compiles the untouched input separately as `citationOptionalArgumentOriginal` (Tectonic exit 0; its PDF shows `Optional [?, p. 5] cite.`), so the original is valid and the corruption is introduced by Apply source.",
       "source": "explore:links-cites-footnotes:optional-argument citations are silently corrupted by apply source",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T00:12:12Z",
-      "lastAttemptAt": "2026-11-29T00:12:12Z"
+      "lastAttemptAt": "2026-11-29T00:12:12Z",
+      "doneAt": "2026-11-29T00:14:59Z"
     },
     {
       "id": "qa-466",
@@ -7365,7 +7366,9 @@
       ],
       "hint": "Repro: Create a project and clear the body. View > LaTeX, insert `Braced note \\footnote{The {NASA} study} end.` before `\\end{document}`, and click Apply source. The visual footnote is \"The {NASA} study\" and the paragraph is \"Braced note 1 end.\". Type one character at the end of the document, open View > LaTeX, compile the export and run `pdftotext`.\nActual: The re-exported line is `Braced note \\footnote{The \\{NASA\\} study} end.X`; the compiled PDF prints \"The {NASA} study\" with the braces visible.",
       "source": "explore:links-cites-footnotes:grouping braces in an imported footnote are escaped after a visual edit, so the pdf prints the braces",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T00:15:41Z"
     },
     {
       "id": "qa-467",

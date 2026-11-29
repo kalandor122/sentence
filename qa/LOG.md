@@ -1486,3 +1486,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T00:11:33Z PUSHED main
 2026-11-29T00:11:33Z DONE qa-464 (tsc -b, npm test, smoke all green)
 2026-11-29T00:12:12Z START qa-465 on qa/qa-465-optional-argument-citations-are-silently: Optional-argument citations are silently corrupted by Apply source
+2026-11-29T00:15:01Z PUSHED main
+2026-11-29T00:15:01Z DONE qa-465 (tsc -b, npm test, smoke all green)
