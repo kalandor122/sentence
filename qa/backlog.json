@@ -6665,8 +6665,9 @@
       "hint": "Repro: Focus the Home ribbon tab (role=tab) and press End; inspect document.activeElement and the aria-selected tab. Then focus the Git tab and press Home.\nActual: Probe data: after End on Home, document.activeElement is still BUTTON#ribbon-tab-home \"Home\" and the only tab with aria-selected=\"true\" is Home. After Home on Git, focus and selection remain on Git. ArrowRight/ArrowLeft do move between tabs.",
       "source": "explore:keyboard:ribbon tablist ignores home and end, so only the arrow keys move between ribbon tabs",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T10:15:26Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T10:15:26Z",
+      "lastAttemptAt": "2026-11-29T10:15:27Z"
     },
     {
       "id": "qa-418",
