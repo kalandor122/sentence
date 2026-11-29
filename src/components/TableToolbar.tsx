@@ -67,6 +67,8 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
     cellAttributes.align === "center" || cellAttributes.align === "right" ? cellAttributes.align : "left";
   const currentCaption = editor.getAttributes("table").caption;
   const caption = typeof currentCaption === "string" ? currentCaption : "";
+  const currentLabel = editor.getAttributes("table").label;
+  const label = typeof currentLabel === "string" ? currentLabel : "";
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Table tools">
@@ -104,6 +106,15 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         </IconButton>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Table options">
+        <label className="table-toolbar-caption">
+          Label
+          <input
+            aria-label="Table label"
+            value={label}
+            placeholder="tab:results"
+            onChange={(event) => editor.commands.updateAttributes("table", { label: event.target.value })}
+          />
+        </label>
         <label className="table-toolbar-caption">
           Caption
           <input

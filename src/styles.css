@@ -873,13 +873,19 @@ button:disabled {
 }
 
 .ribbon-select,
-.ribbon-field select {
+.ribbon-field select,
+.ribbon-field input {
   height: 29px;
   color: #363a34;
   background: #fffefc;
   border: 1px solid #d2cec5;
   border-radius: 4px;
   font-size: 11px;
+}
+
+.label-select {
+  width: 134px;
+  padding: 0 8px;
 }
 
 .style-select {

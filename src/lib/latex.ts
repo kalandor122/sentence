@@ -256,6 +256,24 @@ export function latexReferenceTarget(value: string): string {
   return value.replace(/[\s{},%\\#()~]+/g, "");
 }
 
+// The labels the visual document can resolve: a heading or table carries the
+// \label that a \ref points at. The cross-reference dialog offers these and
+// warns when a typed label has no target in the document.
+export function documentLabels(document: SentenceDocument): string[] {
+  const labels = new Set<string>();
+  const visit = (nodes: DocumentNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.type === "heading" || node.type === "table") {
+        const label = latexReferenceTarget(attribute(node, "label") ?? "");
+        if (label) labels.add(label);
+      }
+      visit(node.content);
+    }
+  };
+  visit(document.content);
+  return [...labels];
+}
+
 // The comma is the separator between keys in a multi-key citation, so it has to
 // survive the cleaning that each individual key gets.
 export function latexCitationKeys(value: string): string {

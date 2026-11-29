@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from "./defaults";
 import {
   countWords,
   displayMathSourceAttributes,
+  documentLabels,
   documentPlainText,
   documentToLatex,
   escapeLatex,
@@ -979,6 +980,19 @@ describe("LaTeX generation", () => {
       "Before \\href{https://hand.example.org}{hand link} After",
     );
     expect(exported).not.toContain("\\textbackslash{}href");
+  });
+
+  it("lists the labels a heading or table can resolve a cross-reference from", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 1, label: "sec:intro" }, content: [{ type: "text", text: "Intro" }] },
+        { type: "paragraph", content: [{ type: "crossReference", attrs: { label: "sec:missing" } }] },
+        { type: "table", attrs: { label: "tab:results" } },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "No target" }] },
+      ],
+    };
+    expect(documentLabels(document)).toEqual(["sec:intro", "tab:results"]);
   });
 
   it("imports hand-authored \\ref as an editable cross-reference and re-exports it", () => {
