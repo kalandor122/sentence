@@ -8323,8 +8323,9 @@
       "hint": "Repro: Open the demo project, press Ctrl+End and then Enter. In the new empty paragraph type '- ONE' (this starts a bulleted list), press Enter, type 'TWO', press Enter, type 'THREE'. Click the second list item so the caret is in 'TWO', press End, then click Insert > Page break. Probe qa/probes/insert-media.mjs, scenario 'page-break-inside-list'.\nActual: The break is placed after the entire list: the page shows ONE, TWO, THREE and then the Page break band, and View > LaTeX reads '\\item ONE', '\\item TWO', '\\item THREE', '\\end{itemize}', '\\newpage'. Nothing separates TWO from THREE, so the item below the caret stays on the first page.",
       "source": "explore:insert-media:a page break inserted inside a list lands after the whole list, past the items below the caret",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T06:02:26Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T06:02:26Z",
+      "lastAttemptAt": "2026-11-29T06:02:26Z"
     },
     {
       "id": "qa-534",

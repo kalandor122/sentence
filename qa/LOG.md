@@ -1602,3 +1602,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T05:57:48Z START qa-532 on qa/qa-532-clicking-table-of-contents-again-selects: Clicking Table of contents again selects the block, so the next keystroke deletes it
 2026-11-29T06:01:47Z PUSHED main
 2026-11-29T06:01:47Z DONE qa-532 (tsc -b, npm test, smoke all green)
+2026-11-29T06:02:26Z START qa-533 on qa/qa-533-a-page-break-inserted-inside-a-list-land: A page break inserted inside a list lands after the whole list, past the items below the caret
