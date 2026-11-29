@@ -6632,10 +6632,11 @@
       ],
       "hint": "Repro: Create a comment, open the Review rail, and inspect the .comment-thread cards. Click the second card: its class changes from no \"active\" to \"active\" (the comment is selected). Now Tab through the panel: focus visits the other rail buttons and then the Resolve comment, Delete comment and Reply buttons, never the card itself.\nActual: Probe data for the cards: tag ARTICLE, tabIndex -1, role null, hasClick true, hasKey false. A click moves the active flag to the second card, but no focusable control performs the same action.",
       "source": "explore:keyboard:comment cards in the review panel are mouse-only: the article is not focusable and has no keyboard path to select a comm",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T10:08:46Z",
-      "lastAttemptAt": "2026-11-29T10:08:46Z"
+      "lastAttemptAt": "2026-11-29T10:08:46Z",
+      "doneAt": "2026-11-29T10:10:03Z"
     },
     {
       "id": "qa-416",
@@ -6647,7 +6648,9 @@
       ],
       "hint": "Repro: Press Ctrl+Alt+2 to open the source pane and inspect .source-file-tabs. Both buttons are plain buttons (role null, aria-selected null, aria-pressed null); only the CSS class active marks document.tex. Focus references.bib and press Enter: the textarea shows @article{sentence2026, ... and the active class moves, but the textarea's aria-label is still \"LaTeX source\".\nActual: Probe data: tabs = [{text:\"document.tex\", role:null, selected:null, pressed:null, cls:\"active\"}, {text:\"references.bib\", role:null, selected:null, pressed:null}]; after switching, the value starts \"@article{sentence2026,\" and the textarea aria-label remains \"LaTeX source\".",
       "source": "explore:keyboard:latex source file switcher exposes no selected state, and the textarea is still named \"latex source\" while editing refer",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T10:10:44Z"
     },
     {
       "id": "qa-417",
