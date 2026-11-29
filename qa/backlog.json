@@ -7486,10 +7486,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T01:47:19Z",
-      "lastAttemptAt": "2026-11-29T01:47:19Z"
+      "lastAttemptAt": "2026-11-29T01:47:19Z",
+      "doneAt": "2026-11-29T01:53:07Z"
     },
     {
       "id": "qa-475",
@@ -8025,6 +8026,68 @@
       ],
       "hint": "Repro: 1. Open a project and add a comment to 'A sentence' in the first paragraph (Review > New comment). 2. Scroll the editor to the bottom so the commented sentence is above the visible page area. 3. In the Review panel, click the comment card.\nActual: The editor's scrollTop stays at its maximum (606), the comment highlight remains off-screen (its box is at y=22 while the editor viewport starts at y=149), and its class stays 'comment-highlight'. Only a subtle border change on the card occurs, so comments on off-screen text cannot be located from the panel.",
       "source": "explore:review:clicking a comment thread in the review panel does not reveal or mark the commented text in the document",
+      "status": "open"
+    },
+    {
+      "id": "qa-519",
+      "title": "Hand-written LaTeX commands outside the visual model are silently rewritten into accented text instead of being reported",
+      "why": "Exploratory pass on source-editor (content): expected Each command either round-trips into the LaTeX (and therefore the PDF) or Apply source reports it as unsupported, the way an unsupported environment such as 'description' is reported as 'Invalid LaTeX: unsupported environment \"description\".'.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In the editor click Source, put the caret before \\end{document}, add the paragraph 'Before space.\\vspace{1em}After space.' and click Apply source. Repeat in separate drafts with 'Visit \\url{https://example.org/zx} now.', '\\noindent ZXNOINDENT paragraph.', and 'A line before. \\caption{ZXCAPTION} A line after.'.\nActual: Apply source completes and disables the button (for the vspace and noindent cases the toast read 'Visual document synchronized from LaTeX.'), and the visual page plus the regenerated LaTeX show 'Before space.\u0161pace1emAfter space.', 'Visit r\u0306lhttps://example.org/zx now.', and 'A line before. a\u0327ptionZXCAPTION A line after.'. '\\noindent' is exported as '\\textbackslash{}noindent' and gains another 'textbackslash' layer on each later Apply/regeneration (the line accumulated ten layers in the probe). No 'Invalid LaTeX' error is shown for any of them.",
+      "source": "explore:source-editor:hand-written latex commands outside the visual model are silently rewritten into accented text instead of being reported",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T02:12:40Z"
+    },
+    {
+      "id": "qa-520",
+      "title": "A link whose text contains formatting is split into two duplicate \\href commands",
+      "why": "Exploratory pass on source-editor (content): expected One \\href command whose second argument keeps the emphasis, as a plain-text link does.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode insert before \\end{document}: 'Link probe: \\href{https://example.com/a_b}{Example \\emph{site}}.', click Apply source, then click Refresh from visual.\nActual: The regenerated LaTeX contains two commands with the same URL: 'Link probe: \\href{https://example.com/a\\_b}{Example }\\href{https://example.com/a\\_b}{\\textit{site}}.' (2 occurrences).",
+      "source": "explore:source-editor:a link whose text contains formatting is split into two duplicate \\href commands",
+      "status": "open"
+    },
+    {
+      "id": "qa-521",
+      "title": "'Refresh from visual' leaves focus on its button, so typing immediately afterwards is silently dropped",
+      "why": "Exploratory pass on source-editor (ux): expected The source textarea keeps or regains focus and the keystrokes land in the draft, as they do after Apply source (which focuses the textarea).",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode add any line so Apply source is enabled, click 'Refresh from visual', then type 'typed-after-refresh' without clicking into the textarea first.\nActual: document.activeElement remains the 'Refresh from visual' button and the textarea value is unchanged, so the typed text is lost. The discarded draft can still be restored with Ctrl+Z after clicking the textarea.",
+      "source": "explore:source-editor:'refresh from visual' leaves focus on its button, so typing immediately afterwards is silently dropped",
+      "status": "open"
+    },
+    {
+      "id": "qa-522",
+      "title": "LaTeX parse errors name no line and no gutter line is highlighted",
+      "why": "Exploratory pass on source-editor (ux): expected The error identifies the failing line (for example 'line 58') and highlights it in the source gutter.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode insert '\\section{Probe Unclosed Error' before \\end{document} and click Apply source.\nActual: The toast says only 'Invalid LaTeX: missing closing brace.'; no body text or toast contains a line number, and no source-gutter line has the active class (0 matching elements).",
+      "source": "explore:source-editor:latex parse errors name no line and no gutter line is highlighted",
+      "status": "open"
+    },
+    {
+      "id": "qa-523",
+      "title": "The LaTeX parse-error reason disappears when the toast times out, leaving only a tooltip",
+      "why": "Exploratory pass on source-editor (ux): expected The reason stays readable beside the source until the draft is fixed or discarded.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: In Source mode insert '\\section{Probe Timeout Error' before \\end{document}, click Apply source, and wait about 4.3 s.\nActual: After the toast is gone the page body contains no 'Invalid LaTeX' or 'missing closing brace' text. The only remnant is a 'Retry save' button whose title and aria-label are 'Retry save: Invalid LaTeX: missing closing brace.', so the reason is available only on hover or to a screen reader.",
+      "source": "explore:source-editor:the latex parse-error reason disappears when the toast times out, leaving only a tooltip",
       "status": "open"
     }
   ]
