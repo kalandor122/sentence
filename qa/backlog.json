@@ -9220,9 +9220,10 @@
       "hint": "Repro: New document. Click Home > Bulleted list, type \"parent\", press Enter, type \"kid1\", press Tab, press Enter, type \"kid2\". Drag-select \"kid1\" and \"kid2\" and click Home > Bulleted list (the button is still pressed): the two nested bullets disappear and both lines become plain paragraphs inside the \"parent\" item, which keeps its bullet. Drag-select \"kid1\" and \"kid2\" again and click Home > Bulleted list again. Read the visual document, then View > LaTeX.\nActual: The whole list is unwrapped: \"parent\", \"kid1\" and \"kid2\" all become unbulleted top-level paragraphs, the Bulleted list button reports aria-pressed=false, and the LaTeX body is just the three paragraphs separated by blank lines with no \\begin{itemize}. The equivalent sequence on a nested numbered list (parent/kid1/kid2, Numbered list clicked twice) likewise ends with three plain paragraphs and no \\begin{enumerate}.",
       "source": "explore:lists:clicking the pressed bulleted list button on two plain paragraphs inside a list item unwraps the entire list",
       "status": "in_progress",
-      "attempts": 0,
+      "attempts": 1,
       "startedAt": "2026-11-29T17:22:03Z",
-      "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran"
+      "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran",
+      "lastAttemptAt": "2026-11-29T17:22:03Z"
     },
     {
       "id": "qa-586",
