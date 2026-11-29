@@ -1778,7 +1778,7 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
       continue;
     }
 
-    const mathMatch = remainder.match(/^\\\((.+?)\\\)/s);
+    const mathMatch = remainder.match(/^\\\((.*?)\\\)/s);
     if (mathMatch) {
       flush();
       content.push({ type: "mathInline", attrs: { latex: mathMatch[1] } });
