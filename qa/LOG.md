@@ -1807,3 +1807,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T14:58:21Z DONE qa-504 (tsc -b, npm test, smoke all green)
 2026-11-29T14:59:00Z IMPORTED 1 tester findings into the backlog
 2026-11-29T14:59:00Z START qa-505 on qa/qa-505-second-and-third-level-bullets-use-hollo: Second- and third-level bullets use hollow circles and squares in the editor but en dashes and asterisks in the PDF
+2026-11-29T15:01:40Z PUSHED main
+2026-11-29T15:01:40Z DONE qa-505 (tsc -b, npm test, smoke all green)
+2026-11-29T15:02:19Z IMPORTED 1 tester findings into the backlog
