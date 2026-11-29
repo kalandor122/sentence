@@ -140,6 +140,30 @@ describe("nestListItem", () => {
     editor.destroy();
   });
 
+  it("keeps the numbers of the items after a top-level numbered item is outdented", () => {
+    const editor = listEditor(
+      "<ol><li><p>one</p></li><li><p>two</p></li><li><p>three</p></li></ol>",
+      1,
+    );
+    selectEnd(editor, "two");
+    expect(nestListItem(editor, true)).toBe(true);
+    expect(editor.getHTML()).toContain(
+      "<p>two</p><ol start=\"3\"><li><p>three</p></li></ol>",
+    );
+    editor.destroy();
+  });
+
+  it("keeps a numbered list start when outdenting its first item", () => {
+    const editor = listEditor(
+      "<ol start=\"4\"><li><p>four</p></li><li><p>five</p></li><li><p>six</p></li></ol>",
+      1,
+    );
+    selectEnd(editor, "four");
+    expect(nestListItem(editor, true)).toBe(true);
+    expect(editor.getHTML()).toContain("<ol start=\"5\"><li><p>five</p></li><li><p>six</p></li></ol>");
+    editor.destroy();
+  });
+
   it("keeps a numbered sublist together when outdenting an item", () => {
     const editor = new Editor({
       extensions: [StarterKit],

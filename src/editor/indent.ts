@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
-import { liftListItemKeepingSiblings } from "./listToggle";
+import { liftListItemKeepingSiblings, liftTopLevelOrderedItem } from "./listToggle";
 
 // LaTeX defines four list levels (enumi-enumiv, itemi-itemiv) and refuses a
 // fifth with "Too deeply nested.", so the source could never compile. Stop
@@ -43,7 +43,11 @@ export function changeIndent(editor: Editor, outdent: boolean): boolean {
   const chain = editor.chain().focus();
   if (editor.isActive("listItem")) {
     if (outdent) {
-      return liftListItemKeepingSiblings(editor) || chain.liftListItem("listItem").run();
+      return (
+        liftListItemKeepingSiblings(editor) ||
+        liftTopLevelOrderedItem(editor) ||
+        chain.liftListItem("listItem").run()
+      );
     }
     const { $from } = editor.state.selection;
     const item = deepestListItem($from);

@@ -142,6 +142,25 @@ export function liftListItemKeepingSiblings(editor: Editor): boolean {
 }
 
 /**
+ * Outdenting an item that already sits at the top level turns it into a
+ * paragraph and splits the list in two. ProseMirror's lift copies the list
+ * attrs to the trailing half, so a numbered list restarts at 1; keep the
+ * trailing items at the numbers they already had, as the ribbon's toggle-off
+ * does. A nested item is the sibling-aware lift's job.
+ */
+export function liftTopLevelOrderedItem(editor: Editor): boolean {
+  if (!editor.isEditable) return false;
+  const { state } = editor;
+  const { selection } = state;
+  if (!(selection instanceof TextSelection) || !selection.empty) return false;
+  const { $from } = selection;
+  if ($from.depth !== 3) return false;
+  if ($from.node(2).type.name !== "listItem") return false;
+  if ($from.node(1).type.name !== "orderedList") return false;
+  return removeListItem(editor, "orderedList");
+}
+
+/**
  * Enter on an empty item in the middle of a nested list has nothing to split:
  * ProseMirror leaves the item in place and the fallback command tears a
  * paragraph out of the parent item, so the text typed next joins the parent
