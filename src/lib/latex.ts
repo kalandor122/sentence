@@ -388,6 +388,7 @@ function inlineContent(
   nodes: DocumentNode[] | undefined,
   settings: ProjectSettings,
   protectFragile = false,
+  skipFootnotes = false,
 ): string {
   return (nodes ?? [])
     .map((node) => {
@@ -404,6 +405,7 @@ function inlineContent(
         return `\\cite{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
       }
       if (node.type === "footnote") {
+        if (skipFootnotes) return "";
         // The note is a plain-text attribute, so inline markup it held when the
         // source was imported (for example \textit inside \footnote) is still
         // written as characters. Reading them through the inline parser keeps
@@ -418,7 +420,7 @@ function inlineContent(
       if (node.type === "inlineImage") {
         return inlineImageToLatex(node, settings, true);
       }
-      return inlineContent(node.content, settings, protectFragile);
+      return inlineContent(node.content, settings, protectFragile, skipFootnotes);
     })
     .join("");
 }
@@ -658,9 +660,17 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       const star = node.attrs?.unnumbered === true ? "*" : "";
       const label = latexReferenceTarget(attribute(node, "label") ?? "");
       const short = attribute(node, "shortTitle");
+      // A footnote in the title also runs while LaTeX writes the entry to the
+      // .toc, which prints the note a second time and leaves its marker in the
+      // contents. An implicit short title keeps the note out of that moving
+      // argument; the heading itself still holds the marker and the note.
+      const contentsTitle =
+        short === null && nodesContainFootnote(node.content)
+          ? inlineContent(node.content, settings, true, true)
+          : short;
       return wrapAlignment(
         node,
-        `\\${command}${star}${short === null ? "" : `[${short}]`}{${inlineContent(node.content, settings, true)}}${label ? `\\label{${label}}` : ""}`,
+        `\\${command}${star}${contentsTitle === null ? "" : `[${contentsTitle}]`}{${inlineContent(node.content, settings, true)}}${label ? `\\label{${label}}` : ""}`,
       );
     }
     case "bulletList":

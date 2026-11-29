@@ -1482,3 +1482,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T00:03:27Z START qa-462 on qa/qa-462-tracked-insertions-of-a-citation-or-an-e: Tracked insertions of a citation or an equation show a History card with identical before/after text and no mark in the 
 2026-11-29T00:08:46Z PUSHED main
 2026-11-29T00:08:46Z DONE qa-462 (tsc -b, npm test, smoke all green)
+2026-11-29T00:09:26Z START qa-464 on qa/qa-464-a-footnote-in-a-heading-that-the-table-o: A footnote in a heading that the table of contents lists is duplicated and leaves a marker in the contents entry
