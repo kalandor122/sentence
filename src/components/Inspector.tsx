@@ -32,8 +32,9 @@ export default function Inspector({
     closeRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // The panel is not modal: an overlay in front of it (a dialog or the find bar) owns Escape.
-      if (document.querySelector(".modal-backdrop, .find-bar")) return;
+      // The panel is not modal: an overlay in front of it (a dialog, the find bar
+      // or a ribbon popover) owns Escape.
+      if (document.querySelector(".modal-backdrop, .find-bar, .color-backdrop, .spacing-panel")) return;
       onCloseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
