@@ -316,6 +316,8 @@ export default function Ribbon({
   // cannot go in a cell either: a tabular cannot nest, and the export would
   // silently flatten the inner rows into the parent cell's text.
   const inTable = Boolean(editor?.isActive("table"));
+  const labelTarget: "heading" | "table" | null = editor?.isActive("heading") ? "heading" : inTable ? "table" : null;
+  const activeLabel = labelTarget ? activeMarkAttribute(editor, labelTarget, "label") : "";
   const textAlign = activeTextAlign(editor);
   const activeFont = activeMarkAttribute(editor, "fontFamily", "family");
   const activeSize = activeMarkAttribute(editor, "fontSize", "size");
@@ -635,6 +637,23 @@ export default function Ribbon({
                 <Link2 size={18} />
                 <span>Cross-reference</span>
               </button>
+            </RibbonGroup>
+            <RibbonGroup label="Labels">
+              <label className="ribbon-field">
+                Label
+                <input
+                  className="ribbon-select label-select"
+                  aria-label={labelTarget === "table" ? "Table label" : labelTarget === "heading" ? "Heading label" : "Label"}
+                  title="A label is the target a cross-reference points at."
+                  value={activeLabel}
+                  placeholder={labelTarget ? "sec:intro" : "Select a heading or table"}
+                  disabled={disabled || !labelTarget}
+                  onChange={(event) => {
+                    if (!labelTarget) return;
+                    editor?.commands.updateAttributes(labelTarget, { label: event.target.value });
+                  }}
+                />
+              </label>
             </RibbonGroup>
             <RibbonGroup label="Contents">
               <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertToc}>

@@ -61,11 +61,13 @@ import {
   countWords,
   displayMathSourceAttributes,
   documentHasToc,
+  documentLabels,
   documentPlainText,
   documentToLatex,
   hasCitations,
   isLatexCitationTarget,
   isLatexReferenceTarget,
+  latexReferenceTarget,
   latexToDocument,
   restoreImageSources,
   uniqueImageAssetPath,
@@ -1609,6 +1611,14 @@ export default function App() {
     }
   };
 
+  const warnMissingReference = (label: string) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const target = latexReferenceTarget(label);
+    if (!target || documentLabels(current.document).includes(target)) return;
+    setToast(`Label “${target}” is not defined in this document. Add a label to a heading or table so the reference can resolve.`);
+  };
+
   // insertContent replaces the selection. A citation, footnote or
   // cross-reference is a marker added after the highlighted text, not a
   // replacement for it (a link, by contrast, marks the selected text itself).
@@ -2107,9 +2117,10 @@ export default function App() {
       case "cross-reference":
         if (dialog.position === undefined) {
           insertInlineAtom("crossReference", { label: value });
-          break;
+        } else {
+          updateInlineAtom("crossReference", dialog.position, { label: value });
         }
-        updateInlineAtom("crossReference", dialog.position, { label: value });
+        warnMissingReference(value);
         break;
       case "link": {
         linkSubmitted.current = true;
@@ -2965,6 +2976,7 @@ export default function App() {
             : undefined
         }
         placeholder={"placeholder" in dialogProps ? dialogProps.placeholder : undefined}
+        suggestions={dialog?.kind === "cross-reference" ? documentLabels(workspace.document) : undefined}
         multiline={"multiline" in dialogProps ? dialogProps.multiline : false}
         confirmLabel={"confirmLabel" in dialogProps ? dialogProps.confirmLabel : "Insert"}
         validate={dialog ? validateDialog : undefined}

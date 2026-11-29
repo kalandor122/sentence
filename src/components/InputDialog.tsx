@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Modal from "./Modal";
 
 interface InputDialogProps {
@@ -8,6 +8,7 @@ interface InputDialogProps {
   label: string;
   initialValue?: string;
   placeholder?: string;
+  suggestions?: string[];
   confirmLabel?: string;
   multiline?: boolean;
   validate?: (value: string) => string | null;
@@ -24,6 +25,7 @@ export default function InputDialog({
   label,
   initialValue = "",
   placeholder,
+  suggestions,
   confirmLabel = "Insert",
   multiline = false,
   validate,
@@ -34,6 +36,8 @@ export default function InputDialog({
 }: InputDialogProps) {
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState<string | null>(null);
+  const suggestionsId = useId();
+  const hasSuggestions = Boolean(suggestions && suggestions.length > 0);
 
   useEffect(() => {
     if (open) {
@@ -94,6 +98,7 @@ export default function InputDialog({
             autoFocus
             value={value}
             placeholder={placeholder}
+            list={hasSuggestions ? suggestionsId : undefined}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "input-dialog-error" : undefined}
             onChange={(event) => change(event.target.value)}
@@ -109,6 +114,11 @@ export default function InputDialog({
         )}
         {error ? <span className="dialog-field-error" id="input-dialog-error" role="alert">{error}</span> : null}
       </label>
+      {hasSuggestions ? (
+        <datalist id={suggestionsId}>
+          {suggestions?.map((suggestion) => <option key={suggestion} value={suggestion} />)}
+        </datalist>
+      ) : null}
     </Modal>
   );
 }
