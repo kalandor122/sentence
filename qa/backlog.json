@@ -8673,8 +8673,9 @@
       "hint": "Repro: Open the demo workspace. Click at the end of the last paragraph ('The central model...'), then click Insert > Insert table to add a 3x3 table. Click Review > Track changes. Click inside the first table cell, then click Add row below in the table toolbar. Wait about 2 s and open the History panel.\nActual: The table gains a row, but no .sentence-revision-insertion or .sentence-revision-deletion element is rendered anywhere (0 marks), including after the revision is committed. The History card shows only 'structure + language.' followed by a run of paragraph placeholders (10 \u00b6 before, 13 \u00b6 after), so nothing identifies the inserted row. Rejecting the card removes the row correctly.",
       "source": "explore:review:a tracked table row insertion has no mark in the document and only placeholder symbols in history",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T09:55:14Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T09:55:14Z",
+      "lastAttemptAt": "2026-11-29T09:55:14Z"
     },
     {
       "id": "qa-555",

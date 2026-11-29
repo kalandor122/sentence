@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { DEMO_DOCUMENT } from "../lib/defaults";
@@ -8,6 +9,7 @@ import { revisionCardPreviews, revisionPreviewText, revisionText, trackedShape }
 import type { Revision, SentenceDocument } from "../lib/types";
 import { Citation, CommentMark, MathBlock, MathInline } from "./extensions";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
+import { CaptionTable } from "./table";
 
 function twoParagraphs(first: string, second: string): SentenceDocument {
   return {
@@ -15,6 +17,33 @@ function twoParagraphs(first: string, second: string): SentenceDocument {
     content: [
       { type: "paragraph", content: [{ type: "text", text: first }] },
       { type: "paragraph", content: [{ type: "text", text: second }] },
+    ],
+  };
+}
+
+function tableDocument(rows: number): SentenceDocument {
+  return {
+    type: "doc",
+    content: [
+      {
+        type: "table",
+        content: [
+          {
+            type: "tableRow",
+            content: [
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }] },
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "b" }] }] },
+            ],
+          },
+          ...Array.from({ length: rows - 1 }, () => ({
+            type: "tableRow",
+            content: [
+              { type: "tableCell", content: [{ type: "paragraph" }] },
+              { type: "tableCell", content: [{ type: "paragraph" }] },
+            ],
+          })),
+        ],
+      },
     ],
   };
 }
@@ -1582,6 +1611,34 @@ describe("tracked change decorations", () => {
       "Inserted by Ada: [sentence2026]",
       "Inserted by Ada: x^2",
     ]);
+    editor.destroy();
+  });
+
+  it("marks an inserted table row and names it in the review card", () => {
+    const before = tableDocument(1);
+    const after = tableDocument(2);
+    const tracked = { ...revision(before, after), id: "r1" };
+    const editor = new Editor({
+      extensions: [
+        StarterKit,
+        TableKit.configure({ table: false }),
+        CaptionTable.configure({ resizable: true }),
+        RevisionMarks,
+      ],
+      content: after,
+    });
+    setRevisionMarks(editor, [tracked]);
+
+    const rows = Array.from(editor.view.dom.querySelectorAll("tr"));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].classList.contains("sentence-revision-insertion")).toBe(false);
+    expect(rows[1].classList.contains("sentence-revision-insertion")).toBe(true);
+    expect(rows[1].getAttribute("title")).toBe("Table row inserted by Ada");
+    expect(rows[1].getAttribute("aria-label")).toBe("Table row inserted by Ada");
+
+    const card = revisionCardPreviews(tracked);
+    expect(card.before).not.toBe(card.after);
+    expect(card.after).toContain("[row: ¶ | ¶]");
     editor.destroy();
   });
 });

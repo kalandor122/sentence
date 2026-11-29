@@ -445,6 +445,13 @@ export function revisionText(document: SentenceDocument): string {
     }
     if (node.type === "pageBreak") return "\n[page break]\n";
     if (node.type === "toc") return "\n[table of contents]\n";
+    // A table row is structure, not a paragraph: an inserted row would otherwise
+    // preview as a run of bare "¶" placeholders with nothing naming the row the
+    // reviewer is accepting or rejecting. Name the row and its cells instead.
+    if (node.type === "tableRow") {
+      const cells = (node.content ?? []).map((cell) => (isObject(cell) ? join(cell.content ?? []).trim() : "") || "¶");
+      return `[row: ${cells.join(" | ")}]\n`;
+    }
     const inner = join(node.content ?? []);
     if (["paragraph", "heading", "listItem", "blockquote"].includes(node.type)) {
       return `${inner || "¶"}\n`;

@@ -518,6 +518,64 @@ function markBlockInsertion(
   decorations.push(Decoration.widget(position + 1, dom, { key: `${revision.id}:${path.join(".")}:paragraph` }));
 }
 
+// A table row is a block of cells, not a text run, so the inline insertion mark
+// has nowhere to anchor. Mark the row itself: the reviewer sees which row the
+// new cells belong to, and the History card can name the same row.
+function findInsertedRow(
+  doc: ProseMirrorNode,
+  path: Path | null,
+  snapshot: Record<string, unknown>,
+): { node: ProseMirrorNode; from: number } | null {
+  if (!path || path.length < 2) return null;
+  const index = path[path.length - 1];
+  if (typeof index !== "number") return null;
+  const parentPath = path.slice(0, -2);
+  const parent = parentPath.length === 0 ? { node: doc, position: 0 } : nodeAtPath(doc, parentPath);
+  if (!parent) return null;
+  const exact = blockSignature(snapshot, true);
+  const shape = blockSignature(snapshot, false);
+  const find = (match: (candidate: Record<string, unknown>) => boolean) => {
+    const candidates: Array<{ node: ProseMirrorNode; from: number; index: number }> = [];
+    let from = parent.node === doc ? 0 : parent.position + 1;
+    for (let child = 0; child < parent.node.childCount; child += 1) {
+      const node = parent.node.child(child);
+      const start = from;
+      from += node.nodeSize;
+      if (match(node.toJSON() as Record<string, unknown>)) candidates.push({ node, from: start, index: child });
+    }
+    if (candidates.length === 0) return null;
+    const recorded = candidates.find((candidate) => candidate.index === index);
+    if (recorded) return recorded;
+    return candidates.reduce((best, candidate) =>
+      Math.abs(candidate.index - index) < Math.abs(best.index - index) ? candidate : best,
+    );
+  };
+  return find((candidate) => blockSignature(candidate, true) === exact) ?? find((candidate) => blockSignature(candidate, false) === shape);
+}
+
+function markRowInsertion(
+  decorations: Decoration[],
+  doc: ProseMirrorNode,
+  node: unknown,
+  revision: Revision,
+  colorClass: string,
+  path: Path,
+): void {
+  if (!isRecord(node) || node.type !== "tableRow") return;
+  const row = findInsertedRow(doc, path, node);
+  if (!row) return;
+  const author = revision.author || "Author";
+  const description = `Table row inserted by ${author}`;
+  decorations.push(
+    Decoration.node(row.from, row.from + row.node.nodeSize, {
+      class: `sentence-revision-insertion sentence-revision-table-row ${colorClass}`,
+      "data-revision-id": revision.id,
+      title: description,
+      "aria-label": description,
+    }),
+  );
+}
+
 function markDeletion(
   decorations: Decoration[],
   doc: ProseMirrorNode,
@@ -634,6 +692,7 @@ export const RevisionMarks = Extension.create({
                   if (!text) {
                     markBlockInsertion(decorations, state.doc, change.after, revision, colorClass, change.path);
                   }
+                  markRowInsertion(decorations, state.doc, change.after, revision, colorClass, change.path);
                 } else if (change.after === undefined) {
                   const anchor = deletionAnchor(revision, change);
                   if (anchor) {
