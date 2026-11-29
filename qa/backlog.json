@@ -7721,8 +7721,9 @@
       "hint": "Repro: In Source mode insert 'Nested probe: \\textbf{bold {inner} run} end.' before \\end{document}, click Apply source, read the Visual page, then click Refresh from visual and read the LaTeX.\nActual: The page shows 'bold {inner} run' (the <strong> run contains literal '{inner}') and Refresh rewrites it as '\\textbf{bold \\{inner\\} run}', which prints literal braces in the compiled PDF.",
       "source": "explore:source-editor:grouping braces inside a text command are rendered and exported as literal braces",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T12:44:14Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T12:44:14Z",
+      "lastAttemptAt": "2026-11-29T12:44:14Z"
     },
     {
       "id": "qa-484",

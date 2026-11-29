@@ -1744,3 +1744,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T12:43:35Z PUSHED main
 2026-11-29T12:43:35Z DONE qa-561 (tsc -b, npm test, smoke all green)
 2026-11-29T12:44:14Z IMPORTED 1 tester findings into the backlog
+2026-11-29T12:44:14Z START qa-483 on qa/qa-483-grouping-braces-inside-a-text-command-ar: Grouping braces inside a text command are rendered and exported as literal braces
