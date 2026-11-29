@@ -1835,7 +1835,7 @@ function pushBodyParagraphs(content: DocumentNode[], text: string): void {
   if (trailing) content.push({ type: "paragraph", content: parseInline(trailing).content });
 }
 
-function parseListItemContent(body: string): DocumentNode[] {
+function parseListItemContent(body: string, listDepth = 1): DocumentNode[] {
   const content: DocumentNode[] = [];
   let cursor = 0;
   // A blank line inside an item ends a paragraph, exactly as it does in the
@@ -1857,7 +1857,7 @@ function parseListItemContent(body: string): DocumentNode[] {
     content.push(
       span.inCell
         ? (tableCellListToNode(latex) ?? { type: "paragraph", content: parseInline(latex).content })
-        : parseList(latex, span.type),
+        : parseList(latex, span.type, listDepth),
     );
     cursor = span.end;
   }
@@ -2006,7 +2006,16 @@ function attachHeadingLabels(blocks: string[]): string[] {
   return result;
 }
 
-function parseList(source: string, type: "bulletList" | "orderedList"): DocumentNode {
+// LaTeX defines four list levels (enumi-enumiv, itemi-itemiv) and stops with
+// "Too deeply nested." on a fifth, writing no PDF. The editor already refuses
+// to indent past the fourth, so an Apply must refuse source that goes deeper
+// instead of storing a document that can never compile.
+const MAX_LIST_DEPTH = 4;
+
+function parseList(source: string, type: "bulletList" | "orderedList", listDepth = 1): DocumentNode {
+  if (listDepth > MAX_LIST_DEPTH) {
+    throw new Error("Invalid LaTeX: lists can be nested at most four levels.");
+  }
   const environment = type === "bulletList" ? "itemize" : "enumerate";
   let inner = source
     .replace(new RegExp(`^\\\\begin\\{${environment}\\}\\s*`), "")
@@ -2042,6 +2051,7 @@ function parseList(source: string, type: "bulletList" | "orderedList"): Document
       type: "listItem",
       content: parseListItemContent(
         inner.slice(item.bodyStart, starts[index + 1]?.start ?? inner.length),
+        listDepth + 1,
       ),
     })),
   };

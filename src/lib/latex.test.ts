@@ -1253,6 +1253,27 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("accepts four levels of nested lists and refuses a fifth", () => {
+    const levels = (count: number) => {
+      const lines: string[] = [];
+      for (let level = 1; level <= count; level += 1) {
+        lines.push("\\begin{itemize}", `\\item L${level}`);
+      }
+      for (let level = count; level >= 1; level -= 1) lines.push("\\end{itemize}");
+      return lines.join("\n");
+    };
+    const fourLevels = `\\begin{document}\n${levels(4)}\n\\end{document}`;
+    const parsed = latexToDocument(fourLevels, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.type).toBe("bulletList");
+    expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toContain(levels(4));
+
+    const fiveLevels =
+      "\\begin{document}\n\\begin{itemize}\\item L1\\begin{itemize}\\item L2\\begin{itemize}\\item L3\\begin{itemize}\\item L4\\begin{itemize}\\item L5\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}\n\\end{document}";
+    expect(() => latexToDocument(fiveLevels, DEFAULT_SETTINGS)).toThrow(
+      "Invalid LaTeX: lists can be nested at most four levels.",
+    );
+  });
+
   it("keeps paragraph and heading alignment in LaTeX", () => {
     const document: SentenceDocument = {
       type: "doc",

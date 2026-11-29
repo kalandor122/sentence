@@ -7875,8 +7875,9 @@
       "hint": "Repro: New document. Switch to Source and replace the document body with five nested itemize environments: \\begin{itemize}\\item L1\\begin{itemize}\\item L2\\begin{itemize}\\item L3\\begin{itemize}\\item L4\\begin{itemize}\\item L5\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}\\end{itemize}. Click Apply source, read View > LaTeX, and compile the exported source with the bundled Tectonic engine.\nActual: Apply reports \"Visual document synchronized from LaTeX.\" without a warning, the visual document has five nesting levels, and the exported source has five nested \\begin{itemize} environments. src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted exits 1 with \"LaTeX Error: Too deeply nested.\" and produces no PDF. Four levels compile, and pressing Tab for a fifth level is refused, so this path and any existing five-level document still fail.",
       "source": "explore:lists:a five-level list applied from the latex source is accepted and exports source the bundled engine cannot compile",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T03:38:32Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T03:38:32Z",
+      "lastAttemptAt": "2026-11-29T03:38:32Z"
     },
     {
       "id": "qa-503",
