@@ -8002,10 +8002,11 @@
       ],
       "hint": "Repro: Create a project and clear the body. Press Ctrl+End, Enter, type \"Price note \", then Insert > Footnote, enter `Cost is $5 and $10 total` and click Insert. Open View > LaTeX: the note is exported as `\\footnote{Cost is \\(5 and \\)10 total}`. Compile the export with the bundled Tectonic and run `pdftotext`; the note line reads \"Cost is 5and10 total\" (both dollar signs and the spaces are gone). The same string typed directly into a normal paragraph exports as `Cost is \\$5 and \\$10 total` and the PDF prints \"Cost is $5 and $10 total\".\nActual: The pair of dollar signs is parsed as an inline equation on export, so the note renders as math \"5 and 10\" with the dollars and their spacing lost.",
       "source": "explore:links-cites-footnotes:dollar amounts typed into a footnote are converted to inline math in the pdf",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T04:09:21Z",
-      "lastAttemptAt": "2026-11-29T04:09:21Z"
+      "lastAttemptAt": "2026-11-29T04:09:21Z",
+      "doneAt": "2026-11-29T04:12:08Z"
     },
     {
       "id": "qa-512",
@@ -8017,7 +8018,9 @@
       ],
       "hint": "Repro: Create a project and clear the body. Open View > LaTeX, insert `Numbered \\footnote[2]{manual number note} end.` before `\\end{document}` and click Apply source. The toast says \"Visual document synchronized from LaTeX.\", but the visual paragraph is already the literal text `Numbered \\footnote[2]{manual number note} end.` with no footnote marker. Type one character at the end and reopen View > LaTeX: the line is `Numbered \\textbackslash{}footnote[2]\\{manual number note\\} end.`. Compile the re-export and `pdftotext` prints the command itself rather than a footnote. The probe also compiles the untouched input (kept as `importFootnoteFormsOriginal`): Tectonic exits 0 and the PDF shows \"Numbered 2 end.\" with \"manual number note\" as footnote 2, so the form is valid.\nActual: Apply succeeds with a normal synchronization toast, leaves the whole command as a visible paragraph, and the re-export escapes it: no footnote exists and the PDF prints `\\footnote[2]{manual number note}` as text.",
       "source": "explore:links-cites-footnotes:apply source reports success but turns a numbered footnote (\\footnote[2]{...}) into literal escaped text",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T04:35:24Z"
     },
     {
       "id": "qa-513",
@@ -8205,6 +8208,54 @@
       ],
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document', click 'Source' in the status bar and 'document.tex' in the source header. 2) Insert before \\end{document} this valid block (X is any unique marker): '% HANDCOMMENT-X keep', '\\begin{table}[h]', '\\centering', '\\begin{tabular}{|p{2cm}|r|}', 'ZXTABLE-X & 9 \\\\', '\\end{tabular}', '\\caption[SHORTCAP-X]{Long caption X}', '\\label{tab:hand}', '\\end{table}'. 3) Wait 1.9 s: the top bar reads 'Saved locally' and the source pane still shows the comment, the |p{2cm}|r| spec and the [SHORTCAP-X] caption, but localStorage 'sentence.workspace' contains none of 'HANDCOMMENT-X', 'p{2cm}' or 'SHORTCAP-X', 'sentence.workspace.draft' has been removed, and no toast appears. 4) Reload the page. 5) Click 'Source' and 'document.tex' and read the textarea: the % comment and the SHORTCAP-X optional caption are gone, and the table is regenerated as '\\begin{tabular}{lr}' with '\\caption{Long caption X}'; the top bar still reads 'Saved locally' and no toast explains the loss. Probe evidence: `node qa/probes/persistence.mjs` phase 'hand-written-latex-reload' (saved.workspaceHasComment/workspaceHasSpec/workspaceHasShort false while saved.paneHasComment/paneHasSpec/paneHasShort true and saved.label 'Saved locally'; afterReload.hasComment/hasSpec/hasShort false, tabularLine '\\begin{tabular}{lr}', captionLine '\\caption{Long caption ...}', afterReload.label 'Saved locally', toast null).\nActual: Autosave applies the draft to the visual document and deletes the separate 'sentence.workspace.draft' key, but saveBrowserWorkspace stores only the visual model, so the hand-written % comment, the p{2cm} table column specification and the optional short caption never reach localStorage. The pane keeps showing them until the source is regenerated, and the reload regenerates it from the model without a warning; unrepresentableLatexFeatures is only surfaced by warnSourceLoss on an explicit regeneration, not by the autosave that discards the raw text.",
       "source": "explore:persistence:hand-written latex comments, table specs and short captions vanish on reload while the top bar still says saved locally",
+      "status": "open"
+    },
+    {
+      "id": "qa-528",
+      "title": "Shift+Tab from the dialog's own container leaves the modal open behind and moves focus to background controls",
+      "why": "Exploratory pass on keyboard (functional): expected Focus stays inside the modal: Shift+Tab from the focused dialog container wraps to its last control, and no control behind the backdrop can be reached or activated.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, click Home > Add link to open the dialog, click the dialog's padding beside the title (the SECTION itself takes focus), then press Shift+Tab and Enter.\nActual: After clicking the dialog padding document.activeElement is the SECTION.modal (inside the dialog), but Shift+Tab moves focus to the status bar's \"Zoom in\" button behind the backdrop (document.activeElement is a BUTTON outside .modal). Pressing Enter then zooms the page from 100% to 110% while the dialog is still open (one .modal remains). Tab from the same container focus does go to the dialog's Close button, so only the backward wrap leaks.",
+      "source": "explore:keyboard:shift+tab from the dialog's own container leaves the modal open behind and moves focus to background controls",
+      "status": "open"
+    },
+    {
+      "id": "qa-529",
+      "title": "Switching view mode while Find is open moves focus into the new pane, so the next keystrokes edit the document instead o",
+      "why": "Exploratory pass on keyboard (functional): expected The find bar either keeps keyboard focus (so the query can be refined and Enter moves to the next match) or closes when the view changes; typing must not modify the document.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, click in the page, press Ctrl+F, type \"attention\", press Ctrl+Alt+2, then type \"QQQ\".\nActual: The find bar stays open showing \"attention\" and \"1/1\", but focus is the LaTeX source textarea. Typing \"QQQ\" inserts three characters into document.tex (the source grows by 3 and contains QQQ) while the find query stays \"attention\". Escape afterwards closes the bar and leaves focus in the source, so the accidental edit stays in the draft.",
+      "source": "explore:keyboard:switching view mode while find is open moves focus into the new pane, so the next keystrokes edit the document instead o",
+      "status": "open"
+    },
+    {
+      "id": "qa-530",
+      "title": "The top-bar Git button's accessible name is only the branch name, not the action it performs",
+      "why": "Exploratory pass on keyboard (ux): expected The button's accessible name tells assistive-technology users what it does, for example \"Open Git, branch draft/opening\".",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, locate the branch button in the top bar (visible text \"draft/opening\", title \"Open Git\"), and read its accessible name or use getByRole(\"button\", { name: \"Open Git\" }).\nActual: The accessible name is only \"draft/opening\" (no aria-label); \"Open Git\" exists only in the title attribute, which is ignored because the button already has text content. getByRole(\"button\", { name: \"Open Git\" }) matches 0 elements, so a screen-reader user hears \"draft/opening button\" with no indication that it opens source control.",
+      "source": "explore:keyboard:the top-bar git button's accessible name is only the branch name, not the action it performs",
+      "status": "open"
+    },
+    {
+      "id": "qa-531",
+      "title": "The arXiv export dialog opens with focus on Close, so pressing Enter immediately dismisses it instead of exporting",
+      "why": "Exploratory pass on keyboard (ux): expected Focus lands on the dialog's primary action (\"Build and export ZIP\", which is enabled) or on the dialog container, so an immediate Enter cannot dismiss the dialog.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, choose Paper > Create arXiv ZIP to open the \"arXiv submission package\" dialog, then press Enter once.\nActual: Focus lands on the header \"Close\" button. Pressing Enter closes the dialog (one .modal becomes zero) without exporting and without any feedback, while the enabled \"Build and export ZIP\" button is still two Tab presses away.",
+      "source": "explore:keyboard:the arxiv export dialog opens with focus on close, so pressing enter immediately dismisses it instead of exporting",
       "status": "open"
     }
   ]
