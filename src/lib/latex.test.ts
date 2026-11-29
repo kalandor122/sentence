@@ -3420,6 +3420,28 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed.document, DEFAULT_SETTINGS)).toBe(latex);
   });
 
+  it("ships the blank page between consecutive page breaks", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First page." }] },
+        { type: "pageBreak" },
+        { type: "pageBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Third page." }] },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    // The middle break starts a page that is still empty when the second break
+    // arrives, so the box is what makes TeX ship it.
+    expect(latex).toContain(
+      "First page.\n\n\\newpage\n\n\\mbox{}\n\n\\newpage\n\nThird page.",
+    );
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    const content = parsed.document.content ?? [];
+    expect(content.filter((node) => node.type === "pageBreak")).toHaveLength(2);
+    expect(documentToLatex(parsed.document, DEFAULT_SETTINGS)).toBe(latex);
+  });
+
   it("does not add a blank page after a page break followed by text", () => {
     const document: SentenceDocument = {
       type: "doc",
