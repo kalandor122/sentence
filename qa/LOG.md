@@ -1880,3 +1880,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:54:16Z REQUEUE qa-591 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
 2026-11-29T17:54:16Z REQUEUE qa-592 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
 2026-11-29T17:54:16Z REQUEUE qa-593 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
+2026-11-29T17:54:16Z START qa-518 on qa/qa-518-clicking-a-comment-thread-in-the-review: Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document

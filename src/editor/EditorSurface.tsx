@@ -80,6 +80,10 @@ interface EditorSurfaceProps {
   document: SentenceDocument;
   settings: ProjectSettings;
   comments: CommentThread[];
+  activeCommentId: string | null;
+  // Bumped by every Review-panel click so a second click on the already active
+  // thread still scrolls its highlight back into view.
+  commentReveal: number;
   revisions: Revision[];
   editable?: boolean;
   zoom: number;
@@ -436,6 +440,8 @@ export default function EditorSurface({
   document,
   settings,
   comments,
+  activeCommentId,
+  commentReveal,
   revisions,
   editable = true,
   zoom,
@@ -1076,6 +1082,38 @@ export default function EditorSurface({
   useEffect(() => {
     editor?.commands.setMeta("comments", comments);
   }, [comments, editor]);
+
+  // Selecting a thread in the Review panel marks the range it refers to and
+  // brings a highlight that sits outside the visible page area back into view.
+  // ProseMirror rebuilds comment spans on every edit, so the active class is
+  // repainted from a transaction listener instead of being set once.
+  useEffect(() => {
+    if (!editor) return;
+    const highlightSpans = () =>
+      Array.from(editor.view.dom.querySelectorAll<HTMLElement>("[data-comment-id]"));
+    const paint = () => {
+      for (const span of highlightSpans()) {
+        span.classList.toggle("comment-highlight-active", span.dataset.commentId === activeCommentId);
+      }
+    };
+    paint();
+    const mark = highlightSpans().find((span) => span.dataset.commentId === activeCommentId);
+    if (!activeCommentId) return;
+    editor.on("transaction", paint);
+    const scroller = editor.view.dom.closest<HTMLElement>(".visual-editor-scroll");
+    if (mark && scroller) {
+      const viewport = scroller.getBoundingClientRect();
+      const box = mark.getBoundingClientRect();
+      // A highlight already on screen must not jump, so only off-screen comments
+      // scroll, and they land centred like an outline entry.
+      if (box.top < viewport.top || box.bottom > viewport.bottom) {
+        scroller.scrollTop += box.top - viewport.top - Math.max(0, (viewport.height - box.height) / 2);
+      }
+    }
+    return () => {
+      editor.off("transaction", paint);
+    };
+  }, [editor, activeCommentId, commentReveal]);
 
   useEffect(() => {
     if (!editor) return;
