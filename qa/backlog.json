@@ -5497,8 +5497,9 @@
       "hint": "Repro: 1. Create a project, open View > LaTeX and replace the body before \\end{document} with: Empty \\(\\) math.\n2. Click Apply source: the toast says 'Visual document synchronized from LaTeX.'\n3. Switch to View > Visual: the paragraph reads literally 'Empty \\(\\) math.' and contains no math node.\n4. Back in View > LaTeX, click Refresh from visual: the body is 'Empty \\textbackslash{}(\\textbackslash{}) math.'\nActual: No math node is created; the delimiters remain as paragraph text and the next export escapes both backslashes to \\textbackslash{}, so the math is gone and the source has changed. The same 'Empty \\(\\) math.' document compiles without error in Tectonic before the round trip.",
       "source": "explore:math:valid empty inline math \\(\\) is imported as literal text and re-exported as \\textbackslash{}(\\textbackslash{})",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T08:30:35Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T08:30:35Z",
+      "lastAttemptAt": "2026-11-29T08:30:35Z"
     },
     {
       "id": "qa-345",

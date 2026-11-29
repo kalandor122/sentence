@@ -1019,6 +1019,21 @@ describe("LaTeX generation", () => {
     expect(() => latexToDocument(source, DEFAULT_SETTINGS)).not.toThrow();
   });
 
+  it("imports an empty inline formula as math instead of literal text", () => {
+    const source = "\\begin{document}\nEmpty \\(\\) math.\n\\end{document}";
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const paragraph = parsed.content[0];
+    expect(paragraph?.content?.map((node) => node.type)).toEqual([
+      "text",
+      "mathInline",
+      "text",
+    ]);
+    expect(paragraph?.content?.[1]?.attrs).toEqual({ latex: "" });
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("Empty \\(\\) math.");
+    expect(exported).not.toContain("\\textbackslash{}");
+  });
+
   it("keeps an escaped dollar inside dollar-delimited inline math", () => {
     const source = "\\begin{document}\nPrice $a\\$b$ today.\n\\end{document}";
     const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
