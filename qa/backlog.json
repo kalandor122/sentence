@@ -8140,7 +8140,7 @@
       "status": "in_progress",
       "attempts": 1,
       "startedAt": "2026-11-29T17:41:38Z",
-      "lastAttemptAt": "2026-11-29T17:18:36Z",
+      "lastAttemptAt": "2026-11-29T17:41:38Z",
       "note": "retry on the pinned model: the free tier was exhausted, the fixer never ran"
     },
     {
