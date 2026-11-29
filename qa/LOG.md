@@ -1711,3 +1711,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T11:04:39Z PUSHED main
 2026-11-29T11:04:39Z DONE qa-427 (tsc -b, npm test, smoke all green)
 2026-11-29T11:05:18Z START qa-436 on qa/qa-436-a-numbered-list-typed-as-0-shows-0-in-th: A numbered list typed as "0. " shows 0 in the editor but exports an enumerate starting at 1
+2026-11-29T11:11:27Z PUSHED main
+2026-11-29T11:11:27Z DONE qa-436 (tsc -b, npm test, smoke all green)

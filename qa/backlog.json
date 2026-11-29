@@ -6968,10 +6968,11 @@
       ],
       "hint": "Repro: New document. Type \"0. zero item\" (the ordered-list input rule creates the list), press Enter, type \"next item\". Read the editor numbering, then open View > LaTeX.\nActual: The editor DOM is <ol start=\"0\"> and shows \"0. zero item\" / \"1. next item\", but the exported source is a plain \\begin{enumerate} with no \\setcounter, so the PDF numbers the same items 1. and 2.",
       "source": "explore:lists:a numbered list typed as \"0. \" shows 0 in the editor but exports an enumerate starting at 1",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T11:05:18Z",
-      "lastAttemptAt": "2026-11-29T11:05:18Z"
+      "lastAttemptAt": "2026-11-29T11:05:18Z",
+      "doneAt": "2026-11-29T11:11:25Z"
     },
     {
       "id": "qa-437",
@@ -7095,7 +7096,9 @@
       ],
       "hint": "Repro: New document. Insert tab > Insert table (3x3). Click the first (header) cell, type first. Click the second body row's middle cell and type mid. Click the first header cell again, press Shift+Tab, then type X without clicking anywhere.\nActual: document.activeElement becomes the sidebar BUTTON labelled History (activeElement.closest('.tiptap, .ProseMirror') is false). The caret is still painted in the first cell, but typing X adds no text anywhere; the editor text remains 'first mid', so the keystroke is silently discarded. Probe scenario tableBoundaries, check 'Shift+Tab in the first cell keeps typing inside the document'.",
       "source": "explore:tables:shift+tab in the first table cell jumps to the sidebar history button and discards the next keystrokes",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T11:12:06Z"
     },
     {
       "id": "qa-445",
