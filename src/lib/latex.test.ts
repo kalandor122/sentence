@@ -2083,6 +2083,37 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("textbackslash");
   });
 
+  it("rejects a table row with more cells than the declared columns", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[h]",
+      "\\begin{tabular}{ll}",
+      "XA1 & XB1 \\\\",
+      "XC2 & XD2 & XE2 \\\\",
+      "\\end{tabular}",
+      "\\caption{Probe Extra Cell}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(() => latexToDocument(source, DEFAULT_SETTINGS)).toThrow(
+      "Invalid LaTeX: table row 2 has 3 cells but the column spec declares 2.",
+    );
+  });
+
+  it("counts a spanning \\multicolumn against the declared columns", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[h]",
+      "\\begin{tabular}{ll}",
+      "\\multicolumn{2}{c}{ZXSPAN} \\\\",
+      "ZXA & ZXB \\\\",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(() => latexToDocument(source, DEFAULT_SETTINGS)).not.toThrow();
+  });
+
   it("keeps the header row when importing table LaTeX", () => {
     const cells = [
       ["H1", "H2", "H3", "H4"],

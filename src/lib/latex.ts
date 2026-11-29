@@ -3435,17 +3435,37 @@ export function latexToDocument(
       if (parts.length > 0 && parts[parts.length - 1].trim() === "") parts.pop();
       const rows = tabular ? parts.map((row) => row.trim()) : [];
       if (rows.length > 0) {
+        const rowCells = rows.map((row) => splitTableRow(row));
+        // LaTeX rejects a row that reaches past the tabular's declared columns
+        // with "Extra alignment tab has been changed to \cr". Accepting it here
+        // would widen the column spec on the next Refresh from visual, so the
+        // draft stays in place and the error points at the offending row.
+        if (tabular && columnAligns.length > 0) {
+          rowCells.forEach((cells, rowIndex) => {
+            const columns = cells.reduce((total, rawCell) => {
+              const multiColumn = rawCell
+                .trim()
+                .match(/^\\multicolumn\{(\d+)\}\{([^}]*)\}\{([\s\S]*)\}$/);
+              return total + (multiColumn ? Math.max(1, Number(multiColumn[1])) : 1);
+            }, 0);
+            if (columns > columnAligns.length) {
+              throw new Error(
+                `Invalid LaTeX: table row ${rowIndex + 1} has ${columns} cells but the column spec declares ${columnAligns.length}.`,
+              );
+            }
+          });
+        }
         const attrs: Record<string, string> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
         content.push({
           type: "table",
           ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
-          content: rows.map((row, rowIndex) => {
+          content: rowCells.map((cells, rowIndex) => {
             let columnOffset = 0;
             return {
               type: "tableRow",
-              content: splitTableRow(row).map((rawCell) => {
+              content: cells.map((rawCell) => {
                 const multiColumn = rawCell
                   .trim()
                   .match(/^\\multicolumn\{(\d+)\}\{([^}]*)\}\{([\s\S]*)\}$/);
