@@ -2337,12 +2337,29 @@ export default function App() {
   const handleImageSelected = async (file: File) => {
     const current = workspaceRef.current;
     if (!current) return;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
+    // The picker's accept attribute is only a hint. A GIF or WebP decodes fine
+    // in the browser but LaTeX cannot embed it, so the export would gain an
+    // \includegraphics no engine can load. Match the extension the desktop
+    // import accepts instead of trusting the dialog.
+    if (!/\.(?:png|jpe?g)$/i.test(file.name)) {
+      setToast(`“${file.name}” is not a PNG or JPEG image. Choose a PNG or JPEG file.`);
+      return;
+    }
+    let dataUrl: string;
+    try {
+      dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    } catch {
+      // A file that cannot be read at all (permissions, a vanished volume)
+      // must still say so instead of failing silently as an unhandled
+      // rejection.
+      setToast(`“${file.name}” could not be read. Choose a PNG or JPEG file.`);
+      return;
+    }
     const base64 = dataUrl.split(",")[1] ?? "";
     const size = await measureImage(dataUrl);
     // A file that the browser cannot decode would become a figure with no
