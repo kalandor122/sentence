@@ -1682,3 +1682,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:26:25Z PUSHED main
 2026-11-29T09:26:25Z DONE qa-383 (tsc -b, npm test, smoke all green)
 2026-11-29T09:54:55Z EXPLORE review: 3 new items, agent exit 0
+2026-11-29T09:55:14Z START qa-554 on qa/qa-554-a-tracked-table-row-insertion-has-no-mar: A tracked table row insertion has no mark in the document and only placeholder symbols in History

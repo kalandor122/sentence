@@ -130,6 +130,50 @@ describe("tracked text comparison", () => {
     expect(revisionText(appended)).toBe("Only paragraph\n¶");
   });
 
+  it("names an inserted table row and its cells in the review preview", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "a" }] }] },
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "b" }] }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          ...before.content[0],
+          content: [
+            ...(before.content[0].content ?? []),
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableCell", content: [{ type: "paragraph" }] },
+                { type: "tableCell", content: [{ type: "paragraph" }] },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const tracked = revision("row", before, after);
+    expect(revisionText(after)).toContain("[row: ¶ | ¶]");
+    expect(revisionInsertedLabels(tracked)).toEqual(["[row: ¶ | ¶]"]);
+    const card = revisionCardPreviews(tracked);
+    expect(card.before).not.toBe(card.after);
+    expect(card.after).toContain("[row: ¶ | ¶]");
+  });
+
   it("identifies an inserted citation or equation in the review preview", () => {
     const before = doc("See");
     const after: SentenceDocument = {
