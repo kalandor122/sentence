@@ -607,10 +607,7 @@ function inlineContent(
         // \textbackslash{} command names. Dollars typed into the note are text,
         // not implicit formula delimiters; imported dollar math is rewritten to
         // the explicit \(...\) form by footnoteTextFromLatex below.
-        const note = inlineContent(
-          parseInline(attribute(node, "text") ?? "", false).content,
-          settings,
-        );
+        const note = footnoteNoteToLatex(attribute(node, "text") ?? "", settings);
         // `\footnote[2]{...}` pins the marker to an explicit number instead of
         // using the running counter, so the optional argument has to travel
         // with the note or the source round trip would renumber it.
@@ -1477,6 +1474,27 @@ function decodeLatexText(value: string): string {
 function footnoteTextFromLatex(source: string): string {
   return decodeLatexText(
     source.replace(/(?<!\\)\$((?:\\.|[^$\\])+)\$(?!\$)/gs, "\\($1\\)"),
+  );
+}
+
+// A \label imported inside a footnote is a reference target, not running text.
+// The note is one plain-text attribute, so the label reaches the exporter as
+// characters; read as text it would be escaped into \textbackslash{}label\{...\}
+// and the PDF would print the command while the target disappeared. Hide each
+// label behind a sentinel while the note is parsed, then write the command back
+// at the same place, so a \ref can still resolve it.
+const FOOTNOTE_LABEL = /\\label\s*\{([^{}]*)\}/g;
+const FOOTNOTE_LABEL_SENTINEL = /\uE000(\d+)\uE001/g;
+
+function footnoteNoteToLatex(text: string, settings: ProjectSettings): string {
+  const labels: string[] = [];
+  const masked = text.replace(FOOTNOTE_LABEL, (_match, label: string) => {
+    labels.push(latexReferenceTarget(label));
+    return `\uE000${labels.length - 1}\uE001`;
+  });
+  return inlineContent(parseInline(masked, false).content, settings).replace(
+    FOOTNOTE_LABEL_SENTINEL,
+    (_match, index: string) => `\\label{${labels[Number(index)]}}`,
   );
 }
 

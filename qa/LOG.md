@@ -1571,3 +1571,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T04:35:24Z START qa-512 on qa/qa-512-apply-source-reports-success-but-turns-a: Apply source reports success but turns a numbered footnote (\footnote[2]{...}) into literal escaped text
 2026-11-29T04:40:13Z PUSHED main
 2026-11-29T04:40:13Z DONE qa-512 (tsc -b, npm test, smoke all green)
+2026-11-29T04:40:53Z START qa-513 on qa/qa-513-a-label-inside-an-imported-footnote-is-e: A \label inside an imported footnote is escaped into the note text after the next visual edit
