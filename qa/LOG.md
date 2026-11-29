@@ -1647,3 +1647,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:06:44Z START qa-541 on qa/qa-541-applying-latex-source-accepts-malformed: Applying LaTeX source accepts malformed math and reports it as synchronized, leaving an uncompilable export
 2026-11-29T08:09:49Z PUSHED main
 2026-11-29T08:09:49Z DONE qa-541 (tsc -b, npm test, smoke all green)
+2026-11-29T08:10:29Z START qa-542 on qa/qa-542-math-dialog-accepts-katex-environments-w: Math dialog accepts KaTeX environments whose LaTeX packages the export never loads (dcases, rcases, matrix*, CD)

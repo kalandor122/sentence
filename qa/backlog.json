@@ -8485,8 +8485,9 @@
       "hint": "Repro: Insert tab > Equation block and enter '\\begin{dcases} x & y \\\\ z & w \\end{dcases}'. The preview renders it and Insert is enabled. Click Insert, then View tab > LaTeX and Refresh from visual: the body contains \\begin{equation*}\\begin{dcases}...\\end{dcases}\\end{equation*} and the preamble has no mathtools. Compile the exported document with the bundled Tectonic.\nActual: Tectonic fails with '! LaTeX Error: Environment dcases undefined.' rcases and matrix* fail the same way ('Environment rcases undefined.', 'Environment matrix* undefined.'), and \\begin{CD}...\\end{CD} fails with 'Environment CD undefined.' The complete \\begin{align} control is normalised to a top-level align and compiles, so only the unhandled environments break.",
       "source": "explore:math:math dialog accepts katex environments whose latex packages the export never loads (dcases, rcases, matrix*, cd)",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T08:10:29Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T08:10:29Z",
+      "lastAttemptAt": "2026-11-29T08:10:29Z"
     },
     {
       "id": "qa-543",

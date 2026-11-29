@@ -355,22 +355,37 @@ const MATH_PACKAGE_COMMANDS: Array<{ package: string; command: RegExp }> = [
   },
 ];
 
-function nodesUseMathCommand(
+// KaTeX also previews several environments that amsmath leaves undefined, so
+// the export has to load the package that defines each one.
+const MATH_PACKAGE_ENVIRONMENTS: Array<{ package: string; environment: RegExp }> = [
+  {
+    package: "mathtools",
+    environment: /\\begin\{(?:dcases\*?|rcases\*?|[pbBvV]?matrix\*)\}/,
+  },
+  { package: "amscd", environment: /\\begin\{CD\}/ },
+];
+
+function nodesMatchMathPattern(
   nodes: DocumentNode[] | undefined,
-  command: RegExp,
+  pattern: RegExp,
 ): boolean {
   return (nodes ?? []).some((node) => {
     if (node.type === "mathInline" || node.type === "mathBlock") {
-      return command.test(attribute(node, "latex") ?? "");
+      return pattern.test(attribute(node, "latex") ?? "");
     }
-    return nodesUseMathCommand(node.content, command);
+    return nodesMatchMathPattern(node.content, pattern);
   });
 }
 
 function mathPackages(nodes: DocumentNode[] | undefined): string {
-  return MATH_PACKAGE_COMMANDS.filter(({ command }) => nodesUseMathCommand(nodes, command))
-    .map(({ package: name }) => `\\usepackage{${name}}\n`)
-    .join("");
+  const packages = new Set<string>();
+  for (const { package: name, command } of MATH_PACKAGE_COMMANDS) {
+    if (nodesMatchMathPattern(nodes, command)) packages.add(name);
+  }
+  for (const { package: name, environment } of MATH_PACKAGE_ENVIRONMENTS) {
+    if (nodesMatchMathPattern(nodes, environment)) packages.add(name);
+  }
+  return Array.from(packages, (name) => `\\usepackage{${name}}\n`).join("");
 }
 
 // A \footnote inside a tabular is typeset inside a box, so LaTeX discards the
