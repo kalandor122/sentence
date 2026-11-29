@@ -4520,10 +4520,11 @@
       ],
       "hint": "src/styles.css: the .start-* block (from `/* Start screen */` to `.start-card`) still hard-codes warm colours. Replace each literal with the matching token from docs/DESIGN.md (--chrome, --chrome-strong, --paper, --ink, --muted, --accent, --accent-soft, --line) and keep the grid pattern but derived from --ink at low alpha. No layout changes. Acceptance: no #rrggbb literals inside the .start-* block except transparent/rgba; gate still green.",
       "source": "roadmap:start screen: replace the remaining hard-coded colours with tokens",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T06:40:53Z",
-      "lastAttemptAt": "2026-11-29T06:40:53Z"
+      "lastAttemptAt": "2026-11-29T06:40:53Z",
+      "doneAt": "2026-11-29T06:42:29Z"
     },
     {
       "id": "qa-284",
@@ -8420,6 +8421,20 @@
       "hint": "Repro: New document. Click Home > Bulleted list, type \"B1\", press Enter, type \"B2\", press Tab, press Enter, type \"B3\", press Tab, press Enter, type \"B4\", press Tab. Compare the four markers with the PDF from compiling View > LaTeX with the bundled Tectonic engine.\nActual: The editor's list-style-type is disc, circle, square and square at depths 1-4 (filled disc, hollow circle, filled square, filled square), while the compiled PDF prints \"\u2022 B1\", \"\u2013 B2\", \"\u2217 B3\" and \"\u00b7 B4\".",
       "source": "explore:lists:nested bullet levels use disc, circle and square in the editor while the pdf prints an en dash, an asterisk and a middle",
       "status": "open"
+    },
+    {
+      "id": "qa-540",
+      "title": "Table toolbar overflows the 1280px window, hiding Delete table and clipping the Caption field",
+      "why": "Exploratory pass on tables (visual): expected The contextual table toolbar fits the window at 1280px, as the ribbon itself is required to: the full Caption input and the Delete table button are visible without horizontal scrolling.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project at the 1280x800 default window size. Insert tab > Insert table (3x3, header row). Click any body cell so the contextual Table toolbar appears above the ribbon. Look at the toolbar's right edge without scrolling it horizontally. Measured in qa/probes/tables.mjs (scenario 23), screenshot qa/shots/probe-tables-toolbar.png.\nActual: At 1280px the toolbar is 1421px wide (scrollWidth 1421 vs clientWidth 1280, 141px overflow). The 'Table caption' input spans x=1228..1378, so its right 98px is cut off at the window edge, and the trash-can 'Delete table' button spans x=1380..1404, entirely outside the viewport. Both are only reachable by horizontally scrolling the 32px-high toolbar, which shows no obvious horizontal-scroll affordance.",
+      "source": "explore:tables:table toolbar overflows the 1280px window, hiding delete table and clipping the caption field",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T07:12:09Z"
     }
   ]
 }
