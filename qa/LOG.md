@@ -1660,3 +1660,6 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:29:56Z PUSHED main
 2026-11-29T08:29:56Z DONE qa-545 (tsc -b, npm test, smoke all green)
 2026-11-29T08:30:35Z START qa-344 on qa/qa-344-valid-empty-inline-math-is-imported-as-l: Valid empty inline math \(\) is imported as literal text and re-exported as \textbackslash{}(\textbackslash{})
+2026-11-29T08:32:03Z PUSHED main
+2026-11-29T08:32:03Z DONE qa-344 (tsc -b, npm test, smoke all green)
+2026-11-29T09:04:05Z EXPLORE links-cites-footnotes: 6 new items, agent exit 0

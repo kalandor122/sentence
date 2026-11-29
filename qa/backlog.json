@@ -5496,10 +5496,11 @@
       ],
       "hint": "Repro: 1. Create a project, open View > LaTeX and replace the body before \\end{document} with: Empty \\(\\) math.\n2. Click Apply source: the toast says 'Visual document synchronized from LaTeX.'\n3. Switch to View > Visual: the paragraph reads literally 'Empty \\(\\) math.' and contains no math node.\n4. Back in View > LaTeX, click Refresh from visual: the body is 'Empty \\textbackslash{}(\\textbackslash{}) math.'\nActual: No math node is created; the delimiters remain as paragraph text and the next export escapes both backslashes to \\textbackslash{}, so the math is gone and the source has changed. The same 'Empty \\(\\) math.' document compiles without error in Tectonic before the round trip.",
       "source": "explore:math:valid empty inline math \\(\\) is imported as literal text and re-exported as \\textbackslash{}(\\textbackslash{})",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T08:30:35Z",
-      "lastAttemptAt": "2026-11-29T08:30:35Z"
+      "lastAttemptAt": "2026-11-29T08:30:35Z",
+      "doneAt": "2026-11-29T08:32:01Z"
     },
     {
       "id": "qa-345",
@@ -8563,6 +8564,80 @@
       ],
       "hint": "Repro: Insert tab > Inline equation and enter '\\text{katex-error}'. The preview shows the text 'katex-error', but the preview is marked invalid, the alert says 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled. The same formula compiles with the bundled Tectonic. '\\text{__sentence_katex_error__}' is rejected too.\nActual: The dialog reports the valid formula as unrenderable and disables Insert because the rendered HTML contains the literal string 'katex-error' (the same marker used to detect a KaTeX error span).",
       "source": "explore:math:valid formula containing the text katex-error is rejected by the math dialog as unrenderable",
+      "status": "open"
+    },
+    {
+      "id": "qa-548",
+      "title": "A backslash path typed into a footnote throws an uncaught LaTeX error, leaves the dialog open, and blocks the source vie",
+      "why": "Exploratory pass on links-cites-footnotes (functional): expected The Note field is plain text, so a literal path is escaped on export and the source view, compile and export keep working.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create/open a project and clear the body (Ctrl+A, Backspace, twice). Type `Path note ` in the body, then Insert > Footnote, enter `Open C:\\Users\\name`, and press Enter (or click Insert). The footnote marker 1 is inserted, but the Insert footnote dialog stays open with no validation message. Click Cancel, type `MORE` (the text appears), then press Ctrl+Alt+2. The LaTeX source pane never opens. The browser console logs `pageerror: Invalid LaTeX: unsupported command \"\\Users\".` once for the submit and once per typed keystroke (4 for `MORE`), plus once for the view switch. Re-opening the footnote, changing the note to `cleaned note`, and pressing Update repairs it: Ctrl+Alt+2 then opens the source with `\\footnote{cleaned note}`. Control: typing `Open C:\\Users\\name` directly into a paragraph and pressing Ctrl+Alt+2 opens the source with no error and exports `Open C:\\textbackslash{}Users\\textbackslash{}name`.\nActual: The note is parsed as LaTeX. `\\Users` is rejected as an unsupported command, the Insert/Update submit throws before the dialog closes, and every later visual edit throws the same uncaught error. Ctrl+Alt+2 does not open the source pane because the same export call throws.",
+      "source": "explore:links-cites-footnotes:a backslash path typed into a footnote throws an uncaught latex error, leaves the dialog open, and blocks the source vie",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:04:25Z"
+    },
+    {
+      "id": "qa-549",
+      "title": "Braces and tildes typed into a footnote are dropped or changed in the compiled PDF",
+      "why": "Exploratory pass on links-cites-footnotes (content): expected Characters entered in the Note field are preserved literally, as they are in body text, so the PDF footnote reads `Set {draft} 50% & #1 a_b ~home [x]`.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Clear the body, type `Literal note `, then Insert > Footnote and enter `Set {draft} 50% & #1 a_b ~home [x]`. View > LaTeX shows `\\footnote{Set draft 50\\% \\& \\#1 a\\_b ~home [x]}` (the braces are gone and `~` is a non-breaking space). Compiling the export and running pdftotext prints `Set draft 50% & #1 a_b home [x]` in the footnote. Control: the same string typed directly into a paragraph exports `Set \\{draft\\} 50\\% \\& \\#1 a\\_b \\textasciitilde{}home [x]` and the PDF prints `Set {draft} 50% & #1 a_b ~home [x]`. The same loss happens after applying source containing `Escaped note \\footnote{Set \\{draft\\} and \\textasciitilde{}home 50\\%}.` and making one visual edit: the footnote re-exports as `\\footnote{Set draft and ~home 50\\%}` and the PDF prints `Set draft and home 50%`.\nActual: The note is parsed as LaTeX: a matched brace group loses its braces and `~` becomes a non-breaking space (printed as a plain space). The visual editor still shows the braces and tilde, so the change is only visible in the PDF.",
+      "source": "explore:links-cites-footnotes:braces and tildes typed into a footnote are dropped or changed in the compiled pdf",
+      "status": "open"
+    },
+    {
+      "id": "qa-550",
+      "title": "A citation inside a footnote is exported without a bibliography, so the PDF prints [?]",
+      "why": "Exploratory pass on links-cites-footnotes (content): expected The footnote citation resolves like a body citation: `\\bibliography{references}` is included and the PDF footnote prints [1] with the reference list.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Clear the body, type `Cites in note `, then Insert > Footnote and enter `\\cite{sentence2026}`. Press Insert and type `X`. View > LaTeX contains `Cites in note \\footnote{\\cite{sentence2026}}X` but no `\\bibliography{references}` line, even though references.bib contains `sentence2026`. Compiling the export and running pdftotext prints the footnote as `[?]` and the PDF has no reference list. The same happens after applying source with `Note \\footnote{See \\cite{sentence2026}.}` and making one visual edit.\nActual: The bibliography decision (`hasCitations`) only walks citation nodes in the document tree. A citation stored in a footnote's plain-text note is invisible to it, so the exported document cites a key with no bibliography and prints [?].",
+      "source": "explore:links-cites-footnotes:a citation inside a footnote is exported without a bibliography, so the pdf prints [?]",
+      "status": "open"
+    },
+    {
+      "id": "qa-551",
+      "title": "The heading label field shows characters that are stripped from \\label and then rejected by the reference dialog",
+      "why": "Exploratory pass on links-cites-footnotes (functional): expected The label field rejects or visibly normalizes characters that cannot appear in a \\label, so the value shown is the value exported and accepted by the reference dialog.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Clear the body, type `Label target`, apply a heading (Home > Apply heading), click the heading, and in References > Label type `sec:my label{x}`. View > LaTeX exports `\\section{Label target}\\label{sec:mylabelx}`, while the label field and heading still show `sec:my label{x}`. Open References > Cross-reference: the suggestion list contains `sec:mylabelx`, and typing the displayed `sec:my label{x}` fails with `A label cannot contain spaces, braces, parentheses or LaTeX special characters.`\nActual: The raw value is stored and displayed, silently stripped during export (`sec:mylabelx`), and then rejected if copied into the reference dialog. Only the datalist offers the rewritten label.",
+      "source": "explore:links-cites-footnotes:the heading label field shows characters that are stripped from \\label and then rejected by the reference dialog",
+      "status": "open"
+    },
+    {
+      "id": "qa-552",
+      "title": "Cross-reference dialog calls a label inside a footnote undefined even though the export defines it",
+      "why": "Exploratory pass on links-cites-footnotes (functional): expected The label inside the footnote is recognised as a target (or at least not reported as undefined), and it is offered in the suggestion list.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Clear the body. In View > LaTeX insert `Note \\footnote{See \\label{fn:one}details.} end.` before `\\end{document}` and click Apply source. Type `X` at the end, then References > Cross-reference, enter `fn:one`, and click Insert. A toast says `Label \u201cfn:one\u201d is not defined in this document. Add a label to a heading or table so the reference can resolve.` View > LaTeX contains both `\\footnote{See \\label{fn:one}details.}` and `\\ref{fn:one}`, and compiling the export resolves the reference to 1 rather than ??.\nActual: `documentLabels` only scans heading and table attributes, so a footnote label is reported as undefined even though the exported document defines it and the compiled reference resolves.",
+      "source": "explore:links-cites-footnotes:cross-reference dialog calls a label inside a footnote undefined even though the export defines it",
+      "status": "open"
+    },
+    {
+      "id": "qa-553",
+      "title": "A URL followed by a sentence-ending period is not auto-linked",
+      "why": "Exploratory pass on links-cites-footnotes (functional): expected The trailing period is treated as sentence punctuation and `https://example.org/end` becomes a link.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Clear the body and type `Visit https://example.org/end. Next`. The URL stays plain text: the editor contains no `<a>` element and the LaTeX source has no `\\href` for it. Typing `Visit https://example.org/path and more` auto-links the URL (control), so autolink works except when the address is followed directly by a period.\nActual: No link is created at all when the typed address is immediately followed by `.`.",
+      "source": "explore:links-cites-footnotes:a url followed by a sentence-ending period is not auto-linked",
       "status": "open"
     }
   ]
