@@ -1669,3 +1669,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T09:07:49Z START qa-549 on qa/qa-549-braces-and-tildes-typed-into-a-footnote: Braces and tildes typed into a footnote are dropped or changed in the compiled PDF
 2026-11-29T09:12:00Z PUSHED main
 2026-11-29T09:12:00Z DONE qa-549 (tsc -b, npm test, smoke all green)
+2026-11-29T09:12:39Z START qa-550 on qa/qa-550-a-citation-inside-a-footnote-is-exported: A citation inside a footnote is exported without a bibliography, so the PDF prints [?]

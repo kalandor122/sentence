@@ -323,10 +323,19 @@ function imageSourcePath(src: string, alt: string): string {
   return imageAssetPath(/\.[a-z0-9]+$/i.test(name) ? name : `${name}.${extension}`);
 }
 
+// A footnote note is one plain-text attribute, so a \cite inside it never
+// becomes a citation node. The note still exports as a citation, so the
+// bibliography has to see it too or the PDF prints [?] with no reference list.
+const FOOTNOTE_CITATION = /(?<!\\)\\cite(?:\[[^\]]*\])?\{[^}]*\}/;
+
 function nodesContainCitations(nodes: DocumentNode[] | undefined): boolean {
-  return (nodes ?? []).some(
-    (node) => node.type === "citation" || nodesContainCitations(node.content),
-  );
+  return (nodes ?? []).some((node) => {
+    if (node.type === "citation") return true;
+    if (node.type === "footnote") {
+      return FOOTNOTE_CITATION.test(attribute(node, "text") ?? "");
+    }
+    return nodesContainCitations(node.content);
+  });
 }
 
 function containsMark(nodes: DocumentNode[] | undefined, type: string): boolean {
