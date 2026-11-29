@@ -1836,6 +1836,19 @@ function pushBodyParagraphs(content: DocumentNode[], text: string): void {
 }
 
 function parseListItemContent(body: string, listDepth = 1): DocumentNode[] {
+  return parseContainerContent(body, listDepth, true);
+}
+
+// A quote, like a list item, holds blocks rather than running text: a list
+// written inside one is a node of its own. Reading the list environment as
+// paragraph text would turn its `\begin` into an accent character and lose the
+// list. A list item also pads a leading nested list with an empty paragraph,
+// because an item has to start with one; a quote can start with the list.
+function parseContainerContent(
+  body: string,
+  listDepth: number,
+  padListParagraph: boolean,
+): DocumentNode[] {
   const content: DocumentNode[] = [];
   let cursor = 0;
   // A blank line inside an item ends a paragraph, exactly as it does in the
@@ -1850,7 +1863,7 @@ function parseListItemContent(body: string, listDepth = 1): DocumentNode[] {
   };
   for (const span of nestedListSpans(body)) {
     pushParagraph(body.slice(cursor, span.start));
-    if (!content.some((node) => node.type === "paragraph")) {
+    if (padListParagraph && !content.some((node) => node.type === "paragraph")) {
       content.push({ type: "paragraph" });
     }
     const latex = body.slice(span.start, span.end);
@@ -2851,9 +2864,8 @@ export function latexToDocument(
     }
     const quote = block.match(/^\\begin\{quote\}([\s\S]*)\\end\{quote\}$/);
     if (quote) {
-      const quoteContent: DocumentNode[] = [];
       assertSupportedEnvironment(quote[1]);
-      pushBodyParagraphs(quoteContent, quote[1].trim());
+      const quoteContent = parseContainerContent(quote[1].trim(), 1, false);
       content.push({
         type: "blockquote",
         content: quoteContent.length > 0 ? quoteContent : [{ type: "paragraph" }],

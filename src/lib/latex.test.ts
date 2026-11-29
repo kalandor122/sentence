@@ -1634,6 +1634,57 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}end");
   });
 
+  it("imports a list inside a quote without reading it as paragraph text", () => {
+    const source = [
+      "\\begin{document}",
+      "",
+      "\\begin{quote}",
+      "\\begin{itemize}",
+      "\\item quoted one",
+      "\\item quoted two",
+      "\\end{itemize}",
+      "\\end{quote}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.type).toBe("blockquote");
+    expect(parsed.content[0]?.content?.map((node) => node.type)).toEqual(["bulletList"]);
+    expect(parsed.content[0]?.content?.[0]?.content).toHaveLength(2);
+    expect(documentPlainText(parsed)).toContain("quoted one");
+    expect(documentPlainText(parsed)).toContain("quoted two");
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain(
+      "\\begin{quote}\n\\begin{itemize}\n\\item quoted one\n\\item quoted two\n\\end{itemize}\n\\end{quote}",
+    );
+    expect(exported).not.toContain("\\textbackslash{}begin");
+    expect(exported).not.toContain("\\textbackslash{}item");
+  });
+
+  it("keeps text and a list together inside a quote through a round trip", () => {
+    const source = [
+      "\\begin{document}",
+      "",
+      "\\begin{quote}",
+      "Quoted text",
+      "\\begin{enumerate}",
+      "\\item first",
+      "\\item second",
+      "\\end{enumerate}",
+      "\\end{quote}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.content?.map((node) => node.type)).toEqual([
+      "paragraph",
+      "orderedList",
+    ]);
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain(
+      "\\begin{quote}\nQuoted text\n\\begin{enumerate}\n\\item first\n\\item second\n\\end{enumerate}\n\\end{quote}",
+    );
+    expect(exported).not.toContain("\\textbackslash{}");
+  });
+
   it("imports bracket, dollar and single-line equation display math as math blocks", () => {
     const source = [
       "\\begin{document}",
