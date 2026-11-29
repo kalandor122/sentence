@@ -9085,8 +9085,9 @@
       "hint": "Repro: Open the demo project (title 'Untitled document'). Click the 'Introduction' heading and press Home so the caret is at its start, then click References > Table of contents: the contents block appears after the Introduction heading and View > LaTeX writes \\section{Introduction} before \\tableofcontents. Undo, click the 'Drafting with constraints' heading, press Home, then click Insert > Page break: the Page break band appears after the heading and View > LaTeX writes \\subsection{Drafting with constraints} before \\newpage. Probe qa/probes/insert-media.mjs, scenario 'furniture-at-heading-start'.\nActual: Both commands place the block after the heading. The page shows 'Introduction' and then the contents, and the export prints \\section{Introduction} before \\tableofcontents. The page break leaves 'Drafting with constraints' as the last block of page 1 with \\newpage after it, and its body starts on page 2.",
       "source": "explore:insert-media:page furniture inserted at the start of a heading lands after the heading",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T14:34:57Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T14:34:57Z",
+      "lastAttemptAt": "2026-11-29T14:34:57Z"
     },
     {
       "id": "qa-579",
