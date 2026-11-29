@@ -8592,10 +8592,11 @@
       ],
       "hint": "Repro: Clear the body, type `Literal note `, then Insert > Footnote and enter `Set {draft} 50% & #1 a_b ~home [x]`. View > LaTeX shows `\\footnote{Set draft 50\\% \\& \\#1 a\\_b ~home [x]}` (the braces are gone and `~` is a non-breaking space). Compiling the export and running pdftotext prints `Set draft 50% & #1 a_b home [x]` in the footnote. Control: the same string typed directly into a paragraph exports `Set \\{draft\\} 50\\% \\& \\#1 a\\_b \\textasciitilde{}home [x]` and the PDF prints `Set {draft} 50% & #1 a_b ~home [x]`. The same loss happens after applying source containing `Escaped note \\footnote{Set \\{draft\\} and \\textasciitilde{}home 50\\%}.` and making one visual edit: the footnote re-exports as `\\footnote{Set draft and ~home 50\\%}` and the PDF prints `Set draft and home 50%`.\nActual: The note is parsed as LaTeX: a matched brace group loses its braces and `~` becomes a non-breaking space (printed as a plain space). The visual editor still shows the braces and tilde, so the change is only visible in the PDF.",
       "source": "explore:links-cites-footnotes:braces and tildes typed into a footnote are dropped or changed in the compiled pdf",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:07:49Z",
-      "lastAttemptAt": "2026-11-29T09:07:49Z"
+      "lastAttemptAt": "2026-11-29T09:07:49Z",
+      "doneAt": "2026-11-29T09:11:58Z"
     },
     {
       "id": "qa-550",
@@ -8607,7 +8608,9 @@
       ],
       "hint": "Repro: Clear the body, type `Cites in note `, then Insert > Footnote and enter `\\cite{sentence2026}`. Press Insert and type `X`. View > LaTeX contains `Cites in note \\footnote{\\cite{sentence2026}}X` but no `\\bibliography{references}` line, even though references.bib contains `sentence2026`. Compiling the export and running pdftotext prints the footnote as `[?]` and the PDF has no reference list. The same happens after applying source with `Note \\footnote{See \\cite{sentence2026}.}` and making one visual edit.\nActual: The bibliography decision (`hasCitations`) only walks citation nodes in the document tree. A citation stored in a footnote's plain-text note is invisible to it, so the exported document cites a key with no bibliography and prints [?].",
       "source": "explore:links-cites-footnotes:a citation inside a footnote is exported without a bibliography, so the pdf prints [?]",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:12:39Z"
     },
     {
       "id": "qa-551",
