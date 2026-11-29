@@ -6648,10 +6648,11 @@
       ],
       "hint": "Repro: Press Ctrl+Alt+2 to open the source pane and inspect .source-file-tabs. Both buttons are plain buttons (role null, aria-selected null, aria-pressed null); only the CSS class active marks document.tex. Focus references.bib and press Enter: the textarea shows @article{sentence2026, ... and the active class moves, but the textarea's aria-label is still \"LaTeX source\".\nActual: Probe data: tabs = [{text:\"document.tex\", role:null, selected:null, pressed:null, cls:\"active\"}, {text:\"references.bib\", role:null, selected:null, pressed:null}]; after switching, the value starts \"@article{sentence2026,\" and the textarea aria-label remains \"LaTeX source\".",
       "source": "explore:keyboard:latex source file switcher exposes no selected state, and the textarea is still named \"latex source\" while editing refer",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T10:10:44Z",
-      "lastAttemptAt": "2026-11-29T10:10:44Z"
+      "lastAttemptAt": "2026-11-29T10:10:44Z",
+      "doneAt": "2026-11-29T10:14:45Z"
     },
     {
       "id": "qa-417",
@@ -6663,7 +6664,9 @@
       ],
       "hint": "Repro: Focus the Home ribbon tab (role=tab) and press End; inspect document.activeElement and the aria-selected tab. Then focus the Git tab and press Home.\nActual: Probe data: after End on Home, document.activeElement is still BUTTON#ribbon-tab-home \"Home\" and the only tab with aria-selected=\"true\" is Home. After Home on Git, focus and selection remain on Git. ArrowRight/ArrowLeft do move between tabs.",
       "source": "explore:keyboard:ribbon tablist ignores home and end, so only the arrow keys move between ribbon tabs",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T10:15:26Z"
     },
     {
       "id": "qa-418",
