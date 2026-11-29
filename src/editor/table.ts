@@ -6,7 +6,6 @@ import type { Transaction } from "@tiptap/pm/state";
 import { TableMap, addRow, deleteColumn, deleteRow, isInTable, selectedRect, tableNodeTypes } from "@tiptap/pm/tables";
 import type { TableRect } from "@tiptap/pm/tables";
 import type { EditorView } from "@tiptap/pm/view";
-import { focusBeforeEditor } from "./focus";
 
 function captionText(node: { attrs?: Record<string, unknown> }): string {
   const value = node.attrs?.caption;
@@ -79,6 +78,29 @@ function leaveTableForward(editor: Editor): boolean {
   return true;
 }
 
+// Shift-Tab at the first cell has the same problem in reverse: focusing a
+// control before the page drops the keys that follow. Keep the caret in the
+// text flow instead: the block before the table, or a new paragraph when the
+// table starts its parent.
+function leaveTableBackward(editor: Editor): boolean {
+  const { state, view } = editor;
+  const { $from } = state.selection;
+  let depth = $from.depth;
+  while (depth > 0 && $from.node(depth).type.spec.tableRole !== "table") depth -= 1;
+  if (depth === 0) return false;
+  const before = $from.before(depth);
+  const tr = state.tr;
+  if (tr.doc.resolve(before).nodeBefore) {
+    tr.setSelection(TextSelection.near(tr.doc.resolve(before), -1));
+  } else {
+    tr.insert(before, state.schema.nodes.paragraph.create());
+    tr.setSelection(TextSelection.create(tr.doc, before + 1));
+  }
+  tr.scrollIntoView();
+  view.dispatch(tr);
+  return true;
+}
+
 // Tables carry their caption as a node attribute so it survives the visual/LaTeX
 // round trip without becoming a paragraph inside the table.
 export const CaptionTable = Table.extend({
@@ -140,7 +162,7 @@ export const CaptionTable = Table.extend({
       "Shift-Tab": () => {
         if (!isInTable(this.editor.state)) return false;
         if (this.editor.commands.goToPreviousCell()) return true;
-        return focusBeforeEditor(this.editor);
+        return leaveTableBackward(this.editor);
       },
     };
   },
