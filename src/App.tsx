@@ -696,6 +696,7 @@ export default function App() {
   const imageInput = useRef<HTMLInputElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
   const sourceTextarea = useRef<HTMLTextAreaElement>(null);
+  const sourceFileTabs = useRef<HTMLDivElement>(null);
   // Undo history of the source editor, kept here because the editor unmounts
   // whenever the view leaves the LaTeX pane. One stack per file, so switching
   // between document.tex and references.bib does not drop the other file's.
@@ -1696,6 +1697,20 @@ export default function App() {
     workspaceRef.current = next;
     setWorkspace(next);
     markDirty();
+  };
+
+  const sourceFiles = ["document.tex", "references.bib"] as const;
+
+  const handleSourceTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number | null = null;
+    if (event.key === "ArrowRight") next = (index + 1) % sourceFiles.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + sourceFiles.length) % sourceFiles.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = sourceFiles.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    setSourceFile(sourceFiles[next]);
+    sourceFileTabs.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   };
 
   const openReferences = () => {
@@ -2947,8 +2962,28 @@ export default function App() {
                 {activeFindPane === "source" ? findBar : null}
                 <header className="source-header">
                   <div className="source-file-tabs">
-                    <button type="button" className={sourceFile === "document.tex" ? "active" : ""} onClick={() => setSourceFile("document.tex")}>document.tex</button>
-                    <button type="button" className={sourceFile === "references.bib" ? "active" : ""} onClick={() => setSourceFile("references.bib")}>references.bib</button>
+                    <div role="tablist" aria-label="Source files" ref={sourceFileTabs}>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={sourceFile === "document.tex"}
+                        aria-controls="source-editor-panel"
+                        tabIndex={sourceFile === "document.tex" ? 0 : -1}
+                        className={sourceFile === "document.tex" ? "active" : ""}
+                        onClick={() => setSourceFile("document.tex")}
+                        onKeyDown={(event) => handleSourceTabKeyDown(event, 0)}
+                      >document.tex</button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={sourceFile === "references.bib"}
+                        aria-controls="source-editor-panel"
+                        tabIndex={sourceFile === "references.bib" ? 0 : -1}
+                        className={sourceFile === "references.bib" ? "active" : ""}
+                        onClick={() => setSourceFile("references.bib")}
+                        onKeyDown={(event) => handleSourceTabKeyDown(event, 1)}
+                      >references.bib</button>
+                    </div>
                     <small>{(sourceFile === "document.tex" ? source : workspace.bibliography).split("\n").length} lines</small>
                   </div>
                   <div>
@@ -2993,6 +3028,7 @@ export default function App() {
                   textareaRef={sourceTextarea}
                   historyRef={sourceHistory}
                   historyKey={sourceFile}
+                  fileName={sourceFile}
                   undoBoundary={sourceUndoBoundary}
                   undoableReplace={sourceUndoableReplace}
                 />

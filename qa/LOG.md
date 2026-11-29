@@ -1694,3 +1694,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T10:08:46Z START qa-415 on qa/qa-415-comment-cards-in-the-review-panel-are-mo: Comment cards in the Review panel are mouse-only: the ARTICLE is not focusable and has no keyboard path to select a comm
 2026-11-29T10:10:05Z PUSHED main
 2026-11-29T10:10:05Z DONE qa-415 (tsc -b, npm test, smoke all green)
+2026-11-29T10:10:44Z START qa-416 on qa/qa-416-latex-source-file-switcher-exposes-no-se: LaTeX source file switcher exposes no selected state, and the textarea is still named "LaTeX source" while editing refer

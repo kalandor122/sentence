@@ -1848,6 +1848,12 @@ button:disabled {
   font-size: 10px;
 }
 
+.source-file-tabs [role="tablist"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .source-file-tabs button {
   min-height: 27px;
   padding: 0 7px;

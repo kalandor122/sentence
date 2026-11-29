@@ -6649,8 +6649,9 @@
       "hint": "Repro: Press Ctrl+Alt+2 to open the source pane and inspect .source-file-tabs. Both buttons are plain buttons (role null, aria-selected null, aria-pressed null); only the CSS class active marks document.tex. Focus references.bib and press Enter: the textarea shows @article{sentence2026, ... and the active class moves, but the textarea's aria-label is still \"LaTeX source\".\nActual: Probe data: tabs = [{text:\"document.tex\", role:null, selected:null, pressed:null, cls:\"active\"}, {text:\"references.bib\", role:null, selected:null, pressed:null}]; after switching, the value starts \"@article{sentence2026,\" and the textarea aria-label remains \"LaTeX source\".",
       "source": "explore:keyboard:latex source file switcher exposes no selected state, and the textarea is still named \"latex source\" while editing refer",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T10:10:44Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T10:10:44Z",
+      "lastAttemptAt": "2026-11-29T10:10:44Z"
     },
     {
       "id": "qa-417",

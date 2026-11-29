@@ -15,6 +15,9 @@ interface SourceEditorProps {
   // the stack of the file that was left behind must survive the tab switch.
   historyRef?: RefObject<Record<string, SourceHistory | null>>;
   historyKey?: string;
+  // Name of the file shown in the pane, so the textarea's accessible name says
+  // which of the two files the user is editing.
+  fileName?: string;
   undoBoundary?: number;
   // Bumped when the app replaces the text with something the user can undo
   // (Refresh from visual), as opposed to a rewrite that starts a new baseline.
@@ -51,6 +54,7 @@ export default function SourceEditor({
   textareaRef,
   historyRef,
   historyKey = "document.tex",
+  fileName = "document.tex",
   undoBoundary,
   undoableReplace,
 }: SourceEditorProps) {
@@ -300,7 +304,7 @@ export default function SourceEditor({
   }, [errorLine]);
 
   return (
-    <div className="source-editor">
+    <div className="source-editor" role="tabpanel" id="source-editor-panel" aria-label={`${fileName} source`}>
       <div className="source-gutter" ref={gutter} aria-hidden="true">
         {Array.from({ length: lines }, (_, index) => (
           <span key={index} className={activeLine === index + 1 || errorLine === index + 1 ? "active" : ""}>
@@ -310,7 +314,7 @@ export default function SourceEditor({
       </div>
       <textarea
         ref={textarea}
-        aria-label="LaTeX source"
+        aria-label={fileName === "document.tex" ? "LaTeX source" : `${fileName} source`}
         defaultValue={initialValue.current}
         readOnly={readOnly}
         spellCheck={false}
