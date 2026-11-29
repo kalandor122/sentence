@@ -6969,8 +6969,9 @@
       "hint": "Repro: New document. Type \"0. zero item\" (the ordered-list input rule creates the list), press Enter, type \"next item\". Read the editor numbering, then open View > LaTeX.\nActual: The editor DOM is <ol start=\"0\"> and shows \"0. zero item\" / \"1. next item\", but the exported source is a plain \\begin{enumerate} with no \\setcounter, so the PDF numbers the same items 1. and 2.",
       "source": "explore:lists:a numbered list typed as \"0. \" shows 0 in the editor but exports an enumerate starting at 1",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T11:05:18Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T11:05:18Z",
+      "lastAttemptAt": "2026-11-29T11:05:18Z"
     },
     {
       "id": "qa-437",
