@@ -2309,7 +2309,7 @@ export default function App() {
           : { title: "Edit cross-reference", label: "Label", placeholder: "fig:architecture", confirmLabel: "Update" };
       case "link":
         return dialog.existingLink
-          ? { title: "Edit link", label: "Address", placeholder: "https://example.com" }
+          ? { title: "Edit link", label: "Address", placeholder: "https://example.com", confirmLabel: "Update" }
           : { title: "Add link", label: "Address", placeholder: "https://example.com" };
       case "comment":
         return { title: "Add a comment", description: "The comment stays inside Sentence and is not written into the LaTeX.", label: "Comment", placeholder: "What should be reviewed?", multiline: true, confirmLabel: "Comment" };

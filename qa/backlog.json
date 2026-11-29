@@ -7481,8 +7481,9 @@
       "hint": "Repro: Create a project, type \"LinkFlow alpha\", select \"alpha\", Home > Add link, enter `https://first.example.org`, click Insert. Click the linked word, then Home > Add link again.\nActual: The dialog title is \"Edit link\" and the address is prefilled, but its buttons are \"Remove link\", \"Cancel\", \"Insert\"; clicking Insert updates the existing link. The probe records the button list as [\"\", \"Remove link\", \"Cancel\", \"Insert\"] (the empty entry is the Close icon).",
       "source": "explore:links-cites-footnotes:the edit link dialog's confirm button is still labelled insert",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T12:00:37Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T12:00:37Z",
+      "lastAttemptAt": "2026-11-29T12:00:37Z"
     },
     {
       "id": "qa-469",

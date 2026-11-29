@@ -1723,3 +1723,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T11:55:56Z START qa-467 on qa/qa-467-the-add-link-dialog-accepts-addresses-th: The Add link dialog accepts addresses that produce malformed PDF link targets (space and braces)
 2026-11-29T11:59:58Z PUSHED main
 2026-11-29T11:59:58Z DONE qa-467 (tsc -b, npm test, smoke all green)
+2026-11-29T12:00:37Z START qa-468 on qa/qa-468-the-edit-link-dialog-s-confirm-button-is: The Edit link dialog's confirm button is still labelled Insert
