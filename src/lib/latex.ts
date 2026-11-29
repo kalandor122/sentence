@@ -346,12 +346,20 @@ const MATH_PACKAGE_COMMANDS: Array<{ package: string; command: RegExp }> = [
   { package: "mathrsfs", command: /\\mathscr(?![a-zA-Z])/ },
   { package: "bm", command: /\\bm(?![a-zA-Z])/ },
   { package: "cancel", command: /\\(?:bcancel|xcancel|cancelto|cancel)(?![a-zA-Z])/ },
-  // KaTeX also previews the lap, bracket and stretchy-arrow commands from
-  // mathtools, so the export has to load it for those formulas as well.
+  // KaTeX also previews the lap, colon, bracket and stretchy-arrow commands
+  // from mathtools, so the export has to load it for those formulas as well.
+  // This covers every mathtools macro KaTeX renders, not just the first few.
   {
     package: "mathtools",
     command:
-      /\\(?:mathllap|mathrlap|mathclap|coloneqq|overbracket|underbracket|xleftrightarrow|xLeftrightarrow|xhookleftarrow|xhookrightarrow|xmapsto|xrightharpoondown|xrightharpoonup|xleftharpoondown|xleftharpoonup|xrightleftharpoons|xleftrightharpoons)(?![a-zA-Z])/,
+      /\\(?:mathllap|mathrlap|mathclap|vcentcolon|dblcolon|coloneqq|Coloneqq|coloneq|Coloneq|eqqcolon|Eqqcolon|eqcolon|Eqcolon|colonapprox|Colonapprox|colonsim|Colonsim|overbracket|underbracket|xleftrightarrow|xLeftrightarrow|xhookleftarrow|xhookrightarrow|xmapsto|xrightharpoondown|xrightharpoonup|xleftharpoondown|xleftharpoonup|xrightleftharpoons|xleftrightharpoons|xLeftarrow|xRightarrow)(?![a-zA-Z])/,
+  },
+  // KaTeX previews these stretchy arrows too, but they come from extpfeil
+  // rather than mathtools. Loading it alone, not extarrows as well: both
+  // define \xlongequal and the second definition aborts the run.
+  {
+    package: "extpfeil",
+    command: /\\(?:xlongequal|xtwoheadleftarrow|xtwoheadrightarrow|xtofrom)(?![a-zA-Z])/,
   },
 ];
 
@@ -360,9 +368,40 @@ const MATH_PACKAGE_COMMANDS: Array<{ package: string; command: RegExp }> = [
 const MATH_PACKAGE_ENVIRONMENTS: Array<{ package: string; environment: RegExp }> = [
   {
     package: "mathtools",
-    environment: /\\begin\{(?:dcases\*?|rcases\*?|[pbBvV]?matrix\*)\}/,
+    environment: /\\begin\{(?:dcases\*?|drcases\*?|rcases\*?|[pbBvV]?matrix\*)\}/,
   },
   { package: "amscd", environment: /\\begin\{CD\}/ },
+];
+
+// A few accents KaTeX previews come from MnSymbol, which no package in the
+// bundled engine provides without replacing the whole math font. The export
+// defines them from the closest amsmath construct instead, so the formula
+// compiles instead of stopping with "Undefined control sequence".
+const MATH_FALLBACK_COMMANDS: Array<{ command: RegExp; definition: string }> = [
+  {
+    command: /\\overgroup(?![a-zA-Z])/,
+    definition: "\\providecommand{\\overgroup}[1]{\\overbrace{#1}}",
+  },
+  {
+    command: /\\undergroup(?![a-zA-Z])/,
+    definition: "\\providecommand{\\undergroup}[1]{\\underbrace{#1}}",
+  },
+  {
+    command: /\\overlinesegment(?![a-zA-Z])/,
+    definition: "\\providecommand{\\overlinesegment}[1]{\\overline{#1}}",
+  },
+  {
+    command: /\\underlinesegment(?![a-zA-Z])/,
+    definition: "\\providecommand{\\underlinesegment}[1]{\\underline{#1}}",
+  },
+  {
+    command: /\\overleftharpoon(?![a-zA-Z])/,
+    definition: "\\providecommand{\\overleftharpoon}[1]{\\overleftarrow{#1}}",
+  },
+  {
+    command: /\\overrightharpoon(?![a-zA-Z])/,
+    definition: "\\providecommand{\\overrightharpoon}[1]{\\overrightarrow{#1}}",
+  },
 ];
 
 function nodesMatchMathPattern(
@@ -385,7 +424,12 @@ function mathPackages(nodes: DocumentNode[] | undefined): string {
   for (const { package: name, environment } of MATH_PACKAGE_ENVIRONMENTS) {
     if (nodesMatchMathPattern(nodes, environment)) packages.add(name);
   }
-  return Array.from(packages, (name) => `\\usepackage{${name}}\n`).join("");
+  const fallbacks = MATH_FALLBACK_COMMANDS.filter(({ command }) =>
+    nodesMatchMathPattern(nodes, command),
+  ).map(({ definition }) => `${definition}\n`);
+  return (
+    Array.from(packages, (name) => `\\usepackage{${name}}\n`).join("") + fallbacks.join("")
+  );
 }
 
 // A \footnote inside a tabular is typeset inside a box, so LaTeX discards the
