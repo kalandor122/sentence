@@ -5129,8 +5129,9 @@
       "hint": "Repro: Create a new document and type '0. zero item' (the ordered-list input rule creates the list). Open Source, click Refresh from visual and read the LaTeX textarea.\nActual: The editor DOM is '<ol start=\"0\">' with list-style decimal, so the item is shown as 0, but the LaTeX is '\\begin{enumerate}\\n\\item zero item\\n\\end{enumerate}' with no \\setcounter, so the PDF numbers the same item 1.",
       "source": "explore:lists:a numbered list typed as '0. ' shows 0 in the editor but exports an enumerate starting at 1",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T07:37:06Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T07:37:06Z",
+      "lastAttemptAt": "2026-11-29T07:37:06Z"
     },
     {
       "id": "qa-322",
