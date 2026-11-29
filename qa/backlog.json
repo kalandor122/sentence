@@ -7519,8 +7519,9 @@
       "hint": "Repro: 1. Open a new document, triple-click the first body paragraph and type 'alpha beta gamma'. 2. Click at the start of that paragraph, hold Shift and press ArrowRight 10 times to select 'alpha beta'; Review tab > New comment > enter 'PROBE-PARTIAL' > Comment. 3. Click Track changes, click at the start of the paragraph, press Home, ArrowRight 6 times, then Shift+ArrowRight 4 times to select 'beta', and press Backspace. 4. Wait about 2.5 s, open History and click Reject. 5. Open Review and inspect the highlight on 'alpha beta gamma'.\nActual: The text is restored and the thread is shown as anchored (not detached), but its highlight is only 'alpha '; the restored 'beta' is no longer highlighted. A reviewer therefore sees a comment that covers less text than it did before the rejected change.",
       "source": "explore:review:rejecting a tracked deletion inside a commented phrase restores the text but leaves the comment highlight truncated",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T02:22:03Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T02:22:03Z",
+      "lastAttemptAt": "2026-11-29T02:22:03Z"
     },
     {
       "id": "qa-477",

@@ -1517,3 +1517,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T02:18:26Z START qa-475 on qa/qa-475-accepting-a-tracked-change-drops-keyboar: Accepting a tracked change drops keyboard focus to <body>, and the next keystrokes are silently discarded
 2026-11-29T02:21:23Z PUSHED main
 2026-11-29T02:21:23Z DONE qa-475 (tsc -b, npm test, smoke all green)
+2026-11-29T02:22:03Z START qa-476 on qa/qa-476-rejecting-a-tracked-deletion-inside-a-co: Rejecting a tracked deletion inside a commented phrase restores the text but leaves the comment highlight truncated
