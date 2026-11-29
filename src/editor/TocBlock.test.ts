@@ -177,6 +177,28 @@ describe("tocEntries", () => {
     editor.destroy();
   });
 
+  it("keeps a placed contents as the only contents page while generating stays on", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, HeadingLabel, TableOfContents],
+      content: {
+        type: "doc",
+        content: [
+          { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Introduction" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+          { type: "toc" },
+        ],
+      },
+    });
+    setGeneratedToc(editor, true);
+    // The placed block stands in for the generated page, so the setting can
+    // stay on: removing the block brings the generated page back. The
+    // generated preview would add its own page break, so none means it stayed
+    // hidden behind the placed block.
+    expect(editor.view.dom.querySelectorAll(".generated-toc-break")).toHaveLength(0);
+    expect(editor.getJSON().content?.filter((node) => node.type === "toc")).toHaveLength(1);
+    editor.destroy();
+  });
+
   it("draws the generated contents without adding a document node", () => {
     const editor = new Editor({
       extensions: [StarterKit, HeadingLabel, TableOfContents],
