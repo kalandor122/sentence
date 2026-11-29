@@ -974,6 +974,36 @@ describe("tracked change decorations", () => {
     editor.destroy();
   });
 
+  it("names and marks a display equation appended to the demo document", () => {
+    // The reported flow appends an equation after the last paragraph. A display
+    // equation is a block of its own, so the diff reports it as a new node
+    // rather than as inline content: the card still has to name it and the node
+    // still has to carry its insertion mark.
+    const before = DEMO_DOCUMENT;
+    const editor = new Editor({
+      extensions: [StarterKit, CommentMark, MathBlock, RevisionMarks],
+      content: before,
+    });
+    editor.chain().insertContentAt(editor.state.doc.content.size - 1, { type: "mathBlock", attrs: { latex: "x^2" } }).run();
+    const after = editor.getJSON() as unknown as SentenceDocument;
+    const tracked = {
+      ...revision(before, after),
+      id: "r1",
+      before: revisionText(before),
+      after: revisionText(after),
+    };
+
+    const card = revisionCardPreviews(tracked);
+    expect(card.before).not.toBe(card.after);
+    expect(card.after).toContain("x^2");
+
+    setRevisionMarks(editor, [tracked]);
+    const mark = editor.view.dom.querySelector('[data-revision-id="r1"]');
+    expect(mark?.classList.contains("sentence-revision-insertion")).toBe(true);
+    expect(mark?.getAttribute("title")).toBe("Inserted by Ada: x^2");
+    editor.destroy();
+  });
+
   it("keeps naming and marking atoms after the revision is persisted and reloaded", () => {
     // The app records before/after with revisionText and the workspace is stored
     // as JSON, so a project reopened from disk or localStorage must still show
