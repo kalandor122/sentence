@@ -8094,10 +8094,11 @@
       ],
       "hint": "Repro: 1. Open a project and type ' KEEP-ME' at the end of the last body paragraph. 2. Select 'A sentence' in the first paragraph, open Review > New comment, enter 'PROBE-DELETE-UNDO' and click Comment. 3. In the Review panel click the trash icon on that thread (no confirmation appears). 4. Press Ctrl+Z twice. For the control, repeat steps 1-2 without deleting the comment and press Ctrl+Z twice.\nActual: After the deletion, two Ctrl+Z presses leave the document unchanged: the deleted thread does not return and 'KEEP-ME' remains in the document. In the control run without the deletion, the same two Ctrl+Z presses remove 'KEEP-ME'. The thread and its replies are therefore lost permanently, and the editor no longer undoes the typing that came before the comment.",
       "source": "explore:review:deleting a comment is immediate and cannot be undone, and ctrl+z no longer reaches earlier typing",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T04:57:16Z",
-      "lastAttemptAt": "2026-11-29T04:57:16Z"
+      "lastAttemptAt": "2026-11-29T04:57:16Z",
+      "doneAt": "2026-11-29T05:03:28Z"
     },
     {
       "id": "qa-518",
@@ -8201,7 +8202,9 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.orphanHeading` (stage `heading before page-spanning body`). By hand at 1280x800: paste three paragraphs of 100, 100 and 140 words, then an H2 `ORPHANHEAD`, then a single 2,800-word paragraph (all on A4 with normal margins).\nActual: On the 1,123px A4 sheet the `ORPHANHEAD` text sits at y 980-1003 of page 1 while the page's content area ends at y 1,027; the 2,800-word paragraph starts at y 97 on page 2. The heading is stranded at the bottom of page 1 with its body entirely on the next page, and the status bar still reports 6 pages.",
       "source": "explore:long-document:a heading before a body block taller than a page is left alone at the bottom of the previous page",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T05:04:10Z"
     },
     {
       "id": "qa-526",
