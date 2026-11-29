@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { Editor } from "@tiptap/core";
+import { Editor, Extension } from "@tiptap/core";
+import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { changeIndent, nestListItem } from "./indent";
+import { CaptionTable } from "./table";
 
 function paragraphEditor() {
   const editor = new Editor({ extensions: [StarterKit], content: "<p>Alpha beta</p>" });
@@ -108,6 +110,39 @@ describe("nestListItem", () => {
   it("leaves the key alone outside lists", () => {
     const editor = paragraphEditor();
     expect(nestListItem(editor, false)).toBe(false);
+    editor.destroy();
+  });
+
+  it("leaves Tab to the table when the list sits in a cell", () => {
+    const editor = new Editor({
+      extensions: [
+        StarterKit,
+        TableKit.configure({ table: false }),
+        CaptionTable,
+        // Same priority and shortcut as the page's Tab handler.
+        Extension.create({
+          name: "testTabNest",
+          priority: 200,
+          addKeyboardShortcuts() {
+            return { Tab: () => nestListItem(this.editor, false) };
+          },
+        }),
+      ],
+      content:
+        "<table><tbody><tr><td><ul><li><p>a</p></li><li><p>b</p></li></ul></td><td><p>next</p></td></tr></tbody></table>",
+    });
+    selectEnd(editor, "b");
+    const before = editor.getHTML();
+    const event = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    expect(editor.view.someProp("handleKeyDown", (handler) => handler(editor.view, event))).toBe(
+      true,
+    );
+    expect(editor.getHTML()).toBe(before);
+    expect(editor.state.selection.$from.parent.textContent).toBe("next");
     editor.destroy();
   });
 
