@@ -1277,6 +1277,31 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain(expected);
   });
 
+  it("keeps a link over formatted text as one \\href through a round trip", () => {
+    const source = [
+      "\\begin{document}",
+      "Link probe: \\href{https://example.com/a_b}{Example \\emph{site}}.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const marks = parsed.content[0]?.content?.map((node) => node.marks);
+    expect(marks).toContainEqual([{ type: "italic" }, { type: "link", attrs: { href: "https://example.com/a_b" } }]);
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain(
+      "Link probe: \\href{https://example.com/a\\_b}{Example \\textit{site}}.",
+    );
+    expect(exported.match(/\\href\{/g)).toHaveLength(1);
+    // Refreshing from visual and exporting again must not split it further.
+    const again = documentToLatex(
+      latexToDocument(exported, DEFAULT_SETTINGS).document,
+      settings,
+    );
+    expect(again).toContain(
+      "Link probe: \\href{https://example.com/a\\_b}{Example \\textit{site}}.",
+    );
+    expect(again.match(/\\href\{/g)).toHaveLength(1);
+  });
+
   it("exports link addresses as typed so hyperref keeps the URL intact", () => {
     const hrefs = [
       "https://tilde.example.org/~user/page",
