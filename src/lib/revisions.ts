@@ -479,9 +479,13 @@ function changeValueText(value: unknown): string {
 
 // Only structural nodes are labels worth adding outside the preview window: a
 // text node's characters are already in the window, and its whitespace is not
-// an atom the reviewer needs named.
+// an atom the reviewer needs named. Whitespace inserted as text is still named
+// for the card's description, where the preview itself may be clipped.
 function insertedNodeLabel(change: Change): string {
-  if (change.kind !== "value" || change.after === undefined) return "";
+  if (change.kind === "text") {
+    return change.inserted && !change.inserted.trim() ? "[space]" : "";
+  }
+  if (change.after === undefined) return "";
   if (isObject(change.after) && change.after.type === "text") return "";
   return changeValueText(change.after);
 }
@@ -491,12 +495,21 @@ function insertedNodeLabel(change: Change): string {
 // user hears which citation key or equation was inserted without having to
 // compare the two previews.
 export function revisionInsertedLabels(revision: Revision): string[] {
-  return revisionChanges(revision)
+  const changes = revisionChanges(revision);
+  const atoms = changes
     .filter((change) =>
       change.kind === "value" &&
       change.after !== undefined &&
       (isObject(change.after) || Array.isArray(change.after)),
     )
+    .map(insertedNodeLabel)
+    .filter(Boolean);
+  // Whitespace beside a real inserted atom (the separator before a citation)
+  // is not worth announcing. Only a revision whose insertion is whitespace
+  // alone needs the marker to distinguish it from a no-op.
+  if (atoms.length > 0) return atoms;
+  return changes
+    .filter((change) => change.kind === "text")
     .map(insertedNodeLabel)
     .filter(Boolean);
 }
@@ -522,6 +535,30 @@ function changePreviewText(changes: Change[]): { before: string; after: string }
       .filter(Boolean)
       .join(" ");
   return { before: join(before), after: join(after) };
+}
+
+// Whitespace can be the whole change: a trailing space is trimmed from the
+// snapshot, and a stored preview can carry it invisibly. Collapse runs to
+// decide whether two previews would look the same to a reviewer.
+function collapsesToSameText(left: string, right: string): boolean {
+  // Collapse horizontal whitespace only: a line break is visible in a card and
+  // must not be folded into the same text as a space. Trim removes the outer
+  // whitespace that a snapshot already drops.
+  const collapse = (text: string) => text.replace(/[^\S\r\n]+/g, " ").trim();
+  return collapse(left) === collapse(right);
+}
+
+// Name the whitespace that a stored preview pair changed, so raw trailing
+// spaces cannot leave the card with two visually identical sides.
+function whitespaceChangeLabels(before: string, after: string): { before: string; after: string } | null {
+  if (before === after || !collapsesToSameText(before, after)) return null;
+  return changePreviewText(textChange([], before, after));
+}
+
+function appendChange(snapshot: string, change: string): string {
+  if (!change || snapshot.includes(change)) return snapshot;
+  if (!snapshot) return change;
+  return `${snapshot}${/\s$/.test(snapshot) ? "" : " "}${change}`;
 }
 
 const REVISION_PREVIEW_LENGTH = 180;
@@ -640,6 +677,15 @@ export function revisionPreviewText(revision: Revision): { before: string; after
     after: revision.afterDocument ? revisionText(revision.afterDocument) : revision.after,
   };
   if (snapshots.before !== snapshots.after) {
+    // A change that is only whitespace still has to read as a change, or the
+    // card shows two identical previews and the edit looks like a no-op.
+    const whitespace = whitespaceChangeLabels(snapshots.before, snapshots.after);
+    if (whitespace) {
+      return {
+        before: appendChange(snapshots.before, whitespace.before),
+        after: appendChange(snapshots.after, whitespace.after),
+      };
+    }
     // A snapshot prints the atom labels it knows, but an inserted node revisionText
     // cannot describe (a rule, a newer atom type) would still be invisible when
     // other text in the revision happens to differ. Name those nodes too, so the
@@ -654,8 +700,18 @@ export function revisionPreviewText(revision: Revision): { before: string; after
     return snapshots;
   }
   // The stored strings may be more detailed than a snapshot that predates an
-  // atom's preview support.
-  if (revision.before !== revision.after) return { before: revision.before, after: revision.after };
+  // atom's preview support. A stored pair that differs only by whitespace is
+  // not more detailed: the card cannot show it, so name the space instead.
+  if (revision.before !== revision.after) {
+    const whitespace = whitespaceChangeLabels(revision.before, revision.after);
+    if (whitespace) {
+      return {
+        before: appendChange(snapshots.before, whitespace.before),
+        after: appendChange(snapshots.after, whitespace.after),
+      };
+    }
+    return { before: revision.before, after: revision.after };
+  }
   // Last resort: describe the recorded change, so a card whose snapshots print
   // the same text still identifies the inserted atom instead of reading as an
   // empty edit. A description the snapshot already prints is not added again:
@@ -663,9 +719,7 @@ export function revisionPreviewText(revision: Revision): { before: string; after
   // both sides, and repeating it would make the preview claim the key twice.
   const changes = changePreviewText(revisionChanges(revision));
   if (!changes.before && !changes.after) return snapshots;
-  const withChange = (snapshot: string, change: string) =>
-    !change || snapshot.includes(change) ? snapshot : `${snapshot}${snapshot ? " " : ""}${change}`;
-  return { before: withChange(snapshots.before, changes.before), after: withChange(snapshots.after, changes.after) };
+  return { before: appendChange(snapshots.before, changes.before), after: appendChange(snapshots.after, changes.after) };
 }
 
 export function documentChanges(before: SentenceDocument, after: SentenceDocument): Change[] {

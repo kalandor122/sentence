@@ -605,6 +605,33 @@ describe("tracked text comparison", () => {
     expect(preview.before).not.toBe(preview.after);
   });
 
+  it("marks a stored trailing space that the snapshots trim", () => {
+    const tracked = {
+      ...revision("legacy-space", doc("Body"), doc("Body ")),
+      before: "Body",
+      after: "Body ",
+    };
+    const preview = revisionPreviewText(tracked);
+    expect(preview.before).toBe("Body");
+    expect(preview.after).toContain("[space]");
+    const card = revisionCardPreviews(tracked);
+    expect(card.before).not.toBe(card.after);
+    expect(revisionInsertedLabels(tracked)).toEqual(["[space]"]);
+  });
+
+  it("marks a stored trailing space when the revision has no snapshots", () => {
+    const tracked: Revision = {
+      ...revision("legacy-space", doc("Body"), doc("Body ")),
+      before: "Body",
+      after: "Body ",
+      beforeDocument: undefined,
+      afterDocument: undefined,
+    };
+    const preview = revisionPreviewText(tracked);
+    expect(preview.before).toBe("Body");
+    expect(preview.after).toContain("[space]");
+  });
+
   it("identifies other inserted atoms in the review preview", () => {
     const before = doc("Body");
     const after: SentenceDocument = {
