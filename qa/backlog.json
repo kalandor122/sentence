@@ -5128,10 +5128,11 @@
       ],
       "hint": "Repro: Create a new document and type '0. zero item' (the ordered-list input rule creates the list). Open Source, click Refresh from visual and read the LaTeX textarea.\nActual: The editor DOM is '<ol start=\"0\">' with list-style decimal, so the item is shown as 0, but the LaTeX is '\\begin{enumerate}\\n\\item zero item\\n\\end{enumerate}' with no \\setcounter, so the PDF numbers the same item 1.",
       "source": "explore:lists:a numbered list typed as '0. ' shows 0 in the editor but exports an enumerate starting at 1",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T07:37:06Z",
-      "lastAttemptAt": "2026-11-29T07:37:06Z"
+      "lastAttemptAt": "2026-11-29T07:37:06Z",
+      "doneAt": "2026-11-29T07:39:16Z"
     },
     {
       "id": "qa-322",
@@ -8456,6 +8457,92 @@
       "startedAt": "2026-11-29T07:12:09Z",
       "lastAttemptAt": "2026-11-29T07:12:09Z",
       "doneAt": "2026-11-29T07:20:26Z"
+    },
+    {
+      "id": "qa-541",
+      "title": "Applying LaTeX source accepts malformed math and reports it as synchronized, leaving an uncompilable export",
+      "why": "Exploratory pass on math (functional): expected Apply rejects the malformed formula the way the math dialog does, or at least does not claim the document was synchronized, so the exported .tex still compiles.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the editor, View tab > LaTeX, replace the body with 'Inline \\(\\frac{1}\\) done.' and click Apply source. The toast says 'Visual document synchronized from LaTeX.' Read the source again (Refresh from visual): the body is unchanged. Compile that document with the bundled engine src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --untrusted doc.tex.\nActual: A math node is created and the export still contains \\(\\frac{1}\\); Tectonic fails with '! Missing } inserted.' The same happens for \\(\\foo{x}\\) ('! Undefined control sequence.') and \\(\\left( x\\) ('! Missing \\right. inserted.'): Apply reports success in all three cases while the saved .tex cannot be built.",
+      "source": "explore:math:applying latex source accepts malformed math and reports it as synchronized, leaving an uncompilable export",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T08:06:44Z"
+    },
+    {
+      "id": "qa-542",
+      "title": "Math dialog accepts KaTeX environments whose LaTeX packages the export never loads (dcases, rcases, matrix*, CD)",
+      "why": "Exploratory pass on math (functional): expected Either the dialog rejects a construct the export cannot typeset, or the exporter loads mathtools/amscd for it, so the accepted formula produces a PDF.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Insert tab > Equation block and enter '\\begin{dcases} x & y \\\\ z & w \\end{dcases}'. The preview renders it and Insert is enabled. Click Insert, then View tab > LaTeX and Refresh from visual: the body contains \\begin{equation*}\\begin{dcases}...\\end{dcases}\\end{equation*} and the preamble has no mathtools. Compile the exported document with the bundled Tectonic.\nActual: Tectonic fails with '! LaTeX Error: Environment dcases undefined.' rcases and matrix* fail the same way ('Environment rcases undefined.', 'Environment matrix* undefined.'), and \\begin{CD}...\\end{CD} fails with 'Environment CD undefined.' The complete \\begin{align} control is normalised to a top-level align and compiles, so only the unhandled environments break.",
+      "source": "explore:math:math dialog accepts katex environments whose latex packages the export never loads (dcases, rcases, matrix*, cd)",
+      "status": "open"
+    },
+    {
+      "id": "qa-543",
+      "title": "Math dialog accepts mathtools commands the exporter's package detector misses, so the preamble omits mathtools",
+      "why": "Exploratory pass on math (functional): expected Any formula the dialog previews is exported with the package that defines its commands, so the PDF compiles.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Insert tab > Inline equation and enter 'a\\dblcolon b'. The preview renders and Insert is enabled. Click Insert, then View tab > LaTeX and Refresh from visual: the body has \\(a\\dblcolon b\\) and the preamble has no \\usepackage{mathtools}. Compile the export with the bundled Tectonic. Repeat with \\overgroup{AB} and \\xlongequal{d}.\nActual: All three insertions succeed but Tectonic fails with '! Undefined control sequence.' The control 'a\\coloneqq b' does add \\usepackage{mathtools} and compiles, so the detector's command list is incomplete.",
+      "source": "explore:math:math dialog accepts mathtools commands the exporter's package detector misses, so the preamble omits mathtools",
+      "status": "open"
+    },
+    {
+      "id": "qa-544",
+      "title": "Unicode math symbols beyond the exporter's map are previewed but printed as missing glyphs in the PDF",
+      "why": "Exploratory pass on math (content): expected The exporter converts these characters to \\cdot, \\prime and \\oplus (as it already does for Greek and most symbols) or the dialog refuses them, so the PDF shows the formula.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Insert tab > Inline equation and enter the literal characters 'a\u22c5b = c\u2032 \u2295 d' (U+22C5, U+2032, U+2295). The preview shows all three symbols and Insert is enabled. Click Insert, then View tab > LaTeX: the body contains \\(a\u22c5b = c\u2032 \u2295 d\\) with the raw characters. Compile the exported document with the bundled Tectonic and inspect the log and PDF.\nActual: Tectonic exits 0 but logs 'Missing character: There is no \u22c5 (U+22C5)' and the same for \u2032 (U+2032) and \u2295 (U+2295), so the PDF prints only 'a b = c d'. The loss is invisible in the editor preview.",
+      "source": "explore:math:unicode math symbols beyond the exporter's map are previewed but printed as missing glyphs in the pdf",
+      "status": "open"
+    },
+    {
+      "id": "qa-545",
+      "title": "Equation block dialog accepts alignat/alignat* and exports it nested inside equation*, which amsmath rejects",
+      "why": "Exploratory pass on math (functional): expected The dialog treats alignat like align (stores the environment and exports it at top level) or rejects it, so the accepted formula compiles.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Insert tab > Equation block and enter '\\begin{alignat}{2} x&=1 & y&=2 \\end{alignat}'. The preview renders and Insert is enabled. Click Insert, then View tab > LaTeX: the body contains \\begin{equation*}\\begin{alignat}{2}...\\end{alignat}\\end{equation*}. Compile the export with the bundled Tectonic. Repeat with \\begin{alignat*}{2}.\nActual: Tectonic fails with '! Package amsmath Error: Erroneous nesting of equation structures;' for both alignat and alignat*. The same dialog normalises the supported align environment, so the failure is specific to alignat.",
+      "source": "explore:math:equation block dialog accepts alignat/alignat* and exports it nested inside equation*, which amsmath rejects",
+      "status": "open"
+    },
+    {
+      "id": "qa-546",
+      "title": "Equation block dialog rejects valid display delimiters \\[...\\] and $$...$$ as unrenderable, although the source importer",
+      "why": "Exploratory pass on math (functional): expected The dialog accepts the same display-math spellings the importer and insert handler already support, or tells the user to remove the delimiters instead of calling valid LaTeX unrenderable.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Insert tab > Equation block and paste '\\[x^2\\]'. The preview turns red with 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled. Repeat with '$$x^2$$'. By contrast, View tab > LaTeX, put '\\[x^2\\]' in the body and click Apply source: it imports as a display equation.\nActual: Both \\[...\\] and $$...$$ are rejected with the generic render error and cannot be inserted; only a bare body or a complete environment such as \\begin{equation}x^2\\end{equation} is accepted.",
+      "source": "explore:math:equation block dialog rejects valid display delimiters \\[...\\] and $$...$$ as unrenderable, although the source importer",
+      "status": "open"
+    },
+    {
+      "id": "qa-547",
+      "title": "Valid formula containing the text katex-error is rejected by the math dialog as unrenderable",
+      "why": "Exploratory pass on math (functional): expected The formula is accepted and inserted, since KaTeX renders it and the exported LaTeX compiles.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Insert tab > Inline equation and enter '\\text{katex-error}'. The preview shows the text 'katex-error', but the preview is marked invalid, the alert says 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled. The same formula compiles with the bundled Tectonic. '\\text{__sentence_katex_error__}' is rejected too.\nActual: The dialog reports the valid formula as unrenderable and disables Insert because the rendered HTML contains the literal string 'katex-error' (the same marker used to detect a KaTeX error span).",
+      "source": "explore:math:valid formula containing the text katex-error is rejected by the math dialog as unrenderable",
+      "status": "open"
     }
   ]
 }
