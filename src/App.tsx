@@ -683,6 +683,10 @@ export default function App() {
   // The message that autosave reported for an unapplied source draft, so
   // discarding that draft can drop the error with it.
   const draftSaveError = useRef<string | null>(null);
+  // The parse error an unapplied draft currently shows in the toast, whether
+  // Apply source or an autosave reported it. A later parse that succeeds takes
+  // the notice down instead of leaving it up until its timeout expires.
+  const draftErrorToast = useRef<string | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
   const sourceTextarea = useRef<HTMLTextAreaElement>(null);
@@ -909,6 +913,20 @@ export default function App() {
     setToast(notice);
   };
 
+  const showDraftError = (message: string) => {
+    draftErrorToast.current = message;
+    setToast(message);
+  };
+
+  const clearDraftErrorToast = () => {
+    const stale = draftErrorToast.current;
+    if (stale === null) return;
+    draftErrorToast.current = null;
+    // Only take down the notice this error put up; a newer message has its own
+    // reason to stay on screen.
+    setToast((current) => current === stale ? null : current);
+  };
+
   const activateTab = (tab: WorkspaceTab, stashCurrent = true) => {
     if (stashCurrent) stashActive();
     setWorkspace(tab.workspace);
@@ -1080,14 +1098,10 @@ export default function App() {
           draftApplied = true;
         }
         setSaveError(null);
-        // A previous autosave reported this draft's parse error in the toast.
-        // Now that the same draft parses and saves, clear that stale notice
-        // instead of leaving it up until its timeout expires, as long as no
-        // newer message has replaced it in the meantime.
-        const recoveredError = draftSaveError.current;
-        if (recoveredError !== null) {
-          setToast((current) => current === recoveredError ? null : current);
-        }
+        // A previous pass reported this draft's parse error in the toast. Now
+        // that the same draft parses and saves, clear that stale notice instead
+        // of leaving it up until its timeout expires.
+        clearDraftErrorToast();
       } catch (error) {
         // An unapplied draft can be hidden behind the visual editor. Letting
         // that parse block every later autosave would leave visible edits
@@ -1096,7 +1110,7 @@ export default function App() {
         draftError = error instanceof Error ? error.message : String(error);
         setSaveError(draftError);
         setSaveState("error");
-        setToast(draftError);
+        showDraftError(draftError);
       }
     }
     draftSaveError.current = draftError;
@@ -1781,13 +1795,14 @@ export default function App() {
       draftSaveError.current = null;
       setSaveError(null);
       markDirty();
+      clearDraftErrorToast();
       setToast(parsed.detached.length === 0
         ? "Visual document synchronized from LaTeX."
         : parsed.detached.length === 1
           ? "Visual document synchronized from LaTeX. 1 comment no longer matches any text and lost its highlight."
           : `Visual document synchronized from LaTeX. ${parsed.detached.length} comments no longer match any text and lost their highlight.`);
     } catch (error) {
-      setToast(error instanceof Error ? error.message : String(error));
+      showDraftError(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -1804,6 +1819,7 @@ export default function App() {
     // failed write. Once the draft is replaced by LaTeX from the saved visual
     // document there is nothing left to retry. Pending visual edits stay
     // dirty, so the next autosave still saves them.
+    clearDraftErrorToast();
     if (draftSaveError.current === null || saveError !== draftSaveError.current) return;
     draftSaveError.current = null;
     setSaveError(null);
