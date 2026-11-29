@@ -2689,7 +2689,10 @@ export default function App() {
                 if (node.type.name === "heading" && index++ === position) target = pos + 1;
                 return target === null;
               });
-              if (target !== null) editor.chain().focus().setTextSelection(target).run();
+              // Centring below scrolls explicitly, so keep the focus command from
+              // queuing its own scrollIntoView: that deferred jump lands one frame
+              // later and snaps the heading to the nearest edge instead.
+              if (target !== null) editor.chain().focus(null, { scrollIntoView: false }).setTextSelection(target).run();
             }
             const heading = document.querySelectorAll<HTMLElement>(".sentence-editor h1, .sentence-editor h2, .sentence-editor h3")[position];
             if (!heading) return;
