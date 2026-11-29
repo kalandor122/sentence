@@ -8137,9 +8137,11 @@
       ],
       "hint": "Repro: Insert tab > Inline equation and enter \\text{katex-error}. The text is valid LaTeX/KaTeX (it compiles and renders in the preview), but the preview turns red, the alert says 'This LaTeX could not be rendered. Check the syntax and try again.', aria-invalid is true and Insert is disabled.\nActual: The dialog flags it as unrenderable because renderLatex's output contains the literal text 'katex-error' (the same substring used to detect a KaTeX error span), so a valid formula can never be inserted.",
       "source": "explore:math:math dialog rejects the valid formula \\text{katex-error} because validation searches the rendered html for the string ka",
-      "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T17:18:36Z"
+      "status": "blocked",
+      "attempts": 1,
+      "startedAt": "2026-11-29T17:18:36Z",
+      "lastAttemptAt": "2026-11-29T17:18:36Z",
+      "note": "fixer reported green but changed no file outside qa/"
     },
     {
       "id": "qa-510",
