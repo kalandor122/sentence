@@ -7706,7 +7706,9 @@
       ],
       "hint": "Repro: Press Ctrl+Alt+3 for Split view, click the references.bib tab in the source pane, press Ctrl+F and type \"alpha\".\nActual: Two find bars and two Find inputs appear. Focus lands in the right-hand bar over references.bib (x=914), and both bars show \"1/1\" although the bibliography text contains no \"alpha\"; the match is the visual document. Escape then returns focus to the visual editor, not the source pane.",
       "source": "explore:keyboard:split view shows two find bars and the bar over references.bib reports matches from the visual document",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T03:08:40Z"
     },
     {
       "id": "qa-491",
@@ -8122,10 +8124,11 @@
       ],
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.pasteInsideParagraph` (stage `paste section into paragraph`). By hand at 1280x800: create a project, paste the probe's 50-heading / 3,150-word document, click immediately after the last word of the paragraph beginning `PARA25MARK` (block end), then paste a section made of `<h3>NEWH01 inserted</h3><p>NEWPARA01MARK ...</p><h3>NEWH02 inserted</h3><p>NEWPARA02MARK ...</p>`.\nActual: Only `NEWH02` becomes a heading. `NEWH01 inserted` is appended as body text to the current paragraph with no separating space (`...the same protocol every single day without any exceptionNEWH01 inserted`), so the outline has 51 entries instead of 52 and the LaTeX contains one `\\subsubsection{NEWH` instead of two; the source has `...without any exceptionNEWH01 inserted\\n\\nNEWPARA01MARK ...`, so `NEWH01` is exported as run-together body text instead of a heading.",
       "source": "explore:long-document:pasting a section at the end of a paragraph glues the first heading into the paragraph and drops it from the outline and",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T02:59:19Z",
-      "lastAttemptAt": "2026-11-29T02:59:20Z"
+      "lastAttemptAt": "2026-11-29T02:59:20Z",
+      "doneAt": "2026-11-29T03:07:58Z"
     },
     {
       "id": "qa-525",
