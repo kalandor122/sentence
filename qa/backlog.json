@@ -7944,10 +7944,11 @@
       ],
       "hint": "Repro: Open the demo project. Press Ctrl+End, click Insert > Page break, and do not type after it. The sheet grows to two pages and the status bar reads '92 words 2 pages'; View > LaTeX ends with '... \\texttt{meaning = structure + language}.\\n\\n\\newpage\\n\\n\\n\\n\\end{document}'. Compile that exact source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu -X compile page-break-trailing.tex --untrusted): pdfinfo reports 'Pages: 1'. Insert a second Page break and repeat: the editor shows 3 pages and the source has two \\newpage commands, but the compiled PDF still has 1 page. Probe qa/probes/insert-media.mjs scenario 'page-break-trailing'.\nActual: One trailing page break shows 2 pages in the editor and the status bar while the compiled PDF is 1 page; two trailing breaks show 3 pages while the PDF is still 1 page. The blank page(s) the user sees before saving are not in the output.",
       "source": "explore:insert-media:trailing page breaks show blank pages and a page count the compiled pdf does not have",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T13:57:22Z",
-      "lastAttemptAt": "2026-11-29T13:57:22Z"
+      "lastAttemptAt": "2026-11-29T13:57:22Z",
+      "doneAt": "2026-11-29T14:02:26Z"
     },
     {
       "id": "qa-498",
@@ -9047,6 +9048,44 @@
     },
     {
       "id": "qa-576",
+      "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
+      "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) Click 'Source' in the status bar, insert '\\badcommand{' (no closing brace) on a line before \\end{document} and wait 1.9 s: the source pane shows 'Invalid LaTeX: missing closing brace. (line N)' and the top bar reads 'Editing' with a 'Retry save' control. 3) Reload the page and wait 1.4 s: a toast says 'Restored your unapplied LaTeX draft in the source pane.' 4) Click 'Source': the invalid text is still in the textarea, but the inline parse error and the Retry save control are gone and the top bar reads 'Saved locally'. The error only reappears after clicking 'Apply source' or leaving Source. Probe evidence: `node qa/probes/persistence.mjs` phase 'invalid-draft-reload' (failed.parseError 'Invalid LaTeX: missing closing brace. (line 54)', failed.retry 'Retry save: Invalid LaTeX: missing closing brace. (line 54)', after.parseError null, after.retry null, after.label 'Saved locally', after.hasDraft true).\nActual: sourceParseError is component state that the boot path does not restore; only the draft text is loaded. With dirty=false on boot, the autosave effect does not run, so nothing re-parses the restored draft. The user sees the restored invalid LaTeX with no error indication and a 'Saved locally' label until they click Apply source or change views, at which point the parse error appears.",
+      "source": "explore:persistence:a restored invalid latex draft loses its persistent parse error and retry save control after reload, while the bar says ",
+      "status": "open"
+    },
+    {
+      "id": "qa-577",
+      "title": "Two consecutive page breaks in the middle of the document lose the blank page in the PDF",
+      "why": "Exploratory pass on insert-media (content): expected The blank middle page the editor draws reaches the PDF: the export separates the two breaks with a page-shipping box (as it already writes \\mbox{} after trailing breaks) so the compiled PDF has 3 pages.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project. Click at the end of the first paragraph ('...from one mind into another.') and press End, then click Insert > Page break twice. The editor shows two Page break bands and three page sheets (page count 3). View > LaTeX contains two \\newpage commands in a row with nothing between them: '...another.\\n\\n\\newpage\\n\\n\\newpage\\n\\n\\subsection{Drafting with constraints}...'. Compile that exact exported source with the bundled engine (src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu --outdir <dir> document.tex); pdfinfo reports 'Pages: 2'. Probe qa/probes/insert-media.mjs, scenario 'consecutive-page-breaks'.\nActual: The export has two consecutive \\newpage commands with no content or \\mbox{} between them. Tectonic drops the second break: the PDF has 2 pages while the editor and status bar show 3, so the blank page vanishes from the output.",
+      "source": "explore:insert-media:two consecutive page breaks in the middle of the document lose the blank page in the pdf",
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T14:31:41Z"
+    },
+    {
+      "id": "qa-578",
+      "title": "Page furniture inserted at the start of a heading lands after the heading",
+      "why": "Exploratory pass on insert-media (functional): expected With the caret at the start of a section heading, a page break should go before the heading so the heading starts the next page, and the contents block should go before the first section so the PDF prints the contents before 'Introduction'.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the demo project (title 'Untitled document'). Click the 'Introduction' heading and press Home so the caret is at its start, then click References > Table of contents: the contents block appears after the Introduction heading and View > LaTeX writes \\section{Introduction} before \\tableofcontents. Undo, click the 'Drafting with constraints' heading, press Home, then click Insert > Page break: the Page break band appears after the heading and View > LaTeX writes \\subsection{Drafting with constraints} before \\newpage. Probe qa/probes/insert-media.mjs, scenario 'furniture-at-heading-start'.\nActual: Both commands place the block after the heading. The page shows 'Introduction' and then the contents, and the export prints \\section{Introduction} before \\tableofcontents. The page break leaves 'Drafting with constraints' as the last block of page 1 with \\newpage after it, and its body starts on page 2.",
+      "source": "explore:insert-media:page furniture inserted at the start of a heading lands after the heading",
+      "status": "open"
+    },
+    {
+      "id": "qa-579",
       "title": "A restored invalid LaTeX draft loses its persistent parse error and Retry save control after reload, while the bar says ",
       "why": "Exploratory pass on persistence (ux): expected When the draft is restored, the app should re-parse it and keep the non-toast parse error beside the source, since the code keeps that error on screen 'until the draft is fixed or replaced'. The pane and the saved indicator must not present LaTeX that cannot be applied as saved and error-free.",
       "severity": "low",
