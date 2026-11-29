@@ -8250,10 +8250,11 @@
       ],
       "hint": "Repro: Open a project, click Home > Add link to open the dialog, click the dialog's padding beside the title (the SECTION itself takes focus), then press Shift+Tab and Enter.\nActual: After clicking the dialog padding document.activeElement is the SECTION.modal (inside the dialog), but Shift+Tab moves focus to the status bar's \"Zoom in\" button behind the backdrop (document.activeElement is a BUTTON outside .modal). Pressing Enter then zooms the page from 100% to 110% while the dialog is still open (one .modal remains). Tab from the same container focus does go to the dialog's Close button, so only the backward wrap leaks.",
       "source": "explore:keyboard:shift+tab from the dialog's own container leaves the modal open behind and moves focus to background controls",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T05:49:02Z",
-      "lastAttemptAt": "2026-11-29T05:49:02Z"
+      "lastAttemptAt": "2026-11-29T05:49:02Z",
+      "doneAt": "2026-11-29T05:50:12Z"
     },
     {
       "id": "qa-529",
@@ -8265,7 +8266,9 @@
       ],
       "hint": "Repro: Open a project, click in the page, press Ctrl+F, type \"attention\", press Ctrl+Alt+2, then type \"QQQ\".\nActual: The find bar stays open showing \"attention\" and \"1/1\", but focus is the LaTeX source textarea. Typing \"QQQ\" inserts three characters into document.tex (the source grows by 3 and contains QQQ) while the find query stays \"attention\". Escape afterwards closes the bar and leaves focus in the source, so the accidental edit stays in the draft.",
       "source": "explore:keyboard:switching view mode while find is open moves focus into the new pane, so the next keystrokes edit the document instead o",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T05:50:53Z"
     },
     {
       "id": "qa-530",

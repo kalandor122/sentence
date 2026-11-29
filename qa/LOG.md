@@ -1594,3 +1594,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T05:48:23Z PUSHED main
 2026-11-29T05:48:23Z DONE qa-527 (tsc -b, npm test, smoke all green)
 2026-11-29T05:49:02Z START qa-528 on qa/qa-528-shift-tab-from-the-dialog-s-own-containe: Shift+Tab from the dialog's own container leaves the modal open behind and moves focus to background controls
+2026-11-29T05:50:13Z PUSHED main
+2026-11-29T05:50:13Z DONE qa-528 (tsc -b, npm test, smoke all green)
