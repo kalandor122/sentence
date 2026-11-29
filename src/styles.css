@@ -717,10 +717,13 @@ button:disabled {
 
 .table-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  row-gap: 2px;
   min-width: 0;
-  height: 32px;
+  /* Wrap at narrow windows so the label/caption fields and Delete table stay reachable without horizontal scrolling. */
+  min-height: 32px;
   padding: 2px 10px;
   overflow-x: auto;
   background: #f4f2ec;
