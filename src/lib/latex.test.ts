@@ -1350,6 +1350,34 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain(expected);
   });
 
+  it("keeps a list that starts at 0 numbered 0 in the export and on import", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: { start: 0 },
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "zero item" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const expected =
+      "\\begin{enumerate}\n\\setcounter{enumi}{-1}\n\\item zero item\n\\end{enumerate}";
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(expected);
+
+    const parsed = latexToDocument(latex, settings).document;
+    const list = parsed.content[0];
+    expect(list?.type).toBe("orderedList");
+    expect(list?.attrs?.start).toBe(0);
+    expect(documentToLatex(parsed, settings)).toContain(expected);
+  });
+
   it("imports hand-authored mixed nested lists without flattening them", () => {
     const latex = [
       "\\begin{document}",

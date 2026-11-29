@@ -852,9 +852,11 @@ function wrapAlignment(node: DocumentNode, body: string): string {
 
 const ENUM_COUNTERS = ["enumi", "enumii", "enumiii", "enumiv"];
 
+// CSS numbers an <ol> from its start attribute, including 0 ("0. item"), so the
+// export has to keep that value instead of falling back to the LaTeX default 1.
 function orderedListStart(node: DocumentNode): number | null {
   const start = Number(node.attrs?.start ?? 1);
-  return Number.isSafeInteger(start) && start > 1 ? start : null;
+  return Number.isSafeInteger(start) && start !== 1 ? start : null;
 }
 
 function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth = 0): string {
@@ -2282,7 +2284,7 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
     .replace(new RegExp(`\\s*\\\\end\\{${environment}\\}$`), "");
   let start: number | null = null;
   if (type === "orderedList") {
-    const counter = inner.match(/^\\setcounter\{enum(?:i|ii|iii|iv)\}\{(\d+)\}\s*/);
+    const counter = inner.match(/^\\setcounter\{enum(?:i|ii|iii|iv)\}\{(-?\d+)\}\s*/);
     if (counter) {
       const value = Number(counter[1]);
       if (Number.isSafeInteger(value)) {
@@ -2306,7 +2308,7 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
   if (starts.length === 0) starts.push({ start: 0, bodyStart: 0 });
   return {
     type,
-    ...(start !== null && start > 1 ? { attrs: { start } } : {}),
+    ...(start !== null && start !== 1 ? { attrs: { start } } : {}),
     content: starts.map((item, index) => ({
       type: "listItem",
       content: parseListItemContent(
@@ -2350,16 +2352,16 @@ function tableCellListToNode(source: string): DocumentNode | null {
   const rows = splitListRows(match[1]);
   if (rows.length === 0) return null;
   const bullets = rows.every((row) => row.startsWith("\\textbullet~"));
-  const ordered = rows.map((row) => /^(\d+)\.~/.exec(row));
+  const ordered = rows.map((row) => /^(-?\d+)\.~/.exec(row));
   if (!bullets && !ordered.every(Boolean)) return null;
   const start = bullets ? 1 : Number(ordered[0]?.[1] ?? 1);
   return {
     type: bullets ? "bulletList" : "orderedList",
-    ...(start > 1 ? { attrs: { start } } : {}),
+    ...(start !== 1 ? { attrs: { start } } : {}),
     content: rows.map((row) => ({
       type: "listItem",
       content: parseListItemContent(
-        bullets ? row.slice("\\textbullet~".length) : row.replace(/^\d+\.~/, ""),
+        bullets ? row.slice("\\textbullet~".length) : row.replace(/^-?\d+\.~/, ""),
       ),
     })),
   };
