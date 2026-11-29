@@ -4792,10 +4792,11 @@
       ],
       "hint": "Repro: Open a project, press Ctrl+Alt+3 for Split, then press Ctrl+F from the visual page. Two identical find bars appear, one in each pane: the probe counts 2 .find-bar elements, 2 role=search landmarks and 2 inputs named \"Find\"; focus lands in the source pane's copy (barParent source-column). After typing a query and pressing Escape, focus goes to the visual editor. Repeat with the caret in the LaTeX textarea: Ctrl+F focuses the source-pane bar, but Escape still returns focus to the visual editor instead of the textarea.\nActual: Probe data in Split mode: find 2, findInputs 2, searchLandmarks 2; the Ctrl+F ref points at the source-column bar even when the caret was in the visual pane; Escape from a find opened over the LaTeX textarea sets activeElement to DIV .sentence-editor (visual) rather than the LaTeX textarea.",
       "source": "explore:keyboard:split view renders two find bars and always returns find focus to the visual pane",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T07:24:07Z",
-      "lastAttemptAt": "2026-11-29T07:24:07Z"
+      "lastAttemptAt": "2026-11-29T07:24:07Z",
+      "doneAt": "2026-11-29T07:30:33Z"
     },
     {
       "id": "qa-301",
@@ -4807,7 +4808,9 @@
       ],
       "hint": "Repro: Select some text, go to Home, focus \"Text color\", press ArrowDown twice (No color, then Black) and Enter. The selection turns black and focus returns to the editor. Reopen the palette with ArrowDown: inspect the trigger and the swatches. The trigger is still named only \"Text color\" with no aria-valuetext/value, and none of the ten swatches has aria-checked or aria-selected, including Black. The colour is shown only by the CSS colour bar under the icon.\nActual: Probe data after applying Black: trigger {label: \"Text color\", value: \"Text color\", expanded: \"true\"}; all swatches including Black have checked:null and selected:null.",
       "source": "explore:keyboard:colour palettes never expose the applied text colour to assistive technology",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T07:31:14Z"
     },
     {
       "id": "qa-302",
