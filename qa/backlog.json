@@ -8123,8 +8123,9 @@
       "hint": "Repro: Run `node qa/probes/long-document.mjs` and read `data.pasteInsideParagraph` (stage `paste section into paragraph`). By hand at 1280x800: create a project, paste the probe's 50-heading / 3,150-word document, click immediately after the last word of the paragraph beginning `PARA25MARK` (block end), then paste a section made of `<h3>NEWH01 inserted</h3><p>NEWPARA01MARK ...</p><h3>NEWH02 inserted</h3><p>NEWPARA02MARK ...</p>`.\nActual: Only `NEWH02` becomes a heading. `NEWH01 inserted` is appended as body text to the current paragraph with no separating space (`...the same protocol every single day without any exceptionNEWH01 inserted`), so the outline has 51 entries instead of 52 and the LaTeX contains one `\\subsubsection{NEWH` instead of two; the source has `...without any exceptionNEWH01 inserted\\n\\nNEWPARA01MARK ...`, so `NEWH01` is exported as run-together body text instead of a heading.",
       "source": "explore:long-document:pasting a section at the end of a paragraph glues the first heading into the paragraph and drops it from the outline and",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T02:59:19Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T02:59:19Z",
+      "lastAttemptAt": "2026-11-29T02:59:20Z"
     },
     {
       "id": "qa-525",
