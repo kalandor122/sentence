@@ -1634,3 +1634,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T07:24:07Z START qa-300 on qa/qa-300-split-view-renders-two-find-bars-and-alw: Split view renders two find bars and always returns find focus to the visual pane
 2026-11-29T07:30:34Z PUSHED main
 2026-11-29T07:30:34Z DONE qa-300 (tsc -b, npm test, smoke all green)
+2026-11-29T07:31:14Z START qa-301 on qa/qa-301-colour-palettes-never-expose-the-applied: Colour palettes never expose the applied text colour to assistive technology
