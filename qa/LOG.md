@@ -1588,3 +1588,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T05:10:20Z DONE qa-525 (tsc -b, npm test, smoke all green)
 2026-11-29T05:28:48Z EXPLORE insert-media: 4 new items, agent exit 0
 2026-11-29T05:29:08Z START qa-526 on qa/qa-526-the-first-outline-click-pins-the-heading: The first outline click pins the heading to the bottom edge, leaving the section body off-screen
+2026-11-29T05:39:21Z PUSHED main
+2026-11-29T05:39:21Z DONE qa-526 (tsc -b, npm test, smoke all green)
