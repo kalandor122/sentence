@@ -1577,3 +1577,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T04:44:51Z START qa-515 on qa/qa-515-accepting-or-rejecting-the-last-tracked: Accepting or rejecting the last tracked change drops keyboard focus to <body>, and the next keystrokes are silently disc
 2026-11-29T04:47:54Z PUSHED main
 2026-11-29T04:47:54Z DONE qa-515 (tsc -b, npm test, smoke all green)
+2026-11-29T04:48:33Z START qa-516 on qa/qa-516-rejecting-a-tracked-deletion-that-partia: Rejecting a tracked deletion that partially covers a commented phrase restores the text but truncates the comment highli

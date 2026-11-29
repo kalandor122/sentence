@@ -8079,8 +8079,9 @@
       "hint": "Repro: 1. Open a project, triple-click the first body paragraph and type 'alpha beta gamma.'. 2. Click at the start of that paragraph, press Home, hold Shift and press ArrowRight 10 times to select 'alpha beta'; Review > New comment, enter 'PROBE-PARTIAL' and click Comment. 3. Open Review > Track changes, click at the start of the paragraph, press Home, then ArrowRight 6 times and Shift+ArrowRight 10 times to select 'beta gamma'. Press Backspace. 4. Wait about 2.5 s, open History and click Reject on the card.\nActual: The paragraph text is restored, and the thread is still shown as attached (not detached), but its highlight covers only 'alpha '; the restored 'beta' is no longer highlighted. The reviewer sees a comment that covers less text than it did before the rejected change.",
       "source": "explore:review:rejecting a tracked deletion that partially covers a commented phrase restores the text but truncates the comment highli",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T04:48:33Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T04:48:33Z",
+      "lastAttemptAt": "2026-11-29T04:48:33Z"
     },
     {
       "id": "qa-517",
