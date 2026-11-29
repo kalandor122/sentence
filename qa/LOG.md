@@ -1590,3 +1590,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T05:29:08Z START qa-526 on qa/qa-526-the-first-outline-click-pins-the-heading: The first outline click pins the heading to the bottom edge, leaving the section body off-screen
 2026-11-29T05:39:21Z PUSHED main
 2026-11-29T05:39:21Z DONE qa-526 (tsc -b, npm test, smoke all green)
+2026-11-29T05:40:00Z START qa-527 on qa/qa-527-hand-written-latex-comments-table-specs: Hand-written LaTeX comments, table specs and short captions vanish on reload while the top bar still says Saved locally
