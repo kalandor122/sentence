@@ -320,6 +320,36 @@ describe("tracked text comparison", () => {
     });
   });
 
+  it("does not repeat an atom label that the replaced text already printed", () => {
+    // Apply source can replace a typed "[sentence2026]" with the real citation.
+    // Both snapshots print the same label, so the card falls back to describing
+    // the recorded change; the snapshot already shows it once, and appending it
+    // again would make the preview claim the key twice.
+    const before = doc("See [sentence2026]");
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "See " }, { type: "citation", attrs: { key: "sentence2026" } }],
+        },
+      ],
+    };
+    const card = {
+      ...revision("replacement", before, after),
+      before: revisionText(before),
+      after: revisionText(after),
+    };
+    expect(revisionPreviewText(card)).toEqual({
+      before: "See [sentence2026]",
+      after: "See [sentence2026]",
+    });
+    // History still has to show that the citation is what changed.
+    const shown = revisionCardPreviews(card);
+    expect(shown.before).not.toBe(shown.after);
+    expect(shown.after).toContain("[sentence2026]");
+  });
+
   it("keeps a stored preview that is more detailed than a stale snapshot", () => {
     const stale = doc("See");
     const legacy = {
