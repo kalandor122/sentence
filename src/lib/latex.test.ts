@@ -1042,6 +1042,19 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain("Costs \\(a\n+ b\\) total.");
   });
 
+  it("rejects malformed math instead of exporting a document that cannot compile", () => {
+    for (const body of [
+      "Inline \\(\\frac{1}\\) done.",
+      "Inline \\(\\foo{x}\\) done.",
+      "Inline \\(\\left( x\\) done.",
+    ]) {
+      const source = `\\begin{document}\n${body}\n\\end{document}`;
+      expect(() => latexToDocument(source, DEFAULT_SETTINGS)).toThrow(
+        "Invalid LaTeX: this math formula could not be rendered. Check the syntax and try again.",
+      );
+    }
+  });
+
   it("imports hand-authored \\href as an editable link and re-exports it", () => {
     const source = [
       "\\begin{document}",

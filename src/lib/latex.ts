@@ -1,3 +1,4 @@
+import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
 import type {
   DocumentMark,
@@ -2788,6 +2789,24 @@ function assertBalancedMath(source: string): void {
   }
 }
 
+// A formula that KaTeX cannot render would also fail the PDF build. Reject it
+// while importing so Apply reports the error instead of claiming a successful
+// sync and leaving a .tex that Tectonic cannot compile.
+function assertValidMath(nodes: DocumentNode[]): void {
+  for (const node of nodes) {
+    if (node.type === "mathInline" || node.type === "mathBlock") {
+      const display = node.type === "mathBlock";
+      const environment = attribute(node, "environment") ?? "";
+      if (latexHasError(attribute(node, "latex") ?? "", display, environment)) {
+        throw new Error(
+          "Invalid LaTeX: this math formula could not be rendered. Check the syntax and try again.",
+        );
+      }
+    }
+    if (node.content) assertValidMath(node.content);
+  }
+}
+
 // A `\begin{document}`/`\end{document}` inside a verbatim environment is code
 // shown to the reader, not a document delimiter, so verbatim bodies are blanked
 // out before the delimiters are searched. Masking instead of removing keeps the
@@ -3251,6 +3270,7 @@ export function latexToDocument(
   if (content.length === 0) {
     content.push({ type: "paragraph" });
   }
+  assertValidMath(content);
   // Keep the user's own preamble lines so the next Refresh from visual writes
   // them back instead of silently reporting a successful sync without them.
   settings.preamble = extractCustomPreamble(latex, settings, {
