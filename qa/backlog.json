@@ -7302,10 +7302,11 @@
       ],
       "hint": "Repro: 1. Open a new document and put the caret at the end of the last paragraph. 2. Review tab > Track changes. 3. References tab > Insert citation > Enter a key manually > sentence2026 > Insert; wait about 2.5 s and open History. 4. Back in the document, Insert tab > Inline equation > x^2 > Insert; wait about 2.5 s and open History again.\nActual: Both cards show exactly the same text on both sides (e.g. 'mpactly: meaning = structure + language.' for before and after), and the document contains no .sentence-revision-insertion mark for either atom. The citation and equation are only discoverable by reading the body, so a reviewer cannot see what was inserted or where, even though Reject does remove them.",
       "source": "explore:review:tracked insertions of a citation or an equation show a history card with identical before/after text and no mark in the ",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T00:03:27Z",
-      "lastAttemptAt": "2026-11-29T00:03:27Z"
+      "lastAttemptAt": "2026-11-29T00:03:27Z",
+      "doneAt": "2026-11-29T00:08:45Z"
     },
     {
       "id": "qa-463",
@@ -7333,7 +7334,9 @@
       ],
       "hint": "Repro: Create a project and clear the body. Insert > Contents (the Insert tab's Contents button). Press Ctrl+End, Enter, type \"Footnote Heading\", then Home > Apply heading. Click at the end of the heading and Insert > Footnote with \"Toc heading note\". Open View > LaTeX, compile the export with the bundled Tectonic, and run `pdftotext` on the PDF.\nActual: The visual contents block becomes \"1 Footnote Heading\" (the footnote marker is rendered inside the TOC). The exported source is `\\section{Footnote Heading\\protect\\footnote{Toc heading note}}`. The compiled PDF contains \"Toc heading note\" twice: the contents page shows \"1 Footnote Heading\" plus a footnote numbered 2, and the section page shows the heading with the note numbered 1. pdftotext reads \"Contents 1 Footnote Heading1 1 Footnote Heading2 ... Toc heading note Toc heading note\".",
       "source": "explore:links-cites-footnotes:a footnote in a heading that the table of contents lists is duplicated and leaves a marker in the contents entry",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T00:09:26Z"
     },
     {
       "id": "qa-465",
