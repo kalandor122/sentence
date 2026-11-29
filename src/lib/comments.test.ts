@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { commentAnchors, restoreCommentMarks, restoreThreadComments } from "./comments";
-import type { DocumentNode, SentenceDocument } from "./types";
+import { rejectRevisions } from "./revisions";
+import type { DocumentNode, Revision, SentenceDocument } from "./types";
 
 const comment = (markId: string) => ({ type: "comment", attrs: { markId } });
 
@@ -216,6 +217,47 @@ describe("restoreThreadComments", () => {
     };
 
     const document = restoreThreadComments(restored, [before], ["c1"]);
+
+    expect(commentAnchors(document)).toEqual([{ markId: "c1", text: "alpha beta", offset: 0 }]);
+  });
+
+  it("keeps the whole highlight when the rejected deletion ran past the comment", () => {
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph(
+          { type: "text", text: "alpha beta", marks: [comment("c1")] },
+          { type: "text", text: " gamma." },
+        ),
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph(
+          { type: "text", text: "alpha ", marks: [comment("c1")] },
+          { type: "text", text: "." },
+        ),
+      ],
+    };
+    const revision: Revision = {
+      id: "r1",
+      author: "Ada",
+      createdAt: "2026-11-29T00:00:00Z",
+      summary: "Tracked edit",
+      before: "alpha beta gamma.",
+      after: "alpha .",
+      beforeDocument: before,
+      afterDocument: after,
+      accepted: false,
+    };
+
+    // The rejection restores only "beta gamma"; the live comment keeps the
+    // shorter "alpha " highlight until the snapshots are consulted.
+    const rejected = rejectRevisions(after, [revision], ["r1"]).document;
+    expect(commentAnchors(rejected)).toEqual([{ markId: "c1", text: "alpha ", offset: 0 }]);
+
+    const document = restoreThreadComments(rejected, [before, after], ["c1"]);
 
     expect(commentAnchors(document)).toEqual([{ markId: "c1", text: "alpha beta", offset: 0 }]);
   });
