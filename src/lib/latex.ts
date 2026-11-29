@@ -1584,7 +1584,10 @@ function footnoteNoteToLatex(text: string, settings: ProjectSettings): string {
     labels.push(latexReferenceTarget(label));
     return `\uE000${labels.length - 1}\uE001`;
   });
-  return inlineContent(parseInline(masked, false).content, settings).replace(
+  // A note is typed as plain text, so a backslash (a Windows path, say) must
+  // read as a character rather than as an unsupported command that aborts the
+  // export. Markup an imported note already holds is still parsed as LaTeX.
+  return inlineContent(parseInline(masked, false, true).content, settings).replace(
     FOOTNOTE_LABEL_SENTINEL,
     (_match, index: string) => `\\label{${labels[Number(index)]}}`,
   );
@@ -1646,7 +1649,11 @@ interface InlineParseResult {
   content: DocumentNode[];
 }
 
-function parseInline(source: string, dollarMath = true): InlineParseResult {
+function parseInline(
+  source: string,
+  dollarMath = true,
+  literalCommands = false,
+): InlineParseResult {
   const content: DocumentNode[] = [];
   let index = 0;
   let buffer = "";
@@ -1676,12 +1683,16 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
         const style = parseStyleGroup(source.slice(index + 1, close));
         if (style) {
           flush();
-          for (const node of parseInline(style.body, dollarMath).content) {
+          for (const node of parseInline(style.body, dollarMath, literalCommands).content) {
             node.marks = [...(node.marks ?? []), style.mark];
             content.push(node);
           }
         } else {
-          const nested = parseInline(source.slice(index + 1, close), dollarMath).content;
+          const nested = parseInline(
+            source.slice(index + 1, close),
+            dollarMath,
+            literalCommands,
+          ).content;
           // A plain group stays part of the running text, so `{[}draft]` reads
           // back as one string instead of being split around the dropped braces.
           if (nested.every((node) => node.type === "text" && !node.marks?.length)) {
@@ -1703,7 +1714,11 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
       const hex = close > 0 ? HIGHLIGHT_BY_LATEX[colorboxMatch[1]] : null;
       if (close > 0 && hex) {
         flush();
-        for (const node of parseInline(source.slice(open + 1, close), dollarMath).content) {
+        for (const node of parseInline(
+          source.slice(open + 1, close),
+          dollarMath,
+          literalCommands,
+        ).content) {
           node.marks = [
             ...(node.marks ?? []),
             { type: "highlight", attrs: { color: hex } },
@@ -1728,7 +1743,7 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
         cursor += 1;
       }
       const inner = source.slice(start, cursor - 1);
-      const nested = parseInline(inner, dollarMath).content;
+      const nested = parseInline(inner, dollarMath, literalCommands).content;
       const markType: Record<string, string> = {
         textbf: "bold",
         textit: "italic",
@@ -1763,7 +1778,11 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
           type: "link",
           attrs: { href: decodeLatexVerbatim(source.slice(urlOpen + 1, urlClose)) },
         };
-        for (const node of parseInline(source.slice(textOpen + 1, textClose), dollarMath).content) {
+        for (const node of parseInline(
+          source.slice(textOpen + 1, textClose),
+          dollarMath,
+          literalCommands,
+        ).content) {
           node.marks = [...(node.marks ?? []), linkMark];
           content.push(node);
         }
@@ -1893,8 +1912,14 @@ function parseInline(source: string, dollarMath = true): InlineParseResult {
       // A control word this parser does not know cannot be kept in the visual
       // model: exporting it as text would escape the backslash and change what
       // the PDF prints (or, for letter accents, silently turn the command into
-      // accented text). Report it the way an unsupported environment is.
+      // accented text). Report it the way an unsupported environment is. A note
+      // field is plain text, though, so there it is just the characters typed.
       if (commandMatch) {
+        if (literalCommands) {
+          buffer += commandMatch[0];
+          index += commandMatch[0].length;
+          continue;
+        }
         throw new Error(`Invalid LaTeX: unsupported command "\\${commandMatch[1]}".`);
       }
     }
