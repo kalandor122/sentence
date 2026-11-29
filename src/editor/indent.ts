@@ -62,9 +62,12 @@ export function changeIndent(editor: Editor, outdent: boolean): boolean {
 // Tab is the list key, so a caret inside a list item always consumes it. The
 // first item has no previous sibling to nest under: sinking then fails, and
 // letting the key through would move focus off the page mid-edit instead of
-// leaving the item where it is.
+// leaving the item where it is. A list in a table cell keeps the table's own
+// key: changeIndent leaves tables alone, so swallowing Tab there would neither
+// nest the item nor walk to the next cell, while a plain paragraph in the same
+// cell walks. Let the key fall through to the table.
 export function nestListItem(editor: Editor, outdent: boolean): boolean {
-  if (!editor.isEditable || !editor.isActive("listItem")) return false;
+  if (!editor.isEditable || editor.isActive("table") || !editor.isActive("listItem")) return false;
   changeIndent(editor, outdent);
   return true;
 }
