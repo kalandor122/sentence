@@ -71,6 +71,7 @@ import {
   isLatexReferenceTarget,
   latexReferenceTarget,
   latexToDocument,
+  LatexParseError,
   restoreImageSources,
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
@@ -687,6 +688,10 @@ export default function App() {
   // Apply source or an autosave reported it. A later parse that succeeds takes
   // the notice down instead of leaving it up until its timeout expires.
   const draftErrorToast = useRef<string | null>(null);
+  // The same parse failure, kept on screen beside the source until the draft is
+  // fixed or replaced. The toast times out; the line the user has to repair
+  // must not.
+  const [sourceParseError, setSourceParseError] = useState<{ message: string; line: number | null } | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
   const sourceTextarea = useRef<HTMLTextAreaElement>(null);
@@ -913,15 +918,21 @@ export default function App() {
     setToast(notice);
   };
 
-  const showDraftError = (message: string) => {
+  const showDraftError = (error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
     draftErrorToast.current = message;
+    setSourceParseError({
+      message,
+      line: error instanceof LatexParseError ? error.line : null,
+    });
     setToast(message);
   };
 
   const clearDraftErrorToast = () => {
     const stale = draftErrorToast.current;
-    if (stale === null) return;
     draftErrorToast.current = null;
+    setSourceParseError(null);
+    if (stale === null) return;
     // Only take down the notice this error put up; a newer message has its own
     // reason to stay on screen.
     setToast((current) => current === stale ? null : current);
@@ -943,6 +954,7 @@ export default function App() {
     sourceLossFeatures.current = [];
     setDirtyState(tab.dirty);
     setSaveState(tab.dirty ? "dirty" : "saved");
+    setSourceParseError(null);
     setCompileResult(null);
     setVisualPages(null);
     setActiveCommentId(null);
@@ -970,6 +982,7 @@ export default function App() {
     sourceLossFeatures.current = [];
     setDirtyState(false);
     setSaveState("saved");
+    setSourceParseError(null);
     setCompileResult(null);
     setVisualPages(null);
     setPreviewOpen(false);
@@ -1042,6 +1055,7 @@ export default function App() {
     setSaveState("saved");
     setSaveError(null);
     draftSaveError.current = null;
+    setSourceParseError(null);
     setCompileResult(null);
     setVisualPages(null);
     setActiveCommentId(null);
@@ -1110,7 +1124,7 @@ export default function App() {
         draftError = error instanceof Error ? error.message : String(error);
         setSaveError(draftError);
         setSaveState("error");
-        showDraftError(draftError);
+        showDraftError(error);
       }
     }
     draftSaveError.current = draftError;
@@ -1802,7 +1816,7 @@ export default function App() {
           ? "Visual document synchronized from LaTeX. 1 comment no longer matches any text and lost its highlight."
           : `Visual document synchronized from LaTeX. ${parsed.detached.length} comments no longer match any text and lost their highlight.`);
     } catch (error) {
-      showDraftError(error instanceof Error ? error.message : String(error));
+      showDraftError(error);
     }
   };
 
@@ -2980,12 +2994,16 @@ export default function App() {
                   value={sourceFile === "document.tex" ? source : workspace.bibliography}
                   onChange={sourceFile === "document.tex" ? handleSourceChange : handleBibliographyChange}
                   activeLine={sourceFile === "document.tex" ? compileResult?.diagnostics.find((item) => item.line)?.line : undefined}
+                  errorLine={sourceFile === "document.tex" ? sourceParseError?.line ?? undefined : undefined}
                   textareaRef={sourceTextarea}
                   historyRef={sourceHistory}
                   historyKey={sourceFile}
                   undoBoundary={sourceUndoBoundary}
                   undoableReplace={sourceUndoableReplace}
                 />
+                {sourceFile === "document.tex" && sourceParseError ? (
+                  <p className="source-parse-error" role="alert">{sourceParseError.message}</p>
+                ) : null}
               </section>
             ) : null}
             {previewOpen ? (
