@@ -385,4 +385,45 @@ describe("CaptionTable", () => {
     host.remove();
     button.remove();
   });
+
+  it("keeps typing in the document when Shift-Tab leaves the first cell", () => {
+    const button = document.createElement("button");
+    button.getClientRects = () => ({ length: 1 }) as unknown as DOMRectList;
+    document.body.appendChild(button);
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const editor = createSizedEditor(2, 2, host);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    expect(pressTab(editor, true)).toBe(true);
+    expect(document.activeElement).not.toBe(button);
+    editor.commands.insertContent("BEFORE");
+    expect(editor.state.selection.$from.parent.textContent).toBe("BEFORE");
+    expect(editor.state.doc.firstChild?.textContent).toBe("BEFORE");
+    expect(editor.isActive("table")).toBe(false);
+    expect(rowTypes(editor)).toHaveLength(2);
+    const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(latex).toMatch(/BEFORE\s+\\begin\{table\}/);
+    editor.destroy();
+    host.remove();
+    button.remove();
+  });
+
+  it("uses the paragraph before the table instead of adding another", () => {
+    const editor = createSizedEditor(2, 2);
+    const row = { type: "tableRow", content: [cell(false), cell(false)] };
+    editor.commands.setContent({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "before" }] },
+        { type: "table", content: [row, row] },
+      ],
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    expect(pressTab(editor, true)).toBe(true);
+    expect(editor.isActive("table")).toBe(false);
+    expect(editor.state.selection.$from.parent.textContent).toBe("before");
+    expect(editor.state.doc.child(0).textContent).toBe("before");
+    expect(editor.state.doc.child(1).type.name).toBe("table");
+    editor.destroy();
+  });
 });
