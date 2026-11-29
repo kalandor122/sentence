@@ -8733,8 +8733,9 @@
       "hint": "Repro: Click Source, put the caret before \\end{document}, insert this block and click Apply source:\n\\begin{table}[h]\n\\begin{tabular}{ll}\nXA1 & XB1 \\\\\nXC2 & XD2 & XE2 \\\\\n\\end{tabular}\n\\caption{Probe Extra Cell}\n\\end{table}\nThen click Visual, then Source, then Refresh from visual.\nActual: The toast reads 'Visual document synchronized from LaTeX.' The visual table's first row becomes ['', 'XA1', 'XB1'] (an empty leading cell shifts XA1 and XB1 right) and the second row ['XC2', 'XD2', 'XE2']. Refresh from visual then writes \\begin{tabular}{lll}, silently adding a column instead of reporting the extra cell. No Invalid LaTeX message appears.",
       "source": "explore:source-editor:a table row with more cells than the declared columns is silently accepted and the table spec is rewritten",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T10:53:52Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T10:53:52Z",
+      "lastAttemptAt": "2026-11-29T10:53:52Z"
     },
     {
       "id": "qa-558",
