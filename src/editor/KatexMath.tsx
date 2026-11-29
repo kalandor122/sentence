@@ -3,10 +3,6 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { useMemo } from "react";
 
-// KaTeX colours unrecognised commands with errorColor without emitting a
-// katex-error span. Render with a sentinel to detect those cases too.
-const ERROR_SENTINEL = "__sentence_katex_error__";
-
 // An align/gather body is only valid inside its own environment, so wrap it
 // before handing it to KaTeX as well. \label is a cross-reference target for
 // the LaTeX compiler, which KaTeX does not implement, so it stays in the
@@ -61,13 +57,12 @@ export function latexHasError(latex: string, displayMode: boolean, environment =
   if (latexHasBlankLine(latex, environment)) return true;
   if (!displayMode && latexHasUnclosedComment(latex)) return true;
   try {
-    const html = katex.renderToString(source, {
+    katex.renderToString(source, {
       displayMode,
-      throwOnError: false,
+      throwOnError: true,
       strict: false,
-      errorColor: ERROR_SENTINEL,
     });
-    return html.includes(ERROR_SENTINEL);
+    return false;
   } catch {
     return true;
   }
