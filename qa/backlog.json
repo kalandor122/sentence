@@ -8338,10 +8338,11 @@
       ],
       "hint": "Repro: Open the demo project. Click the Settings (avatar) button at the top right, change Title to 'Introduction' (the text of the first heading), and close the properties panel. View > LaTeX now has \\title{Introduction} and \\maketitle but no \\section{Introduction}. Go back to Visual, press Ctrl+End, click References > Table of contents and note that it lists only '0.1 Drafting with constraints'. Click the Introduction heading, press Home, then click Insert > Image and choose a PNG. Probe qa/probes/insert-media.mjs, scenario 'image-before-title-heading'.\nActual: The image lands before the heading and View > LaTeX gains '\\section{Introduction}' after '\\maketitle': the title is no longer only the title block but is also written as numbered section 1. The contents preview also changes from ['0.1 Drafting with constraints'] to ['1 Introduction', '1.1 Drafting with constraints'].",
       "source": "explore:insert-media:an image inserted at the start of the title heading duplicates the title in the exported latex",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T06:25:20Z",
-      "lastAttemptAt": "2026-11-29T06:25:20Z"
+      "lastAttemptAt": "2026-11-29T06:25:20Z",
+      "doneAt": "2026-11-29T06:30:42Z"
     },
     {
       "id": "qa-535",
@@ -8365,7 +8366,9 @@
       ],
       "hint": "Repro: New document. Click Home > Numbered list, type \"one\", press Enter, type \"two\", press Tab, press Enter, type \"three\". Click \"two\" and click the highlighted Home > Numbered list button (its number disappears). Click the now-plain \"two\" and click Home > Numbered list again. Read the nested labels and compile View > LaTeX with the bundled Tectonic engine.\nActual: After the second click the nested list is <ol start=\"2\"> with two and three and exports as \\begin{enumerate}\\setcounter{enumii}{1}\\item two\\item three\\end{enumerate}; the compiled PDF prints \"(b) two\" and \"(c) three\". Before the two clicks the same nested list had no start attribute (start=1). The removal itself is correct: it leaves the trailing one-item list at start=2, but re-adding the item prepends it to that list without dropping the start back to 1.",
       "source": "explore:lists:removing a number from the first child of a nested numbered list and adding it back shifts both children one label up",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T06:31:23Z"
     },
     {
       "id": "qa-537",
