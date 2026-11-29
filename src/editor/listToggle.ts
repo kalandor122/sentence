@@ -219,7 +219,7 @@ export function splitOrderedListOnEmptyItem(editor: Editor): boolean {
   blocks.push($from.parent.type.create($from.parent.attrs));
   blocks.push(
     list.type.create(
-      { ...list.attrs, start: (Number.isSafeInteger(start) && start > 0 ? start : 1) + index },
+      { ...list.attrs, start: (Number.isSafeInteger(start) ? start : 1) + index },
       items.slice(index + 1),
     ),
   );
@@ -290,7 +290,10 @@ function liftSelectedItems(
 ): ProseMirrorNode[] {
   const items = listItems(list);
   const start = Number(list.attrs.start ?? 1);
-  const baseStart = Number.isSafeInteger(start) && start > 0 ? start : 1;
+  // CSS numbers an <ol> from its start, and the LaTeX export keeps a start of
+  // 0 with \setcounter{enumi}{-1}, so 0 is a number to continue from, not an
+  // absent one.
+  const baseStart = Number.isSafeInteger(start) ? start : 1;
 
   const blocks: ProseMirrorNode[] = [];
   if (range.first > 0) blocks.push(list.type.create(list.attrs, items.slice(0, range.first)));

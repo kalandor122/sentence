@@ -465,6 +465,18 @@ describe("removing one numbered item", () => {
     editor.destroy();
   });
 
+  it("keeps a list that starts at 0 numbered after the removed item", () => {
+    const editor = createEditor(
+      '<ol start="0"><li><p>zero</p></li><li><p>one</p></li><li><p>two</p></li></ol>',
+    );
+    editor.commands.setTextSelection(8);
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      '<ol start="0"><li><p>zero</p></li></ol><p>one</p><ol start="2"><li><p>two</p></li></ol>',
+    );
+    editor.destroy();
+  });
+
   it("keeps the numbers of the items below a removed leading item", () => {
     const editor = createEditor(
       "<ol><li><p>one</p></li><li><p>two</p></li><li><p>three</p></li></ol>",
@@ -672,6 +684,18 @@ describe("splitOrderedListOnEmptyItem", () => {
     const { $from } = editor.state.selection;
     expect($from.parent.type.name).toBe("paragraph");
     expect($from.parent.content.size).toBe(0);
+    editor.destroy();
+  });
+
+  it("keeps a start of 0 when continuing the list", () => {
+    const editor = createEditor(
+      '<ol start="0"><li><p>zero</p></li><li><p></p></li><li><p>two</p></li></ol>',
+    );
+    editor.commands.setTextSelection(11);
+    expect(splitOrderedListOnEmptyItem(editor)).toBe(true);
+    expect(getHTML(editor)).toBe(
+      '<ol start="0"><li><p>zero</p></li></ol><p></p><ol><li><p>two</p></li></ol>',
+    );
     editor.destroy();
   });
 

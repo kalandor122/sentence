@@ -1802,3 +1802,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T14:50:26Z PUSHED main
 2026-11-29T14:50:26Z DONE qa-498 (tsc -b, npm test, smoke all green)
 2026-11-29T14:51:05Z IMPORTED 1 tester findings into the backlog
+2026-11-29T14:51:05Z START qa-504 on qa/qa-504-a-numbered-list-typed-as-0-shows-0-in-th: A numbered list typed as "0." shows 0 in the editor but the PDF starts at 1
