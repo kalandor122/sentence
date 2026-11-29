@@ -1657,3 +1657,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:26:03Z PUSHED main
 2026-11-29T08:26:03Z DONE qa-544 (tsc -b, npm test, smoke all green)
 2026-11-29T08:26:42Z START qa-545 on qa/qa-545-equation-block-dialog-accepts-alignat-al: Equation block dialog accepts alignat/alignat* and exports it nested inside equation*, which amsmath rejects
+2026-11-29T08:29:56Z PUSHED main
+2026-11-29T08:29:56Z DONE qa-545 (tsc -b, npm test, smoke all green)
