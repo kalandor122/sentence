@@ -7986,10 +7986,11 @@
       ],
       "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Press Ctrl+End, Enter, type \"TargetHeading\", then Home > Apply heading. Open References > Cross-reference, enter \"sec:nowhere\" and click Insert. Open View > LaTeX (Ctrl+Alt+2): the source contains `\\section{TargetHeading\\ref{sec:nowhere}}` and no `\\label{...}` anywhere. Compile the export with `src-tauri/binaries/tectonic-x86_64-unknown-linux-gnu -X compile <file>.tex --outdir <dir>` and run `pdftotext`; the page reads \"1 TargetHeading??\". Walking all eight ribbon tabs, the Properties inspector and the table toolbar (as the probe does) finds no control whose accessible name or text contains \"label\" or \"target\", and Insert produces no toast or panel warning. The probe's plain-paragraph flow (\"Ref flow\" plus a reference edited to sec:two) gives the same result: `Ref flow \\ref{sec:two}TAIL` compiles to \"Ref flow ??TAIL\". The probe's control imports `\\section{Target section}\\label{sec:target}` and then references it: that PDF resolves correctly to \"Body text. see 1\".\nActual: Insert accepts sec:nowhere silently. The exported source has a \\ref and no matching \\label (labels only exist when hand-written into the LaTeX source); the compiled PDF prints the unresolved reference in both observed cases (\"1 TargetHeading??\" in the heading repro, \"Ref flow ??TAIL\" in the plain-paragraph flow). The app warns about citation keys missing from the bibliography but has no equivalent warning for an undefined cross-reference label.",
       "source": "explore:links-cites-footnotes:no label control exists, and the cross-reference dialog accepts an undefined label without warning, so the pdf prints ??",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T04:02:16Z",
-      "lastAttemptAt": "2026-11-29T04:02:16Z"
+      "lastAttemptAt": "2026-11-29T04:02:16Z",
+      "doneAt": "2026-11-29T04:08:40Z"
     },
     {
       "id": "qa-511",
@@ -8001,7 +8002,9 @@
       ],
       "hint": "Repro: Create a project and clear the body. Press Ctrl+End, Enter, type \"Price note \", then Insert > Footnote, enter `Cost is $5 and $10 total` and click Insert. Open View > LaTeX: the note is exported as `\\footnote{Cost is \\(5 and \\)10 total}`. Compile the export with the bundled Tectonic and run `pdftotext`; the note line reads \"Cost is 5and10 total\" (both dollar signs and the spaces are gone). The same string typed directly into a normal paragraph exports as `Cost is \\$5 and \\$10 total` and the PDF prints \"Cost is $5 and $10 total\".\nActual: The pair of dollar signs is parsed as an inline equation on export, so the note renders as math \"5 and 10\" with the dollars and their spacing lost.",
       "source": "explore:links-cites-footnotes:dollar amounts typed into a footnote are converted to inline math in the pdf",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T04:09:21Z"
     },
     {
       "id": "qa-512",
