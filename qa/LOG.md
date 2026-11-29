@@ -1613,3 +1613,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T06:33:08Z PUSHED main
 2026-11-29T06:33:08Z DONE qa-536 (tsc -b, npm test, smoke all green)
 2026-11-29T06:33:47Z START qa-537 on qa/qa-537-tab-is-swallowed-in-a-bulleted-list-insi: Tab is swallowed in a bulleted list inside a table cell, so it neither nests the item nor moves to the next cell
+2026-11-29T06:35:30Z PUSHED main
+2026-11-29T06:35:30Z DONE qa-537 (tsc -b, npm test, smoke all green)

@@ -4120,9 +4120,9 @@
       ],
       "hint": "Repro: Select some text, go to the Home tab, focus \"Text color\", press ArrowDown twice (No color then Black) and Enter. The text turns black and focus returns to the editor. Reopen the palette with ArrowDown: none of the ten swatches has aria-checked or aria-selected, and the trigger is still named only \"Text color\" with no value or aria-valuetext. The applied colour is conveyed only by the CSS colour bar under the icon.\nActual: Probe data after applying Black: trigger {label:\"Text color\", value:null, expanded:\"true\"}; every swatch has checked:null and selected:null, including Black.",
       "source": "explore:keyboard:colour palettes never expose the applied text colour",
-      "status": "open",
+      "status": "in_progress",
       "attempts": 0,
-      "startedAt": "2026-11-26T16:50:29Z"
+      "startedAt": "2026-11-29T06:36:09Z"
     },
     {
       "id": "qa-259",
@@ -8382,10 +8382,11 @@
       ],
       "hint": "Repro: New document. Open Insert > Insert table. Click the first cell, click Home > Bulleted list, type \"a\", press Enter, type \"b\", press Tab, press Enter, then type \"afterTab\". For comparison, clear the document, insert another table, type \"plain\" in the first cell without a list, and press Tab.\nActual: Tab leaves the first cell's <ul><li><p>a</p></li><li><p>b</p></li></ul> unchanged and the selection at the end of \"b\" in row 1 cell 0; pressing Enter and typing then adds \"afterTab\" as a third sibling item in that cell. In the control run, Tab from a plain paragraph in the same first cell moves the caret to row 1 cell 1.",
       "source": "explore:lists:tab is swallowed in a bulleted list inside a table cell, so it neither nests the item nor moves to the next cell",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T06:33:47Z",
-      "lastAttemptAt": "2026-11-29T06:33:47Z"
+      "lastAttemptAt": "2026-11-29T06:33:47Z",
+      "doneAt": "2026-11-29T06:35:28Z"
     },
     {
       "id": "qa-538",
