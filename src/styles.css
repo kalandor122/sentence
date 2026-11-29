@@ -1384,6 +1384,21 @@ button:disabled {
   content: counter(list-item, upper-alpha) ". ";
 }
 
+/* The article class labels the four itemize levels with a bullet, an en dash,
+   an asterisk and a centred dot. Browsers default to discs, hollow circles and
+   squares instead, so nested bullets would show markers the PDF never prints. */
+.sentence-editor ul ul > li::marker {
+  content: "– ";
+}
+
+.sentence-editor ul ul ul > li::marker {
+  content: "∗ ";
+}
+
+.sentence-editor ul ul ul ul > li::marker {
+  content: "· ";
+}
+
 .sentence-editor img {
   display: block;
   max-width: 100%;

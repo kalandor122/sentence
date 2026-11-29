@@ -8073,8 +8073,9 @@
       "hint": "Repro: New document. Click Home > Bulleted list, type \"B1\", Enter, \"B2\", Tab, Enter, \"B3\", Tab. Inspect the markers, then compile View > LaTeX with the bundled engine and extract the text.\nActual: The editor's list-style-type is disc, circle and square for levels 1-3 (the nested levels render as a hollow circle and a filled square), while the compiled PDF prints \"\u2022 B1\", \"\u2013 B2\" (en dash) and \"\u2217 B3\" (asterisk). The numbered list markers are matched to the article class by CSS, but the bullet markers are left at the browser defaults.",
       "source": "explore:lists:second- and third-level bullets use hollow circles and squares in the editor but en dashes and asterisks in the pdf",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T14:59:00Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T14:59:00Z",
+      "lastAttemptAt": "2026-11-29T14:59:00Z"
     },
     {
       "id": "qa-506",
