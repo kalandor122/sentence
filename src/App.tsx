@@ -2298,7 +2298,9 @@ export default function App() {
       sourceTextarea.current?.focus();
       return;
     }
-    if (editor) editor.commands.focus();
+    // Focus the DOM directly: the Tiptap focus command defers to the next frame,
+    // and a keystroke that lands before that frame is swallowed.
+    if (editor) editor.view.focus();
     else document.querySelector<HTMLElement>(".sentence-editor")?.focus();
   };
 
@@ -2566,6 +2568,9 @@ export default function App() {
           setTracking(next);
           revisionBaseline.current = next ? workspaceRef.current?.document ?? null : null;
           setToast(next ? "Tracked changes is on." : "Tracked changes is off.");
+          // The toggle lives on the ribbon, so clicking it takes the keyboard away
+          // from the document and the next keystrokes go nowhere. Hand it back.
+          focusWritingSurface();
         }}
         onAddComment={() => setDialog({ kind: "comment" })}
         onOpenGit={() => { setGitOpen(true); setInspectorOpen(false); }}

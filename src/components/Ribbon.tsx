@@ -654,7 +654,13 @@ export default function Ribbon({
               </button>
             </RibbonGroup>
             <RibbonGroup label="Tracking">
-              <button type="button" className={`ribbon-command wide ${tracking ? "active" : ""}`} aria-pressed={tracking} onClick={onToggleTracking}>
+              <button
+                type="button"
+                className={`ribbon-command wide ${tracking ? "active" : ""}`}
+                aria-pressed={tracking}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={onToggleTracking}
+              >
                 <ChevronDown size={17} />
                 <span>{tracking ? "Tracking on" : "Track changes"}</span>
               </button>
