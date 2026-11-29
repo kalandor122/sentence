@@ -1859,3 +1859,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:28:02Z PUSHED main
 2026-11-29T17:28:02Z DONE qa-585 (tsc -b, npm test, smoke all green)
 2026-11-29T17:28:42Z IMPORTED 1 tester findings into the backlog
+2026-11-29T17:28:42Z START qa-508 on qa/qa-508-valid-empty-inline-math-is-imported-as-l: Valid empty inline math \(\) is imported as literal text and re-exported as escaped backslashes

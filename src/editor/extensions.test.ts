@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
-import { Citation, CommentMark, HeadingLabel, MathBlock, ViewModeShortcuts } from "./extensions";
+import { Citation, CommentMark, HeadingLabel, MathBlock, MathInline, ViewModeShortcuts } from "./extensions";
 
 describe("HeadingLabel", () => {
   it("keeps a starred heading unnumbered through the editor", () => {
@@ -110,6 +110,46 @@ describe("ViewModeShortcuts", () => {
       expect(editor.getJSON().content?.[0]?.type).toBe("paragraph");
     }
     editor.destroy();
+  });
+});
+
+describe("MathInline", () => {
+  it("keeps an empty inline formula as math through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, MathInline],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Empty " },
+              { type: "mathInline", attrs: { latex: "" } },
+              { type: "text", text: " math." },
+            ],
+          },
+        ],
+      },
+    });
+    expect(editor.getJSON().content?.[0]?.content?.map((node) => node.type)).toEqual([
+      "text",
+      "mathInline",
+      "text",
+    ]);
+    expect(editor.getHTML()).toContain("data-math-inline");
+    // The source importer stores `\(\)` as this node, so the node has to survive
+    // the editor's own HTML round trip instead of becoming literal text.
+    const reloaded = new Editor({ extensions: [StarterKit, MathInline], content: editor.getHTML() });
+    expect(reloaded.getJSON().content?.[0]?.content?.map((node) => node.type)).toEqual([
+      "text",
+      "mathInline",
+      "text",
+    ]);
+    const emptied = reloaded.state.doc.firstChild?.child(1);
+    expect(emptied?.type.name).toBe("mathInline");
+    expect(emptied?.attrs.latex).toBe("");
+    editor.destroy();
+    reloaded.destroy();
   });
 });
 

@@ -214,7 +214,10 @@ function serializeInline(
           const latex = attribute(node, "latex");
           return mode === "html"
             ? `<span class="math" data-latex="${escapeHtml(latex)}">\\(${escapeHtml(latex)}\\)</span>`
-            : `$${latex}$`;
+            // An empty body would export as `$$`, which Markdown reads back as
+            // a display-math delimiter (or, mid-sentence, as literal dollars).
+            // One space keeps the formula inline and round-trippable.
+            : `$${latex.trim() ? latex : " "}$`;
         }
         case "citation": {
           const key = attribute(node, "key");

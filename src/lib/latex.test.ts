@@ -1158,6 +1158,15 @@ describe("LaTeX generation", () => {
     const exported = documentToLatex(parsed, settings);
     expect(exported).toContain("Empty \\(\\) math.");
     expect(exported).not.toContain("\\textbackslash{}");
+    // Reading the regenerated source back has to keep the formula, or every
+    // Apply+Refresh cycle would erode it towards literal text.
+    const again = latexToDocument(exported, settings).document;
+    expect(again.content[0]?.content?.map((node) => node.type)).toEqual([
+      "text",
+      "mathInline",
+      "text",
+    ]);
+    expect(again.content[0]?.content?.[1]?.attrs).toEqual({ latex: "" });
   });
 
   it("keeps an escaped dollar inside dollar-delimited inline math", () => {

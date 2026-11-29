@@ -193,4 +193,31 @@ describe("Markdown export", () => {
     );
     expect(documentToMarkdown(parsed.document, parsed.settings)).toBe(markdown);
   });
+
+  it("keeps an empty inline formula inline through Markdown", () => {
+    const empty: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Empty " },
+            { type: "mathInline", attrs: { latex: "" } },
+            { type: "text", text: " math." },
+          ],
+        },
+      ],
+    };
+    const markdown = documentToMarkdown(empty, DEFAULT_SETTINGS);
+    expect(markdown).toContain("Empty $ $ math.");
+    expect(markdown).not.toContain("$$");
+    const parsed = markdownToDocument(markdown, DEFAULT_SETTINGS);
+    expect(parsed.document.content[0]?.content?.map((node) => node.type)).toEqual([
+      "text",
+      "mathInline",
+      "text",
+    ]);
+    const formula = parsed.document.content[0]?.content?.[1];
+    expect(String(formula?.attrs?.latex ?? "").trim()).toBe("");
+  });
 });
