@@ -236,6 +236,59 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("drops grouping braces in imported footnotes instead of printing them", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Braced note \\footnote{The {NASA} study} end.",
+      "\\end{document}",
+    ].join("\n");
+    const first = latexToDocument(source, settings).document;
+    const note = first.content[0]?.content?.find((node) => node.type === "footnote");
+    // The visual note keeps the source text, but the grouping braces are not
+    // characters to print, so the export must not escape them into visible ones.
+    expect(note?.attrs?.text).toBe("The {NASA} study");
+
+    const latex = documentToLatex(first, settings);
+    expect(latex).toContain("Braced note \\footnote{The NASA study} end.");
+    expect(latex).not.toContain("\\{NASA\\}");
+
+    const edited = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Braced note " },
+              { type: "footnote", attrs: { text: note?.attrs?.text ?? "" } },
+              { type: "text", text: " end.X" },
+            ],
+          },
+        ],
+      },
+      settings,
+    );
+    expect(edited).toContain("\\footnote{The NASA study}");
+    expect(edited).not.toContain("\\{");
+  });
+
+  it("keeps escaped braces in imported running text", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Body {NASA} group and a literal \\{brace\\}.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings).document;
+    expect(parsed.content[0]?.content?.[0]?.text).toBe(
+      "Body NASA group and a literal {brace}.",
+    );
+    const latex = documentToLatex(parsed, settings);
+    expect(latex).toContain("Body NASA group and a literal \\{brace\\}.");
+    expect(latex).not.toContain("\\{NASA\\}");
+  });
+
   it("protects a footnote inside a heading and round-trips it", () => {
     const document: SentenceDocument = {
       type: "doc",

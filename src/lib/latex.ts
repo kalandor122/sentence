@@ -1329,14 +1329,32 @@ function parseInline(source: string): InlineParseResult {
   while (index < source.length) {
     const remainder = source.slice(index);
 
-    if (source[index] === "{") {
+    // A brace group is TeX grouping, not text: `The {NASA} study` prints
+    // without braces. Reading it as literal characters would export it as
+    // `The \{NASA\} study` and print the braces. Reading the group's contents
+    // keeps any markup it holds and drops the invisible braces. A brace that
+    // should print reaches here only as the escaped `\{`, which has a backslash
+    // in front and so never starts a group.
+    if (source[index] === "{" && source[index - 1] !== "\\") {
       const close = findMatchingBrace(source, index);
-      const style = close > 0 ? parseStyleGroup(source.slice(index + 1, close)) : null;
-      if (style) {
-        flush();
-        for (const node of parseInline(style.body).content) {
-          node.marks = [...(node.marks ?? []), style.mark];
-          content.push(node);
+      if (close > 0) {
+        const style = parseStyleGroup(source.slice(index + 1, close));
+        if (style) {
+          flush();
+          for (const node of parseInline(style.body).content) {
+            node.marks = [...(node.marks ?? []), style.mark];
+            content.push(node);
+          }
+        } else {
+          const nested = parseInline(source.slice(index + 1, close)).content;
+          // A plain group stays part of the running text, so `{[}draft]` reads
+          // back as one string instead of being split around the dropped braces.
+          if (nested.every((node) => node.type === "text" && !node.marks?.length)) {
+            buffer += nested.map((node) => node.text ?? "").join("");
+          } else {
+            flush();
+            content.push(...nested);
+          }
         }
         index = close + 1;
         continue;

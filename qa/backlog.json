@@ -7367,8 +7367,9 @@
       "hint": "Repro: Create a project and clear the body. View > LaTeX, insert `Braced note \\footnote{The {NASA} study} end.` before `\\end{document}`, and click Apply source. The visual footnote is \"The {NASA} study\" and the paragraph is \"Braced note 1 end.\". Type one character at the end of the document, open View > LaTeX, compile the export and run `pdftotext`.\nActual: The re-exported line is `Braced note \\footnote{The \\{NASA\\} study} end.X`; the compiled PDF prints \"The {NASA} study\" with the braces visible.",
       "source": "explore:links-cites-footnotes:grouping braces in an imported footnote are escaped after a visual edit, so the pdf prints the braces",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T00:15:41Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T00:15:41Z",
+      "lastAttemptAt": "2026-11-29T00:15:41Z"
     },
     {
       "id": "qa-467",
