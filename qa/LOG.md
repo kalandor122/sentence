@@ -1648,3 +1648,5 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T08:09:49Z PUSHED main
 2026-11-29T08:09:49Z DONE qa-541 (tsc -b, npm test, smoke all green)
 2026-11-29T08:10:29Z START qa-542 on qa/qa-542-math-dialog-accepts-katex-environments-w: Math dialog accepts KaTeX environments whose LaTeX packages the export never loads (dcases, rcases, matrix*, CD)
+2026-11-29T08:12:35Z PUSHED main
+2026-11-29T08:12:35Z DONE qa-542 (tsc -b, npm test, smoke all green)
