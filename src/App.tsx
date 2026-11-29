@@ -1794,9 +1794,9 @@ export default function App() {
       return;
     }
     if (current.settings.includeToc) {
-      // Asking for a contents block here replaces the generated one, so the
-      // page gains the block and the export still prints a single contents.
-      handleSettingsChange({ includeToc: false });
+      // A placed contents block hides the generated preview and the export
+      // prints only one of the two, so the setting can stay on: an undo that
+      // removes the block brings the generated contents back with it.
       setToast("Table of contents moved to the cursor.");
     }
     insertPageFurniture(editor, "toc");
