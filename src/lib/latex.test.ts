@@ -3372,6 +3372,26 @@ describe("LaTeX generation", () => {
     expect(mathtoolsLatex).toContain("\\usepackage{mathtools}");
     expect(mathtoolsLatex).not.toContain("\\usepackage{mathrsfs}");
 
+    const environmentLatex = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "mathBlock", attrs: { latex: "\\begin{dcases} x & y \\\\ z & w \\end{dcases}" } },
+              { type: "mathBlock", attrs: { latex: "\\begin{matrix*} a & b \\\\ c & d \\end{matrix*}" } },
+              { type: "mathBlock", attrs: { latex: "\\begin{CD} A @>f>> B \\end{CD}" } },
+            ],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(environmentLatex).toContain("\\usepackage{mathtools}");
+    expect(environmentLatex).toContain("\\usepackage{amscd}");
+    expect(environmentLatex.match(/\\usepackage\{mathtools\}/g)).toHaveLength(1);
+
     const plainLatex = documentToLatex(
       {
         type: "doc",
@@ -3388,6 +3408,7 @@ describe("LaTeX generation", () => {
     expect(plainLatex).not.toContain("usepackage{mathrsfs}");
     expect(plainLatex).not.toContain("usepackage{cancel}");
     expect(plainLatex).not.toContain("usepackage{mathtools}");
+    expect(plainLatex).not.toContain("usepackage{amscd}");
   });
 
   it("generates and parses arXiv paper metadata", () => {
