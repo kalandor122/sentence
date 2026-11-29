@@ -50,6 +50,11 @@ describe("bundled Tectonic PDF pipeline", () => {
                 type: "mathInline",
                 attrs: { latex: "\\mathclap{y}\\coloneqq\\xleftrightarrow{f}" },
               },
+              { type: "text", text: " " },
+              {
+                type: "mathInline",
+                attrs: { latex: "a\\dblcolon b\\overgroup{AB}\\xlongequal{d}" },
+              },
             ],
           },
         ],

@@ -3363,6 +3363,12 @@ describe("LaTeX generation", () => {
             content: [
               { type: "mathInline", attrs: { latex: "\\mathllap{x}y\\coloneqq" } },
               { type: "mathBlock", attrs: { latex: "\\xleftrightarrow{f}" } },
+              { type: "mathInline", attrs: { latex: "a\\dblcolon b" } },
+              { type: "mathInline", attrs: { latex: "\\overgroup{AB}" } },
+              { type: "mathInline", attrs: { latex: "\\xlongequal{d}" } },
+              { type: "mathInline", attrs: { latex: "\\xtwoheadleftarrow{d}" } },
+              { type: "mathInline", attrs: { latex: "\\coloneq" } },
+              { type: "mathInline", attrs: { latex: "\\xLeftarrow{d}" } },
             ],
           },
         ],
@@ -3370,6 +3376,11 @@ describe("LaTeX generation", () => {
       DEFAULT_SETTINGS,
     );
     expect(mathtoolsLatex).toContain("\\usepackage{mathtools}");
+    expect(mathtoolsLatex).toContain("\\usepackage{extpfeil}");
+    expect(mathtoolsLatex).not.toContain("\\usepackage{extarrows}");
+    expect(mathtoolsLatex).toContain(
+      "\\providecommand{\\overgroup}[1]{\\overbrace{#1}}",
+    );
     expect(mathtoolsLatex).not.toContain("\\usepackage{mathrsfs}");
 
     const environmentLatex = documentToLatex(
@@ -3380,6 +3391,7 @@ describe("LaTeX generation", () => {
             type: "paragraph",
             content: [
               { type: "mathBlock", attrs: { latex: "\\begin{dcases} x & y \\\\ z & w \\end{dcases}" } },
+              { type: "mathBlock", attrs: { latex: "\\begin{drcases} x & y \\\\ z & w \\end{drcases}" } },
               { type: "mathBlock", attrs: { latex: "\\begin{matrix*} a & b \\\\ c & d \\end{matrix*}" } },
               { type: "mathBlock", attrs: { latex: "\\begin{CD} A @>f>> B \\end{CD}" } },
             ],
@@ -3398,7 +3410,7 @@ describe("LaTeX generation", () => {
         content: [
           {
             type: "paragraph",
-            content: [{ type: "mathInline", attrs: { latex: "\\bmx{y}" } }],
+            content: [{ type: "mathInline", attrs: { latex: "\\bmx{y}\\dblcolonx\\xlongequalx\\overgroupx" } }],
           },
         ],
       },
@@ -3408,6 +3420,9 @@ describe("LaTeX generation", () => {
     expect(plainLatex).not.toContain("usepackage{mathrsfs}");
     expect(plainLatex).not.toContain("usepackage{cancel}");
     expect(plainLatex).not.toContain("usepackage{mathtools}");
+    expect(plainLatex).not.toContain("usepackage{extarrows}");
+    expect(plainLatex).not.toContain("usepackage{extpfeil}");
+    expect(plainLatex).not.toContain("providecommand{\\overgroup}");
     expect(plainLatex).not.toContain("usepackage{amscd}");
   });
 
