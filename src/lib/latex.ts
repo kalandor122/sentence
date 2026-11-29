@@ -1185,6 +1185,14 @@ const LATEX_TEXT_COMMANDS: Record<string, string> = {
   textcent: "\u00a2",
 };
 
+// Commands \escapeLatex uses for characters that cannot appear bare in LaTeX.
+// decodeLatexVerbatim reads them back after the inline buffer is flushed.
+const ESCAPED_CHARACTER_COMMANDS = new Set([
+  "textbackslash",
+  "textasciitilde",
+  "textasciicircum",
+]);
+
 // An accent is a combining mark in Unicode, so it applies to whatever base
 // character follows and NFC puts the pair back together as one letter.
 const LATEX_ACCENTS: Record<string, string> = {
@@ -1209,6 +1217,10 @@ function latexAccent(source: string, index: number): { text: string; end: number
   const accent = source[index + 1];
   const mark = LATEX_ACCENTS[accent];
   if (!mark) return null;
+  // A letter names the accent as a control word, so TeX ends the name at the
+  // first non-letter. `\vspace` is the command `vspace`, not `\v` over an `s`;
+  // reading it as an accent would silently turn it into "špace".
+  if (/[a-zA-Z]/.test(accent) && /[a-zA-Z]/.test(source[index + 2] ?? "")) return null;
   let cursor = index + 2;
   // `\v s` and `\c c` name the accent with a letter, so the space that ends the
   // control word is not the argument and has to be skipped.
@@ -1540,6 +1552,24 @@ function parseInline(source: string): InlineParseResult {
         buffer += printed;
         index = cursor;
         continue;
+      }
+      // escapeLatex's escaped characters are decoded once the buffer is
+      // flushed, so keep the command whole: reading its `{}` as a TeX group
+      // would leave a bare `\textbackslash` that gains an escape layer each
+      // time the source is applied.
+      if (commandMatch && ESCAPED_CHARACTER_COMMANDS.has(commandMatch[1])) {
+        let cursor = index + commandMatch[0].length;
+        if (source.startsWith("{}", cursor)) cursor += 2;
+        buffer += `\\${commandMatch[1]}{}`;
+        index = cursor;
+        continue;
+      }
+      // A control word this parser does not know cannot be kept in the visual
+      // model: exporting it as text would escape the backslash and change what
+      // the PDF prints (or, for letter accents, silently turn the command into
+      // accented text). Report it the way an unsupported environment is.
+      if (commandMatch) {
+        throw new Error(`Invalid LaTeX: unsupported command "\\${commandMatch[1]}".`);
       }
     }
 

@@ -1511,3 +1511,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T01:53:09Z PUSHED main
 2026-11-29T01:53:09Z DONE qa-474 (tsc -b, npm test, smoke all green)
 2026-11-29T02:12:21Z EXPLORE source-editor: 5 new items, agent exit 0
+2026-11-29T02:12:40Z START qa-519 on qa/qa-519-hand-written-latex-commands-outside-the: Hand-written LaTeX commands outside the visual model are silently rewritten into accented text instead of being reported
