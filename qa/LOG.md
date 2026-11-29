@@ -1855,3 +1855,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:22:03Z REQUEUE qa-585 -> open (retry on the pinned model: the free tier was exhausted, the fixer never ran)
 2026-11-29T17:22:03Z REQUEUE qa-508 -> open (retry on the pinned model: the free tier was exhausted, the fixer never ran)
 2026-11-29T17:22:03Z REQUEUE qa-509 -> open (retry on the pinned model: the free tier was exhausted, the fixer never ran)
+2026-11-29T17:22:03Z START qa-585 on qa/qa-585-clicking-the-pressed-bulleted-list-butto: Clicking the pressed Bulleted list button on two plain paragraphs inside a list item unwraps the entire list

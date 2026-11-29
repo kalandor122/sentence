@@ -450,6 +450,84 @@ describe("re-bulleting a paragraph left inside an item", () => {
   });
 });
 
+describe("re-bulleting several paragraphs left inside an item", () => {
+  // qa-585: toggling a nested list off turns its items into plain paragraphs
+  // in the parent item; toggling again must put every selected paragraph back
+  // instead of unwrapping the whole list.
+  function selectRange(editor: Editor, startText: string, endText: string) {
+    let from = -1;
+    let to = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (!node.isText) return true;
+      if (node.text === startText) from = offset;
+      if (node.text === endText) to = offset + node.nodeSize;
+      return true;
+    });
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    editor.commands.setTextSelection({ from, to });
+  }
+
+  it("restores every selected bulleted item under the same parent", () => {
+    const editor = createEditor(
+      "<ul><li><p>parent</p><ul><li><p>kid1</p></li><li><p>kid2</p></li></ul></li></ul>",
+    );
+    selectRange(editor, "kid1", "kid2");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe("<ul><li><p>parent</p><p>kid1</p><p>kid2</p></li></ul>");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ul><li><p>parent</p><ul><li><p>kid1</p></li><li><p>kid2</p></li></ul></li></ul>",
+    );
+    expect(
+      editor.state.doc.textBetween(
+        editor.state.selection.from,
+        editor.state.selection.to,
+        "\n",
+      ),
+    ).toBe("kid1\nkid2");
+    expect(
+      documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
+    ).toContain("\\begin{itemize}");
+    editor.destroy();
+  });
+
+  it("appends the restored paragraphs to the sublist above them", () => {
+    const editor = createEditor(
+      "<ul><li><p>parent</p><ul><li><p>kid1</p></li></ul><p>kid2</p><p>kid3</p></li></ul>",
+    );
+    selectRange(editor, "kid2", "kid3");
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ul><li><p>parent</p><ul><li><p>kid1</p></li><li><p>kid2</p></li><li><p>kid3</p></li></ul></li></ul>",
+    );
+    expect(
+      editor.state.doc.textBetween(
+        editor.state.selection.from,
+        editor.state.selection.to,
+        "\n",
+      ),
+    ).toBe("kid2\nkid3");
+    editor.destroy();
+  });
+
+  it("restores every selected numbered item at the numbers they had", () => {
+    const editor = createEditor(
+      "<ol><li><p>parent</p><ol><li><p>kid1</p></li><li><p>kid2</p></li><li><p>kid3</p></li></ol></li></ol>",
+    );
+    selectRange(editor, "kid1", "kid2");
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      '<ol><li><p>parent</p><p>kid1</p><p>kid2</p><ol start="3"><li><p>kid3</p></li></ol></li></ol>',
+    );
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<ol><li><p>parent</p><ol><li><p>kid1</p></li><li><p>kid2</p></li><li><p>kid3</p></li></ol></li></ol>",
+    );
+    editor.destroy();
+  });
+});
+
 describe("removing one numbered item", () => {
   // Positions run from the list start; an item's paragraph opens one past the
   // item start, so the cursor inside "two" below sits at 8.

@@ -469,11 +469,11 @@ function convertList(node: ProseMirrorNode, listType: "bulletList" | "orderedLis
 }
 
 /**
- * A plain block left inside a list item after a nested item lost its bullet has
- * no marker of its own. Turning list formatting back on for it should make that
- * block an item again next to the sublist it was lifted out of, joined to it
- * when the sublist has the requested type. Wrapping the enclosing item instead
- * would strip the parent's bullet.
+ * Plain blocks left inside a list item after nested items lost their bullets
+ * have no marker of their own. Turning list formatting back on for them should
+ * make those blocks items again next to the sublist they were lifted out of,
+ * joined to it when the sublist has the requested type. Wrapping the enclosing
+ * item instead would strip the parent's bullet.
  */
 function restoreListItem(
   editor: Editor,
@@ -484,51 +484,65 @@ function restoreListItem(
   const { selection } = state;
   if (!(selection instanceof TextSelection)) return false;
   const { $from, $to } = selection;
-  // The toggle applies to this one block, so the selection must stay inside it.
-  if (!$from.sameParent($to)) return false;
-  if ($from.depth < 3) return false;
+  if ($from.depth < 3 || $to.depth < 3) return false;
   const item = $from.node(-1);
   if (item.type.name !== "listItem") return false;
-  const block = $from.parent;
-  if (block.type.name !== "paragraph") return false;
-  const index = $from.index(-1);
-  if (index === 0) return false;
+  // The toggle applies to this one item, so both ends must stay inside it.
+  if ($to.before(-1) !== $from.before(-1)) return false;
+  const firstIndex = $from.index(-1);
+  const lastIndex = $to.index(-1);
+  if (firstIndex === 0 || lastIndex < firstIndex) return false;
+  const blocks: ProseMirrorNode[] = [];
+  for (let index = firstIndex; index <= lastIndex; index += 1) {
+    const block = item.maybeChild(index);
+    if (!block || block.type.name !== "paragraph") return false;
+    blocks.push(block);
+  }
 
   const blockStart = $from.before();
-  const blockEnd = $from.after();
+  const blockEnd = $to.after();
   const contentStart = blockStart + 1;
   const fromOffset = $from.pos - contentStart;
-  const toOffset = $to.pos - contentStart;
-  const newItem = item.type.create(item.attrs, block);
-  const next = item.maybeChild(index + 1);
-  const previous = item.maybeChild(index - 1);
+  const lastContentStart = $to.before() + 1;
+  const toOffset = $to.pos - lastContentStart;
+  const newItems = blocks.map((block) => item.type.create(item.attrs, block));
+  const next = item.maybeChild(lastIndex + 1);
+  const previous = item.maybeChild(firstIndex - 1);
   let tr = state.tr.delete(blockStart, blockEnd);
-  // Where the paragraph's own text now starts, relative to contentStart.
+  // Where the first restored paragraph's own text now starts, relative to
+  // contentStart. Every later item adds another wrapper, hence +2 per item.
   let shift: number;
   if (next && next.type.name === listType) {
-    // Prepending to the trailing sublist keeps its start, so the restored item
-    // takes the next number and shifts every child below it up by one. Start
-    // the sublist one earlier so the item lands on the number it had before.
+    // Prepending to the trailing sublist keeps its start, so the restored items
+    // take the next numbers and shift every child below them up. Start the
+    // sublist earlier so the items land on the numbers they had before.
     const start = Number(next.attrs.start ?? 1);
     const baseStart = Number.isSafeInteger(start) && start > 1 ? start : 1;
-    if (baseStart > 1) {
-      tr = tr.setNodeMarkup(blockStart, undefined, { ...next.attrs, start: baseStart - 1 });
+    if (baseStart > newItems.length) {
+      tr = tr.setNodeMarkup(blockStart, undefined, {
+        ...next.attrs,
+        start: baseStart - newItems.length,
+      });
     }
-    tr.insert(blockStart + 1, newItem);
+    tr.insert(blockStart + 1, newItems);
     shift = 2;
   } else if (previous && previous.type.name === listType) {
-    tr.insert(blockStart - 1, newItem);
+    tr.insert(blockStart - 1, newItems);
     shift = 0;
   } else {
     tr = state.tr.replaceWith(
       blockStart,
       blockEnd,
-      state.schema.nodes[listType].create(null, newItem),
+      state.schema.nodes[listType].create(null, newItems),
     );
     shift = 2;
   }
   tr.setSelection(
-    TextSelection.create(tr.doc, contentStart + shift + fromOffset, contentStart + shift + toOffset),
+    TextSelection.create(
+      tr.doc,
+      contentStart + shift + fromOffset,
+      lastContentStart + shift + 2 * (lastIndex - firstIndex) + toOffset,
+    ),
   );
   editor.view.dispatch(tr.scrollIntoView());
   editor.commands.focus();
