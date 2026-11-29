@@ -6104,10 +6104,11 @@
       ],
       "hint": "Repro: In Source mode add '\\section{Unclosed probe' before \\end{document} and click Apply source (toast: 'Invalid LaTeX: missing closing brace.'). Change the line to '\\section{Repaired probe}' and wait ~1.6 s for the autosave.\nActual: The save-error button disappears, Apply source disables and the visual document shows 'Repaired probe', but the toast still reads 'Invalid LaTeX: missing closing brace.' until its 4 s timeout; it is still on screen after switching to Visual.",
       "source": "explore:source-editor:the parse-error toast keeps showing an error after the corrected source saves successfully",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T09:16:58Z",
-      "lastAttemptAt": "2026-11-29T09:16:58Z"
+      "lastAttemptAt": "2026-11-29T09:16:58Z",
+      "doneAt": "2026-11-29T09:19:58Z"
     },
     {
       "id": "qa-383",
@@ -6119,7 +6120,9 @@
       ],
       "hint": "Repro: In Source mode insert '\\section{Unclosed probe' before \\end{document}, click Apply source, then read the toast and the line gutter and wait ~4 s.\nActual: The toast says only 'Invalid LaTeX: missing closing brace.', no gutter line is highlighted (0 elements with the active class), and after ~4 s the toast is gone with no 'Invalid LaTeX' text anywhere on the page; only a 'Retry save' button remains, with the reason hidden in its tooltip/aria-label.",
       "source": "explore:source-editor:latex parse errors are transient and never say which line failed",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T09:20:39Z"
     },
     {
       "id": "qa-384",
