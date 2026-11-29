@@ -4729,8 +4729,9 @@
       "hint": "Repro: 1) Open http://localhost:1420, click 'New document' and wait for 'Saved locally'. 2) In the devtools console run: const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key === 'sentence.recent') throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); return orig.call(this, key, value); }; . 3) Type a unique marker at the end of the document and wait 1.6 s. 4) Read the top bar and localStorage['sentence.workspace'], then reload. Probe evidence: qa/probes/persistence.mjs phase 'recent-write-failure' (storedHasMarker true, editorHasMarker true, indicator label 'Editing', retry 'Retry save: The quota has been exceeded.'; after reload the marker is still present and the label is 'Saved locally').\nActual: persist() treats rememberProject's failure as a save error: saveState becomes 'error' and dirty stays true, so the heading renders 'Editing' with the Retry save control even though localStorage['sentence.workspace'] already contains the typed text and a reload restores it. Clicking Retry cannot clear the state while sentence.recent remains unwritable.",
       "source": "explore:persistence:the document is reported unsaved when only the recent-projects list write fails",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T07:21:08Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T07:21:08Z",
+      "lastAttemptAt": "2026-11-29T07:21:08Z"
     },
     {
       "id": "qa-297",
