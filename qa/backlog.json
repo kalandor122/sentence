@@ -7096,10 +7096,11 @@
       ],
       "hint": "Repro: New document. Insert tab > Insert table (3x3). Click the first (header) cell, type first. Click the second body row's middle cell and type mid. Click the first header cell again, press Shift+Tab, then type X without clicking anywhere.\nActual: document.activeElement becomes the sidebar BUTTON labelled History (activeElement.closest('.tiptap, .ProseMirror') is false). The caret is still painted in the first cell, but typing X adds no text anywhere; the editor text remains 'first mid', so the keystroke is silently discarded. Probe scenario tableBoundaries, check 'Shift+Tab in the first cell keeps typing inside the document'.",
       "source": "explore:tables:shift+tab in the first table cell jumps to the sidebar history button and discards the next keystrokes",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T11:12:06Z",
-      "lastAttemptAt": "2026-11-29T11:12:06Z"
+      "lastAttemptAt": "2026-11-29T11:12:06Z",
+      "doneAt": "2026-11-29T11:15:03Z"
     },
     {
       "id": "qa-445",
@@ -7287,7 +7288,9 @@
       ],
       "hint": "Repro: 1. Create a project and open Insert > Inline equation.\n2. Enter \\text{katex-error} (or \\text{__sentence_katex_error__}).\n3. Look at the preview and the Insert button state.\nActual: The preview renders the text, but Insert is disabled and the dialog shows 'This LaTeX could not be rendered. Check the syntax and try again.'; there are zero .katex-error nodes and .math-preview-invalid is present. The validity check scans the rendered HTML for the substrings 'katex-error' and '__sentence_katex_error__', so legitimate formula text matching those strings is marked invalid. Tectonic compiles `\\(\\text{katex-error}\\)` without error, and the same formula inserted from the source pane round-trips fine, so only the dialog blocks it.",
       "source": "explore:math:valid math containing the literal text \"katex-error\" is rejected by the dialog as unrenderable",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T11:15:45Z"
     },
     {
       "id": "qa-457",
