@@ -8034,10 +8034,11 @@
       ],
       "hint": "Repro: Create a project and clear the body. Open View > LaTeX, insert `Labelled \\footnote{\\label{fn:one}labelled note} end.` before `\\end{document}` and click Apply source; the probe sees one footnote whose text is `\\label{fn:one}labelled note`. Type one character at the end of the visual document, then reopen View > LaTeX: the line is `Labelled \\footnote{\\textbackslash{}label\\{fn:one\\}labelled note} end.X`. Compile and run `pdftotext`: the footnote prints \"\\label{fn:one}labelled note\" with the backslash and braces visible, and no target named fn:one exists, so a `\\ref{fn:one}` can never resolve. The untouched input compiles (the probe's `importFootnoteFormsOriginal`) with only the normal note text.\nActual: The label command is treated as running text and escaped, the label target is lost, and the PDF shows the escaped command inside the footnote.",
       "source": "explore:links-cites-footnotes:a \\label inside an imported footnote is escaped into the note text after the next visual edit",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T04:40:53Z",
-      "lastAttemptAt": "2026-11-29T04:40:53Z"
+      "lastAttemptAt": "2026-11-29T04:40:53Z",
+      "doneAt": "2026-11-29T04:44:09Z"
     },
     {
       "id": "qa-514",
@@ -8061,7 +8062,9 @@
       ],
       "hint": "Repro: 1. Open http://localhost:1420, create a project, click at the end of the last body paragraph and open Review > Track changes. 2. Click back into the document at the end of the paragraph, type 'PROBE-ACCEPT' and wait about 2.5 s. 3. Open the History panel and click Accept on the tracked change. 4. Without clicking back into the document, type 'PROBE-AFTER-ACCEPT'. Repeat with Reject on a second tracked insertion.\nActual: After the Accept/Reject click document.activeElement is BODY. None of 'PROBE-AFTER-ACCEPT' reaches the document, so the whole sentence is silently lost. Reject behaves identically: focus is BODY and the next typing is discarded.",
       "source": "explore:review:accepting or rejecting the last tracked change drops keyboard focus to <body>, and the next keystrokes are silently disc",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-11-29T04:44:51Z"
     },
     {
       "id": "qa-516",
