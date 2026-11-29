@@ -2,7 +2,7 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
-import { CommentMark, HeadingLabel, MathBlock, ViewModeShortcuts } from "./extensions";
+import { Citation, CommentMark, HeadingLabel, MathBlock, ViewModeShortcuts } from "./extensions";
 
 describe("HeadingLabel", () => {
   it("keeps a starred heading unnumbered through the editor", () => {
@@ -51,6 +51,39 @@ describe("HeadingLabel", () => {
 
     const reloaded = new Editor({ extensions: [StarterKit, HeadingLabel], content: html });
     expect(reloaded.getJSON().content?.[0]?.attrs?.shortTitle).toBe("ZXSHORT");
+    editor.destroy();
+    reloaded.destroy();
+  });
+});
+
+describe("Citation", () => {
+  it("keeps an optional note through an edit and an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, Citation],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "citation", attrs: { key: "sentence2026", note: "p.~5" } },
+              { type: "text", text: " cite." },
+            ],
+          },
+        ],
+      },
+    });
+    editor.commands.insertContentAt(editor.state.doc.content.size - 1, "X");
+    const citation = editor.state.doc.firstChild?.firstChild;
+    expect(citation?.attrs).toMatchObject({ key: "sentence2026", note: "p.~5" });
+
+    const html = editor.getHTML();
+    expect(html).toContain('data-note="p.~5"');
+    const reloaded = new Editor({ extensions: [StarterKit, Citation], content: html });
+    expect(reloaded.state.doc.firstChild?.firstChild?.attrs).toMatchObject({
+      key: "sentence2026",
+      note: "p.~5",
+    });
     editor.destroy();
     reloaded.destroy();
   });

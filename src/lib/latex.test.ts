@@ -146,6 +146,23 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain("\\cite{sentence2026,ghost2026}");
   });
 
+  it("keeps a citation's optional note through a source round trip", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Optional \\cite[p.~5]{sentence2026} cite.",
+      "\\end{document}",
+    ].join("\n");
+    const { document } = latexToDocument(latex, DEFAULT_SETTINGS);
+    const citation = (document.content[0]?.content ?? []).find((node) => node.type === "citation");
+    expect(citation?.attrs).toMatchObject({ key: "sentence2026", note: "p.~5" });
+    expect(documentPlainText(document)).not.toContain("i̧te");
+
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("Optional \\cite[p.~5]{sentence2026} cite.");
+    expect(exported).not.toContain("i̧te");
+  });
+
   it("serializes rich content and custom nodes", () => {
     const document: SentenceDocument = {
       type: "doc",
