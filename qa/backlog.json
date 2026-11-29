@@ -8829,8 +8829,9 @@
       "hint": "Repro: 1) Open http://localhost:1420 in a fresh browser profile, click 'New document'. 2) In the status bar click 'Source', put the caret before \\end{document} and add a line '% KEEP-ME keep', then wait 1.7 s until the top bar reads 'Saved locally'. 3) Reload the page, click 'Source': the % KEEP-ME line is still shown (the reload preserves it) and the top bar reads 'Saved locally'. 4) Switch back to 'Visual', open View > Document properties and type any new Title. 5) Wait 400 ms: the top bar reads 'Editing' and no toast appears; click 'Source' and the % KEEP-ME line is gone, with no warning. 6) Reload and open Source again: the line is still gone while the top bar reads 'Saved locally'. Probe evidence: `node qa/probes/persistence.mjs` phase 'settings-after-restored-source' (saved.storedHasComment true, preserved.hasComment true, afterSetting.hasComment false, afterSetting.toast null, afterReload.hasComment false, afterReload.label 'Saved locally').\nActual: handleSettingsChange regenerates `source` from documentToLatex whenever no source draft is open, but calls warnSourceLoss() only when the view is not 'visual'. In the visual view the preserved % comment is dropped at once with no toast; appliedSourceDocument still matches the unchanged document, so opening Source afterwards neither regenerates nor warns, and the regenerated text is then autosaved. The unrepresentable-feature warning machinery that fires for visual edits (verified in the same run: toast 'The visual editor cannot represent a comment, so the regenerated source drops it.') is bypassed on this path.",
       "source": "explore:persistence:editing a document setting in the visual view silently deletes restored hand-written latex from the source",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-11-29T12:41:46Z"
+      "attempts": 1,
+      "startedAt": "2026-11-29T12:41:46Z",
+      "lastAttemptAt": "2026-11-29T12:41:46Z"
     },
     {
       "id": "qa-562",

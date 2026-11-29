@@ -1740,3 +1740,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T12:18:50Z DONE qa-482 (tsc -b, npm test, smoke all green)
 2026-11-29T12:41:27Z EXPLORE persistence: 2 new items, agent exit 0
 2026-11-29T12:41:46Z IMPORTED 1 tester findings into the backlog
+2026-11-29T12:41:46Z START qa-561 on qa/qa-561-editing-a-document-setting-in-the-visual: Editing a document setting in the visual view silently deletes restored hand-written LaTeX from the source
