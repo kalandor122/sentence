@@ -4090,3 +4090,7 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-12-03T18:34:31Z REQUEUE qa-1462 -> superseded (duplicate of qa-1094: same localhost:port rejection; qa-1094 has the fuller two-case repro)
 2026-12-03T18:34:31Z REQUEUE qa-1448 -> superseded (duplicate of qa-1389: same Delete-at-list-boundary repro (case 1 identical) and same actual; qa-1389 also names the reverse boundary)
 2026-12-03T18:34:31Z START qa-1071 on qa/qa-1071-an-h1-directly-followed-by-an-h2-gets-a: An H1 directly followed by an H2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages
+2026-12-03T18:53:55Z PUSHED main
+2026-12-03T18:53:55Z DONE qa-1071 (tsc -b, npm test, smoke all green)
+2026-12-03T19:14:23Z EXPLORE review: 0 new items, agent exit 124
+2026-12-03T19:14:43Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling

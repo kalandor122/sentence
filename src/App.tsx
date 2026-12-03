@@ -688,6 +688,9 @@ export default function App() {
   const [gitDiff, setGitDiff] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [bibliographyEntry, setBibliographyEntry] = useState<BibliographyEntry | null | undefined>(undefined);
+  // Search text handed to the Zotero picker when the References panel cannot
+  // find the key that was typed.
+  const [bibliographySeed, setBibliographySeed] = useState("");
   const [mathEditor, setMathEditor] = useState<MathEditorState | null>(null);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [recent, setRecent] = useState<RecentProject[]>(loadRecent);
@@ -2875,7 +2878,14 @@ export default function App() {
           onBibliographyChange={handleBibliographyChange}
           onInsertCitationKey={insertCitation}
           onInsertCitationManually={() => setDialog({ kind: "citation" })}
-          onAddBibliographyEntry={() => setBibliographyEntry(null)}
+          onAddBibliographyEntry={() => {
+            setBibliographySeed("");
+            setBibliographyEntry(null);
+          }}
+          onAddBibliographyEntryForKey={(key) => {
+            setBibliographySeed(key);
+            setBibliographyEntry(null);
+          }}
           onEditBibliographyEntry={(entry) => setBibliographyEntry(entry)}
           onHeadingClick={(position) => {
             // Move the caret into the heading too: activating an outline entry
@@ -3222,6 +3232,7 @@ export default function App() {
         onClose={() => setBibliographyEntry(undefined)}
         onSave={saveBibliographyEntry}
         onImport={importZoteroEntry}
+        initialQuery={bibliographySeed}
       />
       <InputDialog
         open={Boolean(dialog)}

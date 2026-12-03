@@ -1,0 +1,63 @@
+{
+  "paper": "2403.01616v2",
+  "at": "2026-12-03T19:13:25.245Z",
+  "title": "Towards Comprehensive Vietnamese Retrieval-Augmented Generation and Large Language Models",
+  "steps": [
+    {
+      "step": "title",
+      "kind": "title",
+      "ok": true,
+      "detail": "title field"
+    },
+    {
+      "step": "h1",
+      "kind": "heading",
+      "ok": true,
+      "detail": "\\section{Introduction"
+    },
+    {
+      "step": "h2",
+      "kind": "heading",
+      "ok": true,
+      "detail": "\\section{Main contributions"
+    },
+    {
+      "step": "p1",
+      "kind": "paragraph",
+      "ok": true,
+      "detail": "Together, let's work tow"
+    },
+    {
+      "step": "bold",
+      "kind": "bold",
+      "ok": true,
+      "detail": "bold run"
+    },
+    {
+      "step": "list",
+      "kind": "list",
+      "ok": true,
+      "detail": "bulleted list"
+    },
+    {
+      "step": "citation",
+      "kind": "citation",
+      "ok": true,
+      "detail": "offers to add the key from Zotero"
+    },
+    {
+      "step": "table",
+      "kind": "table",
+      "ok": true,
+      "detail": "table command"
+    },
+    {
+      "step": "p2",
+      "kind": "paragraph",
+      "ok": true,
+      "detail": "We conducted a single-ep"
+    }
+  ],
+  "passed": 9,
+  "total": 9
+}

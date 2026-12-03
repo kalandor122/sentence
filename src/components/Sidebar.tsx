@@ -311,6 +311,8 @@ interface ReferencesPanelProps {
   onInsertCitation: (key: string) => void;
   onInsertManually: () => void;
   onAddEntry: () => void;
+  /** Add an entry for a citation key the library does not have yet. */
+  onAddEntryForKey: (key: string) => void;
   onEditEntry: (entry: BibliographyEntry) => void;
 }
 
@@ -322,6 +324,7 @@ function ReferencesPanel({
   onInsertCitation,
   onInsertManually,
   onAddEntry,
+  onAddEntryForKey,
   onEditEntry,
 }: ReferencesPanelProps) {
   const entries = useMemo(() => parseBibliography(bibliography), [bibliography]);
@@ -392,6 +395,21 @@ function ReferencesPanel({
             {missing.length === 1
               ? "Add an entry for it to resolve the reference."
               : "Add entries for them to resolve the references."}
+          </span>
+        </div>
+      ) : null}
+      {query.trim() && visible.length === 0 ? (
+        <div className="bib-warning" role="status">
+          <TriangleAlert size={12} aria-hidden="true" />
+          <span>
+            Nothing in the bibliography matches “{query.trim()}”.{" "}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => onAddEntryForKey(query.trim())}
+            >
+              Add it from Zotero
+            </button>
           </span>
         </div>
       ) : null}
@@ -501,6 +519,7 @@ interface SidebarProps {
   onInsertCitationKey: (key: string) => void;
   onInsertCitationManually: () => void;
   onAddBibliographyEntry: () => void;
+  onAddBibliographyEntryForKey: (key: string) => void;
   onEditBibliographyEntry: (entry: BibliographyEntry) => void;
   onHeadingClick: (position: number) => void;
   onCommentSelected: (id: string) => void;
@@ -528,6 +547,7 @@ export default function Sidebar({
   onInsertCitationKey,
   onInsertCitationManually,
   onAddBibliographyEntry,
+  onAddBibliographyEntryForKey,
   onEditBibliographyEntry,
   onHeadingClick,
   onCommentSelected,
@@ -660,6 +680,7 @@ export default function Sidebar({
             onInsertCitation={onInsertCitationKey}
             onInsertManually={onInsertCitationManually}
             onAddEntry={onAddBibliographyEntry}
+            onAddEntryForKey={onAddBibliographyEntryForKey}
             onEditEntry={onEditBibliographyEntry}
           />
         ) : null}

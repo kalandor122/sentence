@@ -11,6 +11,8 @@ interface BibliographyDialogProps {
   onSave: (draft: BibliographyDraft) => void;
   /** Zotero import: the dialog stays open so several references can be added. */
   onImport?: (draft: BibliographyDraft) => void;
+  /** Pre-fill the Zotero search, e.g. with the key the user tried to cite. */
+  initialQuery?: string;
 }
 
 const ENTRY_TYPES = ["article", "book", "inproceedings", "incollection", "phdthesis", "misc"];
@@ -30,6 +32,7 @@ export default function BibliographyDialog({
   onClose,
   onSave,
   onImport,
+  initialQuery = "",
 }: BibliographyDialogProps) {
   const [draft, setDraft] = useState<BibliographyDraft>(emptyDraft);
   const [query, setQuery] = useState("");
@@ -42,8 +45,17 @@ export default function BibliographyDialog({
       setQuery("");
       setResults([]);
       setSearchError("");
+      return;
     }
-  }, [open]);
+    if (!initialQuery) return;
+    setQuery(initialQuery);
+    setSearching(true);
+    setSearchError("");
+    zoteroSearch(initialQuery)
+      .then(setResults)
+      .catch((error) => setSearchError(error instanceof Error ? error.message : String(error)))
+      .finally(() => setSearching(false));
+  }, [open, initialQuery]);
 
   const runSearch = async () => {
     const term = query.trim();

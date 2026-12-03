@@ -207,6 +207,81 @@ def promote_from_roadmap(data: dict) -> dict | None:
     return None
 
 
+# --- Rebuild a real paper via the UI ----------------------------------------
+# The smoke gate checks that the app still works; this checks that it can do the
+# job: rebuild an arXiv paper using only the ribbon, keyboard and dialogs. Every
+# step it cannot perform is a missing feature and becomes a backlog item.
+REBUILD_EVERY = 6
+REBUILD_STATE = QA / ".rebuild-state.json"
+
+
+def rebuild_papers() -> list:
+    corpus = Path("/tmp/arxiv-corpus/corpus.json")
+    if not corpus.exists():
+        return []
+    try:
+        return [paper["id"] for paper in json.loads(corpus.read_text())]
+    except (ValueError, KeyError):
+        return []
+
+
+def rebuild_check(data: dict) -> None:
+    papers = rebuild_papers()
+    if not papers:
+        return
+    state = {"next": 0, "cycle": 0}
+    if REBUILD_STATE.exists():
+        try:
+            state.update(json.loads(REBUILD_STATE.read_text()))
+        except ValueError:
+            pass
+    state["cycle"] = int(state.get("cycle", 0)) + 1
+    if state["cycle"] % REBUILD_EVERY:
+        REBUILD_STATE.write_text(json.dumps(state))
+        return
+
+    paper = papers[int(state.get("next", 0)) % len(papers)]
+    state["next"] = (int(state.get("next", 0)) + 1) % len(papers)
+    REBUILD_STATE.write_text(json.dumps(state))
+
+    log(f"REBUILD {paper} via the UI")
+    code, out = sh(f"node qa/rebuild-paper.mjs {paper}", timeout=420)
+    report_path = QA / "rebuild-report.json"
+    if not report_path.exists():
+        log(f"REBUILD no report ({code}): {out[-200:]}")
+        return
+    report = json.loads(report_path.read_text())
+    log(f"REBUILD {paper}: {report['passed']}/{report['total']} steps")
+    ids = [int(i["id"].split("-")[1]) for i in data["items"] if i["id"].startswith("qa-")]
+    next_id = max(ids, default=0) + 1
+    taken = {item.get("source") for item in data["items"]}
+    added = 0
+    for step in report["steps"]:
+        if step["ok"]:
+            continue
+        source = f"rebuild:{paper}:{step['step']}"
+        if source in taken:
+            continue
+        data["items"].insert(0, {
+            "id": f"qa-{next_id:03d}",
+            "title": f"Cannot {step['kind']} via the UI when rebuilding a real paper ({paper})",
+            "why": f"Rebuilding {report['title']} step by step in the app: the {step['kind']} step failed ({step['detail']}). "
+                   "A paper has to be rebuildable with the ribbon and dialogs alone.",
+            "severity": "high",
+            "files": ["src/App.tsx", "src/components/Ribbon.tsx", "src/lib/latex.ts"],
+            "hint": f"Run: node qa/rebuild-paper.mjs {paper}. Step {step['step']} ({step['kind']}) is the one that fails; "
+                    "the driver only uses visible controls, so add the missing affordance — do not teach the driver a shortcut.",
+            "status": "open",
+            "source": source,
+            "attempts": 0,
+        })
+        next_id += 1
+        added += 1
+    if added:
+        save_backlog(data)
+        log(f"REBUILD queued {added} missing feature(s) from {paper}")
+
+
 def cycle(dry_run: bool = False) -> str:
     ok, msg = ensure_server()
     if not ok:
@@ -226,6 +301,11 @@ def cycle(dry_run: bool = False) -> str:
         subprocess.run([sys.executable, str(QA / "triage.py")], cwd=ROOT)
 
     data = load_backlog()
+    try:
+        rebuild_check(data)
+    except Exception as exc:  # the driver must never stop the loop
+        log(f"REBUILD failed: {exc}")
+
     # A green gate invalidates any "fix failing smoke check" item queued while it
     # was red — the loop used to spend a whole cycle re-fixing a passing check.
     if gate_ok:
