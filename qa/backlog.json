@@ -15788,7 +15788,9 @@
       ],
       "hint": "Repro: Open http://localhost:1420 in a fresh browser profile and click 'Create a project'. Click the writing surface, press Ctrl+A and type 'AAA keep BBB'. Open the Review tab and click 'Track changes'. Press Ctrl+End and type ' CCC', then wait about 2 s until the History panel shows one tracked change. Select 'AAA' at the start of the paragraph and press Backspace, then wait about 2 s until History lists two tracked-change cards (newest first: before 'AAA keep BBB CCC' / after 'keep BBB CCC', then before 'AAA keep BBB' / after 'AAA keep BBB CCC'). Click Reject on the first (newest, deletion) card, then click Reject on the remaining card.\nActual: After the first Reject the editor reads 'AAA keep BBB keep BBB CCC': the untouched insertion revision is recomputed against a corrupted snapshot and draws a second, struck-through ' keep BBB' in the paragraph (the status bar still says 4 words, confirming the duplicate is a review decoration). The remaining History card now claims before 'AAA keep BBB' and after 'AAAAAA keep BBB CCC'. Rejecting that remaining card then rewrites the document to ' keep BBB' (the same value is stored in localStorage['sentence.workspace']), so the word 'AAA' that the previous rejection restored is permanently lost. Two fresh runs produced the same output.",
       "source": "explore:review:rejecting a tracked deletion of the first words corrupts the other pending revision, so the editor shows a phantom dupli",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-12-03T19:15:09Z"
     },
     {
       "id": "qa-1096",
