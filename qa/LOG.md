@@ -4094,3 +4094,4 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-12-03T18:53:55Z DONE qa-1071 (tsc -b, npm test, smoke all green)
 2026-12-03T19:14:23Z EXPLORE review: 0 new items, agent exit 124
 2026-12-03T19:14:43Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:44:36Z START qa-1468 on qa/qa-1468-cannot-subheading-via-the-ui-when-rebuil: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)
