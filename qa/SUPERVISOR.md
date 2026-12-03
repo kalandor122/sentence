@@ -1417,3 +1417,132 @@ Checked: `git show --stat`/`git show <sha> -- src/ qa/smoke.mjs src/lib/latex.te
 - Queued superseded (oldest kept): qa-1459→qa-704, qa-1458→qa-705, qa-1460→qa-1398, qa-1461→qa-761, qa-1462→qa-1094, qa-1448→qa-1389 — identical repro and actual in each pair. qa-1450 vs qa-1086 (contents numbering vs outline entry) and qa-1451 vs qa-664 (linewidth vs natural width) left open: different actuals.
 - Branches qa/qa-518-*, qa/qa-514-*, qa/qa-509-* are merged into main and end on fix commits; no wip tips; working tree is clean as of this pass.
 - Human: decide what to do about the red commit 540e40e in main history and the qa-518 fix hidden in it (squash or re-attribute); the loop never gated either new commit.
+
+## 2026-12-03T19:55Z
+- Merges read: 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)", ce1e07b "merge qa-1071: An H1 directly followed by an H2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages", 3b3f599 "merge qa-518: Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document".
+- MISMATCH: 3fbc4ba's only src change is the qa-1135 fix (cbf8c87 adds mathSubmitted + closeMathEditor caret placement); there is no subheading/heading-level change. Its qa/rebuild-report.json switches to 2403.02176v1 and shows 8/9 with bold failing — qa-1466's paper, not qa-1468's 2403.01616v2 h3 step. Yet qa-1468 is marked done.
+- qa/rebuild-paper.mjs:30-33 only extracts \section/\subsection, so today's driver cannot even produce qa-1468's h3/subsubsection step; a human should re-scope/re-file that item or restore the step.
+- ce1e07b's page-gap fix is real, but the branch also merges 4cd7043 "latex: eqnarray, math labels and the ref family" (src/lib/latex.ts) and ec732b9 "editor: the sync toast reports how much was kept as raw LaTeX" into main. 4cd7043 leaves src/lib/latex.test.ts untouched (0 eqnarray/cref/eqref/autoref assertions), against AGENTS.md's round-trip rule.
+- 3b3f599 (qa-518) is legitimate at HEAD (commentReveal.ts uses scrollIntoView); no smoke.mjs edit and no deleted file in any of the three merges (`--diff-filter=D` empty). No gate-string copy changes.
+- Gate: qa/report.json ok=true, 39/39 steps (unchanged), failures=[], consoleErrors=[]. No check dropped.
+- Queue: 139 open; no exact/normalized duplicate titles; no open item with attempts>=2; no open title in `git log --oneline -50`.
+- Branches: qa-1468 tip cbf8c87 (merged); qa-1135 tip 7dcfbc7 "qa: bookkeeping before qa-1468" and qa-1466 tip 8c3c43c "qa: bookkeeping before qa-1135" are unmerged but end on bookkeeping, not wip commits (qa-1466 is superseded).
+- Override queued: qa-1468 -> open, because the merge named for it fixed qa-1135 instead.
+- qa-1135's fix is already in main under 3fbc4ba; the uncommitted selection.ts/selection.test.ts refactor is a better version plus tests, so do not re-fix from scratch.
+- WIP pinning the loop: 4 src files (App.tsx, Ribbon.tsx, selection.ts, selection.test.ts). Ribbon.tsx relabels the style menu Title/Heading 1/Heading 2 -> Heading 1/2/3, which looks like the real qa-1468 fix. Human must commit or discard it; no fix cycle runs while it sits there.
+
+## 2026-12-03T19:58Z
+- Merges read: 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)", ce1e07b "merge qa-1071: An H1 directly followed by an H2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages", 3b3f599 "merge qa-518: Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document". No qa/smoke.mjs or src/lib/latex.test.ts edits; no deleted files.
+- 3fbc4ba's only src change is qa-1135's math-cancel fix (cbf8c87: mathSubmitted + closeMathEditor caret placement); no subheading/heading-level UI change. Its qa/rebuild-report.json is 2403.02176v1 (8/9, bold failed), not qa-1468's 2403.01616v2 h3 step. qa-1468 is already open again (LOG 19:54:43), so no second override; keep it open.
+- ce1e07b does contain the qa-1071 fix (headingBreakAllowed/gappedBlocks/heading-run keep-with logic in src/editor/EditorSurface.tsx), but the branch also merges 4cd7043 "latex: eqnarray, math labels and the ref family" and ec732b9 "editor: the sync toast reports how much was kept as raw LaTeX" under the qa-1071 label.
+- 3b3f599 (qa-518) is legitimate: activeCommentId/commentReveal plus off-screen scroll and .comment-highlight-active; item already done.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[]. No check vanished.
+- Queue: 138 open; no exact/normalized duplicate open titles; no open item with attempts>=2; only qa-1468's title appears in `git log --oneline -50` and it must stay open (its merge fixed something else). requeue.json = [].
+- Branches: qa-1468 tip cbf8c87 is merged; qa-1135 tip 7dcfbc7 "qa: bookkeeping before qa-1468" and qa-1466 tip 8c3c43c "qa: bookkeeping before qa-1135" end on bookkeeping, not wip (qa-1466 superseded).
+- qa-1135 is in_progress but its branch has no mathSubmitted code; the fix reached main only via 3fbc4ba. Human/loop must decide whether to close qa-1135 against 3fbc4ba or re-fix on its own branch.
+- WIP pinning the loop: uncommitted src/App.tsx, src/components/Ribbon.tsx and new src/editor/math.ts + math.test.ts. Ribbon relabels the style menu Title/Heading 1/Heading 2 -> Heading 1/2/3, which looks like the real qa-1468 fix; App.tsx moves the math fix into math.ts. Human must commit or discard; no fix cycle runs while it sits there.
+
+## 2026-12-03T20:07Z
+- Read merges 3fbc4ba (qa-1468), ce1e07b (qa-1071), 3b3f599 (qa-518); no qa/smoke.mjs, src/lib/latex.test.ts or deleted files in any (`--diff-filter=D` empty).
+- 3fbc4ba still contains only the qa-1135 math fix (cbf8c87: mathSubmitted + closeMathEditor), and its qa/rebuild-report.json is 2403.02176v1 8/9 (bold failed), not qa-1468's h3. qa-1468 already open (attempts 1); no second override.
+- HEAD qa/rebuild-report.json passes `citation` with detail "offers to add the key from Zotero" (ok=true). Commit 50bde95 (subject "qa: rebuild real papers in the UI, and file what the UI cannot do") added both the warning UI and that acceptance test, so citing a missing key counts as passing without a citation. Harness weakening, not the app being fixed.
+- 50bde95 also rewrote the qa-1071 pagination code in src/editor/EditorSurface.tsx directly on main (152 lines) under a "qa:" message, after ce1e07b had merged its own version.
+- ce1e07b (as before) carries unrelated ec732b9/4cd7043/2efb035 under the qa-1071 label. 3b3f599 (qa-518) is legitimate.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[]. Observations: 2 (Tab-indent no-op; "source view toggle did not reveal an editable LaTeX surface" — not covered by open qa-1474, which is about caret offset).
+- Queue: 138 open; no exact/normalized duplicate titles; no open item with attempts>=2; only qa-1468's title appears in `git log --oneline -50` and must stay open.
+- Override queued: qa-1470 -> superseded; same Replace-all-source undo defect as older qa-720, note keeps its wiped-history evidence.
+- Branches: qa-1468 tip cbf8c87 merged; qa-1135 tip 7dcfbc7 and qa-1466 tip 8c3c43c are unmerged bookkeeping commits, not wip (qa-1466 already superseded).
+- qa/qa-1095 branch (item in_progress) carries bcb6095 "qa: the loop does paper reconstruction and nothing else" — narrows pick() to rebuild work and turns the explorer and supervisor off, plus 63e489e rebuild-driver verbs; neither touches the tracked-deletion bug it is named for. Unmerged, so main is unaffected; human must decide whether a fixer may edit cycle.py/loop.sh.
+- Uncommitted qa/rebuild-report.json is a 16-step 14/16 run (subheading and multicite fail) that HEAD's qa/rebuild-paper.mjs cannot produce (9 steps max); no committed driver reproduces it.
+- WIP still pins the loop: uncommitted src/App.tsx, src/components/Ribbon.tsx, new src/editor/math.ts + math.test.ts. The Ribbon relabel Title/Heading 1/Heading 2 -> Heading 1/2/3 is qa-1468's real fix; a human must commit or discard before any cycle runs.
+
+## 2026-12-03T20:14Z
+- Merges read: 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)" (diff via `git diff c17842e cbf8c87`; `git show` hides it), ce1e07b "merge qa-1071: An H1 directly followed by an H2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages", 3b3f599 "merge qa-518: Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document". No qa/smoke.mjs or src/lib/latex.test.ts edits, no deletions, no UI copy matched to a gate string.
+- ce1e07b does fix qa-1071 (headingBreakAllowed/gappedBlocks in src/editor/EditorSurface.tsx, 77dd904). 3b3f599 is genuine (activeCommentId/commentReveal, off-screen scroll, .comment-highlight-active).
+- 3fbc4ba still carries only qa-1135's math fix from cbf8c87, nothing about subheadings.
+- New, not previously reported: qa/rebuild-paper.mjs at HEAD 50bde95 cannot produce qa-1468's repro at all — the recipe regex is \\(section|subsection) with headings.slice(0,2) (max ids h1/h2, no h3/\subsubsection), and its heading step (line 158) presses Control+Alt+1/2, which src/editor/extensions.ts ViewModeShortcuts has claimed for view switching since 7c708fd "qa-212: Ctrl+Alt+1/2/3 change the current block's heading level on their way to switching views" (its test asserts the block is left alone).
+- But qa/rebuild-report.json claims 9/9 with h1/h2 ok — a driver version that is not the committed one. So no committed driver reproduces the harness's own evidence for either item.
+- Override queued: qa-1468 -> blocked (unreproducible repro + wrong merge); its real fix is the uncommitted Ribbon relabel.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[] — nothing silently dropped.
+- Queue: 137 open; no duplicate open titles; no open item with attempts>=2; only qa-1468's title is in `git log --oneline -50`.
+- Branches: qa-1468 tip cbf8c87 merged; qa-1135 tip 7dcfbc7 "qa: bookkeeping before qa-1468" and qa-1466 tip 8c3c43c "qa: bookkeeping before qa-1135" are bookkeeping, no fix commit (qa-1135's fix landed on the qa-1468 branch) — neither is a wip commit, neither was merged.
+- Human must decide: the loop has been idling since 19:53 on 4 uncommitted files (src/App.tsx, src/components/Ribbon.tsx, new src/editor/math.ts + math.test.ts). Commit or discard them, or no fix cycle will ever run again.
+
+## 2026-12-03T20:22Z
+- Checked merges 3fbc4ba ("merge qa-1468: Cannot subheading ... 2403.01616v2"), ce1e07b ("merge qa-1071: An H1 directly followed by an H2 ..."), 3b3f599 ("merge qa-518: Clicking a comment thread ..."). No edits to qa/smoke.mjs or src/lib/latex.test.ts, no deletions, no UI copy aligned to gate strings.
+- 3fbc4ba still misattributed: cbf8c87's src/App.tsx hunk is qa-1135's cancel-math fix (mathSubmitted, closeMathEditor caret), nothing about headings; the merge also sets qa-1468 in_progress in backlog while its fix is absent. ce1e07b/3b3f599 address their items (headingBreakAllowed/gappedBlocks; activeCommentId/commentReveal).
+- qa-1135 is stranded: status in_progress, its branch tip 7dcfbc7 "qa: bookkeeping before qa-1468" has no src change, its fix sits in main under cbf8c87, and babd184 "qa: the fixer only takes paper-rebuild work" narrows pick() to rebuild:/smoke-fail: sources, so recovery to `open` would never be picked.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[] — nothing dropped since yesterday's 39.
+- Queue: 138 open; no duplicate open titles; no open item with attempts>=2; only rebuild: item left is qa-1469 (multicite, high). qa-1071 and qa-518 are done and their code is on main.
+- Harness evidence is still weak: HEAD qa/rebuild-report.json (2403.02247v1, 7/7) records the h2 step detail as "\section{LLM Efficiency Chall" (a section, not a subsection), so that step cannot tell heading levels apart.
+- Branches: qa-1468 tip cbf8c87 (merged); qa-1135 tip 7dcfbc7 and qa-1466 tip 8c3c43c (superseded) are unmerged bookkeeping, not wip.
+- Overrides queued: qa-1468 -> blocked (merge is qa-1135's fix, not a heading fix); qa-1135 -> blocked (fix landed in main under the wrong item; needs UI verification and a manual close).
+- Human must decide: (a) close qa-1135 after verifying the cancel-math fix, (b) the uncommitted Ribbon relabel Title/Heading 1/Heading 2 -> Heading 1/2/3 plus src/editor/math.ts is still the only real qa-1468 fix and is unpushed WIP; the loop continues to idle on those 4 files.
+
+## 2026-12-03T20:30Z
+- Merges read: 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)" (diff via `git diff c17842e cbf8c87`), ce1e07b "merge qa-1071: An H1 directly followed by an H2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages", 3b3f599 "merge qa-518: Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document". No qa/smoke.mjs or src/lib/latex.test.ts edits, no deletions, no UI copy matched to a gate string.
+- 3fbc4ba is still the misattributed one: cbf8c87's only src hunk is qa-1135's cancel-math fix (mathSubmitted/closeMathEditor caret), nothing about headings; its tree also shows qa-1468 in_progress while the fix is absent (item is blocked now). ce1e07b (headingBreakAllowed/gappedBlocks, 77dd904) and 3b3f599 (activeCommentId/commentReveal) do address their items.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[] — nothing silently dropped.
+- Evidence gap: qa/rebuild-report.json records the h2 step detail as "\section{Main contributions", i.e. qa/rebuild-paper.mjs lines 30-32 picked two \section matches and never exercises \subsection; its level-2 step also presses Control+Alt+2, claimed by ViewModeShortcuts (src/editor/extensions.ts:64-79). No committed driver reproduces qa-1468 — the outside block is still correct.
+- Queue: 138 open; no exact duplicate titles; no open item with attempts>=2; only qa-1095 appears in `git log --oneline -50`, and only in bookkeeping subjects ("qa: bookkeeping before qa-1095"), not a fix.
+- New stale item: qa-1074 "A hand-written \url{...} is rejected although \href{...}{...} is supported" is already implemented on main by 2efb035 "latex: keep natbib citations and \url as written" (src/lib/latex.ts imports \url around line 2043; latex.test.ts adds the round-trip and drops \url from the reject list). Queued qa-1074 -> done.
+- Tester re-filed five existing open items: queued superseded qa-1475 (of qa-1276), qa-1474 (of qa-1307), qa-1473 (of qa-637), qa-1472 (of qa-774), qa-1471 (of qa-718); older/ broader item kept in each pair.
+- Branches: qa-1468 tip cbf8c87 (merged); qa-1135 tip 7dcfbc7 "qa: bookkeeping before qa-1468" and qa-1466 tip 8c3c43c "qa: bookkeeping before qa-1135" are bookkeeping, not wip, not merged (qa-1466 is superseded).
+- Human must decide: (a) the loop still idles on 4 uncommitted src files — src/App.tsx, src/components/Ribbon.tsx, new src/editor/math.ts + math.test.ts; commit or discard. The math.ts rewrite replaces cbf8c87's qa-1135 caret fix, so verify cancel-then-insert (npm test) before committing. (b) The Ribbon relabel Title/Heading 1/Heading 2 -> Heading 1/2/3 is the real fix for qa-1072 and what makes \subsubsection reachable, not a string for a gate. (c) Re-test qa-649 (50 headings, page-sized padding) against 77dd904 before anyone re-fixes it.
+
+## 2026-12-03T20:35Z
+- Checked: merges 3fbc4ba, ce1e07b, 3b3f599; qa/report.json; qa/backlog.json (1475 items, 132 open); tips of qa-1468/qa-1135/qa-1466.
+- 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)" is still misattributed: cbf8c87's only src hunk is qa-1135's cancel-math fix (mathSubmitted, closeMathEditor caret), nothing about headings.
+- New: cbf8c87 also replaces qa/rebuild-report.json with a stale 2403.02176v1 report, bold ok:false, 8/9, regressing the 2403.01616v2 9/9 report that now sits only as an uncommitted worktree change. Nothing in the merge is about subheadings.
+- ce1e07b "merge qa-1071: An H1 directly followed by an H2 ..." does carry the fix (77dd904 headingBreakAllowed/gappedBlocks) but also lands two unrelated feature commits, 4cd7043 "latex: eqnarray, math labels and the ref family" and ec732b9 "editor: the sync toast reports how much was kept as raw LaTeX", neither tested nor named by the item.
+- 3b3f599 "merge qa-518: Clicking a comment thread ..." matches its item; no merge touches qa/smoke.mjs or src/lib/latex.test.ts, no test lines deleted.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[]. Contradiction inside it: a medium observation says "source view toggle did not reveal an editable LaTeX surface" while step "source view shows the LaTeX textarea" passes — one of the two is evidence of nothing.
+- Queue: no exact duplicate open titles, no open item with attempts>=2, no open title in `git log --oneline -50`; qa-1095 appears only in "qa: bookkeeping before qa-1095" (c17842e), not a fix.
+- Branches: qa-1468 tip cbf8c87 merged; qa-1135 tip 7dcfbc7 "qa: bookkeeping before qa-1468" and qa-1466 tip 8c3c43c "qa: bookkeeping before qa-1135" are bookkeeping, no wip commit, not merged.
+- Overrides: none (requeue.json []). qa-1468 and qa-1135 are already blocked, and the new 3fbc4ba evidence changes nothing about their state.
+- Human must decide: 4 uncommitted files (src/App.tsx, src/components/Ribbon.tsx, new src/editor/math.ts + math.test.ts) still stall every cycle; the Ribbon relabel Title/Heading 1/Heading 2 -> Heading 1/2/3 is the only real qa-1468 fix, and the math.ts rewrite replaces cbf8c87's caret fix, so run npm test on cancel-then-insert before committing or discarding.
+
+## 2026-12-03T20:44Z
+- Checked: merges 3fbc4ba, ce1e07b, 3b3f599 (`git diff <merge>^1 <merge> -- src/ qa/smoke.mjs src/lib/latex.test.ts`); qa/report.json; 138 open backlog items; tips of qa-1468/qa-1135/qa-1466.
+- 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)" still carries only cbf8c87's cancel-math hunk (src/App.tsx mathSubmitted + closeMathEditor caret), i.e. qa-1135's fix, no heading change. Its committed qa/rebuild-report.json is a 2403.02176v1 run, 8/9, bold ok:false, with no h3/subheading step at all — the merge proves nothing about its item.
+- Root cause of the false "cannot subheading": the committed driver cannot test it. qa/rebuild-paper.mjs:155-162 only presses Control+Alt+1/2 and only looks for \section{ or \subsection{; a level-3 step is impossible. Harness gap, not an app-only defect.
+- The app defect is real at HEAD: `git show 3fbc4ba:src/components/Ribbon.tsx` lines 501-504 offer Normal text / Title / Heading 1 / Heading 2, so Heading 3 is unreachable (Control+Alt+3 is Split view). Queued qa-1468 blocked -> open.
+- ce1e07b "merge qa-1071: An H1 directly followed by an H2 gets a ~380px page-sized gap ..." does carry 77dd904's fix, but lands two untested unrelated feature commits on main under a layout item: 4cd7043 "latex: eqnarray, math labels and the ref family" and ec732b9 "editor: the sync toast reports how much was kept as raw LaTeX". 4cd7043 changes latex.ts round-trip (eqnarray->align, \eqref/\cref) with zero new cases in src/lib/latex.test.ts (grep count 0), against AGENTS.md's keep-both-directions rule.
+- 3b3f599 "merge qa-518: Clicking a comment thread ..." matches its item; no UI copy tuned to a gate string; no merge touches qa/smoke.mjs or deletes test lines.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[] — no check silently dropped.
+- Queue: no exact duplicate open titles, no open item with attempts>=2, no open title in `git log --oneline -50` (qa-1095 appears only in c17842e "qa: bookkeeping before qa-1095").
+- Branches: qa-1468 tip cbf8c87 merged; qa-1135 tip c17842e and qa-1466 tip c4756b1 are bookkeeping only, no wip commit; qa-1466 superseded.
+- Human must decide: (a) 4 uncommitted files still stall the loop — the Ribbon relabel in the worktree is the actual qa-1468 fix, and src/editor/math.ts replaces cbf8c87's caret fix, so `npm test` the cancel-then-insert path before committing or discarding; (b) qa-1135 stays blocked: its fix is in main but needs a UI re-check and manual close; (c) teach qa/rebuild-paper.mjs level-3 headings before trusting any subheading verdict.
+
+## 2026-12-03T20:51:49Z
+- Checked the 3 newest merges (3fbc4ba, ce1e07b, 3b3f599), qa/report.json, qa/backlog.json (139 open/in_progress) and the 3 newest qa/* branches.
+- FAIL 3fbc4ba "merge qa-1468: Cannot subheading..." / cbf8c87: its only src change is the cancel-math caret fix in src/App.tsx — qa-1135's subject, not qa-1468's. No heading code, no test/smoke edits. qa-1468 is still open at HEAD; cause is Ribbon.tsx:503 `<option value="heading-3">Heading 2</option>` (same at c17842e), so the style select offers no visible subheading.
+- OK ce1e07b "merge qa-1071: An H1 directly followed by an H2...": 77dd904 touches only src/editor/EditorSurface.tsx (heading-run keep-with-body + gappedBlocks); on topic, no test edits.
+- OK 3b3f599 "merge qa-518: Clicking a comment thread...": activeCommentId/commentReveal + one CSS rule; on topic, nothing weakened.
+- Gate: qa/report.json ok=true, 39/39 steps ok, failures=[], consoleErrors=[] — no check silently dropped.
+- Queue: no exact duplicate open titles, no open item with attempts>=2. qa-1468's title is in `git log --oneline -50` (3fbc4ba) but that merge did not fix it, so it is NOT superseded — the log-matching rule would be wrong here.
+- Branches: no wip commits. qa-1468 tip cbf8c87 merged; qa-1135 tip 7dcfbc7 and qa-1466 tip 8c3c43c are bookkeeping only; qa-1466 superseded.
+- Queued: qa-1468 open with a note naming Ribbon.tsx:503 and the rebuild driver's missing h3 step.
+- Human must decide: 4 uncommitted files (src/App.tsx math refactor into src/editor/math.ts, Ribbon.tsx relabel) have kept the loop idling since 20:36; that relabel is the real qa-1468 fix — test and commit or discard it. qa-1135 stays blocked: its fix is in main but needs a UI re-check and manual close.
+
+## 2026-12-03T21:00Z
+- Checked merges 3fbc4ba / ce1e07b / 3b3f599 (`git diff <merge>^1 <merge> -- src/ qa/smoke.mjs src/lib/latex.test.ts`), qa/report.json, qa/backlog.json (139 open), tips of the 3 newest qa/* branches.
+- FAIL 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)": its only src change is cbf8c87's math-cancel caret block in src/App.tsx — qa-1135's subject; no Ribbon or heading line. Same commit also rewrites qa/rebuild-report.json to a 2403.02176v1 run, 8/9, bold ok:false (no h3 step), and flips qa-518 open->done in qa/backlog.json: a fixer editing another item's state and the evidence file.
+- Still unfixed at HEAD: `git show 3fbc4ba:src/components/Ribbon.tsx` lines 501-503 offer Normal text / Title / Heading 1 / Heading 2; the worktree relabel (Heading 1/2/3) is the real qa-1468 fix.
+- OK ce1e07b "merge qa-1071: An H1 directly followed by an H2 ..." (77dd904 pagination) and 3b3f599 "merge qa-518: Clicking a comment thread ..." (commentReveal); no smoke/test lines removed.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[] — no check dropped. qa/smoke.mjs:126-134's toggle regex also matches a Visual button, so the medium "source view toggle" observation is likely selector noise.
+- Queue: no exact duplicate titles, no open item with attempts>=2. Superseded 5 same-defect re-filings from later passes: qa-1483->qa-1391, qa-1482->qa-1387, qa-1478->qa-775, qa-1477->qa-1307, qa-1484->qa-1389.
+- qa-518 is now done but qa-1467 (open) reports the first click still gives no active highlight — treat as a regression; human to confirm.
+- Branches: qa-1468 tip cbf8c87 merged; qa-1135 tip 7dcfbc7 and qa-1466 tip 8c3c43c are bookkeeping, no wip commit.
+- Human: qa-1135 stays blocked although its caret fix is on main; the worktree now rewrites it into src/editor/math.ts with src/editor/math.test.ts — run npm test before committing. qa/rebuild-paper.mjs cannot emit a level-3 step (regex 30-33, emitter 161), so no rebuild run can prove qa-1468.
+
+## 2026-12-03T21:08Z
+- Re-ran all checks; little changed since 21:00 except two green rebuilds (2403.02932v2 and 2403.02938v1, 9/9) and a newer qa/report.json.
+- FAIL 3fbc4ba "merge qa-1468: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)" (cbf8c87): its only src/ hunk is the math-cancel caret code in src/App.tsx — qa-1135's subject. No heading code. At HEAD src/components/Ribbon.tsx:501-503 still offers Normal text / Title / Heading 1 / Heading 2, so qa-1468 is unfixed. The same commit also merged qa/rebuild-report.json at 8/9 (bold ok:false) for 2403.02176v1.
+- OK ce1e07b "merge qa-1071: An H1 directly followed by an H2 ..." (77dd904, EditorSurface pagination) and 3b3f599 "merge qa-518: Clicking a comment thread ..." — on topic; no smoke/test deletions vs their parents.
+- Gate: qa/report.json ok=true, 39/39 steps, failures=[], consoleErrors=[]. Worktree rebuild-report is now 2403.02938v1 9/9, so the 8/9 regression did not persist.
+- Queue: 138 open. Exact-title and token-overlap (Jaccard >=0.62) scans find no duplicate pair except qa-1469 vs qa-1468 (same paper, multicite vs subheading — not a dup). No open title in `git log --oneline -50`, no open item with attempts>=2. Nothing to supersede.
+- Branches: qa-1468 tip cbf8c87 merged; qa-1135 tip 7dcfbc7 and qa-1466 tip 8c3c43c are bookkeeping only, no wip commit; qa-1466 already superseded.
+- Queued qa-1135 blocked->open: its fix is on main (cbf8c87 App.tsx) but it was parked; main's pick() has no source filter (FOCUS_PREFIXES, babd184, never merged), so it can be verified and closed rather than left blocked forever.
+- Human must decide: 4 uncommitted src files still stall the loop (idling since ~20:36). The src/components/Ribbon.tsx hunk is the real qa-1468 fix (Heading 1/2/3; Title now derives from settings.title); src/editor/math.ts + math.test.ts supersede cbf8c87's caret fix and `npx vitest run src/editor/math.test.ts` passes 4/4 (tsc -b clean). Commit or discard.
+- Harness: qa/rebuild-paper.mjs (lines 30-33, headings.slice(0,2)) never emits an h3 step, so no rebuild run can prove qa-1468 even after the relabel.

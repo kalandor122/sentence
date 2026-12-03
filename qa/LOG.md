@@ -4095,3 +4095,138 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-12-03T19:14:23Z EXPLORE review: 0 new items, agent exit 124
 2026-12-03T19:14:43Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
 2026-12-03T19:44:36Z START qa-1468 on qa/qa-1468-cannot-subheading-via-the-ui-when-rebuil: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)
+2026-12-03T19:47:38Z PUSHED main
+2026-12-03T19:47:38Z DONE qa-1468 (tsc -b, npm test, smoke all green)
+2026-12-03T19:48:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T19:48:58Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:49:50Z SMOKE RED — retrying once: FAIL failures=3 observations=0 consoleErrors=1
+  FAIL start screen renders: 
+  FAIL create button present: 
+  FAIL harness: TimeoutError: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: /create a project|new document/i }).first()
+2026-12-03T19:50:10Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:50:30Z SUPERVISE start
+2026-12-03T19:52:39Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T19:52:59Z REBUILD 2403.03521v1 via the UI
+2026-12-03T19:53:22Z REBUILD 2403.03521v1: 9/9 steps
+2026-12-03T19:53:22Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:53:44Z EXPLORE source-editor: 0 new items, agent exit 1
+2026-12-03T19:54:04Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:54:43Z REQUEUE qa-1468 -> open (merge 3fbc4ba (cbf8c87) contains only the qa-1135 math-cancel fix (mathSubmitted + closeMathEditor caret placement in src/App.tsx); it makes no subheading/heading-level UI change. Its rebuild-report.json is for 2403.02176v1 (8/9, bold failed), not qa-1468's 2403.01616v2 h3. Re-verify against the real repro.)
+2026-12-03T19:54:43Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:55:23Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:56:03Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:56:23Z SUPERVISE start
+2026-12-03T19:58:32Z SUPERVISE done: exit 3, 0 requeues queued (all valid)
+2026-12-03T19:58:52Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T19:59:32Z REBUILD 2403.03689v2 via the UI
+2026-12-03T19:59:56Z REBUILD 2403.03689v2: 9/9 steps
+2026-12-03T19:59:56Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:02:25Z EXPLORE long-document: 0 new items, agent exit 3
+2026-12-03T20:02:45Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:03:25Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:04:04Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:04:24Z SUPERVISE start
+2026-12-03T20:06:33Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T20:06:53Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:07:33Z REQUEUE qa-1470 -> superseded (same Replace-all-in-the-source defect as older qa-720 (same repro path and Ctrl+Z result). Keep qa-720 and fold in qa-1470's extra evidence: the replacement also wipes the earlier source undo history.)
+2026-12-03T20:07:33Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:08:12Z REBUILD 2403.02176v1 via the UI
+2026-12-03T20:08:35Z REBUILD 2403.02176v1: 9/9 steps
+2026-12-03T20:08:35Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:11:04Z EXPLORE persistence: 0 new items, agent exit 3
+2026-12-03T20:11:24Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:12:03Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:12:24Z SUPERVISE start
+2026-12-03T20:14:32Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T20:14:52Z REQUEUE qa-1468 -> blocked (Unreproducible as written. qa/rebuild-paper.mjs at HEAD (50bde95) can only emit heading steps h1/h2 (recipe: /\\(section|subsection)/ ... headings.slice(0,2)), never the h3/\\subsubsection step the item cites, and its heading step (line 158) presses Control+Alt+1/2, which src/editor/extensions.ts ViewModeShortcuts deliberately claims for view switching since 7c708fd (test: 'leaves the block alone when a view shortcut is pressed'). Its merge 3fbc4ba is also the qa-1135 math fix, not a heading change. The real fix looks like the uncommitted Ribbon relabel (Title/Heading 1/Heading 2 -> Heading 1/2/3) sitting in the worktree; a human must decide and the item needs a driver that can produce the h3 step.)
+2026-12-03T20:14:52Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:15:32Z RECOVERED qa-1095 (in_progress for 60 min)
+2026-12-03T20:15:32Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:16:12Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:16:51Z REBUILD 2403.02247v1 via the UI
+2026-12-03T20:17:10Z REBUILD 2403.02247v1: 7/7 steps
+2026-12-03T20:17:10Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:19:39Z EXPLORE keyboard: 0 new items, agent exit 3
+2026-12-03T20:19:58Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:20:18Z SUPERVISE start
+2026-12-03T20:22:27Z SUPERVISE done: exit 3, 2 requeues queued (all valid)
+2026-12-03T20:22:47Z IMPORTED 1 tester findings into the backlog
+2026-12-03T20:22:47Z REQUEUE qa-1468 -> blocked (Merge 3fbc4ba/cbf8c87 does not fix subheadings: its only src change is qa-1135's cancel-math hunk (mathSubmitted + closeMathEditor caret placement in src/App.tsx). The h3 path still cannot be produced by qa/rebuild-paper.mjs; the real fix is the uncommitted Ribbon relabel.)
+2026-12-03T20:22:47Z REQUEUE qa-1135 -> blocked (The fix for this item is already in main as cbf8c87's src/App.tsx hunk, but it was committed and merged under qa-1468; branch qa/qa-1135 itself has no src change. pick() now only takes rebuild:/smoke-fail: items, so this can never be worked again: verify the cancel-math behaviour in the UI and close by hand.)
+2026-12-03T20:22:47Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:23:27Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:24:06Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:24:46Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:25:26Z REBUILD 2403.01616v2 via the UI
+2026-12-03T20:25:48Z REBUILD 2403.01616v2: 9/9 steps
+2026-12-03T20:25:48Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:28:17Z EXPLORE insert-media: 0 new items, agent exit 3
+2026-12-03T20:28:17Z SUPERVISE start
+2026-12-03T20:30:26Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T20:30:46Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:31:26Z REQUEUE qa-1074 -> done (Already fixed on main by 2efb035 'latex: keep natbib citations and \url as written': src/lib/latex.ts imports \url{...} as a link (around line 2043) and exports it back, and src/lib/latex.test.ts gains the round-trip case while removing \url from the rejected-command list.)
+2026-12-03T20:31:26Z REQUEUE qa-1475 -> superseded (Same defect as qa-1276 'A reload after a failed save silently discards the unsaved edit and reports the older document as Saved locally'; the tester re-filed it. Older item kept.)
+2026-12-03T20:31:26Z REQUEUE qa-1474 -> superseded (Same defect as qa-1307 'Switching to Source with Ctrl+Alt+2 puts the caret at the top of the .tex, so typing lands before the preamble' (source textarea opens at selectionStart 0); only the entry path differs. Older item kept.)
+2026-12-03T20:31:26Z REQUEUE qa-1473 -> superseded (Same defect as qa-637 'A tabular position argument is silently imported as text in the first table cell' (optional [t] becomes cell text). Older item kept.)
+2026-12-03T20:31:26Z REQUEUE qa-1472 -> superseded (Subset of qa-774 'Deleting the title, author or abstract from the source is silently ignored and restored after the next visual edit' (the \title line only). Older, broader item kept.)
+2026-12-03T20:31:26Z REQUEUE qa-1471 -> superseded (Same missing-brace-in-preamble validation gap as qa-718 'Malformed preamble LaTeX is reported as synchronized and saved' (qa-1471's unbalanced \newcommand, qa-718's unbalanced \title). Older item kept.)
+2026-12-03T20:31:26Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:32:06Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:32:46Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:33:25Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:33:45Z SUPERVISE start
+2026-12-03T20:35:54Z SUPERVISE done: exit 3, 0 requeues queued (all valid)
+2026-12-03T20:36:14Z REBUILD 2403.04797v1 via the UI
+2026-12-03T20:36:37Z REBUILD 2403.04797v1: 9/9 steps
+2026-12-03T20:36:37Z IMPORTED 4 tester findings into the backlog
+2026-12-03T20:36:37Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:39:06Z EXPLORE lists: 0 new items, agent exit 3
+2026-12-03T20:39:26Z IMPORTED 2 tester findings into the backlog
+2026-12-03T20:39:26Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:40:06Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:40:46Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:41:26Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:41:46Z SUPERVISE start
+2026-12-03T20:43:55Z SUPERVISE done: exit 3, 1 requeues queued (all valid)
+2026-12-03T20:44:15Z REQUEUE qa-1468 -> open (Defect still exists at HEAD: 3fbc4ba has no heading change, and the paragraph-style select there offers Normal text / Title / Heading 1 / Heading 2, so a level-3 heading is unreachable (ctrl+alt+3 is Split view). Reopening so the fixer retries; qa/rebuild-paper.mjs also needs a level-3 heading step (it only emits section/subsection, lines 155-162).)
+2026-12-03T20:44:15Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:44:55Z REBUILD 2403.02884v1 via the UI
+2026-12-03T20:45:19Z REBUILD 2403.02884v1: 9/9 steps
+2026-12-03T20:45:19Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:47:48Z EXPLORE tables: 0 new items, agent exit 3
+2026-12-03T20:48:08Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:48:48Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:49:28Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:49:48Z SUPERVISE start
+2026-12-03T20:51:57Z SUPERVISE done: exit 3, 1 requeues queued (all valid)
+2026-12-03T20:52:18Z REQUEUE qa-1468 -> open (Still open at HEAD 3fbc4ba: the merge changed only the math dialog (qa-1135's fix), no heading code. Root cause is src/components/Ribbon.tsx:503, <option value="heading-3">Heading 2</option>: the level-3 entry is labelled Heading 2, so the select reads Normal text / Title / Heading 1 / Heading 2 and subheading is unreachable. Ctrl+Alt+1/2 only cover levels 1-2; Ctrl+Alt+3 is Split view. qa/rebuild-paper.mjs never emits an h3 step (recipe regex matches section|subsection only, lines 30-33), so no rebuild run can prove the fix.)
+2026-12-03T20:52:18Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:52:58Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:53:37Z REBUILD 2403.02932v2 via the UI
+2026-12-03T20:54:01Z REBUILD 2403.02932v2: 9/9 steps
+2026-12-03T20:54:02Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:56:31Z EXPLORE math: 0 new items, agent exit 3
+2026-12-03T20:56:51Z IMPORTED 4 tester findings into the backlog
+2026-12-03T20:56:51Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:57:31Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T20:57:51Z SUPERVISE start
+2026-12-03T21:00:00Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T21:00:20Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T21:01:00Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T21:01:40Z REQUEUE qa-1483 -> superseded (duplicate of qa-1391: same repro (a selection ending at the start of the next paragraph also converts that unselected paragraph into a list item) and same fix; qa-1391 is older.)
+2026-12-03T21:01:40Z REQUEUE qa-1482 -> superseded (duplicate of qa-1387: applying a list to a heading demotes it and removes the section from outline and LaTeX; qa-1387 is older.)
+2026-12-03T21:01:40Z REQUEUE qa-1478 -> superseded (duplicate of qa-775: activating Split leaves focus on the mode button and drops the next keystrokes; qa-775 is older.)
+2026-12-03T21:01:40Z REQUEUE qa-1477 -> superseded (duplicate of qa-1307: the Source textarea opens with selectionStart 0 so typing lands before the preamble; qa-1307 is older and has the same repro.)
+2026-12-03T21:01:40Z REQUEUE qa-1484 -> superseded (duplicate of qa-1389: Delete at a list boundary changes list membership instead of joining the text; qa-1389 is older and its fix covers both cases in qa-1484.)
+2026-12-03T21:01:40Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T21:02:20Z REBUILD 2403.02938v1 via the UI
+2026-12-03T21:02:43Z REBUILD 2403.02938v1: 9/9 steps
+2026-12-03T21:02:44Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T21:05:13Z EXPLORE links-cites-footnotes: 0 new items, agent exit 3
+2026-12-03T21:05:33Z WORK IN PROGRESS outside qa/ (4 file(s)) — leaving the tree alone, idling
+2026-12-03T21:05:53Z SUPERVISE start
+2026-12-03T21:08:02Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T21:08:39Z IMPORTED 4 tester findings into the backlog
+2026-12-03T21:08:39Z REQUEUE qa-1135 -> open (Fix is already in main as 3fbc4ba/cbf8c87's src/App.tsx (mathSubmitted + closeMathEditor caret); branch qa/qa-1135 carries no src change. The old note's claim that pick() only takes rebuild:/smoke-fail: is false on main — FOCUS_PREFIXES (babd184) never merged. Verify cancel-then-insert in the UI and close; do not re-apply.)

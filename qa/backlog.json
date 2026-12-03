@@ -30,8 +30,10 @@
       "status": "in_progress",
       "source": "rebuild:subheading",
       "attempts": 1,
-      "startedAt": "2026-12-03T19:44:36Z",
-      "lastAttemptAt": "2026-12-03T19:44:36Z"
+      "startedAt": "2026-12-03T21:08:39Z",
+      "lastAttemptAt": "2026-12-03T19:44:36Z",
+      "doneAt": "2026-12-03T19:47:35Z",
+      "note": "Still open at HEAD 3fbc4ba: the merge changed only the math dialog (qa-1135's fix), no heading code. Root cause is src/components/Ribbon.tsx:503, <option value=\"heading-3\">Heading 2</option>: the level-3 entry is labelled Heading 2, so the select reads Normal text / Title / Heading 1 / Heading 2 and subheading is unreachable. Ctrl+Alt+1/2 only cover levels 1-2; Ctrl+Alt+3 is Split view. qa/rebuild-paper.mjs never emits an h3 step (recipe regex matches section|subsection only, lines 30-33), so no rebuild run can prove the fix."
     },
     {
       "id": "qa-1466",
@@ -15612,7 +15614,8 @@
       ],
       "hint": "Repro: Click Source. Before \\end{document} type 'Link \\href{https://example.com/probe}{HrefProbe} here.' with a blank line after it and click Apply source: it succeeds and Visual shows the link HrefProbe. Add 'See \\url{https://example.com/probe} for details.' with a blank line after it before \\end{document} and click Apply source.\nActual: The toast and inline alert read 'Invalid LaTeX: unsupported command \"\\url\".' The draft stays in the pane, Apply source remains enabled, and Visual gains no link and no URL text.",
       "source": "explore:source-editor:a hand-written \\url{...} is rejected although \\href{...}{...} is supported",
-      "status": "open"
+      "status": "done",
+      "note": "Already fixed on main by 2efb035 'latex: keep natbib citations and \\url as written': src/lib/latex.ts imports \\url{...} as a link (around line 2043) and exports it back, and src/lib/latex.test.ts gains the round-trip case while removing \\url from the rejected-command list."
     },
     {
       "id": "qa-1075",
@@ -15870,7 +15873,7 @@
       ],
       "hint": "Repro: Open http://localhost:1420 in a fresh browser profile and click 'Create a project'. Click the writing surface, press Ctrl+A and type 'AAA keep BBB'. Open the Review tab and click 'Track changes'. Press Ctrl+End and type ' CCC', then wait about 2 s until the History panel shows one tracked change. Select 'AAA' at the start of the paragraph and press Backspace, then wait about 2 s until History lists two tracked-change cards (newest first: before 'AAA keep BBB CCC' / after 'keep BBB CCC', then before 'AAA keep BBB' / after 'AAA keep BBB CCC'). Click Reject on the first (newest, deletion) card, then click Reject on the remaining card.\nActual: After the first Reject the editor reads 'AAA keep BBB keep BBB CCC': the untouched insertion revision is recomputed against a corrupted snapshot and draws a second, struck-through ' keep BBB' in the paragraph (the status bar still says 4 words, confirming the duplicate is a review decoration). The remaining History card now claims before 'AAA keep BBB' and after 'AAAAAA keep BBB CCC'. Rejecting that remaining card then rewrites the document to ' keep BBB' (the same value is stored in localStorage['sentence.workspace']), so the word 'AAA' that the previous rejection restored is permanently lost. Two fresh runs produced the same output.",
       "source": "explore:review:rejecting a tracked deletion of the first words corrupts the other pending revision, so the editor shows a phantom dupli",
-      "status": "in_progress",
+      "status": "open",
       "attempts": 1,
       "startedAt": "2026-12-03T19:15:09Z",
       "lastAttemptAt": "2026-12-03T19:15:09Z"
@@ -16387,10 +16390,11 @@
       ],
       "hint": "Repro: Create a new project. In the editor click the paragraph \"The central model can be expressed compactly\", press Ctrl+End, press Enter and type \"CancelBlock: \". Open Insert > Equation block, enter `original = 1` and click Insert. Click the rendered equation, press Cancel in the Edit equation dialog, then immediately open Insert > Equation block again, enter `replacement = 2` and click Insert. Read the page, then open View > LaTeX. Inline variant: type \"CancelInline: \" in a paragraph, open Insert > Inline equation, enter `keep` and click Insert, click the rendered formula, press Cancel, then immediately open Insert > Inline equation, enter `added` and click Insert.\nActual: After the second display insert the page contains only `replacement = 2`; `original = 1` is gone and the LaTeX has no equation* for it. In the inline variant the `keep` node is gone and only `added` remains (probe nodes after the run: x^3, cc, bb, added). No confirmation, toast or console error is emitted. Cancelling alone keeps the equation, so the loss happens because the just-cancelled atom is still selected when the next equation is inserted.",
       "source": "explore:math:inserting an equation after cancelling a math edit silently replaces the equation that was being edited",
-      "status": "in_progress",
+      "status": "open",
       "attempts": 1,
       "startedAt": "2026-12-03T19:43:24Z",
-      "lastAttemptAt": "2026-12-03T19:43:24Z"
+      "lastAttemptAt": "2026-12-03T19:43:24Z",
+      "note": "Fix is already in main as 3fbc4ba/cbf8c87's src/App.tsx (mathSubmitted + closeMathEditor caret); branch qa/qa-1135 carries no src change. The old note's claim that pick() only takes rebuild:/smoke-fail: is false on main \u2014 FOCUS_PREFIXES (babd184) never merged. Verify cancel-then-insert in the UI and close; do not re-apply."
     },
     {
       "id": "qa-1136",
@@ -20643,7 +20647,8 @@
       ],
       "hint": "Repro: Create a project, type a marker in the visual editor, switch to Source via the status bar, place the caret before \\end{document}, and type \" REPLACEME\". Press Ctrl+F, find REPLACEME, click Show replace, replace with SWAPPEDME, click Replace all, close Find with Escape, click into the LaTeX textarea, then press Ctrl+Z.\nActual: Ctrl+Z leaves SWAPPEDME in the textarea and does not restore REPLACEME. A second Ctrl+Z also does not bring REPLACEME back: the replacement reset the editor history instead of adding an undo step.",
       "source": "explore:source-editor:replace all in the latex source cannot be undone and wipes the prior source undo history",
-      "status": "open"
+      "status": "superseded",
+      "note": "same Replace-all-in-the-source defect as older qa-720 (same repro path and Ctrl+Z result). Keep qa-720 and fold in qa-1470's extra evidence: the replacement also wipes the earlier source undo history."
     },
     {
       "id": "qa-1471",
@@ -20655,7 +20660,8 @@
       ],
       "hint": "Repro: Switch to Source and insert \"\\newcommand{\\probe}{No close\" on its own line immediately before \\begin{document}. Click Apply source.\nActual: The toast says \"Visual document synchronized from LaTeX.\" with no parse-error banner; the malformed \\newcommand line stays in the source and Apply source becomes disabled as if the draft had been accepted.",
       "source": "explore:source-editor:unbalanced braces in the preamble are accepted as a successful source sync",
-      "status": "open"
+      "status": "superseded",
+      "note": "Same missing-brace-in-preamble validation gap as qa-718 'Malformed preamble LaTeX is reported as synchronized and saved' (qa-1471's unbalanced \\newcommand, qa-718's unbalanced \\title). Older item kept."
     },
     {
       "id": "qa-1472",
@@ -20667,7 +20673,8 @@
       ],
       "hint": "Repro: Switch to Source, delete the complete \\title{...} line, and click Apply source (the source is accepted with no error). Switch to Visual, click at the end of the document, type a character, wait for autosave, then switch back to Source.\nActual: The regenerated source contains the deleted \\title{...} line again, because the old title setting is re-exported after the visual edit.",
       "source": "explore:source-editor:deleting the \\title line in source is reverted by the next visual edit",
-      "status": "open"
+      "status": "superseded",
+      "note": "Subset of qa-774 'Deleting the title, author or abstract from the source is silently ignored and restored after the next visual edit' (the \\title line only). Older, broader item kept."
     },
     {
       "id": "qa-1473",
@@ -20679,7 +20686,8 @@
       ],
       "hint": "Repro: Switch to Source, insert before \\end{document}: \\begin{table}[h]\\centering\\begin{tabular}[t]{ll} POS-A & POS-B \\\\ 1 & 2 \\\\ \\end{tabular}\\caption{Positioned probe table}\\end{table}. Click Apply source, then switch to Visual.\nActual: The first cell is imported as \"[t]ll POS-A\", so the optional tabular argument is emitted as visible table content. Apply source reports no error.",
       "source": "explore:source-editor:a valid tabular position option is imported as table cell text",
-      "status": "open"
+      "status": "superseded",
+      "note": "Same defect as qa-637 'A tabular position argument is silently imported as text in the first table cell' (optional [t] becomes cell text). Older item kept."
     },
     {
       "id": "qa-1474",
@@ -20691,6 +20699,193 @@
       ],
       "hint": "Repro: From the visual editor, click at the end of the document, type a marker, then switch to Source via the status bar. Without clicking in the textarea, type \"% ENTRY-PROBE\".\nActual: The textarea has selectionStart 0, so the text is inserted before \\documentclass and changes the preamble instead of the body.",
       "source": "explore:source-editor:source view opens with the caret at offset 0, so typing lands before \\documentclass",
+      "status": "superseded",
+      "note": "Same defect as qa-1307 'Switching to Source with Ctrl+Alt+2 puts the caret at the top of the .tex, so typing lands before the preamble' (source textarea opens at selectionStart 0); only the entry path differs. Older item kept."
+    },
+    {
+      "id": "qa-1475",
+      "title": "Reloading after a failed autosave discards the unsaved edit and reports the older document as Saved locally",
+      "why": "Exploratory pass on persistence (functional): expected Reloading or navigating away with an edit that could not be stored should warn before discarding it, or keep a recovery copy; the restored older document should not be presented as Saved locally with no notice that a newer edit was lost.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1) Clear site data, open http://localhost:1420 and click New document. 2) Press Ctrl+A, type 'Quota base L.' and wait ~2 s for 'Saved locally'. 3) In the page console fill this origin's localStorage to quota: for (const s of [65536,8192,2048,512,256,64,32,16,8,4,2,1]) { for (let i=0;;i++) { try { localStorage.setItem('qa.filler.'+s+'.'+i, 'x'.repeat(s)); } catch { break; } } } (about 5.24 million characters; a following 16-character setItem throws). 4) Click at the end of the writing surface and type or paste a ~200-character sentence beginning 'QuotaLostL', then wait ~2.6 s. The editor shows it, the bar reads 'Editing', a toast reports \"Failed to execute 'setItem' on 'Storage': Setting the value of 'sentence.workspace' exceeded the quota.\", a 'Retry save' pill appears, and localStorage['sentence.workspace'] does not contain QuotaLostL. 5) Reload and wait ~2 s: the editor shows only 'Quota base L.', QuotaLostL is gone, no toast or dialog mentions a loss, and the bar reads 'Saved locally'.\nActual: The save failure and its Retry save control exist only for the life of the page. The unload has no warning, the unsaved edit is dropped on reload, and the restored older document says 'Saved locally' with no indication of loss. Probe check: 'A failed workspace write is not silently lost on reload' (live.indicator 'Editing', live.saveError true, live.storedHas false; afterReload.editorHas false, afterReload.toast null, afterReload.indicator 'Saved locally').",
+      "source": "explore:persistence:reloading after a failed autosave discards the unsaved edit and reports the older document as saved locally",
+      "status": "superseded",
+      "note": "Same defect as qa-1276 'A reload after a failed save silently discards the unsaved edit and reports the older document as Saved locally'; the tester re-filed it. Older item kept."
+    },
+    {
+      "id": "qa-1476",
+      "title": "Ctrl+Enter inserts a hard line break as well as compiling",
+      "why": "Exploratory pass on keyboard (functional): expected Ctrl+Enter runs the compile command without changing the document text.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open http://localhost:1420 in a fresh browser profile, create a project, click in the document, press Ctrl+End and type ' ZENTER'. The editor contains 0 real <br> elements. Press Ctrl+Enter: the toast 'Compilation is available in the desktop application.' appears and the editor now contains 1 real <br> after ZENTER (br class is not ProseMirror-trailingBreak). Switch to Source (Ctrl+Alt+2): the regenerated LaTeX line ends 'ZENTER\\\\'.\nActual: Tiptap's HardBreak extension also binds Mod-Enter, so Ctrl+Enter both compiles and inserts a hard line break ('\\\\' in the LaTeX) at the caret.",
+      "source": "explore:keyboard:ctrl+enter inserts a hard line break as well as compiling",
+      "status": "open"
+    },
+    {
+      "id": "qa-1477",
+      "title": "First switch to Source puts the caret at offset 0, so typing is prepended before the LaTeX preamble",
+      "why": "Exploratory pass on keyboard (functional): expected Source view opens with the caret at the document position that was being edited (or at the last source caret), so the next keystrokes continue the sentence.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, click in the body, press Ctrl+End and type ' VISEND'. Press Ctrl+Alt+2. The focused LaTeX textarea has selectionStart=selectionEnd=0 although its value is 2869 characters and VISEND is at index 2844. Type 'FIRSTKEY': the value begins 'FIRSTKEY% Prepared for arXiv\\n% arXiv primary category...' instead of inserting at the edited position.\nActual: The first Source view always focuses the textarea at offset 0, so keyboard input is prepended before the '% Prepared for arXiv' comment and \\documentclass.",
+      "source": "explore:keyboard:first switch to source puts the caret at offset 0, so typing is prepended before the latex preamble",
+      "status": "superseded",
+      "note": "duplicate of qa-1307: the Source textarea opens with selectionStart 0 so typing lands before the preamble; qa-1307 is older and has the same repro."
+    },
+    {
+      "id": "qa-1478",
+      "title": "Activating Split leaves focus on the Split button, so the next keystrokes are dropped",
+      "why": "Exploratory pass on keyboard (ux): expected Switching to Split hands the keyboard to the writing surface, as the Visual and Source switches do, so typing continues in the document.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Start in Visual and click the document. Press Tab three times: focus visits Visual (Ctrl+Alt+1), Source (Ctrl+Alt+2), then Split (Ctrl+Alt+3). Press Enter: the mode becomes Split and both panes appear, but document.activeElement is still the Split button (aria-pressed='true'). Type 'SPLITKEY': neither the visual document nor the LaTeX textarea changes. In contrast, Ctrl+Alt+1 focuses the Document editor and Ctrl+Alt+2 focuses the LaTeX textarea.\nActual: Focus stays on the status-bar button and the typed characters go nowhere.",
+      "source": "explore:keyboard:activating split leaves focus on the split button, so the next keystrokes are dropped",
+      "status": "superseded",
+      "note": "duplicate of qa-775: activating Split leaves focus on the mode button and drops the next keystrokes; qa-775 is older."
+    },
+    {
+      "id": "qa-1479",
+      "title": "Status-bar zoom buttons keep focus after Enter, so typing after zooming is lost",
+      "why": "Exploratory pass on keyboard (ux): expected After a keyboard-activated zoom the keyboard returns to the writing surface, as the status-bar Visual/Source switches and ribbon formatting commands do.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Start in Visual, click the document and press Tab five times to reach the Zoom in button (Visual, Source, Split, Zoom out, Zoom in). Press Enter: the status bar goes from 100% to 110%, but document.activeElement is still the Zoom in button. Type 'ZOOMKEY': the document innerText is unchanged. The buttons call preventDefault on mousedown to keep the editor focused for mouse users, but keyboard activation has no equivalent hand-off.\nActual: Focus remains on the zoom button and the next keystrokes are discarded.",
+      "source": "explore:keyboard:status-bar zoom buttons keep focus after enter, so typing after zooming is lost",
+      "status": "open"
+    },
+    {
+      "id": "qa-1480",
+      "title": "A JPEG with an EXIF orientation tag prints sideways and at the wrong size in the compiled PDF",
+      "why": "Exploratory pass on insert-media (visual): expected The PDF prints the picture the way the editor displays it: portrait, at the 50x100 size the browser measures after applying the EXIF orientation.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the app and click New document. Press Ctrl+End, click Insert > Image and choose a 100x50 JPEG carrying EXIF Orientation=6 (the probe's embedded rotated.jpg; a portrait phone photo, or a test image rotated 90 degrees clockwise by an editor that writes the tag). Open View > LaTeX, save the same JPEG at assets/images/rotated.jpg, compile with Tectonic and run 'pdfimages -list main.pdf'.\nActual: The editor shows the picture portrait (natural 50x100, 52x102 CSS) because the browser applies the orientation tag, and the export writes '\\includegraphics[width=37.50bp]{assets/images/rotated.jpg}' with no height. LaTeX reads the stored 100x50 pixels, so 'pdfimages -list' reports an embedded 100x50 image and the PDF draws it 37.5bp wide by 18.75bp tall: landscape and rotated 90 degrees from the editor.",
+      "source": "explore:insert-media:a jpeg with an exif orientation tag prints sideways and at the wrong size in the compiled pdf",
+      "status": "open"
+    },
+    {
+      "id": "qa-1481",
+      "title": "A picture inside the heading that becomes the document title is silently dropped from the PDF",
+      "why": "Exploratory pass on insert-media (content): expected The picture inserted in the title line reaches the PDF, either inside the title block or as a figure beside it; it must not be silently discarded.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open the app and click New document. Open Settings, set Title to 'Introduction' (the text of the H1), and close the panel. Click after 'Intro' in the H1, click Insert > Image and choose an 80x50 PNG named title-logo.png. The heading shows the picture. Open View > LaTeX and compile the exported source with Tectonic.\nActual: The editor's H1 contains one <img>, but the export writes only '\\title{Introduction}' and '\\maketitle' and contains no '\\includegraphics'. The compiled PDF reports 0 images, so the inserted logo is lost from the output with no warning.",
+      "source": "explore:insert-media:a picture inside the heading that becomes the document title is silently dropped from the pdf",
+      "status": "open"
+    },
+    {
+      "id": "qa-1482",
+      "title": "Applying a list to a heading demotes it and silently removes its section from the outline and LaTeX",
+      "why": "Exploratory pass on lists (content): expected The heading stays a heading (or the command is refused), so the Outline still lists Chapter One as an H1 and the exported body still contains \\section{Chapter One}.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open http://localhost:1420, click \"Create a project\" and wait for the editor. Click Source in the status bar, replace the whole document with \\documentclass{article}\\begin{document}\\section{Chapter One} followed by a blank line and Body text. then \\end{document}, and click Visual. Click the heading \"Chapter One\" in the page, click the Home tab, and click \"Bulleted list\".\nActual: The h1 count drops from 1 to 0 and the heading becomes an ordinary bullet. The editor is a one-item <ul> containing Chapter One, and the exported body is \\begin{itemize} \\item Chapter One \\end{itemize} followed by Body text. with no \\section anywhere. No console errors were emitted.",
+      "source": "explore:lists:applying a list to a heading demotes it and silently removes its section from the outline and latex",
+      "status": "superseded",
+      "note": "duplicate of qa-1387: applying a list to a heading demotes it and removes the section from outline and LaTeX; qa-1387 is older."
+    },
+    {
+      "id": "qa-1483",
+      "title": "A selection that ends at the start of the next paragraph also converts that unselected paragraph into a list item",
+      "why": "Exploratory pass on lists (functional): expected Only the selected paragraph P one becomes a bullet item; P two and P three stay ordinary paragraphs, so the export is one itemize containing P one followed by the paragraphs P two and P three.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Open a project, click Source, replace the body with the three paragraphs P one, P two and P three separated by blank lines, and click Visual. Click inside the page, press Control+Home, then press Shift+ArrowDown once. window.getSelection() reads \"P one\\n\\n\" and no character of P two is selected. Click Home > \"Bulleted list\".\nActual: P two is converted too even though none of its text was selected: the editor is one <ul> holding P one and P two, and the exported body is \\begin{itemize} \\item P one \\item P two \\end{itemize} followed by the paragraph P three.",
+      "source": "explore:lists:a selection that ends at the start of the next paragraph also converts that unselected paragraph into a list item",
+      "status": "superseded",
+      "note": "duplicate of qa-1391: same repro (a selection ending at the start of the next paragraph also converts that unselected paragraph into a list item) and same fix; qa-1391 is older."
+    },
+    {
+      "id": "qa-1484",
+      "title": "Delete at a list boundary changes list membership instead of joining the text, absorbing the following paragraph or stri",
+      "why": "Exploratory pass on lists (content): expected Delete joins the blocks the way it does between two paragraphs: in case 1 the following paragraph stays a paragraph (or its text joins the last item), and in case 2 \"alpha\" joins the preceding paragraph as \"before paragraphalpha\".",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Case 1: click Source, replace the body with \\begin{itemize}\\item alpha\\item beta\\end{itemize}, a blank line and the paragraph after paragraph, click Visual, put the caret at the end of \"beta\" and press Delete once. Case 2: replace the body with the paragraph before paragraph, a blank line and \\begin{itemize}\\item alpha\\item beta\\end{itemize}, click Visual, put the caret at the end of \"before paragraph\" and press Delete once.\nActual: Case 1: after paragraph becomes a third bullet item, so the exported body is \\begin{itemize} \\item alpha \\item beta \\item after paragraph \\end{itemize}. Case 2: alpha's bullet is removed but alpha stays a separate paragraph and beta keeps its bullet, exporting as the paragraph before paragraph, the separate paragraph alpha, then \\begin{itemize} \\item beta \\end{itemize}; the two pieces of text are not joined.",
+      "source": "explore:lists:delete at a list boundary changes list membership instead of joining the text, absorbing the following paragraph or stri",
+      "status": "superseded",
+      "note": "duplicate of qa-1389: Delete at a list boundary changes list membership instead of joining the text; qa-1389 is older and its fix covers both cases in qa-1484."
+    },
+    {
+      "id": "qa-1485",
+      "title": "Enter at the start of a list item leaves the caret in the original item, so typed text is prepended there and the new em",
+      "why": "Exploratory pass on lists (functional): expected The caret moves into the newly created empty item above, so typing fills it: case 1 shows alpha, new, beta and case 2 shows a paragraph before one followed by the list one, two. Pressing Enter on that empty item leaves the list, as it does for an empty item at the end or middle of a list.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Case 1: open a project, click Source, replace the body with \\begin{itemize}\\item alpha\\item beta\\end{itemize}, click Visual, click just before \"beta\", press Enter once, then type new. Case 2: replace the body with \\begin{itemize}\\item one\\item two\\end{itemize}, click just before \"one\", press Enter twice, then type before one.\nActual: The caret stays in the original item. Case 1 becomes alpha, an empty item, then \"newbeta\" in place of beta, and the body exports as \\begin{itemize} \\item alpha \\item \\item newbeta \\end{itemize}. Case 2 adds a second empty item instead of leaving the list, and typing produces the items \"\", \"\", \"before oneone\", \"two\" with the body \\begin{itemize} \\item \\item \\item before oneone \\item two \\end{itemize}.",
+      "source": "explore:lists:enter at the start of a list item leaves the caret in the original item, so typed text is prepended there and the new em",
+      "status": "open"
+    },
+    {
+      "id": "qa-1486",
+      "title": "Invalid math in the LaTeX source reports success and is silently demoted to a raw LaTeX block",
+      "why": "Exploratory pass on math (functional): expected Apply reports an error that the math could not be rendered, as the equation dialog does for \\frac{1}, and does not claim a successful sync.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a new project. Open View > LaTeX and insert these two lines immediately before \\end{document}:\nBroken \\(\\frac{1}\\) done.\nGood \\(\\frac{1}{2}\\) done.\nClick Apply source. Read the parse-error area and the toast, then switch to Visual and inspect the inserted block.\nActual: No .source-parse-error appears and the toast says \"Visual document synchronized from LaTeX. 1 block kept as raw LaTeX.\" Both lines become one PRE.raw-latex element (title \"LaTeX this editor does not model; kept exactly as written\") containing \"Broken \\(\\frac{1}\\) done.\\nGood \\(\\frac{1}{2}\\) done.\". The valid formula on the second line is also no longer an editable math node, and the invalid LaTeX remains in the exported source.",
+      "source": "explore:math:invalid math in the latex source reports success and is silently demoted to a raw latex block",
+      "status": "open"
+    },
+    {
+      "id": "qa-1487",
+      "title": "A complete labelled equation or align environment is rejected as containing a blank line",
+      "why": "Exploratory pass on math (functional): expected Both complete environments are accepted: the preview renders, no error is shown and Insert is enabled. Removing the label line should not change whether the input is valid.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a new project. Open Insert > Equation block and paste:\n\\begin{equation}\nE = mc^2\n\\label{eq:energy}\n\\end{equation}\nRead the alert, aria-invalid on the field and whether Insert is enabled. Delete only the \\label{eq:energy} line and read the same controls. Repeat with:\n\\begin{align}\na &= b \\\\\nc &= d \\\\\n\\label{eq:rows}\n\\end{align}\nActual: The labelled equation shows aria-invalid=\"true\", the alert \"Blank lines are not allowed in math. Remove the empty line and try again.\" and a disabled Insert. With only the label line removed the same environment shows no alert, aria-invalid=\"false\" and an enabled Insert. The labelled align environment is rejected with the same blank-line alert and disabled Insert. Neither input contains a blank line.",
+      "source": "explore:math:a complete labelled equation or align environment is rejected as containing a blank line",
+      "status": "open"
+    },
+    {
+      "id": "qa-1488",
+      "title": "A wide display equation overflows the page sheet and makes the whole editor scroll sideways",
+      "why": "Exploratory pass on math (visual): expected The rendered formula stays inside the page sheet, or the equation block scrolls within itself without changing the page layout.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a new project at the default 1280x800 window. Put the caret at the end of the document (Ctrl+End), press Enter and type \"Wide: \". Open Insert > Equation block and insert 40 terms: a_{1} + a_{2} + ... + a_{40}. Inspect the .math-block and .visual-editor-scroll elements.\nActual: The .math-block has clientWidth 597px and scrollWidth 1992px with overflow-x: visible, while the sheet has clientWidth 792px. The nearest scroll container .visual-editor-scroll grows from clientWidth 950px to scrollWidth 2170px, so reaching the last terms scrolls the entire page sideways instead of the formula.",
+      "source": "explore:math:a wide display equation overflows the page sheet and makes the whole editor scroll sideways",
+      "status": "open"
+    },
+    {
+      "id": "qa-1489",
+      "title": "The equation dialog rejects the app's own \\(...\\) and \\[...\\] math delimiters",
+      "why": "Exploratory pass on math (ux): expected Both inputs are accepted (with the delimiters stripped before storing), because they are valid LaTeX spellings and the app's source importer accepts them.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a new project. Open Insert > Inline equation and enter \\(d_1\\); read the preview, the alert and the Insert button. Cancel, open Insert > Equation block and enter \\[d_3\\]; read the same controls.\nActual: Both previews turn red, the alert reads \"This LaTeX could not be rendered. Check the syntax and try again.\" and Insert is disabled in both dialogs. The app writes inline math to the source as \\(...\\) and imports both forms, but the dialog will not accept them.",
+      "source": "explore:math:the equation dialog rejects the app's own \\(...\\) and \\[...\\] math delimiters",
       "status": "open"
     }
   ]

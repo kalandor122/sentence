@@ -1,7 +1,7 @@
 {
-  "paper": "2403.02176v1",
-  "at": "2026-12-03T19:45:47.885Z",
-  "title": "EEE-QA: Exploring Effective and Efficient Question-Answer Representations",
+  "paper": "2403.02938v1",
+  "at": "2026-12-03T21:02:43.941Z",
+  "title": "AIx Speed: Playback Speed Optimization Using Listening Comprehension of Speech Recognition Models",
   "steps": [
     {
       "step": "title",
@@ -13,24 +13,24 @@
       "step": "h1",
       "kind": "heading",
       "ok": true,
-      "detail": "\\section{Introduction"
+      "detail": "\\section{INTRODUCTION"
     },
     {
       "step": "h2",
       "kind": "heading",
       "ok": true,
-      "detail": "\\section{From One to Multiple"
+      "detail": "\\section{RELATED WORK"
     },
     {
       "step": "p1",
       "kind": "paragraph",
       "ok": true,
-      "detail": "Intuitively, having all "
+      "detail": "There are many advantage"
     },
     {
       "step": "bold",
       "kind": "bold",
-      "ok": false,
+      "ok": true,
       "detail": "bold run"
     },
     {
@@ -55,9 +55,9 @@
       "step": "p2",
       "kind": "paragraph",
       "ok": true,
-      "detail": "This paper presents our "
+      "detail": "Therefore, we propose AI"
     }
   ],
-  "passed": 8,
+  "passed": 9,
   "total": 9
 }
