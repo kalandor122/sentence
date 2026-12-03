@@ -1794,6 +1794,27 @@ export default function App() {
       setToast("Switch to Visual or Split view to insert a citation.");
       return;
     }
+    // Picking a second work while the caret still follows the citation just
+    // inserted adds its key to that citation, so two works become one
+    // \cite{first,second} instead of two separate commands.
+    const { selection } = editor.state;
+    const previous = selection.empty ? editor.state.doc.resolve(selection.from).nodeBefore : null;
+    if (previous?.type.name === "citation") {
+      const keys = citationKeys(typeof previous.attrs.key === "string" ? previous.attrs.key : "");
+      const added = citationKeys(key).filter((part) => !keys.includes(part));
+      if (added.length > 0) {
+        const position = selection.from - previous.nodeSize;
+        editor
+          .chain()
+          .focus()
+          .setNodeSelection(position)
+          .updateAttributes("citation", { key: [...keys, ...added].join(",") })
+          .setTextSelection(position + previous.nodeSize)
+          .run();
+      }
+      warnMissingCitations(key);
+      return;
+    }
     insertInlineAtom("citation", { key });
     warnMissingCitations(key);
   };
