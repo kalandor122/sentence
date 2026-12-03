@@ -224,6 +224,7 @@ const MATH_TEXT_COMMANDS = new Set([
   "textsl",
   "textsc",
   "textbf",
+  "noindent",
   "textit",
   "textsf",
   "texttt",
@@ -804,7 +805,15 @@ function inlineNodeToLatex(
     return `${protectFragile ? "\\protect" : ""}\\footnote${marker}{${note}}`;
   }
   if (node.type === "crossReference") {
-    return `\\ref{${latexReferenceTarget(attribute(node, "label") ?? "")}}`;
+    const command = attribute(node, "command") ?? "ref";
+    const name = /^(ref|eqref|cref|Cref|autoref)$/.test(command) ? command : "ref";
+    const labels = (attribute(node, "label") ?? "")
+      .split(",")
+      .map((label) => latexReferenceTarget(label.trim()))
+      .filter(Boolean);
+    return labels.length
+      ? `\\${name}{${labels.join(",")}}`
+      : `\\ref{${latexReferenceTarget(attribute(node, "label") ?? "")}}`;
   }
   if (node.type === "inlineImage") {
     return inlineImageToLatex(node, settings, true);
@@ -1111,8 +1120,10 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       // An empty body has to stay on the same line as the environment: the
       // newlines around a non-empty body would otherwise leave a blank line,
       // which ends the paragraph and makes the environment uncompilable.
-      const content = rows
-        ? `\\begin{${environment}}${argument}\n${rows}\n\\end{${environment}}`
+      const label = latexReferenceTarget(attribute(node, "label") ?? "");
+      const tagged = label ? `${rows}${rows ? "\n" : ""}\\label{${label}}` : rows;
+      const content = tagged
+        ? `\\begin{${environment}}${argument}\n${tagged}\n\\end{${environment}}`
         : `\\begin{${environment}}${argument}\\end{${environment}}`;
       return wrapAlignment(node, content);
     }
@@ -2060,10 +2071,16 @@ function parseInline(
       }
     }
 
-    const refMatch = remainder.match(/^\\ref\s*\{([^}]*)\}/);
+    const refMatch = remainder.match(/^\\(ref|eqref|cref|Cref|autoref)\s*\{([^}]*)\}/);
     if (refMatch) {
       flush();
-      content.push({ type: "crossReference", attrs: { label: refMatch[1] } });
+      content.push({
+        type: "crossReference",
+        attrs: {
+          label: refMatch[2].trim(),
+          ...(refMatch[1] === "ref" ? {} : { command: refMatch[1] }),
+        },
+      });
       index += refMatch[0].length;
       continue;
     }
@@ -2207,7 +2224,7 @@ const DISPLAY_MATH_BODY =
 // `\\` row syntax is only valid inside that same environment. Keep the
 // environment name with the math block so it is editable and written back
 // verbatim instead of being read as paragraph text and escaped on export.
-const MATH_BLOCK_ENVIRONMENTS = ["align", "align*", "alignat", "alignat*", "gather", "gather*"];
+const MATH_BLOCK_ENVIRONMENTS = ["align", "align*", "alignat", "alignat*", "gather", "gather*", "eqnarray", "eqnarray*"];
 
 // Environments the parser turns into a node. A block that opens with any other
 // environment would be read as paragraph text and escaped on export, so an
@@ -2223,6 +2240,8 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "enumerate",
   "equation",
   "equation*",
+  "eqnarray",
+  "eqnarray*",
   "figure",
   "flushleft",
   "flushright",
@@ -2251,7 +2270,14 @@ function normaliseMathBody(body: string): string {
 function parseMathEnvironmentBlock(block: string): { environment: string; body: string } | null {
   const match = block.match(/^\\begin\{([a-zA-Z]+\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}$/);
   if (!match || !MATH_BLOCK_ENVIRONMENTS.includes(match[1])) return null;
-  return { environment: match[1], body: normaliseMathBody(match[2]) };
+  // eqnarray is deprecated and no renderer supports it; align is its replacement
+  // and takes the same rows, so importing one writes the other.
+  const environment = match[1].startsWith("eqnarray")
+    ? match[1].endsWith("*")
+      ? "align*"
+      : "align"
+    : match[1];
+  return { environment, body: normaliseMathBody(match[2]) };
 }
 
 // Display math in all its spellings becomes the same mathBlock node. The
@@ -2261,12 +2287,19 @@ function mathBlockFromSource(source: string, textAlign?: string): DocumentNode |
   const alignment: Record<string, string> = textAlign ? { textAlign } : {};
   const environment = parseMathEnvironmentBlock(source);
   if (environment) {
+    const label = /\\label\{([^}]*)\}/.exec(environment.body)?.[1]?.trim();
+    const body = environment.body
+      .replace(/\\label\{[^}]*\}/g, "")
+      .replace(/\\nonumber(?![a-zA-Z])/g, "")
+      .replace(/[ \t]+/g, " ")
+      .trim();
     return {
       type: "mathBlock",
       attrs: {
-        latex: environment.body,
+        latex: body,
         environment: environment.environment,
         numbered: false,
+        ...(label ? { label: latexReferenceTarget(label) } : {}),
         ...alignment,
       },
     };
@@ -2344,7 +2377,7 @@ function figureImageNode(source: string): DocumentNode {
 // node for the same reason the delimited forms are: read as paragraph text, its
 // `&` and `\\` would be escaped on export.
 const MATH_ENVIRONMENT_BODY =
-  /\\begin\{(align\*?|alignat\*?|gather\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}/;
+  /\\begin\{(align\*?|alignat\*?|gather\*?|eqnarray\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}/;
 
 function nextBodyBlock(
   text: string,

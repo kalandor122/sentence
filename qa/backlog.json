@@ -15491,8 +15491,9 @@
       "hint": "Repro: Open http://localhost:1420, click 'Create a project', click into the page, press Ctrl+A then Delete. Paste this HTML clipboard payload: ten repetitions of `<h1>PART N</h1><h2>SUB N</h2><p>Body paragraph N wNx0 wNx1 ... wNx39</p>` for N=1..10 (the paragraph is the words 'Body paragraph N' plus 40 tokens wNx0..wNx39; 470 words total). Wait 3 s for pagination. Read the status bar and, in the DOM, the text-line rects of each .sentence-editor h1/h2 against .paper-sheet. Automated: `node qa/probes/long-document.mjs`, section '18. a part title followed by a section title' (data key headingPairs).\nActual: The status bar reads '470 words 5 pages'. PART 3, PART 5, PART 7 and PART 9 each carry 361-383px of padding-top and their following H2 carries another 290-312px, so the gap between the H1 and H2 text lines is 362-385px (the unaffected pairs are 72-73px). Every one of the 5 pages holds only 12 text lines, and pages 2-5 show the blank gap between the part and section headings. That is 94 words per page against the 172 words per page the same probe measures for its 4,293-word document. The same padding cascade is extreme with only headings: pasting `<h2>CH01 Consecutive heading 1</h2>` through `<h2>CH50 Consecutive heading 50</h2>` with no paragraphs between gives '200 words 109 pages', a 122,407px sheet, 113,133px of padding on CH01, and heading text lines inside the 96px page margins (same probe run, data key consecutiveHeadings).",
       "source": "explore:long-document:an h1 directly followed by an h2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-12-03T18:34:31Z"
+      "attempts": 1,
+      "startedAt": "2026-12-03T18:34:31Z",
+      "lastAttemptAt": "2026-12-03T18:34:31Z"
     },
     {
       "id": "qa-1072",

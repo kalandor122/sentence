@@ -383,6 +383,8 @@ export const CrossReference = Node.create({
   addAttributes() {
     return {
       label: { default: "" },
+      // ref / eqref / cref / autoref: kept so the export matches the source.
+      command: { default: "ref" },
     };
   },
 
