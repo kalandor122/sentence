@@ -290,6 +290,8 @@ export const Citation = Node.create({
     return {
       key: { default: "" },
       note: { default: null },
+      // natbib: cite, citep, citet… kept so the export matches the source.
+      command: { default: "cite" },
     };
   },
 

@@ -1881,3 +1881,2204 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-11-29T17:54:16Z REQUEUE qa-592 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
 2026-11-29T17:54:16Z REQUEUE qa-593 -> superseded (duplicate of qa-562 (identical title and why; re-imported by a later explore pass))
 2026-11-29T17:54:16Z START qa-518 on qa/qa-518-clicking-a-comment-thread-in-the-review: Clicking a comment thread in the Review panel does not reveal or mark the commented text in the document
+2026-11-29T18:00:48Z PUSHED main
+2026-11-29T18:00:48Z DONE qa-518 (tsc -b, npm test, smoke all green)
+2026-11-29T18:21:15Z EXPLORE tables: 0 new items, agent exit 124
+2026-11-29T18:21:34Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:21:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:22:14Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:22:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:22:53Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:22:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:23:33Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:23:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:23:53Z SUPERVISE start
+2026-11-29T18:25:58Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-11-29T18:26:17Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:26:17Z REQUEUE qa-594 -> superseded (exact duplicate of qa-562 (same title and why; re-imported by a later explore pass))
+2026-11-29T18:26:17Z REQUEUE qa-595 -> superseded (exact duplicate of qa-562 (same title and why; re-imported by a later explore pass))
+2026-11-29T18:26:17Z REQUEUE qa-596 -> superseded (exact duplicate of qa-562 (same title and why; re-imported by a later explore pass))
+2026-11-29T18:26:17Z REQUEUE qa-597 -> superseded (exact duplicate of qa-562 (same title and why; re-imported by a later explore pass))
+2026-11-29T18:26:17Z REQUEUE qa-598 -> superseded (exact duplicate of qa-562 (same title and why; re-imported by a later explore pass))
+2026-11-29T18:26:17Z REQUEUE qa-546 -> superseded (strict subset of qa-586: same MathDialog delimiter bug (\[...\], $$...$$), qa-586 also covers $...$ and \(...\))
+2026-11-29T18:26:17Z REQUEUE qa-531 -> superseded (subsumed by qa-570: same dialog-focus-on-Close defect, qa-570 names the arXiv dialog in its repro)
+2026-11-29T18:26:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:26:57Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:26:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:47:23Z EXPLORE math: 2 new items, agent exit 0
+2026-11-29T18:47:43Z IMPORTED 4 tester findings into the backlog
+2026-11-29T18:47:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:48:22Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:48:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:49:01Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:49:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:49:22Z SUPERVISE start
+2026-11-29T18:51:17Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-29T18:51:36Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:51:36Z REQUEUE qa-599 -> superseded (byte-identical to qa-562 (title+why+hint hash 059c407447db); keep qa-562)
+2026-11-29T18:51:36Z REQUEUE qa-600 -> superseded (byte-identical to qa-562 (title+why+hint hash 059c407447db); keep qa-562)
+2026-11-29T18:51:36Z REQUEUE qa-603 -> superseded (byte-identical to qa-562 (title+why+hint hash 059c407447db); keep qa-562)
+2026-11-29T18:51:36Z REQUEUE qa-607 -> superseded (byte-identical to qa-562 (title+why+hint hash 059c407447db); keep qa-562)
+2026-11-29T18:51:36Z REQUEUE qa-608 -> superseded (byte-identical to qa-562 (title+why+hint hash 059c407447db); keep qa-562)
+2026-11-29T18:51:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:52:16Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:52:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T18:52:55Z IMPORTED 1 tester findings into the backlog
+2026-11-29T18:52:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T19:13:23Z EXPLORE links-cites-footnotes: 0 new items, agent exit 124
+2026-11-29T19:13:43Z IMPORTED 1 tester findings into the backlog
+2026-11-29T19:13:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T19:14:22Z IMPORTED 1 tester findings into the backlog
+2026-11-29T19:14:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T19:14:42Z SUPERVISE start
+2026-11-29T19:17:02Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-29T19:17:22Z IMPORTED 1 tester findings into the backlog
+2026-11-29T19:17:22Z REQUEUE qa-609 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint hash 0d4f4e5c6627); keep qa-562)
+2026-11-29T19:17:22Z REQUEUE qa-610 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint hash 0d4f4e5c6627); keep qa-562)
+2026-11-29T19:17:22Z REQUEUE qa-611 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint hash 0d4f4e5c6627); keep qa-562)
+2026-11-29T19:17:22Z REQUEUE qa-612 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint hash 0d4f4e5c6627); keep qa-562)
+2026-11-29T19:17:22Z REQUEUE qa-613 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint hash 0d4f4e5c6627); keep qa-562)
+2026-11-29T19:17:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T19:18:02Z IMPORTED 1 tester findings into the backlog
+2026-11-29T19:18:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T19:18:41Z IMPORTED 1 tester findings into the backlog
+2026-11-29T19:18:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-29T19:19:21Z IMPORTED 1 tester findings into the backlog
+2026-11-29T19:19:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:10:47Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:10:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:11:24Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:11:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:12:04Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:12:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:12:43Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:12:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:13:04Z SUPERVISE start
+2026-11-30T14:15:12Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-11-30T14:15:32Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:15:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:36:01Z EXPLORE review: 1 new items, agent exit 124
+2026-11-30T14:36:21Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:36:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:37:01Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:37:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:37:40Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:37:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:38:20Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:38:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:38:40Z SUPERVISE start
+2026-11-30T14:41:15Z SUPERVISE done: exit 0, 13 requeues queued (all valid)
+2026-11-30T14:41:35Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:41:35Z REQUEUE qa-614 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-615 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-616 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-617 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-618 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-619 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-620 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-621 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-622 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-624 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-625 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-626 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z REQUEUE qa-627 -> superseded (byte-identical duplicate of qa-562 (title+why+hint hash c5ac7eba6615); keep qa-562)
+2026-11-30T14:41:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T14:42:15Z IMPORTED 1 tester findings into the backlog
+2026-11-30T14:42:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:02:43Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-11-30T15:03:03Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:03:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:03:43Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:03:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:04:23Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:04:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:04:43Z SUPERVISE start
+2026-11-30T15:08:43Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T15:09:02Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:09:02Z REQUEUE qa-628 -> superseded (duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:09:02Z REQUEUE qa-629 -> superseded (duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:09:02Z REQUEUE qa-630 -> superseded (duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:09:02Z REQUEUE qa-631 -> superseded (duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:09:02Z REQUEUE qa-632 -> superseded (duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:09:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:09:43Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:09:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:10:23Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:10:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:30:51Z EXPLORE long-document: 0 new items, agent exit 124
+2026-11-30T15:31:11Z IMPORTED 7 tester findings into the backlog
+2026-11-30T15:31:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:31:51Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:31:51Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:32:11Z SUPERVISE start
+2026-11-30T15:35:25Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-11-30T15:35:45Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:35:45Z REQUEUE qa-633 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:35:45Z REQUEUE qa-634 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:35:45Z REQUEUE qa-635 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:35:45Z REQUEUE qa-636 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:35:45Z REQUEUE qa-643 -> superseded (byte-identical duplicate of qa-562 (same title+why+hint); keep qa-562)
+2026-11-30T15:35:45Z REQUEUE qa-641 -> superseded (same defect as qa-560: verbatim \verb|{| repro, same expected unsupported-command diagnostic; only the title was reworded, so the import hash missed it)
+2026-11-30T15:35:45Z REQUEUE qa-642 -> superseded (same defect as qa-559: same \begin {document} / \section {..} repro and expected outcome; reworded title escaped the import hash)
+2026-11-30T15:35:45Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:36:26Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:36:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:37:05Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:37:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:37:45Z IMPORTED 1 tester findings into the backlog
+2026-11-30T15:37:45Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:58:14Z EXPLORE persistence: 1 new items, agent exit 124
+2026-11-30T15:58:34Z IMPORTED 3 tester findings into the backlog
+2026-11-30T15:58:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T15:58:54Z SUPERVISE start
+2026-11-30T16:02:34Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-11-30T16:02:54Z IMPORTED 1 tester findings into the backlog
+2026-11-30T16:02:54Z REQUEUE qa-644 -> superseded (duplicate of qa-562 (identical title+why+hint; persisted because explore.py truncates after strip, so the 120-char title ends in a space and never matches the stored title))
+2026-11-30T16:02:54Z REQUEUE qa-645 -> superseded (duplicate of qa-562 (identical title+why+hint; same truncation dedupe bug))
+2026-11-30T16:02:54Z REQUEUE qa-646 -> superseded (duplicate of qa-562 (identical title+why+hint; same truncation dedupe bug))
+2026-11-30T16:02:54Z REQUEUE qa-647 -> superseded (duplicate of qa-562 (identical title+why+hint; same truncation dedupe bug))
+2026-11-30T16:02:54Z REQUEUE qa-648 -> superseded (duplicate of qa-562 (identical title+why+hint; same truncation dedupe bug))
+2026-11-30T16:02:54Z REQUEUE qa-651 -> superseded (duplicate of qa-562 (identical title+why+hint; same truncation dedupe bug))
+2026-11-30T16:02:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:03:34Z IMPORTED 1 tester findings into the backlog
+2026-11-30T16:03:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:04:14Z IMPORTED 1 tester findings into the backlog
+2026-11-30T16:04:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:04:54Z IMPORTED 1 tester findings into the backlog
+2026-11-30T16:04:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:05:34Z IMPORTED 4 tester findings into the backlog
+2026-11-30T16:05:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:26:04Z EXPLORE keyboard: 4 new items, agent exit 124
+2026-11-30T16:26:04Z SUPERVISE start
+2026-11-30T16:29:34Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-11-30T16:29:54Z REQUEUE qa-652 -> superseded (duplicate of qa-562: identical title (truncated at 120), why and hint)
+2026-11-30T16:29:54Z REQUEUE qa-653 -> superseded (duplicate of qa-562: identical title (truncated at 120), why and hint)
+2026-11-30T16:29:54Z REQUEUE qa-654 -> superseded (duplicate of qa-562: identical title (truncated at 120), why and hint)
+2026-11-30T16:29:54Z REQUEUE qa-655 -> superseded (duplicate of qa-562: identical title (truncated at 120), why and hint)
+2026-11-30T16:29:54Z REQUEUE qa-663 -> superseded (duplicate of qa-530: reworded title, same Git button accessible-name defect and repro)
+2026-11-30T16:29:54Z REQUEUE qa-662 -> superseded (duplicate of qa-570: arXiv dialog is one instance of the dialog-Close-focus defect; qa-570 covers it)
+2026-11-30T16:29:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:30:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:31:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:31:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:32:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:32:54Z SUPERVISE start
+2026-11-30T16:35:53Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-11-30T16:36:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:56:41Z EXPLORE insert-media: 0 new items, agent exit 124
+2026-11-30T16:57:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:57:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:58:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:59:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T16:59:22Z SUPERVISE start
+2026-11-30T17:02:46Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-11-30T17:03:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:03:45Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:24:13Z EXPLORE lists: 0 new items, agent exit 124
+2026-11-30T17:24:33Z IMPORTED 3 tester findings into the backlog
+2026-11-30T17:24:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:25:12Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:25:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:25:52Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:25:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:26:12Z SUPERVISE start
+2026-11-30T17:29:01Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-11-30T17:29:20Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:29:20Z REQUEUE qa-667 -> superseded (exact duplicate of qa-664 (same title, why and hint; re-imported tester finding))
+2026-11-30T17:29:20Z REQUEUE qa-668 -> superseded (exact duplicate of qa-664 (same title, why and hint; re-imported tester finding))
+2026-11-30T17:29:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:30:00Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:30:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:30:39Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:30:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:51:07Z EXPLORE tables: 0 new items, agent exit 124
+2026-11-30T17:51:27Z IMPORTED 4 tester findings into the backlog
+2026-11-30T17:51:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:52:06Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:52:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:52:26Z SUPERVISE start
+2026-11-30T17:56:01Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-11-30T17:56:21Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:56:21Z REQUEUE qa-669 -> superseded (exact duplicate of qa-664 (identical title, why, hint and files; re-imported tester finding))
+2026-11-30T17:56:21Z REQUEUE qa-670 -> superseded (exact duplicate of qa-664 (identical title, why, hint and files; re-imported tester finding))
+2026-11-30T17:56:21Z REQUEUE qa-671 -> superseded (exact duplicate of qa-664 (identical title, why, hint and files; re-imported tester finding))
+2026-11-30T17:56:21Z REQUEUE qa-672 -> superseded (exact duplicate of qa-664 (identical title, why, hint and files; re-imported tester finding))
+2026-11-30T17:56:21Z REQUEUE qa-676 -> superseded (exact duplicate of qa-664 (identical title, why, hint and files; re-imported tester finding))
+2026-11-30T17:56:21Z REQUEUE qa-555 -> superseded (already fixed by merge 0452027 (qa-478, same citation-comment repro): selectionHasText now refuses an inline-atom selection, so no detached thread can be created)
+2026-11-30T17:56:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:57:01Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:57:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:57:41Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:57:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T17:58:21Z IMPORTED 1 tester findings into the backlog
+2026-11-30T17:58:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:18:49Z EXPLORE math: 0 new items, agent exit 124
+2026-11-30T18:19:09Z IMPORTED 8 tester findings into the backlog
+2026-11-30T18:19:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:19:29Z SUPERVISE start
+2026-11-30T18:21:53Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-11-30T18:22:13Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:22:13Z REQUEUE qa-677 -> superseded (exact duplicate of qa-664 (identical title, why and hint; re-imported tester finding))
+2026-11-30T18:22:13Z REQUEUE qa-678 -> superseded (exact duplicate of qa-664 (identical title, why and hint; re-imported tester finding))
+2026-11-30T18:22:13Z REQUEUE qa-679 -> superseded (exact duplicate of qa-664 (identical title, why and hint; re-imported tester finding))
+2026-11-30T18:22:13Z REQUEUE qa-680 -> superseded (exact duplicate of qa-664 (identical title, why and hint; re-imported tester finding))
+2026-11-30T18:22:13Z REQUEUE qa-681 -> superseded (exact duplicate of qa-664 (identical title, why and hint; re-imported tester finding))
+2026-11-30T18:22:13Z REQUEUE qa-684 -> superseded (duplicate of qa-605: same repro (table inside a list item/blockquote, Apply source refuses the export), reworded)
+2026-11-30T18:22:13Z REQUEUE qa-685 -> superseded (duplicate of qa-606: same repro (one-row header table, add column at an edge changes the header cell on a source round trip), reworded)
+2026-11-30T18:22:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:22:53Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:22:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:23:32Z IMPORTED 4 tester findings into the backlog
+2026-11-30T18:23:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:24:12Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:24:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:24:51Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:24:51Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:45:19Z EXPLORE links-cites-footnotes: 0 new items, agent exit 124
+2026-11-30T18:45:19Z SUPERVISE start
+2026-11-30T18:48:19Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-11-30T18:48:38Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:48:38Z REQUEUE qa-689 -> superseded (exact duplicate of qa-664 (identical title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:48:38Z REQUEUE qa-690 -> superseded (exact duplicate of qa-664 (identical title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:48:38Z REQUEUE qa-691 -> superseded (exact duplicate of qa-664 (identical title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:48:38Z REQUEUE qa-695 -> superseded (exact duplicate of qa-664 (identical title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:48:38Z REQUEUE qa-696 -> superseded (exact duplicate of qa-664 (identical title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:48:38Z REQUEUE qa-693 -> superseded (duplicate of qa-602: same repro (30-term display equation, same 597px block / 2250px content), reworded in the 18:18 math pass)
+2026-11-30T18:48:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:49:18Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:49:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:49:58Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:49:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:50:37Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:50:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:51:17Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:51:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T18:51:37Z SUPERVISE start
+2026-11-30T18:53:57Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T18:54:16Z IMPORTED 1 tester findings into the backlog
+2026-11-30T18:54:16Z REQUEUE qa-697 -> superseded (exact duplicate of qa-664 (identical truncated title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:54:16Z REQUEUE qa-698 -> superseded (exact duplicate of qa-664 (identical truncated title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:54:16Z REQUEUE qa-699 -> superseded (exact duplicate of qa-664 (identical truncated title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:54:16Z REQUEUE qa-700 -> superseded (exact duplicate of qa-664 (identical truncated title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:54:16Z REQUEUE qa-701 -> superseded (exact duplicate of qa-664 (identical truncated title, why and hint; same explore:insert-media finding re-imported))
+2026-11-30T18:54:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:14:45Z EXPLORE review: 0 new items, agent exit 124
+2026-11-30T19:15:04Z IMPORTED 3 tester findings into the backlog
+2026-11-30T19:15:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:15:44Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:15:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:16:24Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:16:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:17:03Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:17:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:17:23Z SUPERVISE start
+2026-11-30T19:19:28Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T19:19:47Z IMPORTED 4 tester findings into the backlog
+2026-11-30T19:19:47Z REQUEUE qa-702 -> superseded (byte-identical duplicate of open qa-664 (same title, why and hint; same explore:insert-media source string))
+2026-11-30T19:19:47Z REQUEUE qa-703 -> superseded (byte-identical duplicate of open qa-664 (same title, why and hint; same explore:insert-media source string))
+2026-11-30T19:19:47Z REQUEUE qa-706 -> superseded (byte-identical duplicate of open qa-664 (same title, why and hint; same explore:insert-media source string))
+2026-11-30T19:19:47Z REQUEUE qa-707 -> superseded (byte-identical duplicate of open qa-664 (same title, why and hint; same explore:insert-media source string))
+2026-11-30T19:19:47Z REQUEUE qa-708 -> superseded (byte-identical duplicate of open qa-664 (same title, why and hint; same explore:insert-media source string))
+2026-11-30T19:19:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:20:27Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:20:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:40:55Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-11-30T19:41:14Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:41:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:41:54Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:41:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:42:33Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:42:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:42:53Z SUPERVISE start
+2026-11-30T19:45:18Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-11-30T19:45:37Z IMPORTED 6 tester findings into the backlog
+2026-11-30T19:45:37Z REQUEUE qa-709 -> superseded (exact duplicate of open qa-664 (identical full title: image in a table cell exported at natural width))
+2026-11-30T19:45:37Z REQUEUE qa-713 -> superseded (exact duplicate of open qa-664 (identical full title: image in a table cell exported at natural width))
+2026-11-30T19:45:37Z REQUEUE qa-714 -> superseded (exact duplicate of open qa-664 (identical full title: image in a table cell exported at natural width))
+2026-11-30T19:45:37Z REQUEUE qa-715 -> superseded (exact duplicate of open qa-664 (identical full title: image in a table cell exported at natural width))
+2026-11-30T19:45:37Z REQUEUE qa-716 -> superseded (exact duplicate of open qa-664 (identical full title: image in a table cell exported at natural width))
+2026-11-30T19:45:37Z REQUEUE qa-711 -> superseded (reworded duplicate of open qa-623 (title similarity 0.93; same defect: comment on inline code yields a detached thread with a false deleted-text warning). Reverse if you see it as a distinct case.)
+2026-11-30T19:45:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:46:17Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:46:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:46:56Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:46:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T19:59:36Z EXPLORE long-document: 2 new items, agent exit 0
+2026-11-30T19:59:56Z IMPORTED 1 tester findings into the backlog
+2026-11-30T19:59:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:00:36Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:00:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:00:56Z SUPERVISE start
+2026-11-30T20:03:10Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T20:03:30Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:03:30Z REQUEUE qa-717 -> superseded (duplicate of open qa-664 (identical title: image in a table cell exported at natural width))
+2026-11-30T20:03:30Z REQUEUE qa-723 -> superseded (duplicate of open qa-664 (identical title: image in a table cell exported at natural width))
+2026-11-30T20:03:30Z REQUEUE qa-724 -> superseded (duplicate of open qa-664 (identical title: image in a table cell exported at natural width))
+2026-11-30T20:03:30Z REQUEUE qa-727 -> superseded (duplicate of open qa-664 (identical title: image in a table cell exported at natural width))
+2026-11-30T20:03:30Z REQUEUE qa-728 -> superseded (duplicate of open qa-664 (identical title: image in a table cell exported at natural width))
+2026-11-30T20:03:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:04:10Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:04:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:04:50Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:04:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:05:31Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:05:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:10:50Z EXPLORE persistence: 3 new items, agent exit 0
+2026-11-30T20:11:10Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:11:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:11:30Z SUPERVISE start
+2026-11-30T20:13:35Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T20:13:54Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:13:54Z REQUEUE qa-729 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:13:54Z REQUEUE qa-730 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:13:54Z REQUEUE qa-731 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:13:54Z REQUEUE qa-732 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:13:54Z REQUEUE qa-736 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:13:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:14:34Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:14:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:15:14Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:15:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:15:53Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:15:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:16:33Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:16:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:31:53Z EXPLORE keyboard: 3 new items, agent exit 0
+2026-11-30T20:31:53Z SUPERVISE start
+2026-11-30T20:34:17Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T20:34:37Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:34:37Z REQUEUE qa-737 -> superseded (duplicate of qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:34:37Z REQUEUE qa-738 -> superseded (duplicate of qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:34:37Z REQUEUE qa-739 -> superseded (duplicate of qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:34:37Z REQUEUE qa-740 -> superseded (duplicate of qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:34:37Z REQUEUE qa-741 -> superseded (duplicate of qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:34:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:35:16Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:35:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:35:56Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:35:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:36:35Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:36:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:37:15Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:37:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:37:35Z SUPERVISE start
+2026-11-30T20:39:39Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-11-30T20:39:58Z IMPORTED 1 tester findings into the backlog
+2026-11-30T20:39:58Z REQUEUE qa-745 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:39:58Z REQUEUE qa-746 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:39:58Z REQUEUE qa-747 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:39:58Z REQUEUE qa-748 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:39:58Z REQUEUE qa-749 -> superseded (exact duplicate of open qa-664 (identical title, why, hint and source explore:insert-media))
+2026-11-30T20:39:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T20:59:04Z EXPLORE insert-media: 4 new items, agent exit 0
+2026-11-30T20:59:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:00:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:00:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:01:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:01:42Z SUPERVISE start
+2026-11-30T21:05:01Z SUPERVISE done: exit 0, 9 requeues queued (all valid)
+2026-11-30T21:05:21Z REQUEUE qa-750 -> superseded (identical title, why, hint and source to open qa-664; keeps qa-664)
+2026-11-30T21:05:21Z REQUEUE qa-753 -> superseded (same defect as open qa-666 (title differs only by 'very'); keeps qa-666)
+2026-11-30T21:05:21Z REQUEUE qa-754 -> superseded (same defect as open qa-535 (cancelled image picker drops next keystrokes); keeps qa-535)
+2026-11-30T21:05:21Z REQUEUE qa-733 -> superseded (same defect as open qa-656 (quota-full invalid draft not stored, Retry does not persist); keeps qa-656)
+2026-11-30T21:05:21Z REQUEUE qa-734 -> superseded (same defect as open qa-659 (restored document has no keyboard focus); keeps qa-659)
+2026-11-30T21:05:21Z REQUEUE qa-743 -> superseded (same defect as open qa-661 (writing surface has no visible focus ring); keeps qa-661)
+2026-11-30T21:05:21Z REQUEUE qa-658 -> superseded (same defect as open qa-562 (restored invalid draft loses parse error/Retry after reload); keeps qa-562)
+2026-11-30T21:05:21Z REQUEUE qa-735 -> superseded (same defect as open qa-562 (restored invalid source draft loses parse error/Retry); keeps qa-562)
+2026-11-30T21:05:21Z REQUEUE qa-744 -> superseded (one instance of open qa-570 (dialogs with no autofocused field open on Close); keeps qa-570)
+2026-11-30T21:05:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:06:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:17:05Z EXPLORE lists: 1 new items, agent exit 0
+2026-11-30T21:17:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:18:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:18:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:19:04Z SUPERVISE start
+2026-11-30T21:21:18Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-11-30T21:21:37Z REQUEUE qa-755 -> superseded (duplicate of open qa-673: same Ctrl+A + pressed list button destroys the blockquote and appends an empty item, same repro and source explore:lists)
+2026-11-30T21:21:37Z REQUEUE qa-752 -> superseded (same defect as open qa-664: table-cell image exported at 500px natural width, ink to x=518 past the x=488 text edge on the 596px page; same probe insert-media)
+2026-11-30T21:21:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:22:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:22:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:27:31Z EXPLORE tables: 2 new items, agent exit 0
+2026-11-30T21:27:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:28:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:28:50Z SUPERVISE start
+2026-11-30T21:31:19Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-11-30T21:31:38Z REQUEUE qa-756 -> superseded (identical why/severity/source to open qa-682 (two paragraphs in a table cell export as first\par second and print as one word); keeps qa-682)
+2026-11-30T21:31:38Z REQUEUE qa-757 -> superseded (identical why/severity/source to open qa-683 (cell sentence not wrapped, table 172pt over the text block); keeps qa-683)
+2026-11-30T21:31:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:32:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:32:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:33:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:50:22Z EXPLORE math: 1 new items, agent exit 0
+2026-11-30T21:50:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:51:01Z SUPERVISE start
+2026-11-30T21:52:51Z SUPERVISE done: exit 0, 1 requeues queued (all valid)
+2026-11-30T21:53:10Z REQUEUE qa-758 -> superseded (duplicate of open qa-601 (same defect, same source explore:math, both high: second display equation inserted back to back replaces the first; keeps qa-601))
+2026-11-30T21:53:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:53:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:54:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:55:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T21:55:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:16:16Z EXPLORE links-cites-footnotes: 0 new items, agent exit 124
+2026-11-30T22:16:16Z SUPERVISE start
+2026-11-30T22:19:01Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-11-30T22:19:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:20:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:20:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:21:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:21:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:22:18Z SUPERVISE start
+2026-11-30T22:25:32Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-11-30T22:25:52Z IMPORTED 3 tester findings into the backlog
+2026-11-30T22:25:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:37:57Z EXPLORE review: 2 new items, agent exit 0
+2026-11-30T22:38:16Z IMPORTED 1 tester findings into the backlog
+2026-11-30T22:38:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:38:56Z IMPORTED 1 tester findings into the backlog
+2026-11-30T22:38:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:39:35Z IMPORTED 1 tester findings into the backlog
+2026-11-30T22:39:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:40:15Z IMPORTED 1 tester findings into the backlog
+2026-11-30T22:40:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:40:35Z SUPERVISE start
+2026-11-30T22:42:14Z SUPERVISE done: exit 0, 4 requeues queued (all valid)
+2026-11-30T22:42:33Z IMPORTED 1 tester findings into the backlog
+2026-11-30T22:42:33Z REQUEUE qa-764 -> superseded (duplicate of qa-759 (same defect, same source explore:links-cites-footnotes, same hint, re-imported each cycle))
+2026-11-30T22:42:33Z REQUEUE qa-765 -> superseded (duplicate of qa-759 (same defect, same source explore:links-cites-footnotes, same hint, re-imported each cycle))
+2026-11-30T22:42:33Z REQUEUE qa-766 -> superseded (duplicate of qa-759 (same defect, same source explore:links-cites-footnotes, same hint, re-imported each cycle))
+2026-11-30T22:42:33Z REQUEUE qa-767 -> superseded (duplicate of qa-759 (same defect, same source explore:links-cites-footnotes, same hint, re-imported each cycle))
+2026-11-30T22:42:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T22:43:13Z IMPORTED 1 tester findings into the backlog
+2026-11-30T22:43:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:03:41Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-11-30T23:04:00Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:04:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:04:39Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:04:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:05:19Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:05:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:05:39Z SUPERVISE start
+2026-11-30T23:07:43Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-11-30T23:08:03Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:08:03Z REQUEUE qa-768 -> superseded (duplicate of qa-759 (identical title, why and hint, source explore:links-cites-footnotes; re-imported after 764-767 were superseded))
+2026-11-30T23:08:03Z REQUEUE qa-769 -> superseded (duplicate of qa-759 (identical title, why and hint; re-imported next cycle))
+2026-11-30T23:08:03Z REQUEUE qa-770 -> superseded (duplicate of qa-759 (identical title, why and hint; re-imported next cycle))
+2026-11-30T23:08:03Z REQUEUE qa-771 -> superseded (duplicate of qa-759 (identical title, why and hint; re-imported next cycle))
+2026-11-30T23:08:03Z REQUEUE qa-772 -> superseded (duplicate of qa-759 (identical title, why and hint; re-imported next cycle))
+2026-11-30T23:08:03Z REQUEUE qa-762 -> superseded (duplicate of qa-710 (same defect and files, same repro; only 'new' vs 'split-off paragraph' wording differs))
+2026-11-30T23:08:03Z REQUEUE qa-763 -> superseded (duplicate of qa-712 (same hint verbatim, only 'inserted text' -> 'inserted tail' in the title))
+2026-11-30T23:08:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:08:42Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:08:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:09:22Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:09:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:28:22Z EXPLORE long-document: 2 new items, agent exit 0
+2026-11-30T23:28:42Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:28:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:29:21Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:29:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:29:41Z SUPERVISE start
+2026-11-30T23:32:26Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-11-30T23:32:45Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:32:45Z REQUEUE qa-773 -> superseded (duplicate of qa-759 (identical title, why and hint, source explore:links-cites-footnotes))
+2026-11-30T23:32:45Z REQUEUE qa-776 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:32:45Z REQUEUE qa-777 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:32:45Z REQUEUE qa-780 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:32:45Z REQUEUE qa-781 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:32:45Z REQUEUE qa-779 -> superseded (duplicate of qa-725 (same H4 paste payload and defect; only 'H4+' -> 'H4' in the title))
+2026-11-30T23:32:45Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:33:24Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:33:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:34:04Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:34:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:34:43Z IMPORTED 1 tester findings into the backlog
+2026-11-30T23:34:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:50:59Z EXPLORE persistence: 4 new items, agent exit 0
+2026-11-30T23:51:18Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:51:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:51:38Z SUPERVISE start
+2026-11-30T23:53:28Z SUPERVISE done: exit 0, 12 requeues queued (all valid)
+2026-11-30T23:53:47Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:53:47Z REQUEUE qa-782 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:53:47Z REQUEUE qa-783 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:53:47Z REQUEUE qa-784 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:53:47Z REQUEUE qa-785 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:53:47Z REQUEUE qa-790 -> superseded (duplicate of qa-759 (identical title, why and hint))
+2026-11-30T23:53:47Z REQUEUE qa-786 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-11-30T23:53:47Z REQUEUE qa-791 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-11-30T23:53:47Z REQUEUE qa-789 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-11-30T23:53:47Z REQUEUE qa-792 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-11-30T23:53:47Z REQUEUE qa-778 -> superseded (duplicate of qa-649 (same 50-heading paste, same 109-page result))
+2026-11-30T23:53:47Z REQUEUE qa-787 -> superseded (duplicate of qa-659 (same focus-lost-after-reload defect))
+2026-11-30T23:53:47Z REQUEUE qa-788 -> superseded (duplicate of qa-657 (same failed-write + no unload warning defect))
+2026-11-30T23:53:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:54:26Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:54:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:55:06Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:55:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:55:46Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:55:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-11-30T23:56:25Z IMPORTED 3 tester findings into the backlog
+2026-11-30T23:56:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:07:35Z EXPLORE keyboard: 5 new items, agent exit 0
+2026-12-01T00:07:35Z SUPERVISE start
+2026-12-01T00:09:20Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T00:09:39Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:09:39Z REQUEUE qa-793 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:09:39Z REQUEUE qa-796 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:09:39Z REQUEUE qa-799 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:09:39Z REQUEUE qa-802 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:09:39Z REQUEUE qa-805 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:09:39Z REQUEUE qa-794 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:09:39Z REQUEUE qa-797 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:09:39Z REQUEUE qa-800 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:09:39Z REQUEUE qa-803 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:09:39Z REQUEUE qa-806 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:09:39Z REQUEUE qa-795 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:09:39Z REQUEUE qa-798 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:09:39Z REQUEUE qa-801 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:09:39Z REQUEUE qa-804 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:09:39Z REQUEUE qa-807 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:09:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:10:19Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:10:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:10:58Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:10:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:11:38Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:11:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:12:17Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:12:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:12:37Z SUPERVISE start
+2026-12-01T00:15:12Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T00:15:31Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:15:31Z REQUEUE qa-813 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:15:31Z REQUEUE qa-816 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:15:31Z REQUEUE qa-819 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:15:31Z REQUEUE qa-822 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:15:31Z REQUEUE qa-825 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:15:31Z REQUEUE qa-814 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:15:31Z REQUEUE qa-817 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:15:31Z REQUEUE qa-820 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:15:31Z REQUEUE qa-823 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:15:31Z REQUEUE qa-826 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:15:31Z REQUEUE qa-815 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:15:31Z REQUEUE qa-818 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:15:31Z REQUEUE qa-821 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:15:31Z REQUEUE qa-824 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:15:31Z REQUEUE qa-827 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:15:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:30:11Z EXPLORE insert-media: 2 new items, agent exit 0
+2026-12-01T00:30:31Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:30:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:31:10Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:31:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:31:50Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:31:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:32:29Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:32:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:32:49Z SUPERVISE start
+2026-12-01T00:34:44Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T00:35:03Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:35:03Z REQUEUE qa-828 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:35:03Z REQUEUE qa-833 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:35:03Z REQUEUE qa-836 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:35:03Z REQUEUE qa-839 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:35:03Z REQUEUE qa-842 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T00:35:03Z REQUEUE qa-829 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:35:03Z REQUEUE qa-834 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:35:03Z REQUEUE qa-837 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:35:03Z REQUEUE qa-840 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:35:03Z REQUEUE qa-843 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T00:35:03Z REQUEUE qa-830 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:35:03Z REQUEUE qa-835 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:35:03Z REQUEUE qa-838 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:35:03Z REQUEUE qa-841 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:35:03Z REQUEUE qa-844 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T00:35:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:35:43Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:35:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:56:10Z EXPLORE lists: 0 new items, agent exit 124
+2026-12-01T00:56:30Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:56:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:57:09Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:57:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:57:49Z IMPORTED 3 tester findings into the backlog
+2026-12-01T00:57:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T00:58:09Z SUPERVISE start
+2026-12-01T01:00:28Z SUPERVISE done: exit 0, 20 requeues queued (all valid)
+2026-12-01T01:00:47Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:00:47Z REQUEUE qa-845 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T01:00:47Z REQUEUE qa-848 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T01:00:47Z REQUEUE qa-851 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T01:00:47Z REQUEUE qa-854 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T01:00:47Z REQUEUE qa-857 -> superseded (duplicate of qa-759 (same add-link placeholder autosave defect))
+2026-12-01T01:00:47Z REQUEUE qa-846 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T01:00:47Z REQUEUE qa-849 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T01:00:47Z REQUEUE qa-852 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T01:00:47Z REQUEUE qa-855 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T01:00:47Z REQUEUE qa-858 -> superseded (duplicate of qa-656 (same quota/draft defect, 'Retry save never writes it'))
+2026-12-01T01:00:47Z REQUEUE qa-847 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T01:00:47Z REQUEUE qa-850 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T01:00:47Z REQUEUE qa-853 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T01:00:47Z REQUEUE qa-856 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T01:00:47Z REQUEUE qa-859 -> superseded (duplicate of qa-562 (same invalid-draft-after-reload defect))
+2026-12-01T01:00:47Z REQUEUE qa-812 -> superseded (duplicate of qa-530 (top-bar Git/branch button announces only the branch name))
+2026-12-01T01:00:47Z REQUEUE qa-810 -> superseded (duplicate of qa-661 (writing surface has no focus indicator))
+2026-12-01T01:00:47Z REQUEUE qa-811 -> superseded (duplicate of qa-570 (dialog with no autofocus opens on Close, second Enter dismisses it))
+2026-12-01T01:00:47Z REQUEUE qa-809 -> superseded (duplicate of qa-742 (Ctrl+Enter that submits a dialog also starts a compile))
+2026-12-01T01:00:47Z REQUEUE qa-808 -> superseded (duplicate of qa-660 (Ctrl+Enter overwrites the selection with a hard line break))
+2026-12-01T01:00:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:01:27Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:01:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:02:06Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:02:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:06:36Z EXPLORE tables: 5 new items, agent exit 0
+2026-12-01T01:06:55Z IMPORTED 6 tester findings into the backlog
+2026-12-01T01:06:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:07:34Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:07:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:07:54Z SUPERVISE start
+2026-12-01T01:10:19Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T01:10:39Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:10:39Z REQUEUE qa-860 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-863 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-866 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-874 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-880 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-861 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-864 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-867 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-878 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-881 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-862 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-865 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-868 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-879 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z REQUEUE qa-882 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:10:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:11:18Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:11:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:11:58Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:11:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:12:37Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:12:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:33:05Z EXPLORE math: 2 new items, agent exit 124
+2026-12-01T01:33:24Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:33:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:33:45Z SUPERVISE start
+2026-12-01T01:36:44Z SUPERVISE done: exit 0, 21 requeues queued (all valid)
+2026-12-01T01:37:03Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:37:03Z REQUEUE qa-883 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-886 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-889 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-892 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-897 -> superseded (duplicate of qa-759 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-884 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-887 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-890 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-893 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-898 -> superseded (duplicate of qa-656 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-885 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-888 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-891 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-894 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-899 -> superseded (duplicate of qa-562 (same persistence defect, re-imported by the explorer))
+2026-12-01T01:37:03Z REQUEUE qa-869 -> superseded (duplicate of qa-682 (same table-cell paragraph repro, re-filed with new wording))
+2026-12-01T01:37:03Z REQUEUE qa-870 -> superseded (duplicate of qa-683 (same unwrapped-cell defect, same 172pt measurement))
+2026-12-01T01:37:03Z REQUEUE qa-871 -> superseded (duplicate of qa-606 (same header cell added at table edge, same round-trip loss))
+2026-12-01T01:37:03Z REQUEUE qa-872 -> superseded (duplicate of qa-687 (same editor-only header styling))
+2026-12-01T01:37:03Z REQUEUE qa-873 -> superseded (duplicate of qa-688 (same Delete in empty last cell exits table))
+2026-12-01T01:37:03Z REQUEUE qa-875 -> superseded (duplicate of qa-673 (same Ctrl+A + list button on a quoted list))
+2026-12-01T01:37:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:37:43Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:37:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:38:22Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:38:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:39:02Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:39:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:39:41Z IMPORTED 3 tester findings into the backlog
+2026-12-01T01:39:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T01:57:32Z EXPLORE links-cites-footnotes: 4 new items, agent exit 0
+2026-12-01T01:57:32Z SUPERVISE start
+2026-12-01T02:00:06Z SUPERVISE done: exit 0, 19 requeues queued (all valid)
+2026-12-01T02:00:26Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:00:26Z REQUEUE qa-900 -> superseded (duplicate of qa-759 (same link-placeholder autosave defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-903 -> superseded (duplicate of qa-759 (same link-placeholder autosave defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-906 -> superseded (duplicate of qa-759 (same link-placeholder autosave defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-909 -> superseded (duplicate of qa-759 (same link-placeholder autosave defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-912 -> superseded (duplicate of qa-759 (same link-placeholder autosave defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-916 -> superseded (duplicate of qa-759 (same defect, reworded title only))
+2026-12-01T02:00:26Z REQUEUE qa-901 -> superseded (duplicate of qa-656 (same quota draft-save defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-904 -> superseded (duplicate of qa-656 (same quota draft-save defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-907 -> superseded (duplicate of qa-656 (same quota draft-save defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-910 -> superseded (duplicate of qa-656 (same quota draft-save defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-913 -> superseded (duplicate of qa-656 (same quota draft-save defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-902 -> superseded (duplicate of qa-562 (same restored-draft parse-error defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-905 -> superseded (duplicate of qa-562 (same restored-draft parse-error defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-908 -> superseded (duplicate of qa-562 (same restored-draft parse-error defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-911 -> superseded (duplicate of qa-562 (same restored-draft parse-error defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-914 -> superseded (duplicate of qa-562 (same restored-draft parse-error defect, re-imported))
+2026-12-01T02:00:26Z REQUEUE qa-915 -> superseded (duplicate of qa-704 (same footnote copy/paste defect, identical repro text))
+2026-12-01T02:00:26Z REQUEUE qa-917 -> superseded (duplicate of qa-760 (same duplicate-label defect, identical repro text))
+2026-12-01T02:00:26Z REQUEUE qa-918 -> superseded (duplicate of qa-705 (same stale cross-reference defect, identical repro text))
+2026-12-01T02:00:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:01:05Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:01:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:01:45Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:01:45Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:02:24Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:02:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:03:03Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:03:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:03:23Z SUPERVISE start
+2026-12-01T02:05:28Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T02:05:47Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:05:47Z REQUEUE qa-919 -> superseded (duplicate of qa-759 (link https:// placeholder autosave, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-922 -> superseded (duplicate of qa-759 (link https:// placeholder autosave, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-925 -> superseded (duplicate of qa-759 (link https:// placeholder autosave, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-928 -> superseded (duplicate of qa-759 (link https:// placeholder autosave, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-931 -> superseded (duplicate of qa-759 (link https:// placeholder autosave, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-920 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-923 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-926 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-929 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-932 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-921 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-924 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-927 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-930 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:05:47Z REQUEUE qa-933 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:05:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:21:08Z EXPLORE review: 1 new items, agent exit 0
+2026-12-01T02:21:27Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:21:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:22:07Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:22:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:22:46Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:22:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:23:26Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:23:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:23:46Z SUPERVISE start
+2026-12-01T02:26:35Z SUPERVISE done: exit 0, 16 requeues queued (all valid)
+2026-12-01T02:26:55Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:26:55Z REQUEUE qa-934 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-935 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-936 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-937 -> superseded (duplicate of qa-623 (comment on inline code creates detached thread))
+2026-12-01T02:26:55Z REQUEUE qa-938 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-939 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-940 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-941 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-942 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-943 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-944 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-945 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-946 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-947 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-948 -> superseded (duplicate of qa-656 (quota draft-save, re-imported))
+2026-12-01T02:26:55Z REQUEUE qa-949 -> superseded (duplicate of qa-562 (restored invalid draft parse error, re-imported))
+2026-12-01T02:26:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:27:34Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:27:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:41:29Z EXPLORE source-editor: 5 new items, agent exit 0
+2026-12-01T02:41:49Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:41:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:42:28Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:42:28Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:43:08Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:43:08Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:43:28Z SUPERVISE start
+2026-12-01T02:45:32Z SUPERVISE done: exit 0, 20 requeues queued (all valid)
+2026-12-01T02:45:52Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:45:52Z REQUEUE qa-950 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro, title reworded))
+2026-12-01T02:45:52Z REQUEUE qa-953 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro, title reworded))
+2026-12-01T02:45:52Z REQUEUE qa-961 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro, title reworded))
+2026-12-01T02:45:52Z REQUEUE qa-964 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro, title reworded))
+2026-12-01T02:45:52Z REQUEUE qa-967 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro, title reworded))
+2026-12-01T02:45:52Z REQUEUE qa-951 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-954 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-962 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-965 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-968 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-952 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-955 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-963 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-966 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-969 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-956 -> superseded (duplicate of qa-718 (unclosed \title brace reported as synchronized; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-957 -> superseded (duplicate of qa-720 (source Find & Replace not undoable; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-958 -> superseded (duplicate of qa-721 (typing after source tab click dropped; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-959 -> superseded (duplicate of qa-775 (Split leaves focus on mode button; same repro))
+2026-12-01T02:45:52Z REQUEUE qa-960 -> superseded (duplicate of qa-719 (\label after \end{equation}/\end{table} rejected; same repro))
+2026-12-01T02:45:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:46:31Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:46:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T02:47:11Z IMPORTED 3 tester findings into the backlog
+2026-12-01T02:47:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:07:38Z EXPLORE long-document: 0 new items, agent exit 124
+2026-12-01T03:07:58Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:07:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:08:37Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:08:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:08:57Z SUPERVISE start
+2026-12-01T03:14:12Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T03:14:31Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:14:31Z REQUEUE qa-970 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-973 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-976 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-979 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-982 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-971 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-974 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-977 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-980 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-983 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-972 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-975 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-978 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-981 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:14:31Z REQUEUE qa-984 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:14:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:15:11Z IMPORTED 4 tester findings into the backlog
+2026-12-01T03:15:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:15:50Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:15:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:16:30Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:16:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:36:58Z EXPLORE persistence: 2 new items, agent exit 124
+2026-12-01T03:37:17Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:37:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:37:37Z SUPERVISE start
+2026-12-01T03:40:47Z SUPERVISE done: exit 0, 18 requeues queued (all valid)
+2026-12-01T03:41:06Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:41:06Z REQUEUE qa-985 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-988 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-992 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-995 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-1000 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-986 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-990 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-993 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-996 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-998 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-1001 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-987 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-991 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-994 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-997 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-999 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-1002 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T03:41:06Z REQUEUE qa-989 -> superseded (duplicate of qa-649 (fifty headings inflate document; same repro))
+2026-12-01T03:41:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:41:46Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:41:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:42:25Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:42:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:43:05Z IMPORTED 3 tester findings into the backlog
+2026-12-01T03:43:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T03:43:44Z IMPORTED 5 tester findings into the backlog
+2026-12-01T03:43:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:04:12Z EXPLORE keyboard: 0 new items, agent exit 124
+2026-12-01T04:04:12Z SUPERVISE start
+2026-12-01T04:07:01Z SUPERVISE done: exit 0, 14 requeues queued (all valid)
+2026-12-01T04:07:21Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:07:21Z REQUEUE qa-1003 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1006 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1009 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1012 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1015 -> superseded (duplicate of qa-759 (link https:// placeholder autosaved; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1004 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1007 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1010 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1013 -> superseded (duplicate of qa-656 (quota draft-save; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1005 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1008 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1011 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1014 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error; same repro))
+2026-12-01T04:07:21Z REQUEUE qa-1017 -> superseded (duplicate of qa-562 (reworded 'inline' variant; identical insert-badcommand-then-reload repro))
+2026-12-01T04:07:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:08:01Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:08:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:08:40Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:08:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:09:20Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:09:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:09:59Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:09:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:10:19Z SUPERVISE start
+2026-12-01T04:13:23Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T04:13:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:13:43Z REQUEUE qa-1020 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro))
+2026-12-01T04:13:43Z REQUEUE qa-1021 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro))
+2026-12-01T04:13:43Z REQUEUE qa-1022 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro))
+2026-12-01T04:13:43Z REQUEUE qa-1023 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro))
+2026-12-01T04:13:43Z REQUEUE qa-1024 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro))
+2026-12-01T04:13:43Z REQUEUE qa-1016 -> superseded (duplicate of qa-657 (failed workspace write lost on reload and reported Saved locally; same repro, reworded))
+2026-12-01T04:13:43Z REQUEUE qa-1018 -> superseded (duplicate of qa-659 (no writing-surface focus after reload, first keystrokes dropped; same repro, reworded))
+2026-12-01T04:13:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:31:04Z EXPLORE insert-media: 2 new items, agent exit 0
+2026-12-01T04:31:23Z IMPORTED 4 tester findings into the backlog
+2026-12-01T04:31:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:32:03Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:32:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:32:42Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:32:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:33:22Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:33:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:33:42Z SUPERVISE start
+2026-12-01T04:36:51Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-12-01T04:37:11Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:37:11Z REQUEUE qa-1025 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical why/repro, 6th re-file))
+2026-12-01T04:37:11Z REQUEUE qa-1031 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical why/repro))
+2026-12-01T04:37:11Z REQUEUE qa-1032 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical why/repro))
+2026-12-01T04:37:11Z REQUEUE qa-1033 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical why/repro))
+2026-12-01T04:37:11Z REQUEUE qa-1034 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical why/repro))
+2026-12-01T04:37:11Z REQUEUE qa-1026 -> superseded (duplicate of qa-665 (two page breaks before the bibliography lose the blank page in the PDF; same repro))
+2026-12-01T04:37:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:37:50Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:37:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:58:18Z EXPLORE lists: 4 new items, agent exit 124
+2026-12-01T04:58:38Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:58:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:59:17Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:59:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T04:59:56Z IMPORTED 1 tester findings into the backlog
+2026-12-01T04:59:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:00:16Z SUPERVISE start
+2026-12-01T05:02:45Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T05:03:05Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:03:05Z REQUEUE qa-1035 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title and why, 6th re-file))
+2026-12-01T05:03:05Z REQUEUE qa-1036 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title and why))
+2026-12-01T05:03:05Z REQUEUE qa-1041 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title and why))
+2026-12-01T05:03:05Z REQUEUE qa-1042 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title and why))
+2026-12-01T05:03:05Z REQUEUE qa-1043 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title and why))
+2026-12-01T05:03:05Z REQUEUE qa-1037 -> superseded (duplicate of qa-673 (Ctrl+A then pressed list button on a blockquoted list; only 'deletes'->'flattens' differs, same repro and expected))
+2026-12-01T05:03:05Z REQUEUE qa-1040 -> superseded (duplicate of qa-674 (Shift+Tab on a numbered item inside a blockquote restarts at 1; only 'following'->'remaining' differs))
+2026-12-01T05:03:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:03:44Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:03:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:04:24Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:04:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:21:35Z EXPLORE tables: 1 new items, agent exit 0
+2026-12-01T05:21:54Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:21:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:22:34Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:22:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:22:54Z SUPERVISE start
+2026-12-01T05:24:43Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T05:25:02Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:25:02Z REQUEUE qa-1044 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title/why, 7th re-file batch))
+2026-12-01T05:25:02Z REQUEUE qa-1045 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title/why))
+2026-12-01T05:25:02Z REQUEUE qa-1046 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title/why))
+2026-12-01T05:25:02Z REQUEUE qa-1048 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title/why))
+2026-12-01T05:25:02Z REQUEUE qa-1049 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; identical title/why))
+2026-12-01T05:25:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:25:42Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:25:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:26:22Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:26:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:27:01Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:27:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:47:29Z EXPLORE math: 0 new items, agent exit 124
+2026-12-01T05:47:48Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:47:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:48:08Z SUPERVISE start
+2026-12-01T05:50:13Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T05:50:32Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:50:32Z REQUEUE qa-1050 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro, same expected))
+2026-12-01T05:50:32Z REQUEUE qa-1051 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro, same expected))
+2026-12-01T05:50:32Z REQUEUE qa-1052 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro, same expected))
+2026-12-01T05:50:32Z REQUEUE qa-1053 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro, same expected))
+2026-12-01T05:50:32Z REQUEUE qa-1054 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved; same repro, same expected))
+2026-12-01T05:50:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:51:12Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:51:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:51:51Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:51:51Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:52:31Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:52:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T05:53:10Z IMPORTED 1 tester findings into the backlog
+2026-12-01T05:53:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:01:25Z EXPLORE links-cites-footnotes: 4 new items, agent exit 0
+2026-12-01T06:01:25Z SUPERVISE start
+2026-12-01T06:04:09Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T06:04:29Z IMPORTED 4 tester findings into the backlog
+2026-12-01T06:04:29Z REQUEUE qa-1055 -> superseded (duplicate of qa-759 (identical `why`; only the title wording differs))
+2026-12-01T06:04:29Z REQUEUE qa-1056 -> superseded (duplicate of qa-759 (identical `why`; only the title wording differs))
+2026-12-01T06:04:29Z REQUEUE qa-1057 -> superseded (duplicate of qa-759 (identical `why`; only the title wording differs))
+2026-12-01T06:04:29Z REQUEUE qa-1058 -> superseded (duplicate of qa-759 (identical `why`; only the title wording differs))
+2026-12-01T06:04:29Z REQUEUE qa-1059 -> superseded (duplicate of qa-759 (identical `why`; only the title wording differs))
+2026-12-01T06:04:29Z REQUEUE qa-1061 -> superseded (duplicate of qa-759 (reworded re-file, same repro/expected))
+2026-12-01T06:04:29Z REQUEUE qa-1062 -> superseded (duplicate of qa-761 (bare mailto: accepted; same repro/expected, r=0.90))
+2026-12-01T06:04:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:05:08Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:05:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:06:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:07:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:07:27Z SUPERVISE start
+2026-12-01T06:10:56Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T06:11:16Z REQUEUE qa-1060 -> superseded (duplicate of qa-704 (identical repro and expected: footnote marker copied as plain superscript, note text lost; r=0.85))
+2026-12-01T06:11:16Z REQUEUE qa-1063 -> superseded (duplicate of qa-551 (same explore pass, same expected: label field must reject or normalise characters stripped from \label; r=0.88 on why))
+2026-12-01T06:11:16Z REQUEUE qa-1064 -> superseded (duplicate of qa-601 (same repro: two equation blocks without clicking between them, second replaces the first))
+2026-12-01T06:11:16Z REQUEUE qa-1065 -> superseded (duplicate of qa-692 (identical repro: labelled equation environment rejected as a blank line; r=0.94 on title))
+2026-12-01T06:11:16Z REQUEUE qa-1067 -> superseded (duplicate of qa-694 (qa-694 covers the same clipboard loss for inline and display math; r=0.80))
+2026-12-01T06:11:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:31:44Z EXPLORE review: 0 new items, agent exit 124
+2026-12-01T06:32:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:32:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:33:22Z IMPORTED 3 tester findings into the backlog
+2026-12-01T06:33:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:34:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:34:22Z SUPERVISE start
+2026-12-01T06:37:06Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-12-01T06:37:25Z REQUEUE qa-1069 -> superseded (duplicate of qa-623 (same defect: commenting text inside inline code creates a detached thread with a false deleted-text warning; qa-1069 only adds a reload step))
+2026-12-01T06:37:25Z REQUEUE qa-1068 -> superseded (duplicate of qa-710 (same defect: rejecting a tracked paragraph split keeps the split-off paragraph and duplicates its tail; repro differs only in caret position))
+2026-12-01T06:37:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:38:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:58:33Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-12-01T06:58:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T06:59:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:00:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:00:31Z SUPERVISE start
+2026-12-01T07:03:36Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T07:03:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:04:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:05:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:23:55Z EXPLORE long-document: 2 new items, agent exit 0
+2026-12-01T07:24:14Z IMPORTED 4 tester findings into the backlog
+2026-12-01T07:24:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:24:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:25:14Z SUPERVISE start
+2026-12-01T07:28:53Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T07:29:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:29:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:30:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:31:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:51:39Z EXPLORE persistence: 0 new items, agent exit 124
+2026-12-01T07:51:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:52:19Z SUPERVISE start
+2026-12-01T07:55:38Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T07:55:58Z IMPORTED 1 tester findings into the backlog
+2026-12-01T07:55:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:56:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:57:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:57:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T07:58:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:19:04Z EXPLORE keyboard: 0 new items, agent exit 124
+2026-12-01T08:19:04Z SUPERVISE start
+2026-12-01T08:22:08Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T08:22:28Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:23:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:23:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:24:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:25:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:25:26Z SUPERVISE start
+2026-12-01T08:27:45Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T08:28:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:45:25Z EXPLORE insert-media: 1 new items, agent exit 0
+2026-12-01T08:45:45Z IMPORTED 2 tester findings into the backlog
+2026-12-01T08:45:45Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:46:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:47:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:47:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:48:03Z SUPERVISE start
+2026-12-01T08:50:37Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-12-01T08:50:57Z REQUEUE qa-1078 -> superseded (duplicate of qa-832: same insert-media repro (200x2000 tall.png after Ctrl+End) and same expected result, only the title wording differs)
+2026-12-01T08:50:57Z REQUEUE qa-1079 -> superseded (duplicate of qa-1028: same Git-panel Escape/commit-message loss, identical repro and expected behaviour)
+2026-12-01T08:50:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T08:51:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:12:04Z EXPLORE lists: 0 new items, agent exit 124
+2026-12-01T09:12:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:13:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:13:43Z IMPORTED 3 tester findings into the backlog
+2026-12-01T09:13:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:14:03Z SUPERVISE start
+2026-12-01T09:19:27Z SUPERVISE done: exit 0, 1 requeues queued (all valid)
+2026-12-01T09:19:47Z REQUEUE qa-1080 -> superseded (duplicate of qa-1030: same Text color menu, same repro (Enter leaves focus on the trigger behind a full-window backdrop), same expected ARIA-menu behaviour; only the Tab count differs (10 vs 11). Oldest qa-1030 kept.)
+2026-12-01T09:19:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:20:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:21:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:41:34Z EXPLORE tables: 0 new items, agent exit 124
+2026-12-01T09:41:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:42:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:42:53Z SUPERVISE start
+2026-12-01T09:47:47Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T09:48:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:48:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:49:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T09:50:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:10:33Z EXPLORE math: 0 new items, agent exit 124
+2026-12-01T10:10:52Z IMPORTED 4 tester findings into the backlog
+2026-12-01T10:10:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:11:12Z SUPERVISE start
+2026-12-01T10:14:12Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T10:14:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:15:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:15:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:16:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:17:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:37:37Z EXPLORE links-cites-footnotes: 0 new items, agent exit 124
+2026-12-01T10:37:37Z SUPERVISE start
+2026-12-01T10:40:37Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T10:40:56Z IMPORTED 4 tester findings into the backlog
+2026-12-01T10:40:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:41:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:42:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:42:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:43:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T10:43:54Z SUPERVISE start
+2026-12-01T10:46:39Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T10:46:58Z IMPORTED 3 tester findings into the backlog
+2026-12-01T10:46:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:07:26Z EXPLORE review: 0 new items, agent exit 124
+2026-12-01T11:07:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:08:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:09:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:09:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:10:04Z SUPERVISE start
+2026-12-01T11:12:53Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-01T11:13:13Z REQUEUE qa-1089 -> superseded (same defect as qa-1066: the Update path hands the caret back before the inline formula, so typed text lands in front of it; qa-1089 is only a different repro (caret mid-line instead of after the formula))
+2026-12-01T11:13:13Z REQUEUE qa-1088 -> superseded (same defect as qa-601: the inserted mathBlock stays a NodeSelection, so a second display equation replaces it; qa-1088 should only contribute its extra cancel-then-insert variant to the qa-601 fix)
+2026-12-01T11:13:13Z REQUEUE qa-1090 -> superseded (same defect as qa-692: MathDialog reports 'blank lines are not allowed' for a complete equation environment with a \label line on its own row; identical input and identical error text)
+2026-12-01T11:13:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:13:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:34:20Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-12-01T11:34:40Z IMPORTED 2 tester findings into the backlog
+2026-12-01T11:34:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:35:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:35:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:36:19Z SUPERVISE start
+2026-12-01T11:39:58Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T11:40:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:40:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:41:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:50:26Z EXPLORE long-document: 3 new items, agent exit 0
+2026-12-01T11:50:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:51:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:51:46Z SUPERVISE start
+2026-12-01T11:54:20Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-01T11:54:39Z REQUEUE qa-1098 -> superseded (duplicate of qa-725: pasting H4+ headings flattens them to body text so they vanish from the outline (same defect, different paste payload))
+2026-12-01T11:54:39Z REQUEUE qa-1099 -> superseded (duplicate of qa-1072: the paragraph-style option labelled 'Heading 2' creates an H3 / \subsubsection)
+2026-12-01T11:54:39Z REQUEUE qa-1097 -> superseded (duplicate of qa-649: page snapping pads each of 50 consecutive headings until the document is 109 pages (same repro and page count))
+2026-12-01T11:54:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:55:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:55:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T11:56:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:17:06Z EXPLORE persistence: 0 new items, agent exit 124
+2026-12-01T12:17:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:17:45Z SUPERVISE start
+2026-12-01T12:24:00Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-01T12:24:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:24:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:25:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:26:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:26:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:47:25Z EXPLORE keyboard: 1 new items, agent exit 124
+2026-12-01T12:47:25Z SUPERVISE start
+2026-12-01T12:51:30Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-12-01T12:51:49Z IMPORTED 4 tester findings into the backlog
+2026-12-01T12:51:49Z REQUEUE qa-1100 -> superseded (duplicate of qa-1030: same Text colour menu Enter-focus / 10-Tab trap and backdrop (qa-1080 already superseded into qa-1030))
+2026-12-01T12:51:49Z REQUEUE qa-518 -> open (merged reveal (730a8b4) adds screen-pixel rect delta to scrollTop without dividing by zoom, so at zoom!=100% the comment scrolls past centre; sibling code divides by zoom (EditorSurface.tsx:320). Uncommitted commentReveal.ts uses scrollIntoView instead.)
+2026-12-01T12:51:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:52:29Z IMPORTED 1 tester findings into the backlog
+2026-12-01T12:52:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:53:08Z IMPORTED 1 tester findings into the backlog
+2026-12-01T12:53:08Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:53:48Z IMPORTED 1 tester findings into the backlog
+2026-12-01T12:53:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:54:27Z IMPORTED 1 tester findings into the backlog
+2026-12-01T12:54:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T12:54:47Z SUPERVISE start
+2026-12-01T12:58:27Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T12:58:46Z IMPORTED 1 tester findings into the backlog
+2026-12-01T12:58:46Z REQUEUE qa-1102 -> superseded (duplicate of qa-656 (near-quota invalid draft not stored, Retry save does not persist, reload loses it; same 5 MB filler repro, reworded))
+2026-12-01T12:58:46Z REQUEUE qa-1103 -> superseded (duplicate of qa-562 (restored invalid draft loses persistent parse error and Retry save after reload; reworded))
+2026-12-01T12:58:46Z REQUEUE qa-1104 -> superseded (duplicate of qa-659 (no writing-surface focus after reload, first keystrokes dropped; same repro, reworded))
+2026-12-01T12:58:46Z REQUEUE qa-1105 -> superseded (duplicate of qa-562 and exact duplicate of qa-1103 (same tester finding re-imported))
+2026-12-01T12:58:46Z REQUEUE qa-1106 -> superseded (duplicate of qa-562 and exact duplicate of qa-1103 (same tester finding re-imported))
+2026-12-01T12:58:46Z REQUEUE qa-1107 -> superseded (duplicate of qa-562 and exact duplicate of qa-1103 (same tester finding re-imported))
+2026-12-01T12:58:46Z REQUEUE qa-1108 -> superseded (duplicate of qa-562 and exact duplicate of qa-1103 (same tester finding re-imported))
+2026-12-01T12:58:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:02:51Z EXPLORE insert-media: 0 new items, agent exit 0
+2026-12-01T13:03:10Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:03:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:03:50Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:03:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:04:29Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:04:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:05:09Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:05:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:05:29Z SUPERVISE start
+2026-12-01T13:08:23Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T13:08:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:08:43Z REQUEUE qa-1109 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:08:43Z REQUEUE qa-1110 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:08:43Z REQUEUE qa-1111 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:08:43Z REQUEUE qa-1112 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:08:43Z REQUEUE qa-1113 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:08:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:09:22Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:09:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:29:50Z EXPLORE lists: 0 new items, agent exit 124
+2026-12-01T13:30:10Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:30:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:30:49Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:30:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:31:29Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:31:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:31:49Z SUPERVISE start
+2026-12-01T13:34:38Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T13:34:58Z IMPORTED 6 tester findings into the backlog
+2026-12-01T13:34:58Z REQUEUE qa-1114 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:34:58Z REQUEUE qa-1115 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:34:58Z REQUEUE qa-1116 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:34:58Z REQUEUE qa-1117 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:34:58Z REQUEUE qa-1118 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same title, identical repro))
+2026-12-01T13:34:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:35:37Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:35:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:36:17Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:36:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:56:44Z EXPLORE tables: 0 new items, agent exit 124
+2026-12-01T13:57:04Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:57:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:57:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T13:57:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T13:58:03Z SUPERVISE start
+2026-12-01T14:01:48Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T14:02:07Z IMPORTED 3 tester findings into the backlog
+2026-12-01T14:02:07Z REQUEUE qa-1124 -> superseded (duplicate of qa-562; same persistence repro, kept oldest)
+2026-12-01T14:02:07Z REQUEUE qa-1125 -> superseded (duplicate of qa-562; same persistence repro, kept oldest)
+2026-12-01T14:02:07Z REQUEUE qa-1126 -> superseded (duplicate of qa-562; same persistence repro, kept oldest)
+2026-12-01T14:02:07Z REQUEUE qa-1127 -> superseded (duplicate of qa-562; same persistence repro, kept oldest)
+2026-12-01T14:02:07Z REQUEUE qa-1128 -> superseded (duplicate of qa-562; same persistence repro, kept oldest)
+2026-12-01T14:02:08Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:02:47Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:02:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:03:26Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:03:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:04:06Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:04:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:21:26Z EXPLORE math: 4 new items, agent exit 0
+2026-12-01T14:21:46Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:21:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:22:06Z SUPERVISE start
+2026-12-01T14:24:40Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T14:25:00Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:25:00Z REQUEUE qa-1129 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:25:00Z REQUEUE qa-1132 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:25:00Z REQUEUE qa-1133 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:25:00Z REQUEUE qa-1134 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:25:00Z REQUEUE qa-1139 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:25:00Z REQUEUE qa-1137 -> superseded (duplicate of qa-692 (equation dialog rejects a valid labelled equation env as containing a blank line; 0.94 title match, same repro), kept oldest)
+2026-12-01T14:25:00Z REQUEUE qa-1138 -> superseded (duplicate of qa-1091 (numbered equation shows no number; 0.94 title match, same eqn-num repro), kept oldest)
+2026-12-01T14:25:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:25:40Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:25:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:26:19Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:26:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:26:59Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:26:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:27:38Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:27:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:42:59Z EXPLORE links-cites-footnotes: 6 new items, agent exit 0
+2026-12-01T14:42:59Z SUPERVISE start
+2026-12-01T14:46:18Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T14:46:38Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:46:38Z REQUEUE qa-1140 -> superseded (exact duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:46:38Z REQUEUE qa-1141 -> superseded (exact duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:46:38Z REQUEUE qa-1142 -> superseded (exact duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:46:38Z REQUEUE qa-1143 -> superseded (exact duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:46:38Z REQUEUE qa-1144 -> superseded (exact duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:46:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:47:17Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:47:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:47:57Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:47:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:48:36Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:48:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:49:15Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:49:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T14:49:35Z SUPERVISE start
+2026-12-01T14:52:40Z SUPERVISE done: exit 0, 13 requeues queued (all valid)
+2026-12-01T14:52:59Z IMPORTED 1 tester findings into the backlog
+2026-12-01T14:52:59Z REQUEUE qa-1151 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; identical title and repro), kept oldest)
+2026-12-01T14:52:59Z REQUEUE qa-1152 -> superseded (duplicate of qa-562 (identical title and repro), kept oldest)
+2026-12-01T14:52:59Z REQUEUE qa-1153 -> superseded (duplicate of qa-562 (identical title and repro), kept oldest)
+2026-12-01T14:52:59Z REQUEUE qa-1154 -> superseded (duplicate of qa-562 (identical title and repro), kept oldest)
+2026-12-01T14:52:59Z REQUEUE qa-1155 -> superseded (duplicate of qa-562 (identical title and repro), kept oldest)
+2026-12-01T14:52:59Z REQUEUE qa-1145 -> superseded (duplicate of qa-704 (copying a footnote loses the note, same Ctrl+A/Ctrl+V repro))
+2026-12-01T14:52:59Z REQUEUE qa-1147 -> superseded (duplicate of qa-705 (renaming a heading label leaves xrefs dangling; 0.86 title match, same repro))
+2026-12-01T14:52:59Z REQUEUE qa-1148 -> superseded (duplicate of qa-1093 (restyling a labelled heading as Paragraph deletes its label; 0.93 title match, same repro))
+2026-12-01T14:52:59Z REQUEUE qa-1149 -> superseded (duplicate of qa-759 (Add link https:// placeholder autosaved and survives reload; same repro))
+2026-12-01T14:52:59Z REQUEUE qa-1150 -> superseded (duplicate of qa-551 (heading label field shows characters stripped from \label; same repro))
+2026-12-01T14:52:59Z REQUEUE qa-1130 -> superseded (duplicate of qa-606 (Add column on a header-only table leaves body cells / loses header; same repro))
+2026-12-01T14:52:59Z REQUEUE qa-1131 -> superseded (duplicate of qa-687 (header row styling is editor-only, exported as plain tabular text; same repro))
+2026-12-01T14:52:59Z REQUEUE qa-1136 -> superseded (duplicate of qa-1066 (typing after updating an inline equation lands before the formula; same repro))
+2026-12-01T14:52:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:10:20Z EXPLORE review: 5 new items, agent exit 0
+2026-12-01T15:10:40Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:10:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:11:20Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:11:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:12:00Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:12:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:12:40Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:12:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:13:00Z SUPERVISE start
+2026-12-01T15:16:54Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T15:17:14Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:17:14Z REQUEUE qa-1156 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same repro and files, 0.98 title match), kept oldest)
+2026-12-01T15:17:14Z REQUEUE qa-1162 -> superseded (duplicate of qa-562 (same restored-invalid-draft repro, identical to qa-1156), kept oldest)
+2026-12-01T15:17:14Z REQUEUE qa-1163 -> superseded (duplicate of qa-562 (same restored-invalid-draft repro, identical to qa-1156), kept oldest)
+2026-12-01T15:17:14Z REQUEUE qa-1164 -> superseded (duplicate of qa-562 (same restored-invalid-draft repro, identical to qa-1156), kept oldest)
+2026-12-01T15:17:14Z REQUEUE qa-1165 -> superseded (duplicate of qa-562 (same restored-invalid-draft repro, identical to qa-1156), kept oldest)
+2026-12-01T15:17:14Z REQUEUE qa-1157 -> superseded (duplicate of qa-1095 (rejecting a tracked deletion of the paragraph's first word corrupts the other pending revision; same Ctrl+A/AAA keep BBB repro and files))
+2026-12-01T15:17:14Z REQUEUE qa-1160 -> superseded (duplicate of qa-1096 (commenting inside an italic run splits \textit in the exported LaTeX; same demo-document repro and files))
+2026-12-01T15:17:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:17:54Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:17:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:24:34Z EXPLORE source-editor: 5 new items, agent exit 0
+2026-12-01T15:24:53Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:24:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:25:33Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:25:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:26:13Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:26:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:26:33Z SUPERVISE start
+2026-12-01T15:29:03Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T15:29:23Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:29:23Z REQUEUE qa-1166 -> superseded (duplicate of qa-562 (restored invalid draft loses parse error + Retry save; same repro/files, kept oldest))
+2026-12-01T15:29:23Z REQUEUE qa-1167 -> superseded (duplicate of qa-562 (identical to qa-1166))
+2026-12-01T15:29:23Z REQUEUE qa-1173 -> superseded (duplicate of qa-562 (identical to qa-1166))
+2026-12-01T15:29:23Z REQUEUE qa-1174 -> superseded (duplicate of qa-562 (identical to qa-1166))
+2026-12-01T15:29:23Z REQUEUE qa-1175 -> superseded (duplicate of qa-562 (identical to qa-1166))
+2026-12-01T15:29:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:30:03Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:30:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:30:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:30:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:43:59Z EXPLORE long-document: 2 new items, agent exit 0
+2026-12-01T15:44:19Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:44:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:44:59Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:44:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:45:19Z SUPERVISE start
+2026-12-01T15:48:43Z SUPERVISE done: exit 0, 15 requeues queued (all valid)
+2026-12-01T15:49:03Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:49:03Z REQUEUE qa-1176 -> superseded (duplicate of qa-562 (restored invalid LaTeX draft loses parse error + Retry save; identical title/hint))
+2026-12-01T15:49:03Z REQUEUE qa-1177 -> superseded (duplicate of qa-562 (identical title and repro to qa-1176))
+2026-12-01T15:49:03Z REQUEUE qa-1178 -> superseded (duplicate of qa-562 (identical title and repro to qa-1176))
+2026-12-01T15:49:03Z REQUEUE qa-1181 -> superseded (duplicate of qa-562 (identical title and repro to qa-1176))
+2026-12-01T15:49:03Z REQUEUE qa-1182 -> superseded (duplicate of qa-562 (identical title and repro to qa-1176))
+2026-12-01T15:49:03Z REQUEUE qa-1168 -> superseded (duplicate of qa-718 (malformed preamble accepted as synchronized; same Apply-source path, qa-956 was already folded into qa-718))
+2026-12-01T15:49:03Z REQUEUE qa-1169 -> superseded (duplicate of qa-720 (source-pane Replace all not undoable; qa-957 already folded into qa-720))
+2026-12-01T15:49:03Z REQUEUE qa-1170 -> superseded (duplicate of qa-719 (\label after \end{table}/\end{equation} rejected; qa-960 already folded into qa-719))
+2026-12-01T15:49:03Z REQUEUE qa-1171 -> superseded (duplicate of qa-721 (typing after clicking a source file tab is dropped; qa-958 already folded into qa-721))
+2026-12-01T15:49:03Z REQUEUE qa-1172 -> superseded (duplicate of qa-1075 (parse errors name no source line and highlight no row))
+2026-12-01T15:49:03Z REQUEUE qa-1158 -> superseded (duplicate of qa-623 (commenting inline code creates a detached thread with a false deleted-text warning; qa-1069 already folded into qa-623))
+2026-12-01T15:49:03Z REQUEUE qa-1159 -> superseded (duplicate of qa-1077 (Track changes switched off by reload))
+2026-12-01T15:49:03Z REQUEUE qa-1179 -> superseded (duplicate of qa-649 (50 consecutive pasted headings accumulate page-sized padding; same repro/page count))
+2026-12-01T15:49:03Z REQUEUE qa-1180 -> superseded (duplicate of qa-725 (pasted H4+ headings flattened to body text; same H2/H4/H2 payload))
+2026-12-01T15:49:03Z REQUEUE qa-1101 -> superseded (duplicate of qa-1030 (Enter on the colour trigger leaves focus on the trigger and takes ten-plus Tabs to exit))
+2026-12-01T15:49:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:49:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:49:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:50:23Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:50:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T15:51:03Z IMPORTED 1 tester findings into the backlog
+2026-12-01T15:51:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:11:32Z EXPLORE persistence: 1 new items, agent exit 124
+2026-12-01T16:11:52Z IMPORTED 1 tester findings into the backlog
+2026-12-01T16:11:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:12:12Z SUPERVISE start
+2026-12-01T16:15:46Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-12-01T16:16:07Z IMPORTED 1 tester findings into the backlog
+2026-12-01T16:16:07Z REQUEUE qa-1183 -> superseded (duplicate of qa-562 (same restored-invalid-draft defect, identical to qa-1184-1188))
+2026-12-01T16:16:07Z REQUEUE qa-1184 -> superseded (duplicate of qa-562 (identical title and repro to qa-1183))
+2026-12-01T16:16:07Z REQUEUE qa-1185 -> superseded (duplicate of qa-562 (identical title and repro to qa-1183))
+2026-12-01T16:16:07Z REQUEUE qa-1186 -> superseded (duplicate of qa-562 (identical title and repro to qa-1183))
+2026-12-01T16:16:07Z REQUEUE qa-1187 -> superseded (duplicate of qa-562 (identical title and repro to qa-1183))
+2026-12-01T16:16:07Z REQUEUE qa-1188 -> superseded (duplicate of qa-562 (identical title and repro to qa-1183))
+2026-12-01T16:16:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:16:47Z IMPORTED 1 tester findings into the backlog
+2026-12-01T16:16:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:17:27Z IMPORTED 1 tester findings into the backlog
+2026-12-01T16:17:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:18:07Z IMPORTED 1 tester findings into the backlog
+2026-12-01T16:18:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:18:47Z IMPORTED 1 tester findings into the backlog
+2026-12-01T16:18:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:39:13Z EXPLORE keyboard: 3 new items, agent exit 0
+2026-12-01T16:39:13Z SUPERVISE start
+2026-12-01T16:42:22Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T16:42:42Z IMPORTED 6 tester findings into the backlog
+2026-12-01T16:42:42Z REQUEUE qa-1189 -> superseded (duplicate of qa-562 (same InvalidDraftPersist reload repro; only 'bar says' vs 'bar reads' differs))
+2026-12-01T16:42:42Z REQUEUE qa-1190 -> superseded (duplicate of qa-562 (identical repro to qa-1189))
+2026-12-01T16:42:42Z REQUEUE qa-1191 -> superseded (duplicate of qa-562 (identical repro to qa-1189))
+2026-12-01T16:42:42Z REQUEUE qa-1192 -> superseded (duplicate of qa-562 (identical repro to qa-1189))
+2026-12-01T16:42:42Z REQUEUE qa-1193 -> superseded (duplicate of qa-562 (identical repro to qa-1189))
+2026-12-01T16:42:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:43:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:44:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:44:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:45:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T16:45:40Z SUPERVISE start
+2026-12-01T16:48:30Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-01T16:48:49Z REQUEUE qa-1198 -> superseded (duplicate of qa-657 (same failed sentence.workspace write / lost on reload repro; only the marker name differs))
+2026-12-01T16:48:49Z REQUEUE qa-1202 -> superseded (duplicate of qa-1077 (same Track changes reset by reload / edits saved without revisions repro))
+2026-12-01T16:48:49Z REQUEUE qa-1201 -> superseded (duplicate of qa-562 (same invalid-draft reload repro, identical probe steps invalid-draft-live / invalid-draft-source-after-reload; title wording differs only))
+2026-12-01T16:48:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:07:10Z EXPLORE insert-media: 3 new items, agent exit 0
+2026-12-01T17:07:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:08:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:08:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:09:28Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:09:48Z SUPERVISE start
+2026-12-01T17:13:02Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T17:13:22Z REQUEUE qa-1205 -> superseded (duplicate of qa-535 (same image-picker cancel repro in qa/probes/insert-media.mjs; only the marker name differs))
+2026-12-01T17:13:22Z REQUEUE qa-1161 -> superseded (duplicate of qa-712 (same tracked paragraph-split History card after-preview repro))
+2026-12-01T17:13:22Z REQUEUE qa-1204 -> superseded (duplicate of qa-664 (same in-table image exported at natural width repro))
+2026-12-01T17:13:22Z REQUEUE qa-1199 -> superseded (duplicate of qa-1019 (same hand-written % comment dropped by the next visual edit))
+2026-12-01T17:13:22Z REQUEUE qa-1197 -> superseded (duplicate of qa-656 (same near-quota invalid draft / Retry save / reload repro))
+2026-12-01T17:13:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:14:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:34:29Z EXPLORE lists: 0 new items, agent exit 124
+2026-12-01T17:34:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:35:28Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:36:08Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:36:28Z SUPERVISE start
+2026-12-01T17:40:07Z SUPERVISE done: exit 0, 1 requeues queued (all valid)
+2026-12-01T17:40:27Z REQUEUE qa-1203 -> superseded (duplicate of qa-751 (same pagebreak-two-columns repro: two-column layout + Insert > Page break, editor shows 2 pages, PDF 1 page; qa-751 already covers the contents variant))
+2026-12-01T17:40:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:41:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T17:41:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:02:14Z EXPLORE tables: 0 new items, agent exit 124
+2026-12-01T18:02:33Z IMPORTED 2 tester findings into the backlog
+2026-12-01T18:02:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:03:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:03:33Z SUPERVISE start
+2026-12-01T18:06:22Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-01T18:06:42Z IMPORTED 6 tester findings into the backlog
+2026-12-01T18:06:42Z REQUEUE qa-1200 -> superseded (duplicate of qa-659 (same persistence-probe reload-focus defect: document restored, activeElement BODY, blind typing discarded; qa-659 identical why/hint, older))
+2026-12-01T18:06:42Z REQUEUE qa-1206 -> superseded (duplicate of qa-673 (same Ctrl+A then pressed list button on a quoted list: quote dropped, empty third item appended; qa-673 covers the numbered variant too))
+2026-12-01T18:06:42Z REQUEUE qa-1207 -> superseded (duplicate of qa-1121 (same Shift+Tab / pressed Numbered list counter bug on a custom-start nested sublist: remaining items drop a number, setcounter not advanced; qa-1121 has the first-child case for the same root cause))
+2026-12-01T18:06:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:07:22Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:07:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:08:02Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:08:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:08:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:08:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:29:12Z EXPLORE math: 0 new items, agent exit 124
+2026-12-01T18:29:31Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:29:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:29:51Z SUPERVISE start
+2026-12-01T18:32:51Z SUPERVISE done: exit 0, 4 requeues queued (all valid)
+2026-12-01T18:33:10Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:33:10Z REQUEUE qa-1214 -> superseded (duplicate of qa-1211 (identical title, why and repro: one-row header table + Add column at an edge -> body cell, header lost on source round trip); files 1211/1214/1215/1216/1217 are one finding filed five times)
+2026-12-01T18:33:10Z REQUEUE qa-1215 -> superseded (duplicate of qa-1211 (identical title, why and repro; one-row header table + Add column at an edge))
+2026-12-01T18:33:10Z REQUEUE qa-1216 -> superseded (duplicate of qa-1211 (identical title, why and repro; one-row header table + Add column at an edge))
+2026-12-01T18:33:10Z REQUEUE qa-1217 -> superseded (duplicate of qa-1211 (identical title, why and repro; one-row header table + Add column at an edge))
+2026-12-01T18:33:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:33:50Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:33:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:34:29Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:34:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:35:09Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:35:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:35:48Z IMPORTED 1 tester findings into the backlog
+2026-12-01T18:35:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T18:56:16Z EXPLORE links-cites-footnotes: 0 new items, agent exit 124
+2026-12-01T18:56:16Z SUPERVISE start
+2026-12-01T18:59:31Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T18:59:50Z IMPORTED 2 tester findings into the backlog
+2026-12-01T18:59:50Z REQUEUE qa-1218 -> superseded (duplicate of qa-1211 (identical title and repro: one-row header table + Add column at an edge); 6th copy of the same finding)
+2026-12-01T18:59:50Z REQUEUE qa-1219 -> superseded (duplicate of qa-1211 (identical title and repro))
+2026-12-01T18:59:50Z REQUEUE qa-1220 -> superseded (duplicate of qa-1211 (identical title and repro))
+2026-12-01T18:59:50Z REQUEUE qa-1221 -> superseded (duplicate of qa-1211 (identical title and repro))
+2026-12-01T18:59:50Z REQUEUE qa-1222 -> superseded (duplicate of qa-1211 (identical title and repro))
+2026-12-01T18:59:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:00:30Z IMPORTED 1 tester findings into the backlog
+2026-12-01T19:00:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:01:09Z IMPORTED 1 tester findings into the backlog
+2026-12-01T19:01:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:01:49Z IMPORTED 1 tester findings into the backlog
+2026-12-01T19:01:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:02:29Z IMPORTED 1 tester findings into the backlog
+2026-12-01T19:02:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:02:49Z SUPERVISE start
+2026-12-01T19:05:28Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-12-01T19:05:48Z IMPORTED 4 tester findings into the backlog
+2026-12-01T19:05:48Z REQUEUE qa-1224 -> superseded (duplicate of qa-1211 (identical title, why and expected result: Add column at either edge of a one-row header table))
+2026-12-01T19:05:48Z REQUEUE qa-1225 -> superseded (duplicate of qa-1211 (identical title, why and expected result))
+2026-12-01T19:05:48Z REQUEUE qa-1226 -> superseded (duplicate of qa-1211 (identical title, why and expected result))
+2026-12-01T19:05:48Z REQUEUE qa-1227 -> superseded (duplicate of qa-1211 (identical title, why and expected result))
+2026-12-01T19:05:48Z REQUEUE qa-1228 -> superseded (duplicate of qa-1211 (identical title, why and expected result))
+2026-12-01T19:05:48Z REQUEUE qa-606 -> superseded (same defect as qa-1211 (add column at an edge of a one-row header table makes a body cell / drops the header); qa-1211 carries the fuller repro and is already the canonical copy)
+2026-12-01T19:05:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:26:16Z EXPLORE review: 0 new items, agent exit 124
+2026-12-01T19:26:35Z IMPORTED 1 tester findings into the backlog
+2026-12-01T19:26:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:27:15Z IMPORTED 5 tester findings into the backlog
+2026-12-01T19:27:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:27:54Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:27:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:28:34Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:28:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:28:54Z SUPERVISE start
+2026-12-01T19:31:53Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-01T19:32:13Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:32:13Z REQUEUE qa-1232 -> superseded (duplicate of qa-1211 (identical title, why and hint: add column at an edge of a one-row header table))
+2026-12-01T19:32:13Z REQUEUE qa-1233 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:32:13Z REQUEUE qa-1238 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:32:13Z REQUEUE qa-1240 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:32:13Z REQUEUE qa-1242 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:32:13Z REQUEUE qa-1239 -> superseded (duplicate of qa-1234 (identical title, why and hint: Reject all after deleting a paragraph's first word))
+2026-12-01T19:32:13Z REQUEUE qa-1241 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T19:32:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:32:52Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:32:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:53:20Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-12-01T19:53:40Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:53:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:54:19Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:54:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:54:59Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:54:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:55:19Z SUPERVISE start
+2026-12-01T19:58:04Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T19:58:23Z IMPORTED 7 tester findings into the backlog
+2026-12-01T19:58:23Z REQUEUE qa-1243 -> superseded (duplicate of qa-1234 (identical title, why and hint: reject-all tracked change deletes the paragraph's first word))
+2026-12-01T19:58:23Z REQUEUE qa-1245 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1247 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1249 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1251 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1244 -> superseded (duplicate of qa-1211 (identical title, why and hint: column at an edge of a one-row header table))
+2026-12-01T19:58:23Z REQUEUE qa-1246 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1248 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1250 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:58:23Z REQUEUE qa-1252 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T19:58:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:59:03Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:59:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T19:59:42Z IMPORTED 2 tester findings into the backlog
+2026-12-01T19:59:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:20:10Z EXPLORE long-document: 0 new items, agent exit 124
+2026-12-01T20:20:30Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:20:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:21:09Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:21:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:21:29Z SUPERVISE start
+2026-12-01T20:24:14Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T20:24:33Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:24:33Z REQUEUE qa-1259 -> superseded (duplicate of qa-1211 (identical title, why and hint: adding a column at either edge of a one-row header table))
+2026-12-01T20:24:33Z REQUEUE qa-1261 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1263 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1265 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1267 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1253 -> superseded (duplicate of qa-1234 (identical title, why and hint: reject-all tracked change deletes the paragraph's first word))
+2026-12-01T20:24:33Z REQUEUE qa-1260 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1262 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1264 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:24:33Z REQUEUE qa-1266 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:24:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:25:13Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:25:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:25:52Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:25:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:26:32Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:26:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:46:28Z EXPLORE persistence: 5 new items, agent exit 0
+2026-12-01T20:46:47Z IMPORTED 6 tester findings into the backlog
+2026-12-01T20:46:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:47:07Z SUPERVISE start
+2026-12-01T20:49:57Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T20:50:16Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:50:16Z REQUEUE qa-1269 -> superseded (duplicate of qa-1211 (identical title, why and hint: adding a column at either edge of a one-row header table))
+2026-12-01T20:50:16Z REQUEUE qa-1271 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1273 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1275 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1286 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1268 -> superseded (duplicate of qa-1234 (identical title, why and hint: reject-all tracked change deletes the paragraph's first word))
+2026-12-01T20:50:16Z REQUEUE qa-1270 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1272 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1274 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:50:16Z REQUEUE qa-1285 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T20:50:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:50:56Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:50:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:51:35Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:51:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:52:15Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:52:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T20:52:54Z IMPORTED 2 tester findings into the backlog
+2026-12-01T20:52:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:13:22Z EXPLORE keyboard: 0 new items, agent exit 124
+2026-12-01T21:13:22Z SUPERVISE start
+2026-12-01T21:16:07Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T21:16:26Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:16:26Z REQUEUE qa-1288 -> superseded (duplicate of qa-1211 (identical title, why and hint: adding a column at either edge of a one-row header table))
+2026-12-01T21:16:26Z REQUEUE qa-1290 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1292 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1294 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1296 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1287 -> superseded (duplicate of qa-1234 (identical title, why and hint: reject-all tracked change deletes the paragraph's first word))
+2026-12-01T21:16:26Z REQUEUE qa-1289 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1291 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1293 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:16:26Z REQUEUE qa-1295 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:16:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:17:06Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:17:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:17:46Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:17:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:18:25Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:18:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:19:05Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:19:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:19:25Z SUPERVISE start
+2026-12-01T21:21:34Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T21:21:54Z IMPORTED 3 tester findings into the backlog
+2026-12-01T21:21:54Z REQUEUE qa-1298 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1300 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1302 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1304 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1306 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1297 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1299 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1301 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1303 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:21:54Z REQUEUE qa-1305 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:21:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:41:15Z EXPLORE insert-media: 1 new items, agent exit 0
+2026-12-01T21:41:34Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:41:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:42:14Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:42:14Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:42:53Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:42:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:43:33Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:43:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:43:53Z SUPERVISE start
+2026-12-01T21:45:37Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T21:45:57Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:45:57Z REQUEUE qa-1308 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1311 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1313 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1315 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1317 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1309 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1312 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1314 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1316 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:45:57Z REQUEUE qa-1318 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T21:45:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T21:46:36Z IMPORTED 2 tester findings into the backlog
+2026-12-01T21:46:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:06:37Z EXPLORE lists: 3 new items, agent exit 0
+2026-12-01T22:06:56Z IMPORTED 2 tester findings into the backlog
+2026-12-01T22:06:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:07:36Z IMPORTED 2 tester findings into the backlog
+2026-12-01T22:07:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:08:16Z IMPORTED 2 tester findings into the backlog
+2026-12-01T22:08:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:08:36Z SUPERVISE start
+2026-12-01T22:10:55Z SUPERVISE done: exit 0, 10 requeues queued (all valid)
+2026-12-01T22:11:14Z IMPORTED 2 tester findings into the backlog
+2026-12-01T22:11:14Z REQUEUE qa-1319 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1321 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1326 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1328 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1330 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1320 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1322 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1327 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1329 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:11:14Z REQUEUE qa-1331 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:11:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:11:54Z IMPORTED 2 tester findings into the backlog
+2026-12-01T22:11:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:12:34Z IMPORTED 2 tester findings into the backlog
+2026-12-01T22:12:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:22:24Z EXPLORE tables: 6 new items, agent exit 0
+2026-12-01T22:22:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:22:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:23:23Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:23:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:23:43Z SUPERVISE start
+2026-12-01T22:25:52Z SUPERVISE done: exit 0, 8 requeues queued (all valid)
+2026-12-01T22:26:11Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:26:11Z REQUEUE qa-1332 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1333 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1334 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1335 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1336 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1337 -> superseded (duplicate of qa-1211 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1344 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:26:11Z REQUEUE qa-1345 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:26:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:26:51Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:26:51Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:27:31Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:27:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:28:10Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:28:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:44:11Z EXPLORE math: 6 new items, agent exit 0
+2026-12-01T22:44:30Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:44:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:44:50Z SUPERVISE start
+2026-12-01T22:47:25Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-12-01T22:47:44Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:47:44Z REQUEUE qa-518 -> done (fix is in main as 3b3f599 "merge qa-518: Clicking a comment thread ..."; backlog still says open/attempts 1)
+2026-12-01T22:47:44Z REQUEUE qa-1346 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:47:44Z REQUEUE qa-1347 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:47:44Z REQUEUE qa-1348 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:47:44Z REQUEUE qa-1349 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:47:44Z REQUEUE qa-1356 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T22:47:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:48:24Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:48:24Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:49:03Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:49:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:49:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:49:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:50:22Z IMPORTED 1 tester findings into the backlog
+2026-12-01T22:50:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T22:59:42Z EXPLORE links-cites-footnotes: 2 new items, agent exit 0
+2026-12-01T22:59:42Z SUPERVISE start
+2026-12-01T23:01:42Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T23:02:01Z IMPORTED 1 tester findings into the backlog
+2026-12-01T23:02:01Z REQUEUE qa-1357 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:02:01Z REQUEUE qa-1358 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:02:01Z REQUEUE qa-1359 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:02:01Z REQUEUE qa-1360 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:02:01Z REQUEUE qa-1361 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:02:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:02:41Z IMPORTED 1 tester findings into the backlog
+2026-12-01T23:02:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:03:20Z IMPORTED 1 tester findings into the backlog
+2026-12-01T23:03:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:04:00Z IMPORTED 1 tester findings into the backlog
+2026-12-01T23:04:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:04:39Z IMPORTED 1 tester findings into the backlog
+2026-12-01T23:04:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:04:59Z SUPERVISE start
+2026-12-01T23:07:24Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-01T23:07:43Z IMPORTED 1 tester findings into the backlog
+2026-12-01T23:07:43Z REQUEUE qa-1364 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:07:43Z REQUEUE qa-1365 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:07:43Z REQUEUE qa-1366 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:07:43Z REQUEUE qa-1367 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:07:43Z REQUEUE qa-1368 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:07:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:23:24Z EXPLORE review: 6 new items, agent exit 0
+2026-12-01T23:23:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:24:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:25:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:25:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:26:02Z SUPERVISE start
+2026-12-01T23:27:47Z SUPERVISE done: exit 0, 1 requeues queued (all valid)
+2026-12-01T23:28:06Z REQUEUE qa-1369 -> superseded (duplicate of qa-1234 (identical title, why and hint))
+2026-12-01T23:28:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:28:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:49:14Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-12-01T23:49:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:50:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:50:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:51:12Z SUPERVISE start
+2026-12-01T23:53:22Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-01T23:53:41Z IMPORTED 6 tester findings into the backlog
+2026-12-01T23:53:41Z REQUEUE qa-1362 -> superseded (duplicate of qa-1229 (same labelled-heading paste, same \label/\ref repro; title differs only by 'section'))
+2026-12-01T23:53:41Z REQUEUE qa-1363 -> superseded (duplicate of qa-1230 (same View>LaTeX round trip kills visual undo; repro identical))
+2026-12-01T23:53:41Z REQUEUE qa-1355 -> superseded (duplicate of qa-1091 (numbered equation shows no number in visual page; align rows numbered))
+2026-12-01T23:53:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:54:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-01T23:55:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:01:35Z EXPLORE long-document: 2 new items, agent exit 0
+2026-12-02T00:01:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:02:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:02:54Z SUPERVISE start
+2026-12-02T00:06:34Z SUPERVISE done: exit 0, 20 requeues queued (all valid)
+2026-12-02T00:06:53Z REQUEUE qa-1383 -> superseded (duplicate of qa-1282 (same outline-click repro, why and hint; title differs by two words))
+2026-12-02T00:06:53Z REQUEUE qa-1378 -> superseded (duplicate of qa-1255 (same source-pane replace-all defect, reworded))
+2026-12-02T00:06:53Z REQUEUE qa-1343 -> superseded (duplicate of qa-687 (header row bold/shading is editor-only; same defect, tables/content vs visual))
+2026-12-02T00:06:53Z REQUEUE qa-1375 -> superseded (duplicate of qa-712 (History card for a tracked paragraph split repeats inserted text))
+2026-12-02T00:06:53Z REQUEUE qa-1212 -> superseded (duplicate of qa-605 (table in a list item exports LaTeX Apply source rejects; 605 covers list+blockquote))
+2026-12-02T00:06:53Z REQUEUE qa-1342 -> superseded (duplicate of qa-605 (same table-in-bullet-list round trip, reworded from qa-1212))
+2026-12-02T00:06:53Z REQUEUE qa-1340 -> superseded (duplicate of qa-604 (table inserted with caret in a heading splits it))
+2026-12-02T00:06:53Z REQUEUE qa-1210 -> superseded (duplicate of qa-604 (same heading split into two sections on table insert))
+2026-12-02T00:06:53Z REQUEUE qa-1281 -> superseded (duplicate of qa-649 (50 headings become 109 pages; same H1+H2 384px gap repro))
+2026-12-02T00:06:53Z REQUEUE qa-1382 -> superseded (duplicate of qa-649 (200 words of headings become 109 pages, same repro and why))
+2026-12-02T00:06:53Z REQUEUE qa-1338 -> superseded (duplicate of qa-683 (unwrapped table cell, table 172pt past the text block))
+2026-12-02T00:06:53Z REQUEUE qa-1208 -> superseded (duplicate of qa-683 (unwrapped table cell text lost in the compiled PDF))
+2026-12-02T00:06:53Z REQUEUE qa-1209 -> superseded (duplicate of qa-682 (two paragraphs in one cell printed as firstsecond))
+2026-12-02T00:06:53Z REQUEUE qa-1339 -> superseded (duplicate of qa-682 (two cell paragraphs run together, reworded))
+2026-12-02T00:06:53Z REQUEUE qa-1254 -> superseded (duplicate of qa-718 (unbalanced preamble brace reported as synchronized and saved))
+2026-12-02T00:06:53Z REQUEUE qa-1376 -> superseded (duplicate of qa-718 (unclosed preamble braces accepted as valid))
+2026-12-02T00:06:53Z REQUEUE qa-1377 -> superseded (duplicate of qa-774 (deleting the abstract from the source is ignored/restored))
+2026-12-02T00:06:53Z REQUEUE qa-1350 -> superseded (duplicate of qa-1135 (cancel a math edit then insert replaces the edited equation))
+2026-12-02T00:06:53Z REQUEUE qa-1351 -> superseded (duplicate of qa-601 (inserted equation stays selected, next insert replaces it))
+2026-12-02T00:06:53Z REQUEUE qa-1370 -> superseded (duplicate of qa-1234 (Reject all after deleting the first word permanently drops it))
+2026-12-02T00:06:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:07:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:08:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:08:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:27:48Z EXPLORE persistence: 2 new items, agent exit 0
+2026-12-02T00:28:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:28:27Z SUPERVISE start
+2026-12-02T00:31:42Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T00:32:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:32:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:33:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:34:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:34:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:55:07Z EXPLORE keyboard: 0 new items, agent exit 124
+2026-12-02T00:55:07Z SUPERVISE start
+2026-12-02T00:57:22Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-02T00:57:41Z REQUEUE qa-1341 -> superseded (duplicate of qa-1211 (adding a column at a one-row header table's edge makes a body cell / drops the header))
+2026-12-02T00:57:41Z REQUEUE qa-1372 -> superseded (duplicate of qa-1235 (track changes switches off after a reload, later edits unsaved as revisions))
+2026-12-02T00:57:41Z REQUEUE qa-1385 -> superseded (duplicate of qa-1277 (hand-written LaTeX comment removed from the saved source by the next visual edit))
+2026-12-02T00:57:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:58:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:59:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T00:59:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:00:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:00:40Z SUPERVISE start
+2026-12-02T01:04:24Z SUPERVISE done: exit 0, 1 requeues queued (all valid)
+2026-12-02T01:04:44Z REQUEUE qa-509 -> superseded (duplicate of qa-456; merge bf3a936 added only MathDialog.test.tsx, the behaviour was already fixed by 0176362)
+2026-12-02T01:04:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:19:24Z EXPLORE insert-media: 1 new items, agent exit 0
+2026-12-02T01:19:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:20:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:21:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:21:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:22:02Z SUPERVISE start
+2026-12-02T01:24:47Z SUPERVISE done: exit 0, 8 requeues queued (all valid)
+2026-12-02T01:25:06Z REQUEUE qa-1235 -> superseded (duplicate of qa-1077 (Track changes is off after a reload, so later edits are saved as plain text))
+2026-12-02T01:25:06Z REQUEUE qa-1278 -> superseded (duplicate of qa-1077 (same reload-resets-track-changes repro, third refile))
+2026-12-02T01:25:06Z REQUEUE qa-1256 -> superseded (duplicate of qa-721 (clicking a source file tab leaves focus on the tab button))
+2026-12-02T01:25:06Z REQUEUE qa-1380 -> superseded (duplicate of qa-721 (same source-tab focus repro, third refile))
+2026-12-02T01:25:06Z REQUEUE qa-1279 -> superseded (duplicate of qa-659 (reload leaves the writing surface unfocused))
+2026-12-02T01:25:06Z REQUEUE qa-1258 -> superseded (duplicate of qa-1075 (unsupported-command error names no line and no gutter row))
+2026-12-02T01:25:06Z REQUEUE qa-1381 -> superseded (duplicate of qa-637 (tabular position argument imported as first-cell text))
+2026-12-02T01:25:06Z REQUEUE qa-1379 -> superseded (duplicate of qa-1307 (first switch to Source puts the caret at offset 0))
+2026-12-02T01:25:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:25:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:46:14Z EXPLORE lists: 0 new items, agent exit 124
+2026-12-02T01:46:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:47:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:47:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:48:13Z SUPERVISE start
+2026-12-02T01:52:27Z SUPERVISE done: exit 0, 14 requeues queued (all valid)
+2026-12-02T01:52:47Z IMPORTED 5 tester findings into the backlog
+2026-12-02T01:52:47Z REQUEUE qa-1236 -> superseded (duplicate of qa-623 (commenting inline code creates a detached thread with a false deleted-text warning))
+2026-12-02T01:52:47Z REQUEUE qa-1371 -> superseded (duplicate of qa-623 for the code-only case and of qa-1070 for the prose+code case; no new mechanism)
+2026-12-02T01:52:47Z REQUEUE qa-1237 -> superseded (duplicate of qa-1096 (adding a comment inside a formatted run splits the LaTeX command))
+2026-12-02T01:52:47Z REQUEUE qa-1374 -> superseded (duplicate of qa-1096 (same comment-inside-a-formatted-run export change, third refile))
+2026-12-02T01:52:47Z REQUEUE qa-1352 -> superseded (duplicate of qa-1066 (typing after updating an inline equation lands before the formula))
+2026-12-02T01:52:47Z REQUEUE qa-1353 -> superseded (duplicate of qa-602 (display equation wider than the page escapes the sheet))
+2026-12-02T01:52:47Z REQUEUE qa-1280 -> superseded (duplicate of qa-562 (restored invalid LaTeX draft loses its parse error and Retry save))
+2026-12-02T01:52:47Z REQUEUE qa-1277 -> superseded (duplicate of qa-1019 (next visual edit deletes a hand-written LaTeX comment); the reload adds no new mechanism)
+2026-12-02T01:52:47Z REQUEUE qa-1255 -> superseded (duplicate of qa-720 (Find & Replace in the source pane cannot be undone))
+2026-12-02T01:52:47Z REQUEUE qa-1257 -> superseded (duplicate of qa-774 (deleting the title/author/abstract from the source is silently ignored))
+2026-12-02T01:52:47Z REQUEUE qa-1213 -> superseded (duplicate of qa-687 (table header row styling is editor-only, PDF row identical to body))
+2026-12-02T01:52:47Z REQUEUE qa-1119 -> superseded (duplicate of qa-673 (select all in a quoted list + active list button destroys the blockquote))
+2026-12-02T01:52:47Z REQUEUE qa-1354 -> superseded (duplicate of qa-742 (Ctrl+Enter in a dialog also starts a compile; equation dialog))
+2026-12-02T01:52:47Z REQUEUE qa-1373 -> superseded (duplicate of qa-742 (Ctrl+Enter in a dialog also starts a compile; comment dialog))
+2026-12-02T01:52:47Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:53:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T01:54:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:14:34Z EXPLORE tables: 0 new items, agent exit 124
+2026-12-02T02:14:53Z IMPORTED 3 tester findings into the backlog
+2026-12-02T02:14:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:15:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:15:53Z SUPERVISE start
+2026-12-02T02:19:02Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-12-02T02:19:22Z REQUEUE qa-1392 -> superseded (duplicate of qa-604 (same table inserted inside a heading splits it; both from the tables exploratory pass))
+2026-12-02T02:19:22Z REQUEUE qa-1393 -> superseded (duplicate of qa-1211 (same Add column on a one-row header table leaves a body cell and drops the header))
+2026-12-02T02:19:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:20:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:20:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:21:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:40:26Z EXPLORE math: 2 new items, agent exit 0
+2026-12-02T02:40:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:41:06Z SUPERVISE start
+2026-12-02T02:44:51Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-12-02T02:45:10Z REQUEUE qa-1395 -> superseded (duplicate of qa-602: same wide display equation, same .math-block/clientWidth 597 vs scrollWidth ~2000 and .visual-editor-scroll overflow-x symptom; qa-1353 was already superseded for this at 01:52, this is the third refile)
+2026-12-02T02:45:10Z REQUEUE qa-1396 -> superseded (duplicate of qa-1091: qa-1091 already reproduces data-numbered=true with zero .eqn-num elements using the same \begin{equation} block; this refile only drops the align comparison)
+2026-12-02T02:45:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:45:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:46:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:47:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T02:47:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:07:44Z EXPLORE links-cites-footnotes: 3 new items, agent exit 0
+2026-12-02T03:07:44Z SUPERVISE start
+2026-12-02T03:11:14Z SUPERVISE done: exit 0, 1 requeues queued (all valid)
+2026-12-02T03:11:34Z REQUEUE qa-518 -> open (merged fix (3b3f599, commit 730a8b4) over-scrolls at zoom != 100%: src/editor/EditorSurface.tsx adds getBoundingClientRect deltas to scroller.scrollTop while .paper-sheet is transform: scale(var(--editor-zoom)) (src/styles.css:1168). Correct implementation is still untracked in src/editor/commentReveal.ts)
+2026-12-02T03:11:34Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:12:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:12:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:13:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:14:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:14:32Z SUPERVISE start
+2026-12-02T03:17:26Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T03:17:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:35:11Z EXPLORE review: 6 new items, agent exit 0
+2026-12-02T03:35:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:36:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:36:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:37:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:37:49Z SUPERVISE start
+2026-12-02T03:40:04Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T03:40:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:41:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:52:38Z EXPLORE source-editor: 5 new items, agent exit 0
+2026-12-02T03:52:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:53:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:54:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:54:37Z SUPERVISE start
+2026-12-02T03:57:36Z SUPERVISE done: exit 0, 8 requeues queued (all valid)
+2026-12-02T03:57:56Z REQUEUE qa-1402 -> superseded (same defect as qa-1077 (track changes off after reload); keep qa-1077)
+2026-12-02T03:57:56Z REQUEUE qa-1403 -> superseded (subset of qa-742 (Ctrl+Enter in comment and equation dialogs); keep qa-742)
+2026-12-02T03:57:56Z REQUEUE qa-1404 -> superseded (same defect as qa-1096 (comment inside italic run splits the command); add the bold case there)
+2026-12-02T03:57:56Z REQUEUE qa-1405 -> superseded (same defect as qa-712 (history card repeats inserted text in the after preview))
+2026-12-02T03:57:56Z REQUEUE qa-1407 -> superseded (same defect as qa-774 (title/abstract deleted in source restored after a visual edit))
+2026-12-02T03:57:56Z REQUEUE qa-1408 -> superseded (same defect as qa-720 (source-pane replace all cannot be undone))
+2026-12-02T03:57:56Z REQUEUE qa-1409 -> superseded (same defect as qa-637 (tabular position argument imported as cell text))
+2026-12-02T03:57:56Z REQUEUE qa-1410 -> superseded (same defect as qa-1307 (first switch to Source puts caret before the preamble))
+2026-12-02T03:57:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:58:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T03:59:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:19:43Z EXPLORE long-document: 0 new items, agent exit 124
+2026-12-02T04:20:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:20:42Z IMPORTED 1 tester findings into the backlog
+2026-12-02T04:20:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:21:02Z SUPERVISE start
+2026-12-02T04:23:36Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T04:23:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:24:35Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:25:15Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:25:55Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:44:30Z EXPLORE persistence: 4 new items, agent exit 0
+2026-12-02T04:44:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:45:10Z SUPERVISE start
+2026-12-02T04:48:09Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-02T04:48:29Z REQUEUE qa-1412 -> superseded (duplicate of qa-1276 (same quota-exhausted reload discards the edit and reports the old document as Saved locally; identical repro))
+2026-12-02T04:48:29Z REQUEUE qa-1413 -> superseded (duplicate of qa-1077 (track changes off after reload; fifth refile after qa-1159/qa-1235/qa-1278/qa-1402))
+2026-12-02T04:48:29Z REQUEUE qa-1415 -> superseded (duplicate of qa-562 (restored invalid draft loses its parse error and Retry save control; sourceParseError not restored on boot))
+2026-12-02T04:48:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:49:08Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:49:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:50:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T04:51:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:11:35Z EXPLORE keyboard: 0 new items, agent exit 124
+2026-12-02T05:11:35Z SUPERVISE start
+2026-12-02T05:14:34Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T05:14:54Z IMPORTED 4 tester findings into the backlog
+2026-12-02T05:14:54Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:15:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:16:13Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:16:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:17:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:17:52Z SUPERVISE start
+2026-12-02T05:20:46Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T05:21:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:39:46Z EXPLORE insert-media: 1 new items, agent exit 0
+2026-12-02T05:40:06Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:40:46Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:41:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:42:05Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:42:25Z SUPERVISE start
+2026-12-02T05:45:45Z SUPERVISE done: exit 0, 5 requeues queued (all valid)
+2026-12-02T05:46:04Z REQUEUE qa-1414 -> superseded (duplicate of qa-759 (an unconfirmed https:// placeholder link is autosaved and restored after reload; same repro))
+2026-12-02T05:46:04Z REQUEUE qa-1416 -> superseded (duplicate of qa-1307 (first Source view focuses the textarea at offset 0, so typing lands in the preamble; same repro))
+2026-12-02T05:46:04Z REQUEUE qa-1417 -> superseded (duplicate of qa-660 (Tiptap HardBreak binds Mod-Enter, so Ctrl+Enter compiles and also inserts a hard line break))
+2026-12-02T05:46:04Z REQUEUE qa-1418 -> superseded (duplicate of qa-661 (document editor has no focus ring; same outline-style none measurement))
+2026-12-02T05:46:04Z REQUEUE qa-1419 -> superseded (duplicate of qa-1030 (text colour menu opens on Enter with focus left on the trigger and needs ~10 Tabs to leave))
+2026-12-02T05:46:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T05:46:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T06:05:45Z EXPLORE lists: 1 new items, agent exit 0
+2026-12-02T06:06:04Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T06:06:44Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T06:07:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T06:07:44Z SUPERVISE start
+2026-12-02T06:11:28Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T06:11:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T06:12:27Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T06:13:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:30:25Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:31:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:31:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:32:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:32:42Z SUPERVISE start
+2026-12-02T22:34:51Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-02T22:35:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:46:41Z EXPLORE tables: 2 new items, agent exit 0
+2026-12-02T22:47:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:47:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:48:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:49:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:49:20Z SUPERVISE start
+2026-12-02T22:51:40Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T22:51:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T22:52:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:10:10Z EXPLORE math: 4 new items, agent exit 0
+2026-12-02T23:10:29Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:11:09Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:11:49Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:12:09Z SUPERVISE start
+2026-12-02T23:14:28Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T23:14:48Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:15:28Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:16:07Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:25:57Z EXPLORE links-cites-footnotes: 0 new items, agent exit 0
+2026-12-02T23:26:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:26:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:27:17Z SUPERVISE start
+2026-12-02T23:29:17Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-02T23:29:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:30:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:30:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-02T23:31:31Z SMOKE RED — retrying once: FAIL failures=1 observations=2 consoleErrors=0
+  FAIL harness: Error: page.waitForTimeout: Target page, context or browser has been closed
+2026-12-03T14:31:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:31:42Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:32:22Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:33:02Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:33:22Z SUPERVISE start
+2026-12-03T14:35:31Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
+2026-12-03T14:35:51Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:56:19Z EXPLORE review: 0 new items, agent exit 124
+2026-12-03T14:56:38Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:57:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:57:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:58:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T14:58:57Z SUPERVISE start
+2026-12-03T15:02:12Z SUPERVISE done: exit 0, 2 requeues queued (all valid)
+2026-12-03T15:02:32Z IMPORTED 7 tester findings into the backlog
+2026-12-03T15:02:32Z REQUEUE qa-1424 -> superseded (duplicate of qa-601: same defect (a second display equation inserted right after the first replaces it), same Insert > Equation block repro and expected result; keep the older id)
+2026-12-03T15:02:32Z REQUEUE qa-1423 -> superseded (duplicate of qa-1211: same defect (Add column at a one-row header table's edge writes td and the export loses the header), same repro; qa-1211 already covers either edge and the source round trip)
+2026-12-03T15:02:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:03:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:23:39Z EXPLORE source-editor: 0 new items, agent exit 124
+2026-12-03T15:23:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:24:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:25:18Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:25:38Z SUPERVISE start
+2026-12-03T15:29:43Z SUPERVISE done: exit 0, 16 requeues queued (all valid)
+2026-12-03T15:30:03Z IMPORTED 6 tester findings into the backlog
+2026-12-03T15:30:03Z REQUEUE qa-1234 -> superseded (duplicate of qa-1095: same repro (AAA keep BBB, reject the tracked leading deletion) and same corrupted-revision outcome; qa-1400/qa-1428 already cover the per-card path)
+2026-12-03T15:30:03Z REQUEUE qa-1400 -> superseded (duplicate of qa-1095: same repro and same 'AAA keep BBB keep BBB CCC' / lost-first-word outcome)
+2026-12-03T15:30:03Z REQUEUE qa-1401 -> superseded (duplicate of qa-623 and qa-1070: it re-states both inline-code comment defects in one item (detached code-only thread + prose/code range highlighting only the prose))
+2026-12-03T15:30:03Z REQUEUE qa-1406 -> superseded (duplicate of qa-718: same unclosed-brace-in-preamble defect, different input line (\newcommand instead of \title))
+2026-12-03T15:30:03Z REQUEUE qa-1421 -> superseded (duplicate of qa-1389: identical repro and both list-boundary symptoms; qa-1389 already names the reverse boundary)
+2026-12-03T15:30:03Z REQUEUE qa-1422 -> superseded (duplicate of qa-1394: same Tab/Shift-Tab select-the-adjacent-cell defect and same repro)
+2026-12-03T15:30:03Z REQUEUE qa-1425 -> superseded (duplicate of qa-1135: same cancel-a-math-edit-then-insert equation replacement)
+2026-12-03T15:30:03Z REQUEUE qa-1426 -> superseded (duplicate of qa-719: qa-719 already covers a \label after \end{equation} (and \end{table}))
+2026-12-03T15:30:03Z REQUEUE qa-1427 -> superseded (duplicate of qa-586: qa-586 already covers every standard delimiter including the \(...\) form the app exports)
+2026-12-03T15:30:03Z REQUEUE qa-1428 -> superseded (duplicate of qa-1095: same four-step repro and same outcome, only the title wording differs)
+2026-12-03T15:30:03Z REQUEUE qa-1429 -> superseded (duplicate of qa-710: same tracked paragraph-split reject leaves the split behind and duplicates the tail)
+2026-12-03T15:30:03Z REQUEUE qa-1430 -> superseded (duplicate of qa-623: same code-only comment becomes a detached thread with the false deleted-text warning)
+2026-12-03T15:30:03Z REQUEUE qa-1431 -> superseded (duplicate of qa-1077: same track-changes-off-after-reload defect)
+2026-12-03T15:30:03Z REQUEUE qa-1432 -> superseded (duplicate of qa-1096: same comment-inside-italic-run splits the exported \textit)
+2026-12-03T15:30:03Z REQUEUE qa-1433 -> superseded (duplicate of qa-1070: same prose+inline-code selection highlights only the prose)
+2026-12-03T15:30:03Z REQUEUE qa-1434 -> superseded (duplicate of qa-712: same History card for a tracked paragraph split repeats the text in its after preview)
+2026-12-03T15:30:03Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:30:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:31:23Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:45:33Z EXPLORE long-document: 1 new items, agent exit 0
+2026-12-03T15:45:53Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:46:33Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:46:53Z SUPERVISE start
+2026-12-03T15:50:12Z SUPERVISE done: exit 0, 7 requeues queued (all valid)
+2026-12-03T15:50:32Z REQUEUE qa-1435 -> superseded (duplicate of qa-718: same unvalidated-preamble defect (unbalanced brace reported as 'synchronized' and saved); qa-1406 was already merged into qa-718 for the \newcommand line)
+2026-12-03T15:50:32Z REQUEUE qa-1436 -> superseded (duplicate of qa-774: same deleted title/abstract restored by the next visual edit; qa-774 also covers \author)
+2026-12-03T15:50:32Z REQUEUE qa-1437 -> superseded (duplicate of qa-637: same tabular [t] option leaked into the first table cell)
+2026-12-03T15:50:32Z REQUEUE qa-1438 -> superseded (duplicate of qa-719: qa-719 already covers a \label after \end{table} (and \end{equation}))
+2026-12-03T15:50:32Z REQUEUE qa-1439 -> superseded (duplicate of qa-720: same Replace all that Ctrl+Z cannot undo)
+2026-12-03T15:50:32Z REQUEUE qa-1440 -> superseded (duplicate of qa-1307: same source textarea focused with caret at offset 0, so typing lands before the preamble)
+2026-12-03T15:50:32Z REQUEUE qa-1441 -> superseded (duplicate of qa-649: identical 50-consecutive-headings/109-pages repro)
+2026-12-03T15:50:32Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:51:12Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:51:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T15:52:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:00:06Z EXPLORE persistence: 0 new items, agent exit 0
+2026-12-03T16:00:26Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:00:46Z SUPERVISE start
+2026-12-03T16:03:20Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-03T16:03:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:04:20Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:05:00Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:05:40Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:06:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:26:40Z EXPLORE keyboard: 3 new items, agent exit 0
+2026-12-03T16:26:40Z SUPERVISE start
+2026-12-03T16:29:00Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-03T16:29:19Z REQUEUE qa-1442 -> superseded (duplicate of qa-1307: same first-switch-to-Source caret at offset 0 before the preamble (qa-1440 was already merged into qa-1307 for the same string))
+2026-12-03T16:29:19Z REQUEUE qa-1443 -> superseded (duplicate of qa-660: same Ctrl+Enter inserting a hard line break while compiling)
+2026-12-03T16:29:19Z REQUEUE qa-1444 -> superseded (duplicate of qa-661: same missing focus indicator on the writing surface via the keyboard)
+2026-12-03T16:29:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:29:59Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:30:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:31:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:31:58Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:32:19Z SUPERVISE start
+2026-12-03T16:35:23Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-03T16:35:43Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:56:11Z EXPLORE insert-media: 0 new items, agent exit 124
+2026-12-03T16:56:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:57:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:57:50Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:58:30Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T16:58:50Z SUPERVISE start
+2026-12-03T17:02:19Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-03T17:02:39Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:03:19Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:22:50Z EXPLORE lists: 5 new items, agent exit 0
+2026-12-03T17:23:10Z IMPORTED 3 tester findings into the backlog
+2026-12-03T17:23:10Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:23:51Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:24:31Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:24:51Z SUPERVISE start
+2026-12-03T17:27:36Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-03T17:27:56Z REQUEUE qa-1446 -> superseded (duplicate of qa-1391: same Shift+Down from a paragraph start pulls the unselected next paragraph into the list, same repro and actual)
+2026-12-03T17:27:56Z REQUEUE qa-1447 -> superseded (duplicate of qa-1388: same bullet toggle over two lists unwraps only the first list, same repro and actual)
+2026-12-03T17:27:56Z REQUEUE qa-1449 -> superseded (duplicate of qa-1390: same single-item list-type change converts the whole enumerate, same repro and actual)
+2026-12-03T17:27:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:28:36Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:29:16Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:39:51Z EXPLORE tables: 2 new items, agent exit 0
+2026-12-03T17:40:11Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:40:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:41:12Z SUPERVISE start
+2026-12-03T17:44:36Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-03T17:44:56Z REQUEUE qa-1445 -> superseded (duplicate of qa-1387: same repro (heading clicked, Home > Bulleted list) and same actual (heading becomes a bullet, h1 gone from page and Outline, section lost from LaTeX))
+2026-12-03T17:44:56Z REQUEUE qa-1453 -> superseded (duplicate of qa-1394: same Tab/Shift-Tab-into-adjacent-table-cell bug, same non-collapsed selection and typing replaces the cell; only the keys typed differ)
+2026-12-03T17:44:56Z REQUEUE qa-1454 -> superseded (duplicate of qa-1211: same header-only table, Add column left/right creates a body cell; qa-1211 has the fuller source-round-trip repro)
+2026-12-03T17:44:56Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:45:37Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:46:17Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:46:57Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:58:32Z EXPLORE math: 3 new items, agent exit 0
+2026-12-03T17:58:52Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T17:59:12Z SUPERVISE start
+2026-12-03T18:01:41Z SUPERVISE done: exit 0, 3 requeues queued (all valid)
+2026-12-03T18:02:01Z REQUEUE qa-1455 -> superseded (duplicate of qa-601: same repro (two equation blocks inserted back to back, no click between) and same actual (first block lost, only second survives))
+2026-12-03T18:02:01Z REQUEUE qa-1456 -> superseded (duplicate of qa-1135: same repro (Cancel a math edit, then insert another formula) and same actual (the still-selected atom is replaced))
+2026-12-03T18:02:01Z REQUEUE qa-1457 -> superseded (duplicate of qa-1066: same repro (update an inline equation, then type) and same actual (text lands before the formula))
+2026-12-03T18:02:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T18:02:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T18:03:21Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T18:04:01Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T18:04:41Z WORK IN PROGRESS outside qa/ (3 file(s)) — leaving the tree alone, idling
+2026-12-03T18:23:22Z EXPLORE links-cites-footnotes: 5 new items, agent exit 0
+2026-12-03T18:23:22Z SUPERVISE start
+2026-12-03T18:26:37Z SUPERVISE done: exit 0, 0 requeues queued (all valid)
+2026-12-03T18:26:57Z WORK IN PROGRESS outside qa/ (2 file(s)) — leaving the tree alone, idling
+2026-12-03T18:27:37Z WORK IN PROGRESS outside qa/ (2 file(s)) — leaving the tree alone, idling
+2026-12-03T18:28:17Z WORK IN PROGRESS outside qa/ (5 file(s)) — leaving the tree alone, idling
+2026-12-03T18:28:57Z WORK IN PROGRESS outside qa/ (5 file(s)) — leaving the tree alone, idling
+2026-12-03T18:29:37Z WORK IN PROGRESS outside qa/ (5 file(s)) — leaving the tree alone, idling
+2026-12-03T18:29:57Z SUPERVISE start

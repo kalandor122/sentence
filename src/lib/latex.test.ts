@@ -969,7 +969,6 @@ describe("LaTeX generation", () => {
   it("rejects a command outside the supported subset instead of reading it as text", () => {
     const cases: Array<[string, string]> = [
       ["vspace", "Before space.\\vspace{1em}After space."],
-      ["url", "Visit \\url{https://example.org/zx} now."],
       ["noindent", "\\noindent ZXNOINDENT paragraph."],
       ["caption", "A line before. \\caption{ZXCAPTION} A line after."],
     ];
@@ -4482,5 +4481,25 @@ describe("importing real papers", () => {
     const tex = wrap("\\begin{table*}\\caption{Wide table}\\end{table*}\n\nText.");
     const { document } = latexToDocument(tex, DEFAULT_SETTINGS, true);
     expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("table*");
+  });
+});
+
+describe("citations and urls from the wild", () => {
+  const wrap = (body: string) => `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+
+  it("keeps natbib's citation spelling", () => {
+    const tex = wrap("As shown \\citep[p.~3]{knuth1984} and \\citet{lamport1994}.");
+    const { document } = latexToDocument(tex, DEFAULT_SETTINGS);
+    const out = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(out).toContain("\\citep[p.~3]{knuth1984}");
+    expect(out).toContain("\\citet{lamport1994}");
+  });
+
+  it("reads \\url as a link whose text is the address", () => {
+    const tex = wrap("See \\url{https://example.org/zx} for details.");
+    const { document } = latexToDocument(tex, DEFAULT_SETTINGS);
+    const json = JSON.stringify(document);
+    expect(json).toContain('"link"');
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).toContain("\\url{https://example.org/zx}");
   });
 });

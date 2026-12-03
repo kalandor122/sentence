@@ -675,7 +675,13 @@ function applyMarks(text: string, marks: DocumentMark[] | undefined): string {
         break;
       case "link": {
         const href = typeof mark.attrs?.href === "string" ? mark.attrs.href : "";
-        rendered = `\\href{${escapeLatexUrl(href)}}{${rendered}}`;
+        // A link whose text is the address is what \url prints; writing it back
+        // that way keeps it identical to the source (and keeps a URL inside a
+        // footnote, whose text is plain characters, from gaining escapes).
+        rendered =
+          href && rendered === escapeLatexUrl(href)
+            ? `\\url{${escapeLatexUrl(href)}}`
+            : `\\href{${escapeLatexUrl(href)}}{${rendered}}`;
         break;
       }
       case "fontFamily": {
@@ -745,7 +751,13 @@ function inlineContent(
       .slice(index, end)
       .map((node) => inlineNodeToLatex(node, settings, protectFragile, skipFootnotes))
       .join("");
-    rendered += href === null ? body : `\\href{${escapeLatexUrl(href)}}{${body}}`;
+    // A link whose text is the address is what \url prints.
+    rendered +=
+      href === null
+        ? body
+        : body === escapeLatexUrl(href)
+          ? `\\url{${escapeLatexUrl(href)}}`
+          : `\\href{${escapeLatexUrl(href)}}{${body}}`;
     index = end - 1;
   }
   return rendered;
@@ -769,7 +781,10 @@ function inlineNodeToLatex(
   }
   if (node.type === "citation") {
     const note = attribute(node, "note");
-    return `\\cite${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
+    // natbib spells the same citation several ways; keep the author's choice.
+    const command = attribute(node, "command") ?? "cite";
+    const name = /^cite[a-zA-Z]*$/.test(command) ? command : "cite";
+    return `\\${name}${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
   }
   if (node.type === "footnote") {
     if (skipFootnotes) return "";
@@ -1999,17 +2014,31 @@ function parseInline(
       continue;
     }
 
-    const citeMatch = remainder.match(/^\\cite(?:\[([^\]]*)\])?\{([^}]*)\}/);
+    const citeMatch = remainder.match(/^\\(cite[a-zA-Z]*)(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (citeMatch) {
       flush();
       content.push({
         type: "citation",
         attrs: {
-          key: citationKeys(citeMatch[2]).join(","),
-          ...(citeMatch[1] === undefined ? {} : { note: citeMatch[1] }),
+          key: citationKeys(citeMatch[3]).join(","),
+          ...(citeMatch[2] === undefined ? {} : { note: citeMatch[2] }),
+          ...(citeMatch[1] === "cite" ? {} : { command: citeMatch[1] }),
         },
       });
       index += citeMatch[0].length;
+      continue;
+    }
+
+    // \url{...} is the address itself as the text, unlike \href{url}{text}.
+    const urlMatch = remainder.match(/^\\url\{([^}]*)\}/);
+    if (urlMatch) {
+      flush();
+      content.push({
+        type: "text",
+        text: urlMatch[1],
+        marks: [{ type: "link", attrs: { href: urlMatch[1] } }],
+      });
+      index += urlMatch[0].length;
       continue;
     }
 
