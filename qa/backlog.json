@@ -2,6 +2,88 @@
   "notes": "Queue for the QA loop. Statuses: open | in_progress | done | blocked | regressed. cycle.py takes the highest severity open item; triage.py appends what the automated pass found.",
   "items": [
     {
+      "id": "qa-1469",
+      "title": "Cannot multicite via the UI when rebuilding a real paper (2403.01616v2)",
+      "why": "Rebuilding Towards Comprehensive Vietnamese Retrieval-Augmented Generation and Large Language Models step by step in the app: the multicite step failed (cannot cite two works together). A paper has to be rebuildable with the ribbon and dialogs alone.",
+      "severity": "high",
+      "files": [
+        "src/App.tsx",
+        "src/components/Ribbon.tsx",
+        "src/lib/latex.ts"
+      ],
+      "hint": "Run: node qa/rebuild-paper.mjs 2403.01616v2. Step multicite (multicite) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
+      "status": "open",
+      "source": "rebuild:multicite",
+      "attempts": 0
+    },
+    {
+      "id": "qa-1468",
+      "title": "Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)",
+      "why": "Rebuilding Towards Comprehensive Vietnamese Retrieval-Augmented Generation and Large Language Models step by step in the app: the subheading step failed (\\subsubsection{\u2026}). A paper has to be rebuildable with the ribbon and dialogs alone.",
+      "severity": "high",
+      "files": [
+        "src/App.tsx",
+        "src/components/Ribbon.tsx",
+        "src/lib/latex.ts"
+      ],
+      "hint": "Run: node qa/rebuild-paper.mjs 2403.01616v2. Step h3 (subheading) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
+      "status": "in_progress",
+      "source": "rebuild:subheading",
+      "attempts": 1,
+      "startedAt": "2026-12-03T19:44:36Z",
+      "lastAttemptAt": "2026-12-03T19:44:36Z"
+    },
+    {
+      "id": "qa-1466",
+      "title": "Cannot paragraph via the UI when rebuilding a real paper (2403.02176v1)",
+      "why": "Rebuilding EEE-QA: Exploring Effective and Efficient Question-Answer Representations step by step in the app: the paragraph step failed (This paper presents our ). A paper has to be rebuildable with the ribbon and dialogs alone.",
+      "severity": "high",
+      "files": [
+        "src/App.tsx",
+        "src/components/Ribbon.tsx",
+        "src/lib/latex.ts"
+      ],
+      "hint": "Run: node qa/rebuild-paper.mjs 2403.02176v1. Step p2 (paragraph) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
+      "status": "superseded",
+      "source": "rebuild:2403.02176v1:p2",
+      "attempts": 1,
+      "startedAt": "2026-12-03T19:42:36Z",
+      "lastAttemptAt": "2026-12-03T19:42:36Z",
+      "note": "filed from a run where the dev server was down; the paragraph verb passes"
+    },
+    {
+      "id": "qa-1465",
+      "title": "Cannot table via the UI when rebuilding a real paper (2403.02176v1)",
+      "why": "Rebuilding EEE-QA: Exploring Effective and Efficient Question-Answer Representations step by step in the app: the table step failed (table command). A paper has to be rebuildable with the ribbon and dialogs alone.",
+      "severity": "high",
+      "files": [
+        "src/App.tsx",
+        "src/components/Ribbon.tsx",
+        "src/lib/latex.ts"
+      ],
+      "hint": "Run: node qa/rebuild-paper.mjs 2403.02176v1. Step table (table) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
+      "status": "superseded",
+      "source": "rebuild:2403.02176v1:table",
+      "attempts": 0,
+      "note": "not reproducible as a missing affordance: the table step is paper-independent and qa/rebuild-report.json records it ok (2403.02677v1, 13/13, 19:30:50Z); the 2403.02176v1 run was a bad run"
+    },
+    {
+      "id": "qa-1464",
+      "title": "Cannot inlinemath via the UI when rebuilding a real paper (2403.02176v1)",
+      "why": "Rebuilding EEE-QA: Exploring Effective and Efficient Question-Answer Representations step by step in the app: the inlinemath step failed (inline math). A paper has to be rebuildable with the ribbon and dialogs alone.",
+      "severity": "high",
+      "files": [
+        "src/App.tsx",
+        "src/components/Ribbon.tsx",
+        "src/lib/latex.ts"
+      ],
+      "hint": "Run: node qa/rebuild-paper.mjs 2403.02176v1. Step inline-math (inlinemath) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
+      "status": "superseded",
+      "source": "rebuild:2403.02176v1:inline-math",
+      "attempts": 0,
+      "note": "not reproducible as a missing affordance: qa/rebuild-report.json ran the same hardcoded inline-math step on 2403.02677v1 at 19:30:50Z and recorded 13/13 ok; the 2403.02176v1 11/14 run was a bad run"
+    },
+    {
       "id": "qa-001",
       "title": "Ribbon clips its primary action at 1280px (Compile cut off)",
       "why": "At a 1280x800 window the Build group's Compile button is clipped by the viewport edge, so the most important action is half-invisible. Word keeps every group reachable at narrow widths.",
@@ -8282,12 +8364,12 @@
       ],
       "hint": "Repro: 1. Open a project and add a comment to 'A sentence' in the first paragraph (Review > New comment). 2. Scroll the editor to the bottom so the commented sentence is above the visible page area. 3. In the Review panel, click the comment card.\nActual: The editor's scrollTop stays at its maximum (606), the comment highlight remains off-screen (its box is at y=22 while the editor viewport starts at y=149), and its class stays 'comment-highlight'. Only a subtle border change on the card occurs, so comments on off-screen text cannot be located from the panel.",
       "source": "explore:review:clicking a comment thread in the review panel does not reveal or mark the commented text in the document",
-      "status": "open",
+      "status": "done",
       "attempts": 1,
       "startedAt": "2026-11-29T17:54:16Z",
       "lastAttemptAt": "2026-11-29T17:54:16Z",
       "doneAt": "2026-11-29T18:00:46Z",
-      "note": "merged fix (3b3f599, commit 730a8b4) over-scrolls at zoom != 100%: src/editor/EditorSurface.tsx adds getBoundingClientRect deltas to scroller.scrollTop while .paper-sheet is transform: scale(var(--editor-zoom)) (src/styles.css:1168). Correct implementation is still untracked in src/editor/commentReveal.ts"
+      "note": "fix is on main: 2efb035 added src/editor/commentReveal.ts (zoom-safe scrollIntoView), wired in src/editor/EditorSurface.tsx:1093-1105 with commentReveal counter, covered by src/editor/commentReveal.test.ts; the stale note says the file is untracked"
     },
     {
       "id": "qa-519",
@@ -15789,8 +15871,9 @@
       "hint": "Repro: Open http://localhost:1420 in a fresh browser profile and click 'Create a project'. Click the writing surface, press Ctrl+A and type 'AAA keep BBB'. Open the Review tab and click 'Track changes'. Press Ctrl+End and type ' CCC', then wait about 2 s until the History panel shows one tracked change. Select 'AAA' at the start of the paragraph and press Backspace, then wait about 2 s until History lists two tracked-change cards (newest first: before 'AAA keep BBB CCC' / after 'keep BBB CCC', then before 'AAA keep BBB' / after 'AAA keep BBB CCC'). Click Reject on the first (newest, deletion) card, then click Reject on the remaining card.\nActual: After the first Reject the editor reads 'AAA keep BBB keep BBB CCC': the untouched insertion revision is recomputed against a corrupted snapshot and draws a second, struck-through ' keep BBB' in the paragraph (the status bar still says 4 words, confirming the duplicate is a review decoration). The remaining History card now claims before 'AAA keep BBB' and after 'AAAAAA keep BBB CCC'. Rejecting that remaining card then rewrites the document to ' keep BBB' (the same value is stored in localStorage['sentence.workspace']), so the word 'AAA' that the previous rejection restored is permanently lost. Two fresh runs produced the same output.",
       "source": "explore:review:rejecting a tracked deletion of the first words corrupts the other pending revision, so the editor shows a phantom dupli",
       "status": "in_progress",
-      "attempts": 0,
-      "startedAt": "2026-12-03T19:15:09Z"
+      "attempts": 1,
+      "startedAt": "2026-12-03T19:15:09Z",
+      "lastAttemptAt": "2026-12-03T19:15:09Z"
     },
     {
       "id": "qa-1096",
@@ -16304,7 +16387,10 @@
       ],
       "hint": "Repro: Create a new project. In the editor click the paragraph \"The central model can be expressed compactly\", press Ctrl+End, press Enter and type \"CancelBlock: \". Open Insert > Equation block, enter `original = 1` and click Insert. Click the rendered equation, press Cancel in the Edit equation dialog, then immediately open Insert > Equation block again, enter `replacement = 2` and click Insert. Read the page, then open View > LaTeX. Inline variant: type \"CancelInline: \" in a paragraph, open Insert > Inline equation, enter `keep` and click Insert, click the rendered formula, press Cancel, then immediately open Insert > Inline equation, enter `added` and click Insert.\nActual: After the second display insert the page contains only `replacement = 2`; `original = 1` is gone and the LaTeX has no equation* for it. In the inline variant the `keep` node is gone and only `added` remains (probe nodes after the run: x^3, cc, bb, added). No confirmation, toast or console error is emitted. Cancelling alone keeps the equation, so the loss happens because the just-cancelled atom is still selected when the next equation is inserted.",
       "source": "explore:math:inserting an equation after cancelling a math edit silently replaces the equation that was being edited",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 1,
+      "startedAt": "2026-12-03T19:43:24Z",
+      "lastAttemptAt": "2026-12-03T19:43:24Z"
     },
     {
       "id": "qa-1136",
@@ -20522,6 +20608,90 @@
       "source": "explore:links-cites-footnotes:add link rejects a bare localhost:port address while accepting other bare hosts",
       "status": "superseded",
       "note": "duplicate of qa-1094: same localhost:port rejection; qa-1094 has the fuller two-case repro"
+    },
+    {
+      "id": "qa-1463",
+      "title": "Show two-column layout in the visual page",
+      "why": "The Columns control now changes the .tex but the page still renders one column, so the setting looks broken until you compile.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "When settings.columns === 'two', the page body should render as two columns: set column-count/column-gap on the editor content column in src/styles.css driven by a data attribute on the page sheet, keep tables/figures/code blocks unbroken (break-inside: avoid), and make the page sheet width follow the paper width as it does now. Pagination measure must not count the same text twice \u2014 if columns confuse the height measurement, fall back to measuring the single-column flow but keep the visual two-column rendering. Acceptance: smoke sets Columns to Two and asserts the editor body reports column-count 2, then sets it back to One and asserts 1.",
+      "source": "roadmap:show two-column layout in the visual page",
+      "status": "open"
+    },
+    {
+      "id": "qa-1467",
+      "title": "Selecting a comment thread often leaves no active highlight, and a comment spanning an italic run never highlights at al",
+      "why": "Exploratory pass on review (visual): expected Every click on a thread card immediately gives that thread's text the dark active highlight (the comment-highlight-active style), so the reviewer can see which words the selected thread covers.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: 1. Open the app in the browser and click New document (the demo project). 2. Open the Review/Comments sidebar. 3. Triple-click the first body paragraph 'A sentence is not merely a container for information. It is a small structure of attention, carrying an idea from one mind into another.', choose Review > New comment, enter 'QA', click Comment. 4. In the Review panel click the demo thread 'This is the kind of paragraph that benefits from a quieter interface.' once. 5. Click the same demo thread a second time. 6. Click the 'QA' thread twice.\nActual: Step 4 marks the demo card active and removes the active style from the previously selected comment, but no highlight in the document receives the active style; only a second click on the same demo card darkens its text (step 5). The 'QA' thread (its range is split into three highlight fragments by the 'a container for information' italic run) never gets the active style, even after two clicks (step 6), so selecting it cannot locate its text; the panel shows the thread as active while every highlight stays in the normal state.",
+      "source": "explore:review:selecting a comment thread often leaves no active highlight, and a comment spanning an italic run never highlights at al",
+      "status": "open"
+    },
+    {
+      "id": "qa-1470",
+      "title": "Replace all in the LaTeX source cannot be undone and wipes the prior source undo history",
+      "why": "Exploratory pass on source-editor (functional): expected Ctrl+Z restores REPLACEME and removes SWAPPEDME, and earlier source edits remain undoable.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Create a project, type a marker in the visual editor, switch to Source via the status bar, place the caret before \\end{document}, and type \" REPLACEME\". Press Ctrl+F, find REPLACEME, click Show replace, replace with SWAPPEDME, click Replace all, close Find with Escape, click into the LaTeX textarea, then press Ctrl+Z.\nActual: Ctrl+Z leaves SWAPPEDME in the textarea and does not restore REPLACEME. A second Ctrl+Z also does not bring REPLACEME back: the replacement reset the editor history instead of adding an undo step.",
+      "source": "explore:source-editor:replace all in the latex source cannot be undone and wipes the prior source undo history",
+      "status": "open"
+    },
+    {
+      "id": "qa-1471",
+      "title": "Unbalanced braces in the preamble are accepted as a successful source sync",
+      "why": "Exploratory pass on source-editor (functional): expected Apply source reports Invalid LaTeX: missing closing brace, keeps the draft unapplied, and does not claim the document was synchronized.",
+      "severity": "high",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Switch to Source and insert \"\\newcommand{\\probe}{No close\" on its own line immediately before \\begin{document}. Click Apply source.\nActual: The toast says \"Visual document synchronized from LaTeX.\" with no parse-error banner; the malformed \\newcommand line stays in the source and Apply source becomes disabled as if the draft had been accepted.",
+      "source": "explore:source-editor:unbalanced braces in the preamble are accepted as a successful source sync",
+      "status": "open"
+    },
+    {
+      "id": "qa-1472",
+      "title": "Deleting the \\title line in Source is reverted by the next visual edit",
+      "why": "Exploratory pass on source-editor (content): expected The title deleted from the source stays deleted, matching the source that was just applied.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Switch to Source, delete the complete \\title{...} line, and click Apply source (the source is accepted with no error). Switch to Visual, click at the end of the document, type a character, wait for autosave, then switch back to Source.\nActual: The regenerated source contains the deleted \\title{...} line again, because the old title setting is re-exported after the visual edit.",
+      "source": "explore:source-editor:deleting the \\title line in source is reverted by the next visual edit",
+      "status": "open"
+    },
+    {
+      "id": "qa-1473",
+      "title": "A valid tabular position option is imported as table cell text",
+      "why": "Exploratory pass on source-editor (content): expected The table has the cells POS-A / POS-B and 1 / 2; [t] only positions the tabular.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: Switch to Source, insert before \\end{document}: \\begin{table}[h]\\centering\\begin{tabular}[t]{ll} POS-A & POS-B \\\\ 1 & 2 \\\\ \\end{tabular}\\caption{Positioned probe table}\\end{table}. Click Apply source, then switch to Visual.\nActual: The first cell is imported as \"[t]ll POS-A\", so the optional tabular argument is emitted as visible table content. Apply source reports no error.",
+      "source": "explore:source-editor:a valid tabular position option is imported as table cell text",
+      "status": "open"
+    },
+    {
+      "id": "qa-1474",
+      "title": "Source view opens with the caret at offset 0, so typing lands before \\documentclass",
+      "why": "Exploratory pass on source-editor (ux): expected The pane continues at the caret the user was using, or at least opens inside the document body so the text is part of the document.",
+      "severity": "low",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: From the visual editor, click at the end of the document, type a marker, then switch to Source via the status bar. Without clicking in the textarea, type \"% ENTRY-PROBE\".\nActual: The textarea has selectionStart 0, so the text is inserted before \\documentclass and changes the preamble instead of the body.",
+      "source": "explore:source-editor:source view opens with the caret at offset 0, so typing lands before \\documentclass",
+      "status": "open"
     }
   ]
 }

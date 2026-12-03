@@ -692,6 +692,7 @@ export default function App() {
   // find the key that was typed.
   const [bibliographySeed, setBibliographySeed] = useState("");
   const [mathEditor, setMathEditor] = useState<MathEditorState | null>(null);
+  const mathSubmitted = useRef(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [recent, setRecent] = useState<RecentProject[]>(loadRecent);
   // Mirrors `recent` so the list can be written outside the state updater: a
@@ -2104,6 +2105,7 @@ export default function App() {
 
   const handleMathSubmit = (latex: string) => {
     if (!mathEditor || !editor) return;
+    mathSubmitted.current = true;
     // A complete environment typed into the equation dialog is stored with its
     // own environment and numbering; a bare body keeps the block it is editing.
     const attrs =
@@ -2161,7 +2163,30 @@ export default function App() {
   };
 
   const closeMathEditor = () => {
+    const submitted = mathSubmitted.current;
+    mathSubmitted.current = false;
+    const selection = editor?.state.selection;
     setMathEditor(null);
+    // Cancelling an edit leaves the clicked equation selected, and the next
+    // insert would replace that selection with the new equation. Put the caret
+    // beside the atom so it stays in the document, as typing already does.
+    if (
+      !submitted &&
+      editor &&
+      selection instanceof NodeSelection &&
+      (selection.node.type.name === "mathInline" || selection.node.type.name === "mathBlock")
+    ) {
+      // A text caret after the atom keeps the next insert beside it; a block at
+      // the end of the document has no text after it, so fall back to the text
+      // before it.
+      const caret =
+        TextSelection.findFrom(editor.state.doc.resolve(selection.to), 1, true) ??
+        TextSelection.findFrom(editor.state.doc.resolve(selection.from), -1, true);
+      if (caret) {
+        editor.chain().focus().setTextSelection(caret).run();
+        return;
+      }
+    }
     // The dialog steals focus from the editor; restore it (and the selection on
     // a clicked math node) so typing and Backspace/Delete work immediately.
     editor?.commands.focus();

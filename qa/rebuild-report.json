@@ -1,7 +1,7 @@
 {
-  "paper": "2403.01616v2",
-  "at": "2026-12-03T19:13:25.245Z",
-  "title": "Towards Comprehensive Vietnamese Retrieval-Augmented Generation and Large Language Models",
+  "paper": "2403.02176v1",
+  "at": "2026-12-03T19:45:47.885Z",
+  "title": "EEE-QA: Exploring Effective and Efficient Question-Answer Representations",
   "steps": [
     {
       "step": "title",
@@ -19,18 +19,18 @@
       "step": "h2",
       "kind": "heading",
       "ok": true,
-      "detail": "\\section{Main contributions"
+      "detail": "\\section{From One to Multiple"
     },
     {
       "step": "p1",
       "kind": "paragraph",
       "ok": true,
-      "detail": "Together, let's work tow"
+      "detail": "Intuitively, having all "
     },
     {
       "step": "bold",
       "kind": "bold",
-      "ok": true,
+      "ok": false,
       "detail": "bold run"
     },
     {
@@ -55,9 +55,9 @@
       "step": "p2",
       "kind": "paragraph",
       "ok": true,
-      "detail": "We conducted a single-ep"
+      "detail": "This paper presents our "
     }
   ],
-  "passed": 9,
+  "passed": 8,
   "total": 9
 }
