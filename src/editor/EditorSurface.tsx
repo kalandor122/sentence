@@ -1300,18 +1300,33 @@ export default function EditorSurface({
       // Top of the text area on the page after the one that holds `top`.
       const nextPageTopMargin = (top: number) =>
         (Math.floor(Math.max(0, top) / geometry.height) + 1) * geometry.height + geometry.margin;
+      // Only the last heading of a run introduces the body below it, so only
+      // that one has to keep with it. A heading directly above another heading
+      // may break between them: splitting there is a line gap like a tall
+      // paragraph's, where pushing it a whole page down would leave a
+      // page-sized hole.
+      const headingBreakAllowed = (heading: HTMLElement) => {
+        const next = heading.nextElementSibling as HTMLElement | null;
+        if (!next || next.hasAttribute("data-page-break")) return true;
+        if (/^H[1-3]$/.test(next.tagName)) return true;
+        return !next.textContent?.trim();
+      };
       // A block taller than one page is split at the page edges. Inserting a
       // gap between two lines keeps the model as one paragraph while moving the
       // rest of the text to the next page's top margin.
+      const gappedBlocks = new Set<HTMLElement>();
       const planGaps = () => {
         const gaps: Array<{ pos: number; height: number }> = [];
         let gapShift = 0;
+        gappedBlocks.clear();
         for (const block of blocks) {
           if (!(block instanceof HTMLElement) || block.hasAttribute("data-page-break")) continue;
           // Lists and blockquotes hold their text in child blocks, but a long
           // one still has to be split at the page edges like a paragraph.
           if (!/^(P|H[1-3]|UL|OL|BLOCKQUOTE)$/.test(block.tagName)) continue;
-          if (block.offsetHeight <= geometry.contentHeight) continue;
+          if (block.offsetHeight <= geometry.contentHeight) {
+            if (!/^H[1-3]$/.test(block.tagName) || !headingBreakAllowed(block)) continue;
+          }
           const lines = textLines(block, zoom);
           const top = offsetWithin(block, sheet);
           const planned = pageLineGaps(
@@ -1323,11 +1338,14 @@ export default function EditorSurface({
             top + block.offsetHeight + gapShift,
             geometry,
           );
+          let applied = false;
           for (const gap of planned) {
             const pos = lineStartPosition(editor.view, lines[gap.line]);
             if (pos === null) continue;
             gaps.push({ pos, height: gap.height });
+            applied = true;
           }
+          if (applied) gappedBlocks.add(block);
           gapShift += planned.reduce((total, gap) => total + gap.height, 0);
         }
         return gaps;
@@ -1357,6 +1375,8 @@ export default function EditorSurface({
         for (let index = 0; index < blocks.length; index += 1) {
           const block = blocks[index];
           if (!(block instanceof HTMLElement) || block.hasAttribute("data-page-break")) continue;
+          // Blocks already split by a line gap sit where the gap put them.
+          if (gappedBlocks.has(block)) continue;
           const box = contentBox(block);
           // Tall blocks are handled by their line gaps, not by moving them.
           if (box.height > geometry.contentHeight) continue;
@@ -1366,28 +1386,37 @@ export default function EditorSurface({
           let overflow = box.top + box.height > contentBottomLimit(box.top);
           if (!overflow && /^H[1-3]$/.test(block.tagName)) {
             // Keep a heading on the same page as the body it introduces. A
-            // part title sits directly above its section heading, so a run of
-            // headings moves as one unit with that body; otherwise the pair is
-            // split at a page edge. An explicit page break right after the run
-            // is left alone.
+            // part title sits directly above its section heading, so when the
+            // run of headings and that body fit on one page they move together;
+            // a run longer than a page flows and only its last heading is kept
+            // with the body. An explicit page break right after the run is left
+            // alone.
             let last = block;
             let body = block.nextElementSibling as HTMLElement | null;
             while (body && /^H[1-3]$/.test(body.tagName)) {
               last = body;
               body = body.nextElementSibling as HTMLElement | null;
             }
-            if (body && body.hasAttribute("data-page-break")) body = null;
+            if (body && (body.hasAttribute("data-page-break") || !body.textContent?.trim())) {
+              body = null;
+            }
             const lastBox = contentBox(last);
-            const headingRun = lastBox.top + lastBox.height - box.top;
-            const pageTop =
-              Math.floor(Math.max(0, box.top) / geometry.height) * geometry.height;
             const lastPageTop =
               Math.floor(Math.max(0, lastBox.top) / geometry.height) * geometry.height;
-            // A run of headings longer than a page cannot be kept whole; let it
-            // flow and only keep each heading inside its text area.
-            if (body && headingRun <= geometry.contentHeight) {
+            if (body) {
               const bodyBox = contentBox(body);
-              if (bodyBox.height > geometry.contentHeight) {
+              const bodyPageTop =
+                Math.floor(Math.max(0, bodyBox.top) / geometry.height) * geometry.height;
+              const bodyFits = bodyBox.height <= geometry.contentHeight;
+              const headingRun = lastBox.top + lastBox.height - box.top;
+              // The run moves as a whole only while the page can hold all of it
+              // with the body; otherwise only the last heading keeps with it.
+              const groupFits =
+                headingRun + (bodyFits ? bodyBox.height : 0) <= geometry.contentHeight;
+              const keeperPageTop = groupFits
+                ? Math.floor(Math.max(0, box.top) / geometry.height) * geometry.height
+                : lastPageTop;
+              if (!bodyFits) {
                 // A body taller than a page cannot move as a whole, so its line
                 // gaps can push the first line onto the next page while its box
                 // stays where it was. The page that holds that first line is
@@ -1397,13 +1426,11 @@ export default function EditorSurface({
                 const firstTop = offsetWithin(body, sheet) + (first?.top ?? 0);
                 const firstPageTop =
                   Math.floor(Math.max(0, firstTop) / geometry.height) * geometry.height;
-                overflow = lastPageTop !== pageTop || firstPageTop !== pageTop;
-              } else if (headingRun + bodyBox.height <= geometry.contentHeight) {
-                const bodyPageTop =
-                  Math.floor(Math.max(0, bodyBox.top) / geometry.height) * geometry.height;
+                overflow = lastPageTop !== keeperPageTop || firstPageTop !== lastPageTop;
+              } else {
                 overflow =
-                  lastPageTop !== pageTop ||
-                  bodyPageTop !== pageTop ||
+                  lastPageTop !== keeperPageTop ||
+                  bodyPageTop !== lastPageTop ||
                   bodyBox.top + bodyBox.height > contentBottomLimit(bodyBox.top);
               }
             }
