@@ -1202,6 +1202,18 @@ export default function EditorSurface({
         basePadding.set(index, parseFloat(getComputedStyle(block).paddingTop) || 0);
       }
       snapShifts.set(index, (snapShifts.get(index) ?? 0) + shift);
+      // Moving this block shifts every block after it, so their snap padding was
+      // measured against a layout that no longer exists. Drop it and let the
+      // next pass place them again from their new position.
+      for (const key of Array.from(snapShifts.keys())) {
+        if (key > index) snapShifts.delete(key);
+      }
+      for (const key of Array.from(imageCaps.keys())) {
+        if (key > index) imageCaps.delete(key);
+      }
+      for (const key of Array.from(tableShifts.keys())) {
+        if (key > index) tableShifts.delete(key);
+      }
       applySnap();
     };
     // ProseMirror's table node view wraps the table in a DIV, so a table taller
@@ -1381,6 +1393,9 @@ export default function EditorSurface({
             }
           }
           if (!overflow) continue;
+          console.log(
+            `[snap] i=${index} ${block.tagName} "${block.textContent.slice(0, 8)}" top=${Math.round(box.top)} h=${Math.round(box.height)} pad=${Math.round(parseFloat(getComputedStyle(block).paddingTop) || 0)} -> ${Math.round(nextPageTopMargin(box.top) - box.top)}`,
+          );
           snapBlock(block, index, nextPageTopMargin(box.top) - box.top);
           moved = true;
           break;

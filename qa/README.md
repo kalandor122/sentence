@@ -46,3 +46,16 @@ ZOTERO_LIVE=1 cargo test --manifest-path src-tauri/Cargo.toml --lib zotero
 
 Then kill Zotero and delete `/tmp/zprof`, `/tmp/zdata`, `/tmp/Zotero_linux-x86_64`.
 
+## arXiv corpus (import fidelity)
+
+```sh
+node qa/arxiv-corpus.mjs 10      # download LaTeX sources to /tmp/arxiv-corpus
+node qa/arxiv-roundtrip.mjs      # parse → write back → measure, writes report.json
+```
+
+Reports, per paper: words kept (%), raw-LaTeX blocks (source the model does not
+own, preserved verbatim), whether the emitted LaTeX is stable when reopened, and
+which commands or environments were dropped. It exits non-zero unless every paper
+parses, so it can gate a release. Today: 10/10 open, median 97% of the words
+kept, 10/10 stable, 190 blocks raw across the corpus.
+
