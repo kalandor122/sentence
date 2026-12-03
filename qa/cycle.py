@@ -66,8 +66,15 @@ def save_backlog(data: dict) -> None:
     tmp.replace(BACKLOG)
 
 
+FOCUS_PREFIXES = ("rebuild:", "smoke-fail:")
+
+
 def pick(data: dict) -> dict | None:
-    items = [i for i in data["items"] if i.get("status") == "open"]
+    items = [
+        i for i in data["items"]
+        if i.get("status") == "open"
+        and str(i.get("source", "")).startswith(FOCUS_PREFIXES)
+    ]
     items.sort(key=lambda i: (SEV_ORDER.get(i.get("severity", "low"), 9), i["id"]))
     return items[0] if items else None
 
