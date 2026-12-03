@@ -12,9 +12,10 @@
         "src/lib/latex.ts"
       ],
       "hint": "Run: node qa/rebuild-paper.mjs 2403.01616v2. Step multicite (multicite) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
-      "status": "open",
+      "status": "in_progress",
       "source": "rebuild:multicite",
-      "attempts": 0
+      "attempts": 0,
+      "startedAt": "2026-12-03T21:12:21Z"
     },
     {
       "id": "qa-1468",
@@ -27,12 +28,12 @@
         "src/lib/latex.ts"
       ],
       "hint": "Run: node qa/rebuild-paper.mjs 2403.01616v2. Step h3 (subheading) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
-      "status": "in_progress",
+      "status": "done",
       "source": "rebuild:subheading",
       "attempts": 1,
       "startedAt": "2026-12-03T21:08:39Z",
       "lastAttemptAt": "2026-12-03T21:08:39Z",
-      "doneAt": "2026-12-03T19:47:35Z",
+      "doneAt": "2026-12-03T21:11:38Z",
       "note": "Still open at HEAD 3fbc4ba: the merge changed only the math dialog (qa-1135's fix), no heading code. Root cause is src/components/Ribbon.tsx:503, <option value=\"heading-3\">Heading 2</option>: the level-3 entry is labelled Heading 2, so the select reads Normal text / Title / Heading 1 / Heading 2 and subheading is unreachable. Ctrl+Alt+1/2 only cover levels 1-2; Ctrl+Alt+3 is Split view. qa/rebuild-paper.mjs never emits an h3 step (recipe regex matches section|subsection only, lines 30-33), so no rebuild run can prove the fix."
     },
     {
@@ -20886,6 +20887,18 @@
       ],
       "hint": "Repro: Create a new project. Open Insert > Inline equation and enter \\(d_1\\); read the preview, the alert and the Insert button. Cancel, open Insert > Equation block and enter \\[d_3\\]; read the same controls.\nActual: Both previews turn red, the alert reads \"This LaTeX could not be rendered. Check the syntax and try again.\" and Insert is disabled in both dialogs. The app writes inline math to the source as \\(...\\) and imports both forms, but the dialog will not accept them.",
       "source": "explore:math:the equation dialog rejects the app's own \\(...\\) and \\[...\\] math delimiters",
+      "status": "open"
+    },
+    {
+      "id": "qa-1490",
+      "title": "Adding a column at either edge of a header-only table creates a body cell and Add column left drops the header on export",
+      "why": "Exploratory pass on tables (functional): expected Both new edge cells belong to the header row (four th cells), the Header row control stays pressed, the export contains no '% Sentence table header: none' line, and Apply source returns four header cells.",
+      "severity": "medium",
+      "files": [
+        "src"
+      ],
+      "hint": "Repro: New document, Insert > Insert table. Click a cell in the first body row and click Delete row in the table toolbar, then click a cell in the remaining body row and click Delete row, leaving only the three-cell header row (th, th, th). Click the last header cell and click Add column right. Then click that new cell and click Delete column, click the first header cell, click Add column left, and switch to Source view.\nActual: Add column right gives th, th, th, td while Header row stays pressed (aria-pressed=true). Add column left gives td, th, th, th and Header row flips to aria-pressed=false. The exported block is '% Sentence table header: none' with '\\begin{tabular}{llll}', and Apply source returns a one-row table with td, th, th, th and Header row off.",
+      "source": "explore:tables:adding a column at either edge of a header-only table creates a body cell and add column left drops the header on export",
       "status": "open"
     }
   ]
