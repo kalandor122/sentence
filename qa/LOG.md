@@ -4230,3 +4230,4 @@ Call log:
 2026-12-03T21:08:02Z SUPERVISE done: exit 3, 0 requeues queued (no requeue file)
 2026-12-03T21:08:39Z IMPORTED 4 tester findings into the backlog
 2026-12-03T21:08:39Z REQUEUE qa-1135 -> open (Fix is already in main as 3fbc4ba/cbf8c87's src/App.tsx (mathSubmitted + closeMathEditor caret); branch qa/qa-1135 carries no src change. The old note's claim that pick() only takes rebuild:/smoke-fail: is false on main — FOCUS_PREFIXES (babd184) never merged. Verify cancel-then-insert in the UI and close; do not re-apply.)
+2026-12-03T21:08:39Z START qa-1468 on qa/qa-1468-cannot-subheading-via-the-ui-when-rebuil: Cannot subheading via the UI when rebuilding a real paper (2403.01616v2)

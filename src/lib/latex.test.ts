@@ -2632,6 +2632,23 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}label");
   });
 
+  it("exports heading levels 1-3 as section, subsection and subsubsection", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "ZXONE" }] },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "ZXTWO" }] },
+        { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "ZXTHREE" }] },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\section{ZXONE}");
+    expect(latex).toContain("\\subsection{ZXTWO}");
+    expect(latex).toContain("\\subsubsection{ZXTHREE}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS).document;
+    expect(parsed.content.map((node) => node.attrs?.level)).toEqual([1, 2, 3]);
+  });
+
   it("keeps a section label on the line after the heading", () => {
     const source = [
       "\\begin{document}",

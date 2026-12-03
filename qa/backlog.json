@@ -31,7 +31,7 @@
       "source": "rebuild:subheading",
       "attempts": 1,
       "startedAt": "2026-12-03T21:08:39Z",
-      "lastAttemptAt": "2026-12-03T19:44:36Z",
+      "lastAttemptAt": "2026-12-03T21:08:39Z",
       "doneAt": "2026-12-03T19:47:35Z",
       "note": "Still open at HEAD 3fbc4ba: the merge changed only the math dialog (qa-1135's fix), no heading code. Root cause is src/components/Ribbon.tsx:503, <option value=\"heading-3\">Heading 2</option>: the level-3 entry is labelled Heading 2, so the select reads Normal text / Title / Heading 1 / Heading 2 and subheading is unreachable. Ctrl+Alt+1/2 only cover levels 1-2; Ctrl+Alt+3 is Split view. qa/rebuild-paper.mjs never emits an h3 step (recipe regex matches section|subsection only, lines 30-33), so no rebuild run can prove the fix."
     },

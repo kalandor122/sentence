@@ -498,9 +498,9 @@ export default function Ribbon({
                 aria-label="Paragraph style"
               >
                 <option value="paragraph">Normal text</option>
-                <option value="heading-1">Title</option>
-                <option value="heading-2">Heading 1</option>
-                <option value="heading-3">Heading 2</option>
+                <option value="heading-1">Heading 1</option>
+                <option value="heading-2">Heading 2</option>
+                <option value="heading-3">Heading 3</option>
               </select>
               <IconButton label="Bold (Ctrl+B)" active={editor?.isActive("bold")} disabled={disabled} onClick={() => editor?.chain().focus().toggleBold().run()}>
                 <Bold size={18} />
