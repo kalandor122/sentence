@@ -4234,3 +4234,4 @@ Call log:
 2026-12-03T21:11:41Z PUSHED main
 2026-12-03T21:11:41Z DONE qa-1468 (tsc -b, npm test, smoke all green)
 2026-12-03T21:12:21Z IMPORTED 1 tester findings into the backlog
+2026-12-03T21:12:21Z START qa-1469 on qa/qa-1469-cannot-multicite-via-the-ui-when-rebuild: Cannot multicite via the UI when rebuilding a real paper (2403.01616v2)

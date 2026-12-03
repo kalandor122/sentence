@@ -14,8 +14,9 @@
       "hint": "Run: node qa/rebuild-paper.mjs 2403.01616v2. Step multicite (multicite) is the one that fails; the driver only uses visible controls, so add the missing affordance \u2014 do not teach the driver a shortcut.",
       "status": "in_progress",
       "source": "rebuild:multicite",
-      "attempts": 0,
-      "startedAt": "2026-12-03T21:12:21Z"
+      "attempts": 1,
+      "startedAt": "2026-12-03T21:12:21Z",
+      "lastAttemptAt": "2026-12-03T21:12:21Z"
     },
     {
       "id": "qa-1468",
