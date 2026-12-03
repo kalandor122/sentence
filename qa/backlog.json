@@ -15490,7 +15490,9 @@
       ],
       "hint": "Repro: Open http://localhost:1420, click 'Create a project', click into the page, press Ctrl+A then Delete. Paste this HTML clipboard payload: ten repetitions of `<h1>PART N</h1><h2>SUB N</h2><p>Body paragraph N wNx0 wNx1 ... wNx39</p>` for N=1..10 (the paragraph is the words 'Body paragraph N' plus 40 tokens wNx0..wNx39; 470 words total). Wait 3 s for pagination. Read the status bar and, in the DOM, the text-line rects of each .sentence-editor h1/h2 against .paper-sheet. Automated: `node qa/probes/long-document.mjs`, section '18. a part title followed by a section title' (data key headingPairs).\nActual: The status bar reads '470 words 5 pages'. PART 3, PART 5, PART 7 and PART 9 each carry 361-383px of padding-top and their following H2 carries another 290-312px, so the gap between the H1 and H2 text lines is 362-385px (the unaffected pairs are 72-73px). Every one of the 5 pages holds only 12 text lines, and pages 2-5 show the blank gap between the part and section headings. That is 94 words per page against the 172 words per page the same probe measures for its 4,293-word document. The same padding cascade is extreme with only headings: pasting `<h2>CH01 Consecutive heading 1</h2>` through `<h2>CH50 Consecutive heading 50</h2>` with no paragraphs between gives '200 words 109 pages', a 122,407px sheet, 113,133px of padding on CH01, and heading text lines inside the 96px page margins (same probe run, data key consecutiveHeadings).",
       "source": "explore:long-document:an h1 directly followed by an h2 gets a ~380px page-sized gap and inflates 470 words to 5 half-empty pages",
-      "status": "open"
+      "status": "in_progress",
+      "attempts": 0,
+      "startedAt": "2026-12-03T18:34:31Z"
     },
     {
       "id": "qa-1072",
@@ -20335,7 +20337,8 @@
       ],
       "hint": "Repro: Case 1: click Source, replace the body with \\begin{itemize}\\item alpha\\item beta\\end{itemize}, a blank line and the paragraph after paragraph, click Visual, put the caret at the end of \"beta\" and press Delete once. Case 2: replace the body with the paragraph before paragraph, a blank line and \\begin{itemize}\\item alpha\\item beta\\end{itemize}, click Visual, put the caret at the end of \"before paragraph\" and press Delete once.\nActual: Case 1: after paragraph becomes a third bullet item, so the export is \\begin{itemize}\\item alpha\\item beta\\item after paragraph\\end{itemize}. Case 2: alpha's bullet is removed but alpha stays a separate paragraph and beta keeps its bullet, exporting as the paragraph before paragraph, the paragraph alpha, then \\begin{itemize}\\item beta\\end{itemize}; the two pieces of text are not joined.",
       "source": "explore:lists:delete at a list boundary changes list membership instead of joining the text, absorbing the next paragraph or stripping",
-      "status": "open"
+      "status": "superseded",
+      "note": "duplicate of qa-1389: same Delete-at-list-boundary repro (case 1 identical) and same actual; qa-1389 also names the reverse boundary"
     },
     {
       "id": "qa-1449",
@@ -20461,7 +20464,8 @@
       ],
       "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Type `Intro`, click Home > Apply heading, open the References tab and type `sec:old` in the Heading label field. Press Ctrl+End, type ` see `, click References > Cross-reference, enter `sec:old` and click Insert. Click the page, press Ctrl+Home, open the References tab and change the Heading label to `sec:new`. Open View > LaTeX and read the body, then compile the full export with the bundled Tectonic.\nActual: No toast appears. The page still shows `ref: sec:old`, the export body is `\\section{Intro}\\label{sec:new}` followed by ` see \\ref{sec:old}`, and the compiled PDF prints `Intro see ??` with `LaTeX Warning: Reference 'sec:old' on page 1 undefined` and `There were undefined references.`",
       "source": "explore:links-cites-footnotes:renaming a labelled heading leaves existing cross-references pointing at the old label, so the pdf prints ?? with no war",
-      "status": "open"
+      "status": "superseded",
+      "note": "duplicate of qa-705: same repro (rename a heading label after inserting a cross-reference) and same actual (ref still points at the old label, no warning)"
     },
     {
       "id": "qa-1459",
@@ -20473,7 +20477,8 @@
       ],
       "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Type `Note here`, click Insert > Footnote, enter `Original note` and click Insert. Click the footnote marker in the page so it is selected, press Ctrl+C, press Ctrl+End, then press Ctrl+V. Read the page and open View > LaTeX.\nActual: The page text becomes `Note here11`; only the original `data-footnote` node remains, so the pasted marker has no note. The export is `Note here\\footnote{Original note}\\textsuperscript{1}`: the pasted marker is literal superscript text and the note text is gone.",
       "source": "explore:links-cites-footnotes:copying and pasting a footnote marker turns it into a plain superscript and silently loses the note text",
-      "status": "open"
+      "status": "superseded",
+      "note": "duplicate of qa-704: same footnote copy/paste repro and same actual (marker becomes a bare superscript, note text lost)"
     },
     {
       "id": "qa-1460",
@@ -20485,7 +20490,8 @@
       ],
       "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Type `Odd key `, open References > Insert citation, click Add bibliography entry, fill BibTeX key `bad%key`, Author `Ada Lovelace`, Title `A bad key`, and click Add entry. Click Cite on the new `bad%key` entry. Open View > LaTeX, switch to references.bib and read it, then compile the export together with that bibliography file.\nActual: The entry is added and the citation's DOM key is `bad%key`, but the export contains `\\cite{badkey}` while references.bib contains `@article{bad%key,...}`. The References panel shows no missing-key warning, and the compiled PDF prints `Odd key [?]` with `LaTeX Warning: Citation 'badkey' on page 1 undefined` and `Empty 'thebibliography' environment`.",
       "source": "explore:links-cites-footnotes:a bibliography key containing % is accepted but exported as a different key, so the pdf prints [?]",
-      "status": "open"
+      "status": "superseded",
+      "note": "duplicate of qa-1398: identical bad%key repro and same actual (\\cite{badkey} vs @article{bad%key}, PDF prints [?])"
     },
     {
       "id": "qa-1461",
@@ -20497,7 +20503,8 @@
       ],
       "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Type `Empty target `, click Home > Add link, enter `mailto:` and click Insert (Insert is enabled). Read the anchor in the page and open View > LaTeX.\nActual: The dialog closes and inserts a link whose text and href are both `mailto:`. The export is `Empty target \\href{mailto:}{mailto:}`, an empty link target.",
       "source": "explore:links-cites-footnotes:add link accepts a bare mailto: with no target and exports an empty link",
-      "status": "open"
+      "status": "superseded",
+      "note": "duplicate of qa-761: bare mailto: with no target; qa-761 covers the same defect plus tel:"
     },
     {
       "id": "qa-1462",
@@ -20509,7 +20516,8 @@
       ],
       "hint": "Repro: Create a project and clear the body (Ctrl+A, Backspace, twice). Type `Server `, click Home > Add link, enter `localhost:1420` and click Insert.\nActual: The dialog stays open with `Enter a complete link address, such as https://example.com or mailto:name@example.com.` and no link is inserted.",
       "source": "explore:links-cites-footnotes:add link rejects a bare localhost:port address while accepting other bare hosts",
-      "status": "open"
+      "status": "superseded",
+      "note": "duplicate of qa-1094: same localhost:port rejection; qa-1094 has the fuller two-case repro"
     }
   ]
 }

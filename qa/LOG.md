@@ -4082,3 +4082,10 @@ error: failed to push some refs to 'https://github.com/kalandor122/sentence.git'
 2026-12-03T18:28:57Z WORK IN PROGRESS outside qa/ (5 file(s)) — leaving the tree alone, idling
 2026-12-03T18:29:37Z WORK IN PROGRESS outside qa/ (5 file(s)) — leaving the tree alone, idling
 2026-12-03T18:29:57Z SUPERVISE start
+2026-12-03T18:34:11Z SUPERVISE done: exit 0, 6 requeues queued (all valid)
+2026-12-03T18:34:31Z REQUEUE qa-1459 -> superseded (duplicate of qa-704: same footnote copy/paste repro and same actual (marker becomes a bare superscript, note text lost))
+2026-12-03T18:34:31Z REQUEUE qa-1458 -> superseded (duplicate of qa-705: same repro (rename a heading label after inserting a cross-reference) and same actual (ref still points at the old label, no warning))
+2026-12-03T18:34:31Z REQUEUE qa-1460 -> superseded (duplicate of qa-1398: identical bad%key repro and same actual (\cite{badkey} vs @article{bad%key}, PDF prints [?]))
+2026-12-03T18:34:31Z REQUEUE qa-1461 -> superseded (duplicate of qa-761: bare mailto: with no target; qa-761 covers the same defect plus tel:)
+2026-12-03T18:34:31Z REQUEUE qa-1462 -> superseded (duplicate of qa-1094: same localhost:port rejection; qa-1094 has the fuller two-case repro)
+2026-12-03T18:34:31Z REQUEUE qa-1448 -> superseded (duplicate of qa-1389: same Delete-at-list-boundary repro (case 1 identical) and same actual; qa-1389 also names the reverse boundary)
