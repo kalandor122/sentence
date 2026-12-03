@@ -3950,3 +3950,19 @@ button:disabled {
   font-size: 11px;
   color: var(--muted);
 }
+
+/* Raw LaTeX kept verbatim (imported papers, macros the model does not own) */
+.sentence-editor .raw-latex {
+  margin: var(--para-before, 0) 0 var(--para-after, 10pt);
+  padding: 6px 9px;
+  border: 1px dashed var(--line-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: 3px;
+  background: rgba(43, 87, 154, 0.04);
+  color: var(--muted);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+  font-size: 0.72em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}

@@ -254,6 +254,31 @@ export const MathBlock = Node.create({
   },
 });
 
+export const RawLatexBlock = Node.create({
+  name: "rawLatex",
+  group: "block",
+  content: "text*",
+  code: true,
+  marks: "",
+  defining: true,
+
+  parseHTML() {
+    return [{ tag: "pre[data-raw-latex]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "pre",
+      mergeAttributes(HTMLAttributes, {
+        "data-raw-latex": "",
+        class: "raw-latex",
+        title: "LaTeX this editor does not model; kept exactly as written",
+      }),
+      0,
+    ];
+  },
+});
+
 export const Citation = Node.create({
   name: "citation",
   group: "inline",

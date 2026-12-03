@@ -357,12 +357,23 @@ function documentSource(document: SentenceDocument, settings: ProjectSettings): 
 // LaTeX carries the document body but no visual-only review state, so parse
 // the source and put comment marks back on the text they still cover.
 function parseSourceDocument(document: SentenceDocument, source: string, settings: ProjectSettings) {
-  const parsed = latexToDocument(source, settings);
+  let parsed;
+  let rawBlocks = 0;
+  try {
+    parsed = latexToDocument(source, settings);
+  } catch {
+    // Foreign LaTeX — an arXiv paper, a co-author's file — uses constructs this
+    // editor does not model. Rather than refuse the whole file, keep those
+    // blocks verbatim so nothing is lost; they show as raw LaTeX boxes.
+    parsed = latexToDocument(source, settings, true);
+    rawBlocks = parsed.document.content.filter((node) => node.type === "rawLatex").length;
+  }
   const restored = restoreCommentMarks(parsed.document, commentAnchors(document));
   return {
     ...parsed,
     document: restoreImageSources(restored.document, document),
     detached: restored.detached,
+    rawBlocks,
   };
 }
 
@@ -1826,6 +1837,11 @@ export default function App() {
         // folded into the same revision so the reviewer sees one change.
         revisionBaseline.current = revisionBaseline.current ?? current.document;
         commitTrackedRevision();
+      }
+      if (parsed.rawBlocks > 0) {
+        setToast(
+          `Applied with ${parsed.rawBlocks} block${parsed.rawBlocks === 1 ? "" : "s"} kept as raw LaTeX — this editor does not model them yet, but they are preserved exactly.`,
+        );
       }
       appliedSourceDocument.current = JSON.stringify(parsed.document);
       sourceLossFeatures.current = unrepresentableLatexFeatures(sourceRef.current);

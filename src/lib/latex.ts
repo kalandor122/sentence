@@ -1015,6 +1015,9 @@ function orderedListStart(node: DocumentNode): number | null {
 
 function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth = 0): string {
   switch (node.type) {
+    case "rawLatex":
+      // Kept verbatim: this is LaTeX Sentence does not model, printed as-is.
+      return verbatimText(node.content);
     case "paragraph": {
       const body = wrapAlignment(node, inlineContent(node.content, settings));
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
@@ -2902,6 +2905,32 @@ function stripBodyComment(line: string): string {
   return line;
 }
 
+// Real papers keep \title, \author and friends after \begin{document}; the
+// metadata is read from them separately, so the body must not treat them as
+// text. The argument can span lines and nest braces.
+function stripCommandArgument(text: string, command: string): string {
+  const start = text.indexOf(`\\${command}{`);
+  if (start < 0) return text;
+  let depth = 0;
+  let index = start + command.length + 1;
+  for (; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === "\\") {
+      index += 1;
+      continue;
+    }
+    if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        index += 1;
+        break;
+      }
+    }
+  }
+  return stripCommandArgument(text.slice(0, start) + text.slice(index), command);
+}
+
 function stripBodyComments(source: string): string {
   const lines: string[] = [];
   let verbatim = false;
@@ -3327,6 +3356,11 @@ function parseHeadingBlock(
 export function latexToDocument(
   latex: string,
   fallbackSettings: ProjectSettings,
+  // Real papers use macros and environments Sentence does not model. In
+  // tolerant mode a block that cannot be read is kept verbatim as a raw-LaTeX
+  // node instead of failing the whole document; the editor applies source
+  // strictly first and only falls back to this when the file is foreign.
+  tolerant = false,
 ): { document: SentenceDocument; settings: ProjectSettings } {
   const settings = { ...fallbackSettings };
   const titleValue = commandArgument(latex, "\\title");
@@ -3419,11 +3453,26 @@ export function latexToDocument(
     extractCustomPreamble(latex, settings, { type: "doc", content: [] }),
   );
 
-  const { body, startLine } = documentBody(latex);
+  // \endinput means "stop reading here": papers end their files with it, and it
+  // is not part of the document, so it must not read as text after the body.
+  const cleanLatex = latex.replace(/\\endinput[\s\S]*$/, "");
+  const { body, startLine } = documentBody(cleanLatex);
   assertBalancedEnvironments(body, startLine);
   assertBalancedBraces(body, startLine);
   assertBalancedMath(body, startLine);
-  const source = stripBodyComments(body)
+  let source = stripBodyComments(body)
+    // \endinput (and anything after it) is TeX's "stop reading here".
+    .replace(/\\endinput[\s\S]*$/, "")
+    // Starred floats are the same float with wider placement; keep the content.
+    .replace(/\\begin\{(figure|table)\*\}/g, "\\begin{$1}")
+    .replace(/\\end\{(figure|table)\*\}/g, "\\end{$1}")
+    // \twocolumn[<title block>] switches layout and wraps title material.
+    .replace(/\\twocolumn\s*\[([\s\S]*?)\]\s*/g, "$1\n\n")
+    .replace(/\\twocolumn\b/g, "");
+  for (const command of ["title", "author", "date", "thanks", "affiliation", "email"]) {
+    source = stripCommandArgument(source, command);
+  }
+  source = source
     .replace(/\\begin\{abstract\}[\s\S]*?\\end\{abstract\}/g, "")
     .replace(/\\keywords\{[^}]*\}/g, "")
     .replace(/\\maketitle/g, "")
@@ -3438,8 +3487,29 @@ export function latexToDocument(
   const blocks = splitLatexBlocks(expandPreambleMacros(source, macros));
   const content: DocumentNode[] = [];
 
+  // One unreadable block must not abort the import. Probe each block on its own
+  // and keep whatever fails verbatim, in place, as raw LaTeX.
+  const rawBlocks = new Set<number>();
+  if (tolerant) {
+    blocks.forEach((block, index) => {
+      try {
+        latexToDocument(
+          `\\documentclass{article}\n\\begin{document}\n${block}\n\\end{document}\n`,
+          settings,
+          false,
+        );
+      } catch {
+        rawBlocks.add(index);
+      }
+    });
+  }
+
   let pendingParagraphSpaceBefore = 0;
-  for (const block of blocks) {
+  for (const [blockIndex, block] of blocks.entries()) {
+    if (rawBlocks.has(blockIndex)) {
+      content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
+      continue;
+    }
     const vspace = block.match(/^\\vspace\*?\{([\d.]+)pt\}$/);
     if (vspace) {
       const points = Number(vspace[1]);

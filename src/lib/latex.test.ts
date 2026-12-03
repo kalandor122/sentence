@@ -4440,3 +4440,47 @@ describe("hand-written LaTeX the visual model cannot represent", () => {
     expect(unrepresentableLatexFeatures(documentToLatex(document, settings))).toEqual([]);
   });
 });
+
+describe("importing real papers", () => {
+  const wrap = (body: string) =>
+    `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+
+  it("keeps a block it cannot read verbatim instead of failing the document", () => {
+    const tex = wrap("Hello there.\n\n\\weirdcommand{x}\n\nGoodbye.");
+    const { document } = latexToDocument(tex, DEFAULT_SETTINGS, true);
+    const raw = document.content.filter((node) => node.type === "rawLatex");
+    expect(raw).toHaveLength(1);
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).toContain("\\weirdcommand{x}");
+    // The rest of the document is still editable prose.
+    expect(document.content.filter((node) => node.type === "paragraph").length).toBeGreaterThan(0);
+  });
+
+  it("strict mode still refuses what it does not understand", () => {
+    expect(() => latexToDocument(wrap("\\weirdcommand{x}"), DEFAULT_SETTINGS)).toThrow(
+      /unsupported command/,
+    );
+  });
+
+  it("accepts \\endinput, starred floats, in-body \\title and \\twocolumn", () => {
+    const tex = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\twocolumn[\\title{Arrays of sentences}\\author{Ada Lovelace}]",
+      "\\begin{figure*}\\includegraphics[width=\\linewidth]{wide.png}\\caption{Wide}\\end{figure*}",
+      "Body text.",
+      "\\end{document}",
+      "\\endinput",
+    ].join("\n");
+    const { document, settings } = latexToDocument(tex, DEFAULT_SETTINGS, true);
+    expect(settings.title).toBe("Arrays of sentences");
+    expect(settings.author).toBe("Ada Lovelace");
+    expect(document.content.filter((node) => node.type === "rawLatex")).toHaveLength(0);
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("\\endinput");
+  });
+
+  it("keeps a two-column float as a normal float", () => {
+    const tex = wrap("\\begin{table*}\\caption{Wide table}\\end{table*}\n\nText.");
+    const { document } = latexToDocument(tex, DEFAULT_SETTINGS, true);
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("table*");
+  });
+});

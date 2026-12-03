@@ -28,8 +28,10 @@ import {
   ProjectImage,
   TableOfContents,
   ViewModeShortcuts,
+  RawLatexBlock,
 } from "./extensions";
 import { FindHighlight } from "./find";
+import { paintActiveComment, revealCommentMark } from "./commentReveal";
 import { focusAfterEditor } from "./focus";
 import { changeIndent, nestListItem } from "./indent";
 import { liftEmptyNestedItem, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
@@ -813,6 +815,7 @@ export default function EditorSurface({
 
   const editor = useEditor({
     extensions: [
+      RawLatexBlock,
       ParagraphSpacing,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
@@ -1089,27 +1092,13 @@ export default function EditorSurface({
   // repainted from a transaction listener instead of being set once.
   useEffect(() => {
     if (!editor) return;
-    const highlightSpans = () =>
-      Array.from(editor.view.dom.querySelectorAll<HTMLElement>("[data-comment-id]"));
-    const paint = () => {
-      for (const span of highlightSpans()) {
-        span.classList.toggle("comment-highlight-active", span.dataset.commentId === activeCommentId);
-      }
-    };
-    paint();
-    const mark = highlightSpans().find((span) => span.dataset.commentId === activeCommentId);
+    const root = editor.view.dom;
+    paintActiveComment(root, activeCommentId);
     if (!activeCommentId) return;
+    const paint = () => paintActiveComment(root, activeCommentId);
     editor.on("transaction", paint);
-    const scroller = editor.view.dom.closest<HTMLElement>(".visual-editor-scroll");
-    if (mark && scroller) {
-      const viewport = scroller.getBoundingClientRect();
-      const box = mark.getBoundingClientRect();
-      // A highlight already on screen must not jump, so only off-screen comments
-      // scroll, and they land centred like an outline entry.
-      if (box.top < viewport.top || box.bottom > viewport.bottom) {
-        scroller.scrollTop += box.top - viewport.top - Math.max(0, (viewport.height - box.height) / 2);
-      }
-    }
+    const scroller = root.closest<HTMLElement>(".visual-editor-scroll");
+    if (scroller) revealCommentMark(root, scroller, activeCommentId);
     return () => {
       editor.off("transaction", paint);
     };
