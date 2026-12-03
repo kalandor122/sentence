@@ -1838,11 +1838,6 @@ export default function App() {
         revisionBaseline.current = revisionBaseline.current ?? current.document;
         commitTrackedRevision();
       }
-      if (parsed.rawBlocks > 0) {
-        setToast(
-          `Applied with ${parsed.rawBlocks} block${parsed.rawBlocks === 1 ? "" : "s"} kept as raw LaTeX — this editor does not model them yet, but they are preserved exactly.`,
-        );
-      }
       appliedSourceDocument.current = JSON.stringify(parsed.document);
       sourceLossFeatures.current = unrepresentableLatexFeatures(sourceRef.current);
       setSourceDirty(false);
@@ -1853,11 +1848,18 @@ export default function App() {
       setSaveError(null);
       markDirty();
       clearDraftErrorToast();
-      setToast(parsed.detached.length === 0
-        ? "Visual document synchronized from LaTeX."
-        : parsed.detached.length === 1
-          ? "Visual document synchronized from LaTeX. 1 comment no longer matches any text and lost its highlight."
-          : `Visual document synchronized from LaTeX. ${parsed.detached.length} comments no longer match any text and lost their highlight.`);
+      const rawNotice =
+        parsed.rawBlocks > 0
+          ? ` ${parsed.rawBlocks} block${parsed.rawBlocks === 1 ? "" : "s"} kept as raw LaTeX.`
+          : "";
+      setToast(
+        (parsed.detached.length === 0
+          ? "Visual document synchronized from LaTeX."
+          : parsed.detached.length === 1
+            ? "Visual document synchronized from LaTeX. 1 comment no longer matches any text and lost its highlight."
+            : `Visual document synchronized from LaTeX. ${parsed.detached.length} comments no longer match any text and lost their highlight.`) +
+          rawNotice,
+      );
     } catch (error) {
       showDraftError(error);
     }

@@ -1365,37 +1365,50 @@ export default function EditorSurface({
           // is ever cut at a page edge or left sitting in a margin.
           let overflow = box.top + box.height > contentBottomLimit(box.top);
           if (!overflow && /^H[1-3]$/.test(block.tagName)) {
-            // Keep a heading on the same page as the body it introduces. An
-            // explicit page break right after the heading is left alone.
-            const next = block.nextElementSibling as HTMLElement | null;
-            if (next && !next.hasAttribute("data-page-break")) {
-              const nextBox = contentBox(next);
-              const pageTop =
-                Math.floor(Math.max(0, box.top) / geometry.height) * geometry.height;
-              if (nextBox.height > geometry.contentHeight) {
+            // Keep a heading on the same page as the body it introduces. A
+            // part title sits directly above its section heading, so a run of
+            // headings moves as one unit with that body; otherwise the pair is
+            // split at a page edge. An explicit page break right after the run
+            // is left alone.
+            let last = block;
+            let body = block.nextElementSibling as HTMLElement | null;
+            while (body && /^H[1-3]$/.test(body.tagName)) {
+              last = body;
+              body = body.nextElementSibling as HTMLElement | null;
+            }
+            if (body && body.hasAttribute("data-page-break")) body = null;
+            const lastBox = contentBox(last);
+            const headingRun = lastBox.top + lastBox.height - box.top;
+            const pageTop =
+              Math.floor(Math.max(0, box.top) / geometry.height) * geometry.height;
+            const lastPageTop =
+              Math.floor(Math.max(0, lastBox.top) / geometry.height) * geometry.height;
+            // A run of headings longer than a page cannot be kept whole; let it
+            // flow and only keep each heading inside its text area.
+            if (body && headingRun <= geometry.contentHeight) {
+              const bodyBox = contentBox(body);
+              if (bodyBox.height > geometry.contentHeight) {
                 // A body taller than a page cannot move as a whole, so its line
                 // gaps can push the first line onto the next page while its box
                 // stays where it was. The page that holds that first line is
                 // the one the heading has to share, or the heading is left
                 // alone at the foot of the previous page.
-                const first = textLines(next, zoom)[0];
-                const firstTop = offsetWithin(next, sheet) + (first?.top ?? 0);
+                const first = textLines(body, zoom)[0];
+                const firstTop = offsetWithin(body, sheet) + (first?.top ?? 0);
                 const firstPageTop =
                   Math.floor(Math.max(0, firstTop) / geometry.height) * geometry.height;
-                overflow = firstPageTop !== pageTop;
-              } else {
-                const nextPageTop =
-                  Math.floor(Math.max(0, nextBox.top) / geometry.height) * geometry.height;
+                overflow = lastPageTop !== pageTop || firstPageTop !== pageTop;
+              } else if (headingRun + bodyBox.height <= geometry.contentHeight) {
+                const bodyPageTop =
+                  Math.floor(Math.max(0, bodyBox.top) / geometry.height) * geometry.height;
                 overflow =
-                  nextPageTop !== pageTop ||
-                  nextBox.top + nextBox.height > contentBottomLimit(nextBox.top);
+                  lastPageTop !== pageTop ||
+                  bodyPageTop !== pageTop ||
+                  bodyBox.top + bodyBox.height > contentBottomLimit(bodyBox.top);
               }
             }
           }
           if (!overflow) continue;
-          console.log(
-            `[snap] i=${index} ${block.tagName} "${block.textContent.slice(0, 8)}" top=${Math.round(box.top)} h=${Math.round(box.height)} pad=${Math.round(parseFloat(getComputedStyle(block).paddingTop) || 0)} -> ${Math.round(nextPageTopMargin(box.top) - box.top)}`,
-          );
           snapBlock(block, index, nextPageTopMargin(box.top) - box.top);
           moved = true;
           break;
