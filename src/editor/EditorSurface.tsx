@@ -890,7 +890,10 @@ export default function EditorSurface({
           const end = Math.max(0, view.state.doc.content.size - 1);
           const near = TextSelection.near(view.state.doc.resolve(end), -1);
           event.preventDefault();
-          view.dispatch(view.state.tr.setSelection(near));
+          // Bring the caret into view: it lands where the text ends, which can be
+          // a page away from the click, and a blink you cannot see reads as a
+          // dead click.
+          view.dispatch(view.state.tr.setSelection(near).scrollIntoView());
           view.focus();
           return true;
         },
