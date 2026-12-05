@@ -1324,12 +1324,14 @@ export default function EditorSurface({
         // content, so a real height would report one page no matter how long the
         // document is.
         setPageGaps(editor.view, []);
+        // Measure the flow as one column of unbounded height: that is the height
+        // the text needs, and two columns halve it. Summing block heights misses
+        // the margins between them and over-counted the pages.
         const columnBox = editor.view.dom as HTMLElement;
-        columnBox.style.setProperty("--two-col-height", "200000px");
-        const flow = Array.from(dom.children).reduce(
-          (total, block) => total + (block instanceof HTMLElement ? block.offsetHeight : 0),
-          0,
-        );
+        columnBox.style.setProperty("--two-col-height", "auto");
+        columnBox.style.columnCount = "1";
+        const flow = columnBox.scrollHeight;
+        columnBox.style.columnCount = "";
         const pages = Math.max(1, Math.ceil(flow / (2 * geometry.contentHeight)));
         columnBox.style.setProperty("--two-col-height", `${pages * geometry.contentHeight}px`);
         setPageCount(pages);
@@ -1625,7 +1627,7 @@ export default function EditorSurface({
         wrapper.style.paddingTop = "";
       }
     };
-  }, [editor, geometry.height, geometry.margin, comments, onPageCountChange]);
+  }, [editor, geometry.height, geometry.margin, comments, settings.columns, onPageCountChange]);
 
   // The zoom scale lives on the scroller, next to the stage that reserves the
   // scaled sheet size and the scroll correction that measures it. Keeping both
