@@ -1264,13 +1264,19 @@ export default function EditorSurface({
       if (settings.columns === "two") {
         // Two columns flow sideways, so the single-column page maths (gaps at
         // page edges, one page per sheet height) cannot apply. No gaps; the page
-        // count comes from the stacked height over the two columns.
+        // count comes from the stacked height over the two columns. Measure with
+        // the column height lifted out of the way first: a column box clips its
+        // content, so a real height would report one page no matter how long the
+        // document is.
         setPageGaps(editor.view, []);
+        const columnBox = editor.view.dom as HTMLElement;
+        columnBox.style.setProperty("--two-col-height", "200000px");
         const flow = Array.from(dom.children).reduce(
           (total, block) => total + (block instanceof HTMLElement ? block.offsetHeight : 0),
           0,
         );
         const pages = Math.max(1, Math.ceil(flow / (2 * geometry.contentHeight)));
+        columnBox.style.setProperty("--two-col-height", `${pages * geometry.contentHeight}px`);
         setPageCount(pages);
         onPageCountChange(pages);
         return;
@@ -1578,6 +1584,11 @@ export default function EditorSurface({
     "--paper-width": `${geometry.width}px`,
     "--paper-height": `${geometry.height}px`,
     "--paper-content-height": `${geometry.contentHeight}px`,
+    // Two columns fill the first column to the page height before starting the
+    // second, exactly as LaTeX does; balancing would split a short document
+    // across both columns and make the editor disagree with the PDF.
+    "--two-col-height":
+      settings.columns === "two" ? `${pageCount * geometry.contentHeight}px` : "auto",
     "--paper-margin": `${geometry.margin}px`,
     // The text block is the paper width minus the class's margins; the padding
     // is whatever centres that block on the sheet, so the sheet itself keeps

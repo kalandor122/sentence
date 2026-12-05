@@ -4251,7 +4251,8 @@ button:disabled {
 .paper-two-column .sentence-editor {
   column-count: 2;
   column-gap: 30px;
-  column-fill: balance;
+  column-fill: auto;
+  height: var(--two-col-height, auto);
 }
 
 .paper-two-column .sentence-editor > * {
