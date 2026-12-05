@@ -1671,6 +1671,23 @@ export default function EditorSurface({
         <article
           className={`paper-sheet${settings.columns === "two" ? " paper-two-column" : ""}`}
           style={paperStyle}
+          onMouseDown={(event) => {
+            // A click on the paper itself — the bottom margin, the space beside
+            // the columns — is not part of the document and ProseMirror never
+            // sees it. Word puts the caret at the nearest text: start when the
+            // click is above the first line, end otherwise.
+            const view = editor?.view;
+            if (!view || view.dom.contains(event.target as Node)) return;
+            const first = view.dom.querySelector("p, h1, h2, h3, table, figure");
+            const above = first ? event.clientY < first.getBoundingClientRect().top : false;
+            const pos = above ? 0 : Math.max(0, view.state.doc.content.size - 1);
+            const near = TextSelection.near(view.state.doc.resolve(pos), above ? 1 : -1);
+            // Without this the browser moves focus on mouseup and the caret we
+            // just placed is gone before the first keystroke.
+            event.preventDefault();
+            view.dispatch(view.state.tr.setSelection(near).scrollIntoView());
+            view.focus();
+          }}
         >
         {showFrontMatter ? (
           <header className="paper-frontmatter">
