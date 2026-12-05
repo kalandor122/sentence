@@ -993,7 +993,43 @@ export default function EditorSurface({
       },
       // Keyboard access to the same editors: select the atom with the arrow
       // keys and press Enter.
+      // Tab hops to the other column, the way tabbing through a two-column page
+      // does in Word. Lists and tables keep their own Tab behaviour.
       handleKeyDown(view, event) {
+        if (
+          event.key === "Tab" &&
+          settings.columns === "two" &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey
+        ) {
+          const { selection, doc } = view.state;
+          if (selection.empty && !selection.$from.parent.type.name.match(/listItem|tableCell|tableHeader/)) {
+            const dom = view.dom;
+            const origin = view.domAtPos(selection.from).node as Node;
+            let block = (origin.nodeType === 3 ? origin.parentElement : (origin as HTMLElement)) ?? null;
+            while (block && block.parentElement !== dom) block = block.parentElement;
+            if (block) {
+              const left = dom.getBoundingClientRect().left;
+              const half = dom.getBoundingClientRect().width / 2;
+              const columnOf = (element: Element) =>
+                (element.getBoundingClientRect().left - left >= half ? 1 : 0);
+              const here = columnOf(block);
+              const others = Array.from(dom.children).filter(
+                (child) => child instanceof HTMLElement && columnOf(child) !== here,
+              ) as HTMLElement[];
+              const target = others.sort(
+                (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+              )[0];
+              event.preventDefault();
+              const pos = target ? view.posAtDOM(target, 0) : doc.content.size;
+              const next = TextSelection.near(doc.resolve(Math.max(0, pos)), 1);
+              view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
+              return true;
+            }
+          }
+        }
         if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
         const { selection } = view.state;
         if (!(selection instanceof NodeSelection)) return false;
