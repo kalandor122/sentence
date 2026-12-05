@@ -879,6 +879,22 @@ export default function EditorSurface({
         }
         return false;
       },
+      // A click in empty paper — the unfilled second column of a short page, or
+      // the space below the last line — has no document position, so ProseMirror
+      // ignores it. Word puts the caret where the text ends; do the same, or the
+      // second column is impossible to click into.
+      handleDOMEvents: {
+        mousedown(view, event) {
+          const mouse = event as MouseEvent;
+          if (view.posAtCoords({ left: mouse.clientX, top: mouse.clientY })) return false;
+          const end = Math.max(0, view.state.doc.content.size - 1);
+          const near = TextSelection.near(view.state.doc.resolve(end), -1);
+          event.preventDefault();
+          view.dispatch(view.state.tr.setSelection(near));
+          view.focus();
+          return true;
+        },
+      },
       // Editing a note, citation or cross-reference mirrors math: the atom
       // itself is not editable in place, so double-clicking its marker opens it
       // for correction. Typing while the atom is selected would otherwise
