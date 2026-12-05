@@ -4245,3 +4245,20 @@ button:disabled {
   white-space: pre-wrap;
   overflow-x: auto;
 }
+
+/* Two-column pages (Attention Is All You Need style). The title block stays
+   full width above; the body flows down one column and into the next. */
+.paper-two-column .sentence-editor {
+  column-count: 2;
+  column-gap: 30px;
+  column-fill: balance;
+}
+
+.paper-two-column .sentence-editor > * {
+  break-inside: avoid-column;
+}
+
+.paper-two-column .sentence-editor table,
+.paper-two-column .sentence-editor figure {
+  max-width: 100%;
+}

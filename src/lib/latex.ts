@@ -303,6 +303,25 @@ export function citationKeys(value: string): string[] {
     .filter(Boolean);
 }
 
+/** Add works to one citation, keeping the keys it already names. */
+export function appendCitationKeys(value: string, added: string): string {
+  const keys = citationKeys(value);
+  for (const key of citationKeys(added)) {
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys.join(",");
+}
+
+/**
+ * The key Enter cites from the bibliography search: the first match, or else
+ * the key typed in, which may not have a .bib entry yet.
+ */
+export function citationSearchKey(query: string, firstMatch?: string): string | null {
+  if (firstMatch) return firstMatch;
+  const typed = query.trim();
+  return typed && isLatexCitationTarget(typed) ? typed : null;
+}
+
 // Keys still arrive from imported LaTeX or a hand-edited .bib, so the exporter
 // removes the characters that would break the command instead of trusting them.
 export function latexReferenceTarget(value: string): string {
@@ -1225,12 +1244,14 @@ function imageToLatex(node: DocumentNode, settings: ProjectSettings): string {
     : `\\includegraphics{${escapeLatex(filename)}}`;
   // The alt text rides along as a comment, as it does for an inline image, so a
   // source round trip does not lose it: a figure has no other place for it.
+  // A starred figure spans both columns; keep it that way.
+  const env = attribute(node, "env") === "figure*" ? "figure*" : "figure";
   return [
-    "\\begin{figure}[htbp]",
+    `\\begin{${env}}[htbp]`,
     "\\centering",
     alt ? `${graphics}% Sentence alt: ${metadataComment(alt)}` : graphics,
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
-    "\\end{figure}",
+    `\\end{${env}}`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -2243,6 +2264,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "eqnarray",
   "eqnarray*",
   "figure",
+  "figure*",
   "flushleft",
   "flushright",
   "gather",
@@ -2250,6 +2272,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "itemize",
   "quote",
   "table",
+  "table*",
   "tabular",
   "verbatim",
 ]);
@@ -2353,7 +2376,7 @@ export function displayMathSourceAttributes(
 // be split around it: read as paragraph text, \begin, \caption and \end turn
 // into accent characters and the picture is demoted to an inline image.
 const FIGURE_BLOCK_BODY =
-  /\\begin\{figure\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}[\s\S]*?\\end\{figure\}/;
+  /\\begin\{figure\*?\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}[\s\S]*?\\end\{figure\*?\}/;
 
 // A figure's caption is the only text LaTeX carries for it, so it doubles as the
 // alt text unless an explicit alt comment says otherwise.
@@ -2369,6 +2392,7 @@ function figureImageNode(source: string): DocumentNode {
       src: decodeLatexVerbatim(graphic?.[1] ?? ""),
       alt: altText || captionText,
       caption: captionText,
+      ...(source.includes("\\begin{figure*}") ? { env: "figure*" } : {}),
     },
   };
 }
@@ -3442,6 +3466,14 @@ export function latexToDocument(
   const affiliationMatch = latex.match(/% Sentence affiliation:\s*(.+)/i);
   const emailMatch = latex.match(/% Sentence contact email:\s*(.+)/i);
   const classMatch = latex.match(/\\documentclass\[([^\]]*)\]\{([^}]*)\}/);
+  // Two columns come from the class option, or from a conference style file
+  // (NeurIPS, ICML, AISTATS) whose body is always two-column — which is how
+  // "Attention Is All You Need" and friends are laid out.
+  if (classMatch && /\btwocolumn\b/.test(classMatch[1])) {
+    settings.columns = "two";
+  } else if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*(?:nips_?\d*|neurips|icml|aistats|colm)[^}]*\}/i.test(latex)) {
+    settings.columns = "two";
+  }
   const headerMatch = latex.match(/\\fancyhead\[C\]\{([^}]*)\}/);
   const footerMatch = latex.match(/\\fancyfoot\[C\]\{([^}]*)\}/);
   if (titleValue !== null) settings.title = decodeLatexText(titleValue.trim());
@@ -3525,9 +3557,8 @@ export function latexToDocument(
   let source = stripBodyComments(body)
     // \endinput (and anything after it) is TeX's "stop reading here".
     .replace(/\\endinput[\s\S]*$/, "")
-    // Starred floats are the same float with wider placement; keep the content.
-    .replace(/\\begin\{(figure|table)\*\}/g, "\\begin{$1}")
-    .replace(/\\end\{(figure|table)\*\}/g, "\\end{$1}")
+    // Starred floats are kept as written: a `figure*` spans both columns and
+    // narrowing it to `figure` would silently change the paper's layout.
     // \twocolumn[<title block>] switches layout and wraps title material.
     .replace(/\\twocolumn\s*\[([\s\S]*?)\]\s*/g, "$1\n\n")
     .replace(/\\twocolumn\b/g, "");
@@ -3667,7 +3698,7 @@ export function latexToDocument(
     // paragraph belongs to parseInline so it can stay beside the surrounding text.
     const image =
       block.match(
-        /\\begin\{figure\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}[\s\S]*?\\end\{figure\}/,
+        /\\begin\{figure\*?\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}[\s\S]*?\\end\{figure\*?\}/,
       ) ?? block.match(/^\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}$/);
     if (image) {
       content.push(figureImageNode(block));

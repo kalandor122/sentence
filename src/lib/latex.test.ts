@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
 import {
+  appendCitationKeys,
+  citationSearchKey,
   completeLinkAddress,
   countWords,
   displayMathSourceAttributes,
@@ -165,6 +167,35 @@ describe("LaTeX generation", () => {
     const citation = (parsed.content[0]?.content ?? []).find((node) => node.type === "citation");
     expect(citation?.attrs?.key).toBe("sentence2026,ghost2026");
     expect(documentToLatex(parsed, settings)).toContain("\\cite{sentence2026,ghost2026}");
+  });
+
+  it("adds a picked work to the citation already at the caret", () => {
+    expect(appendCitationKeys("knuth1984", "lamport1994")).toBe("knuth1984,lamport1994");
+    expect(appendCitationKeys("knuth1984, lamport1994", "hopper2026")).toBe("knuth1984,lamport1994,hopper2026");
+    expect(appendCitationKeys("knuth1984", "knuth1984")).toBe("knuth1984");
+    expect(appendCitationKeys("", "lamport1994")).toBe("lamport1994");
+
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "MultiCite " },
+            { type: "citation", attrs: { key: appendCitationKeys("knuth1984", "lamport1994") } },
+          ],
+        },
+      ],
+    };
+    expect(documentToLatex(document, settings)).toContain("MultiCite \\cite{knuth1984,lamport1994}");
+  });
+
+  it("cites the key typed into a search that has no bibliography match", () => {
+    expect(citationSearchKey("knuth1984", undefined)).toBe("knuth1984");
+    expect(citationSearchKey(" knuth1984 ", "sentence2026")).toBe("sentence2026");
+    expect(citationSearchKey("knuth1984, lamport1994", undefined)).toBe("knuth1984, lamport1994");
+    expect(citationSearchKey("Ada Lovelace", undefined)).toBeNull();
+    expect(citationSearchKey("", undefined)).toBeNull();
   });
 
   it("keeps a citation's optional note through a source round trip", () => {
@@ -4494,10 +4525,12 @@ describe("importing real papers", () => {
     expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("\\endinput");
   });
 
-  it("keeps a two-column float as a normal float", () => {
-    const tex = wrap("\\begin{table*}\\caption{Wide table}\\end{table*}\n\nText.");
+  it("keeps a spanning figure spanning", () => {
+    const tex = wrap("\\begin{figure*}\\includegraphics[width=\\textwidth]{wide.png}\\caption{Wide}\\end{figure*}\n\nText.");
     const { document } = latexToDocument(tex, DEFAULT_SETTINGS, true);
-    expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("table*");
+    const out = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(out).toContain("\\begin{figure*}");
+    expect(out).toContain("\\end{figure*}");
   });
 });
 

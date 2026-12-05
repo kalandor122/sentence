@@ -1261,6 +1261,20 @@ export default function EditorSurface({
       return shifted;
     };
     const snapToPages = () => {
+      if (settings.columns === "two") {
+        // Two columns flow sideways, so the single-column page maths (gaps at
+        // page edges, one page per sheet height) cannot apply. No gaps; the page
+        // count comes from the stacked height over the two columns.
+        setPageGaps(editor.view, []);
+        const flow = Array.from(dom.children).reduce(
+          (total, block) => total + (block instanceof HTMLElement ? block.offsetHeight : 0),
+          0,
+        );
+        const pages = Math.max(1, Math.ceil(flow / (2 * geometry.contentHeight)));
+        setPageCount(pages);
+        onPageCountChange(pages);
+        return;
+      }
       resetSnap();
       const sheetRect = sheet.getBoundingClientRect();
       const zoom = sheet.offsetHeight ? sheetRect.height / sheet.offsetHeight : 1;
@@ -1625,7 +1639,7 @@ export default function EditorSurface({
       <div className="paper-stage">
         <div className="paper-stack" aria-hidden="true" />
         <article
-          className="paper-sheet"
+          className={`paper-sheet${settings.columns === "two" ? " paper-two-column" : ""}`}
           style={paperStyle}
         >
         {showFrontMatter ? (

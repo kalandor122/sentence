@@ -61,6 +61,7 @@ import {
   type TextExportFormat,
 } from "./lib/exporters";
 import {
+  appendCitationKeys,
   citationKeys,
   completeLinkAddress,
   countWords,
@@ -1800,15 +1801,15 @@ export default function App() {
     const { selection } = editor.state;
     const previous = selection.empty ? editor.state.doc.resolve(selection.from).nodeBefore : null;
     if (previous?.type.name === "citation") {
-      const keys = citationKeys(typeof previous.attrs.key === "string" ? previous.attrs.key : "");
-      const added = citationKeys(key).filter((part) => !keys.includes(part));
-      if (added.length > 0) {
+      const existing = typeof previous.attrs.key === "string" ? previous.attrs.key : "";
+      const merged = appendCitationKeys(existing, key);
+      if (merged !== existing) {
         const position = selection.from - previous.nodeSize;
         editor
           .chain()
           .focus()
           .setNodeSelection(position)
-          .updateAttributes("citation", { key: [...keys, ...added].join(",") })
+          .updateAttributes("citation", { key: merged })
           .setTextSelection(position + previous.nodeSize)
           .run();
       }

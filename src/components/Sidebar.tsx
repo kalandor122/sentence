@@ -22,6 +22,7 @@ import {
   type BibliographyEntry,
 } from "../lib/bibliography";
 import { commentAnchors } from "../lib/comments";
+import { citationSearchKey } from "../lib/latex";
 import { pendingRevisions, revisionAuthorClass, revisionCardPreviews, revisionInsertedLabels } from "../lib/revisions";
 import type {
   CommentThread,
@@ -364,7 +365,10 @@ function ReferencesPanel({
   const insertFirst = () => {
     // The search form still filters in Source view; submitting it there reaches
     // the App-level citation guard, which explains why nothing is inserted.
-    if (visible.length > 0) onInsertCitation(visible[0].key);
+    // A key can also be cited before its .bib entry exists, exactly as it can
+    // be typed into the manual key field; the App warns when it is missing.
+    const key = citationSearchKey(query, visible[0]?.key);
+    if (key) onInsertCitation(key);
   };
 
   return (
