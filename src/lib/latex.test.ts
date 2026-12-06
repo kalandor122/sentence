@@ -1743,13 +1743,13 @@ describe("LaTeX generation", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
-    expect(latex).toContain("\\begin{center}\ntest\n\\end{center}");
-    expect(latex).toContain("\\begin{flushright}\nRight words\n\\end{flushright}");
-    expect(latex).toContain("\\begin{flushleft}\nLeft words\n\\end{flushleft}");
+    expect(latex).toContain("{\\centering\ntest\n\\par}");
+    expect(latex).toContain("{\\raggedleft\nRight words\n\\par}");
+    expect(latex).toContain("{\\raggedright\\setlength{\\parindent}{1.5em}\nLeft words\n\\par}");
     expect(latex).toContain("Justified words");
-    expect(latex).toContain("\\begin{center}\n\\(a^{2}+b^{2}=c^{2}\\)\n\\end{center}");
-    expect(latex).toContain("\\begin{center}\n\\subsection{Centered heading}\n\\end{center}");
-    expect(latex.match(/\\begin\{center\}/g) ?? []).toHaveLength(3);
+    expect(latex).toContain("{\\centering\n\\(a^{2}+b^{2}=c^{2}\\)\n\\par}");
+    expect(latex).toContain("{\\centering\n\\subsection{Centered heading}\n\\par}");
+    expect(latex.split("{\\centering").length - 1).toBe(3);
 
     const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
     const [centered, right, left, justified, equation, centeredHeading] =
@@ -1811,13 +1811,13 @@ describe("LaTeX generation", () => {
     });
     const exported = documentToLatex(parsed, settings);
     expect(exported).toContain(
-      "\\begin{center}\n\\begin{equation}\nE=mc^2\n\\end{equation}\n\\end{center}",
+      "{\\centering\n\\begin{equation}\nE=mc^2\n\\end{equation}\n\\par}",
     );
     expect(exported).toContain(
-      "\\begin{flushleft}\n\\begin{equation*}\nF=ma\n\\end{equation*}\n\\end{flushleft}",
+      "{\\raggedright\\setlength{\\parindent}{1.5em}\n\\begin{equation*}\nF=ma\n\\end{equation*}\n\\par}",
     );
     expect(exported).toContain(
-      "\\begin{flushright}\n\\begin{equation*}\nG=mg\n\\end{equation*}\n\\end{flushright}",
+      "{\\raggedleft\n\\begin{equation*}\nG=mg\n\\end{equation*}\n\\par}",
     );
     expect(exported).not.toContain("\\textbackslash{}");
   });

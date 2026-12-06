@@ -1042,13 +1042,20 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   ].filter(Boolean).join("\n");
 }
 
-function wrapAlignment(node: DocumentNode, body: string): string {
+// flushleft, center and flushright are list environments: each one adds
+// \topsep above and below and zeroes \parindent, so a document that aligns a
+// few paragraphs gains 12pt of extra air and loses its first-line indent,
+// while the visual page keeps the normal paragraph rhythm. The group forms
+// (\raggedright, \centering, \raggedleft) align without touching spacing.
+function wrapAlignment(node: DocumentNode, body: string, settings: ProjectSettings): string {
   if (!body.trim()) return body;
   const align = attribute(node, "textAlign");
-  const environment =
-    align === "center" ? "center" : align === "right" ? "flushright" : align === "left" ? "flushleft" : "";
-  if (!environment) return body;
-  return `\\begin{${environment}}\n${body}\n\\end{${environment}}`;
+  if (align === "center") return `{\\centering\n${body}\n\\par}`;
+  if (align === "right") return `{\\raggedleft\n${body}\n\\par}`;
+  if (align !== "left") return body;
+  // \raggedright drops the first-line indent; put the document's indent back.
+  const indent = settings.paragraphSpacing === "indent" ? "\\setlength{\\parindent}{1.5em}" : "";
+  return `{\\raggedright${indent}\n${body}\n\\par}`;
 }
 
 const ENUM_COUNTERS = ["enumi", "enumii", "enumiii", "enumiv"];
@@ -1066,7 +1073,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       // Kept verbatim: this is LaTeX Sentence does not model, printed as-is.
       return verbatimText(node.content);
     case "paragraph": {
-      const body = wrapAlignment(node, inlineContent(node.content, settings));
+      const body = wrapAlignment(node, inlineContent(node.content, settings), settings);
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
       const after = Number(node.attrs?.spaceAfter) || 0;
@@ -1095,6 +1102,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       return wrapAlignment(
         node,
         `\\${command}${star}${contentsTitle === null ? "" : `[${contentsTitle}]`}{${inlineContent(node.content, settings, true)}}${label ? `\\label{${label}}` : ""}`,
+        settings,
       );
     }
     case "bulletList":
@@ -1148,7 +1156,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       const content = tagged
         ? `\\begin{${environment}}${argument}\n${tagged}\n\\end{${environment}}`
         : `\\begin{${environment}}${argument}\\end{${environment}}`;
-      return wrapAlignment(node, content);
+      return wrapAlignment(node, content, settings);
     }
     case "pageBreak":
       return "\\newpage";
@@ -2562,6 +2570,25 @@ function braceBalance(line: string): number {
   return balance;
 }
 
+// Braces opened in the current block and not yet closed: an alignment group
+// like `{\\centering ... \\par}` must stay one block even when a heading sits
+// inside it.
+function braceDepthOf(lines: string[]): number {
+  let depth = 0;
+  for (const line of lines) {
+    for (let index = 0; index < line.length; index += 1) {
+      const character = line[index];
+      if (character === "\\") {
+        index += 1;
+        continue;
+      }
+      if (character === "{") depth += 1;
+      else if (character === "}") depth -= 1;
+    }
+  }
+  return depth;
+}
+
 function splitLatexBlocks(source: string): string[] {
   const blocks: string[] = [];
   let current: string[] = [];
@@ -2601,7 +2628,8 @@ function splitLatexBlocks(source: string): string[] {
       depth === 0 &&
       headingOpen === 0 &&
       current.length > 0 &&
-      BLOCK_COMMAND_START.test(line)
+      BLOCK_COMMAND_START.test(line) &&
+      braceDepthOf(current) === 0
     ) {
       flush();
     }
@@ -2639,10 +2667,16 @@ function splitLatexBlocks(source: string): string[] {
     if (headingOpen > 0 || HEADING_START.test(line)) {
       headingOpen = Math.max(0, headingOpen + braceBalance(line));
     }
-    if (depth === 0 && headingOpen === 0 && BLOCK_COMMAND_LINE.test(line)) flush();
+    if (depth === 0 && headingOpen === 0 && BLOCK_COMMAND_LINE.test(line) && braceDepthOf(current) === 0)
+      flush();
   }
   flush();
-  return attachHeadingLabels(blocks.flatMap(splitHeadingTrailingText));
+  // A block that opens a brace group carries its own structure: an aligned
+  // heading lives inside {"\\centering ... \\par"}, so the heading's closing
+  // brace must not end the block.
+  return attachHeadingLabels(
+    blocks.flatMap((block) => (block.trimStart().startsWith("{") ? [block] : splitHeadingTrailingText(block))),
+  );
 }
 
 // `\section{Title} Body text` is a heading whose paragraph starts on the same
@@ -3648,7 +3682,15 @@ export function latexToDocument(
       }
       continue;
     }
-    const aligned = block.match(
+    // Alignment exported as a paragraph group ({"\\centering ... \\par"}) reads
+    // back through the same branch as the older environment spelling.
+    const grouped = block.match(
+      /^\{\\(raggedright|centering|raggedleft)(?:\\setlength\{\\parindent\}\{[^}]*\})?\s*([\s\S]*?)\s*\\par\}$/,
+    );
+    const alignmentBlock = grouped
+      ? `\\begin{${grouped[1] === "centering" ? "center" : grouped[1] === "raggedright" ? "flushleft" : "flushright"}}\n${grouped[2]}\n\\end{${grouped[1] === "centering" ? "center" : grouped[1] === "raggedright" ? "flushleft" : "flushright"}}`
+      : block;
+    const aligned = alignmentBlock.match(
       /^\\begin\{(center|flushleft|flushright)\}\s*([\s\S]*?)\s*\\end\{\1\}$/,
     );
     if (aligned) {
