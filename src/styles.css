@@ -1339,6 +1339,11 @@ button:disabled {
      centre environment's topsep, so it gets its own padding rather than the
      text block's. */
   padding: var(--paper-front-top, var(--paper-pad-top, var(--paper-margin, 96px))) var(--paper-pad-x, var(--paper-margin, 96px)) 0;
+  /* After the title come \vskip 1.5em, the author line, \vskip 1em, the date
+     line, and a final \vskip 1.5em - 4em plus two \large lines, whether or not
+     author and date are filled in. Without it the body sat right under the
+     title on the page while the PDF pushed it a paragraph down. */
+  margin-bottom: calc(6.48 * var(--paper-font-size, 14.6667px));
   color: #1b1b1b;
   text-align: center;
 }
