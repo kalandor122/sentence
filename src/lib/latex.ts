@@ -1073,6 +1073,10 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       // Kept verbatim: this is LaTeX Sentence does not model, printed as-is.
       return verbatimText(node.content);
     case "paragraph": {
+      // An empty paragraph is a pressed Enter. TeX drops blank lines, so the
+      // visual page would be the only place the gap existed; one baselineskip
+      // of space makes the PDF show it too.
+      if (isBlankParagraph(node)) return "\\vspace*{\\baselineskip}";
       const body = wrapAlignment(node, inlineContent(node.content, settings), settings);
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
@@ -1376,7 +1380,12 @@ export function documentToLatex(
   const bibliography = nodesContainCitations(document.content) ? bibliographyBlock(settings) : "";
   const content = document.content ?? [];
   const titleIndex = titleHeadingIndex(content, settings.title);
-  const bodyNodes = content.filter((_, index) => index !== titleIndex);
+  const nodes = content.filter((_, index) => index !== titleIndex);
+  // A blank paragraph at the end is padding, not a pressed Enter: it would
+  // only add space before \end{document}.
+  let bodyEnd = nodes.length;
+  while (bodyEnd > 0 && isBlankParagraph(nodes[bodyEnd - 1])) bodyEnd -= 1;
+  const bodyNodes = nodes.slice(0, bodyEnd);
   // Page breaks left at the end ask for blank pages after the text, which are
   // the pages the editor draws. LaTeX drops a \newpage that only another
   // \newpage or \end{document} follows, so those pages never reach the PDF. An
@@ -3669,6 +3678,10 @@ export function latexToDocument(
   for (const [blockIndex, block] of blocks.entries()) {
     if (rawBlocks.has(blockIndex)) {
       content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
+      continue;
+    }
+    if (/^\\vspace\*?\{\\baselineskip\}$/.test(block)) {
+      content.push({ type: "paragraph" });
       continue;
     }
     const vspace = block.match(/^\\vspace\*?\{([\d.]+)pt\}$/);
