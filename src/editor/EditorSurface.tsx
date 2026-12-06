@@ -35,9 +35,10 @@ import { paintActiveComment, revealCommentMark } from "./commentReveal";
 import { focusAfterEditor } from "./focus";
 import { changeIndent, nestListItem } from "./indent";
 import { liftEmptyNestedItem, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
-import { LINE_HEIGHTS, LineSpacing, setLineSpacing } from "./lineSpacing";
+import { LineSpacing, setLineSpacing } from "./lineSpacing";
 import { PageGaps, setPageGaps } from "./pageGaps";
 import { ParagraphSpacing } from "./paragraphSpacing";
+import { PAGE_FONTS, PAGE_MONO, typesetMetrics } from "./typeset";
 import {
   pageBreakFill,
   pageCountFromBottom,
@@ -106,12 +107,6 @@ interface EditorSurfaceProps {
 // Breathing room left on each side of a page that had to be scaled down to fit
 // the pane, matching the sheet gutter in the stylesheet.
 const PAPER_GUTTER = 52;
-
-const FONT_STACKS: Record<ProjectSettings["fontFamily"], string> = {
-  default: '"Palatino Linotype", "Book Antiqua", Georgia, serif',
-  times: '"Times New Roman", Times, Georgia, serif',
-  palatino: '"Palatino Linotype", "Book Antiqua", Palatino, serif',
-};
 
 // Tab is focus navigation, so outside lists it leaves the page instead of
 // editing the manuscript. Lists still nest, tables keep their own cell walk and
@@ -513,6 +508,7 @@ export default function EditorSurface({
   const fitScaleRef = useRef<number | null>(null);
   const [pageCount, setPageCount] = useState(1);
   const geometry = pageGeometry(settings);
+  const typeset = typesetMetrics(settings);
 
   // A page is laid out at its real paper width and only scaled down when the
   // pane is narrower, so opening Split or the inspector never reflows the text
@@ -1562,16 +1558,58 @@ export default function EditorSurface({
   // also updating the scrollable range it has to be clamped against.
   const paperStyle = {
     "--editor-zoom": zoom / 100,
-    "--paper-font": FONT_STACKS[settings.fontFamily],
-    "--paper-line-height": LINE_HEIGHTS[settings.lineSpacing],
+    "--paper-font": PAGE_FONTS[settings.fontFamily],
+    "--paper-mono": PAGE_MONO,
+    "--paper-line-height": `${typeset.baseline}px`,
     "--paper-width": `${geometry.width}px`,
     "--paper-height": `${geometry.height}px`,
     "--paper-content-height": `${geometry.contentHeight}px`,
     "--paper-margin": `${geometry.margin}px`,
-    "--paper-font-size": `${geometry.fontSize}px`,
-    "--sentence-page-count": pageCount,
+    // The text block is the paper width minus the class's margins; the padding
+    // is whatever centres that block on the sheet, so the sheet itself keeps
+    // the paper's whole-pixel width the page rules are drawn at.
+    "--paper-pad-x": `${(geometry.width - typeset.textWidth) / 2}px`,
+    "--paper-pad-top": `${typeset.padTop}px`,
+    "--paper-front-top": `${typeset.title.top}px`,
+    "--paper-font-size": `${typeset.body}px`,
+    "--paper-indent": typeset.indentParagraphs ? `${typeset.indent}px` : "0px",
+    "--paper-word-spacing": `${typeset.wordSpace}px`,
+    "--paper-small-size": `${typeset.small}px`,
+    "--paper-small-lh": `${typeset.smallBaseline}px`,
+    "--paper-large-size": `${typeset.large}px`,
+    "--paper-large-lh": `${typeset.largeBaseline}px`,
+    "--paper-title-size": `${typeset.hugeSize}px`,
+    "--paper-title-lh": `${typeset.hugeSizeBaseline}px`,
+    "--paper-title-gap": `${typeset.title.toAuthor}px`,
+    "--paper-abstract-heading-gap": `${typeset.abstractHeadingGap}px`,
+    "--paper-author-gap": `${typeset.title.toAuthor}px`,
+    "--paper-affiliation-gap": `${typeset.title.toAffiliation}px`,
+    "--paper-block-after": `${typeset.title.toBlock}px`,
+    "--paper-body-gap": `${typeset.bodyGap}px`,
+    "--paper-abstract-margin": `${typeset.abstract.margin}px`,
+    "--paper-abstract-indent": `${typeset.abstract.indent}px`,
+    "--paper-h1-size": `${typeset.headings[1].size}px`,
+    "--paper-h1-lh": `${typeset.headings[1].baseline}px`,
+    "--paper-h1-before": `${typeset.headings[1].before}px`,
+    "--paper-h1-after": `${typeset.headings[1].after}px`,
+    "--paper-h2-size": `${typeset.headings[2].size}px`,
+    "--paper-h2-lh": `${typeset.headings[2].baseline}px`,
+    "--paper-h2-before": `${typeset.headings[2].before}px`,
+    "--paper-h2-after": `${typeset.headings[2].after}px`,
+    "--paper-h3-size": `${typeset.headings[3].size}px`,
+    "--paper-h3-lh": `${typeset.headings[3].baseline}px`,
+    "--paper-h3-before": `${typeset.headings[3].before}px`,
+    "--paper-h3-after": `${typeset.headings[3].after}px`,
+    "--paper-list-margin": `${typeset.list.margin[0]}px`,
+    "--paper-list-margin-2": `${typeset.list.margin[1]}px`,
+    "--paper-list-margin-3": `${typeset.list.margin[2]}px`,
+    "--paper-list-itemsep": `${typeset.list.itemsep}px`,
+    "--paper-list-topsep": `${typeset.list.topsep}px`,
+    "--paper-table-colsep": `${typeset.table.colsep}px`,
+    "--paper-table-rule": `${typeset.table.rule}px`,
     "--para-before": `${settings.paragraphSpaceBefore ?? 0}pt`,
-    "--para-after": `${settings.paragraphSpaceAfter ?? 10}pt`,
+    "--para-after": `${typeset.parskip}px`,
+    "--sentence-page-count": pageCount,
   } as CSSProperties;
 
   return (
