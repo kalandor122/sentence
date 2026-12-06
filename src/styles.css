@@ -4264,3 +4264,9 @@ button:disabled {
 .paper-two-column .sentence-editor figure {
   max-width: 100%;
 }
+
+/* The title is edited in place, like a Word title: the browser's focus ring is
+   not part of the page. */
+.paper-frontmatter h1:focus {
+  outline: none;
+}

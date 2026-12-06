@@ -94,6 +94,9 @@ interface EditorSurfaceProps {
   // removedComments carries the comment marks a history step removed from the
   // document, so their threads can go with the highlight.
   onUpdate: (document: SentenceDocument, removedComments?: string[]) => void;
+  // The title above the body is edited in place and saved as a setting, not as
+  // part of the document model.
+  onTitleChange: (title: string) => void;
   onReady: (editor: Editor | null) => void;
   onStateChange: () => void;
   onCommentSelected: (markId: string) => void;
@@ -444,6 +447,7 @@ export default function EditorSurface({
   zoom,
   onZoomChange,
   onUpdate,
+  onTitleChange,
   onReady,
   onStateChange,
   onCommentSelected,
@@ -487,11 +491,26 @@ export default function EditorSurface({
     return false;
   };
   const repeatsTitle = titleHeadingIndex(document.content ?? [], settings.title) >= 0;
-  const showFrontMatter = Boolean(settings.title.trim() && !repeatsTitle);
+  // The title heading is contenteditable but outside the document model, so its
+  // text is written to the DOM directly: a React child would rewrite the text
+  // node under the caret on every keystroke.
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const [titleEditing, setTitleEditing] = useState(false);
   const authors = settings.author
     .split(/\r?\n|;/)
     .map((name) => name.trim())
     .filter(Boolean);
+  // A blank title must not take the authors or the abstract with it, and the
+  // header stays mounted while the caret is in the title being emptied.
+  const hasFrontMatter = Boolean(
+    settings.title.trim() ||
+      settings.subtitle.trim() ||
+      authors.length ||
+      settings.affiliation.trim() ||
+      settings.email.trim() ||
+      settings.abstract.trim(),
+  );
+  const showFrontMatter = Boolean(!repeatsTitle && (hasFrontMatter || titleEditing));
   const lastEmittedDocument = useRef<SentenceDocument | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollTopRef = useRef(0);
@@ -1102,6 +1121,14 @@ export default function EditorSurface({
       onStateChange();
     },
   });
+
+  useLayoutEffect(() => {
+    const element = titleRef.current;
+    // `document` here is the document prop, so the live DOM is window.document.
+    if (element && window.document.activeElement !== element && element.textContent !== settings.title) {
+      element.textContent = settings.title;
+    }
+  }, [settings.title, showFrontMatter]);
 
   useEffect(() => {
     onReady(editor);
@@ -1715,7 +1742,13 @@ export default function EditorSurface({
             // sees it. Word puts the caret at the nearest text: start when the
             // click is above the first line, end otherwise.
             const view = editor?.view;
-            if (!view || view.dom.contains(event.target as Node)) return;
+            if (
+              !view ||
+              view.dom.contains(event.target as Node) ||
+              titleRef.current?.contains(event.target as Node)
+            ) {
+              return;
+            }
             const first = view.dom.querySelector("p, h1, h2, h3, table, figure");
             const above = first ? event.clientY < first.getBoundingClientRect().top : false;
             const pos = above ? 0 : Math.max(0, view.state.doc.content.size - 1);
@@ -1729,7 +1762,50 @@ export default function EditorSurface({
         >
         {showFrontMatter ? (
           <header className="paper-frontmatter">
-            <h1>{settings.title}</h1>
+            <h1
+              ref={titleRef}
+              contentEditable={editable}
+              suppressContentEditableWarning
+              spellCheck
+              role="textbox"
+              aria-label="Document title"
+              // An empty title collapses to nothing; keep a line to click on.
+              style={
+                settings.title.trim() || titleEditing
+                  ? undefined
+                  : { minHeight: "var(--paper-title-lh, 29.33px)" }
+              }
+              onFocus={() => setTitleEditing(true)}
+              onInput={(event) =>
+                onTitleChange((event.currentTarget.textContent ?? "").replace(/\s+/g, " "))
+              }
+              // Enter ends the title instead of splitting it: the caret moves to
+              // the first body paragraph, as it does at the end of a Word title.
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) return;
+                event.preventDefault();
+                const view = editor?.view;
+                if (!view) return;
+                // The body can open with a blank paragraph and a section heading;
+                // skip both so the caret lands where the prose starts.
+                const doc = view.state.doc;
+                let pos = 0;
+                doc.forEach((node, offset) => {
+                  const prose = node.type.name !== "heading" && node.textContent.trim();
+                  if (!pos && prose) pos = offset + 1;
+                });
+                view.dispatch(
+                  view.state.tr.setSelection(TextSelection.near(doc.resolve(pos), 1)).scrollIntoView(),
+                );
+                view.focus();
+              }}
+              onBlur={(event) => {
+                const title = (event.currentTarget.textContent ?? "").replace(/\s+/g, " ").trim();
+                event.currentTarget.textContent = title;
+                setTitleEditing(false);
+                if (title !== settings.title) onTitleChange(title);
+              }}
+            />
             {settings.subtitle.trim() ? <p className="paper-subtitle">{settings.subtitle}</p> : null}
             {authors.length > 0 ? <p className="paper-authors">{authors.join("  ·  ")}</p> : null}
             {settings.affiliation.trim() || settings.email.trim() ? (

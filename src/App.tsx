@@ -3054,6 +3054,7 @@ export default function App() {
                     zoom={zoom}
                     onZoomChange={setZoom}
                     onUpdate={handleDocumentUpdate}
+                    onTitleChange={(title) => handleSettingsChange({ title })}
                     onReady={setEditor}
                     onStateChange={() => setEditorVersion((version) => version + 1)}
                     onCommentSelected={(id) => {
