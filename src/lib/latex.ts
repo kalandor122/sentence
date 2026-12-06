@@ -1053,9 +1053,9 @@ function wrapAlignment(node: DocumentNode, body: string, settings: ProjectSettin
   if (align === "center") return `{\\centering\n${body}\n\\par}`;
   if (align === "right") return `{\\raggedleft\n${body}\n\\par}`;
   if (align !== "left") return body;
-  // \raggedright drops the first-line indent; put the document's indent back.
-  const indent = settings.paragraphSpacing === "indent" ? "\\setlength{\\parindent}{1.5em}" : "";
-  return `{\\raggedright${indent}\n${body}\n\\par}`;
+  // Align left means flush with the margin: \raggedright zeroes \parindent,
+  // which is the indent the justified paragraphs of the same document carry.
+  return `{\\raggedright\n${body}\n\\par}`;
 }
 
 const ENUM_COUNTERS = ["enumi", "enumii", "enumiii", "enumiv"];

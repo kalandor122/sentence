@@ -1745,7 +1745,7 @@ describe("LaTeX generation", () => {
     const latex = documentToLatex(document, settings);
     expect(latex).toContain("{\\centering\ntest\n\\par}");
     expect(latex).toContain("{\\raggedleft\nRight words\n\\par}");
-    expect(latex).toContain("{\\raggedright\\setlength{\\parindent}{1.5em}\nLeft words\n\\par}");
+    expect(latex).toContain("{\\raggedright\nLeft words\n\\par}");
     expect(latex).toContain("Justified words");
     expect(latex).toContain("{\\centering\n\\(a^{2}+b^{2}=c^{2}\\)\n\\par}");
     expect(latex).toContain("{\\centering\n\\subsection{Centered heading}\n\\par}");
@@ -1814,7 +1814,7 @@ describe("LaTeX generation", () => {
       "{\\centering\n\\begin{equation}\nE=mc^2\n\\end{equation}\n\\par}",
     );
     expect(exported).toContain(
-      "{\\raggedright\\setlength{\\parindent}{1.5em}\n\\begin{equation*}\nF=ma\n\\end{equation*}\n\\par}",
+      "{\\raggedright\n\\begin{equation*}\nF=ma\n\\end{equation*}\n\\par}",
     );
     expect(exported).toContain(
       "{\\raggedleft\n\\begin{equation*}\nG=mg\n\\end{equation*}\n\\par}",

@@ -4288,3 +4288,11 @@ button:disabled {
 .paper-frontmatter h1:focus {
   outline: none;
 }
+
+/* Align left means flush with the margin, the same as \raggedright in the
+   export: the justified paragraphs keep the first-line indent, a left-aligned
+   one does not. */
+.sentence-editor p[style*="text-align: left"],
+.sentence-editor li p[style*="text-align: left"] {
+  text-indent: 0;
+}
