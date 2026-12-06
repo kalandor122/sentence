@@ -1076,7 +1076,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       // An empty paragraph is a pressed Enter. TeX drops blank lines, so the
       // visual page would be the only place the gap existed; one baselineskip
       // of space makes the PDF show it too.
-      if (isBlankParagraph(node)) return "\\vspace*{\\baselineskip}";
+      if (isBlankParagraph(node)) return "\\vspace{\\baselineskip}";
       const body = wrapAlignment(node, inlineContent(node.content, settings), settings);
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
