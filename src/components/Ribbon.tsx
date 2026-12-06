@@ -645,6 +645,25 @@ export default function Ribbon({
                 <span>Cross-reference</span>
               </button>
             </RibbonGroup>
+            <RibbonGroup label="Style">
+              <label className="ribbon-field">
+                Citations
+                <select
+                  className="ribbon-select"
+                  aria-label="Citation style"
+                  title="How in-text citations and the reference list are set."
+                  value={settings.citationStyle ?? "numeric"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({ citationStyle: event.target.value as ProjectSettings["citationStyle"] })
+                  }
+                >
+                  <option value="numeric">Numeric [1]</option>
+                  <option value="apa">APA (Author, 2020)</option>
+                  <option value="harvard">Harvard (Author 2020)</option>
+                </select>
+              </label>
+            </RibbonGroup>
             <RibbonGroup label="Labels">
               <label className="ribbon-field">
                 Label
