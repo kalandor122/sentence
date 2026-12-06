@@ -10,6 +10,10 @@ Sentence uses open-source software. The main runtime components and their upstre
 - KaTeX, MIT
 - Lucide, ISC
 - Tectonic, MIT
+- Latin Modern Roman, Sans and Mono (GUST Font License, LPPL-compatible) and
+  the TeX Gyre families (GUST Font License), shipped as subsetted WOFF2 files
+  under `public/fonts/` so the page is drawn with the faces the PDF is set in.
+  Built from the OpenType files Tectonic uses by `scripts/build-fonts.py`
 - libgit2, GPL-2.0 with the libgit2 linking exception
 - git2-rs, Apache License 2.0 or MIT
 - Serde and serde_json, Apache License 2.0 or MIT
