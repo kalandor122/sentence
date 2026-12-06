@@ -48,6 +48,8 @@ export interface ProjectSettings {
   /** Space after a paragraph, in points (Word-style). */
   paragraphSpaceAfter: number;
   columns: "one" | "two";
+  /** How citations and the bibliography are set: numeric [1], APA (Author, 2020) or Harvard. */
+  citationStyle: "numeric" | "apa" | "harvard";
   includeToc: boolean;
   header: string;
   footer: string;

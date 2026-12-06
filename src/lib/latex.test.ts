@@ -4553,3 +4553,44 @@ describe("citations and urls from the wild", () => {
     expect(documentToLatex(document, DEFAULT_SETTINGS)).toContain("\\url{https://example.org/zx}");
   });
 });
+
+describe("citation styles", () => {
+  const cited: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "See " },
+          { type: "citation", attrs: { key: "knuth1984", command: "citep" } },
+        ],
+      },
+    ],
+  };
+
+  it("sets the bibliography in APA", () => {
+    const latex = documentToLatex(cited, { ...settings, citationStyle: "apa" });
+    expect(latex).toContain("\\usepackage[natbibapa]{apacite}");
+    expect(latex).toContain("\\bibliographystyle{apacite}");
+    expect(latex).not.toContain("\\bibliographystyle{plain}");
+  });
+
+  it("sets the bibliography in Harvard", () => {
+    const latex = documentToLatex(cited, { ...settings, citationStyle: "harvard" });
+    expect(latex).toContain("\\usepackage{har2nat}");
+    expect(latex).toContain("\\bibliographystyle{agsm}");
+  });
+
+  it("keeps numeric as the default", () => {
+    const latex = documentToLatex(cited, settings);
+    expect(latex).toContain("\\bibliographystyle{plain}");
+    expect(latex).not.toContain("apacite");
+  });
+
+  it("reads the style back from the source", () => {
+    for (const style of ["apa", "harvard", "numeric"] as const) {
+      const latex = documentToLatex(cited, { ...settings, citationStyle: style });
+      expect(latexToDocument(latex, settings).settings.citationStyle).toBe(style);
+    }
+  });
+});

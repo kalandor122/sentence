@@ -1333,13 +1333,33 @@ function followedByPageBreak(nodes: DocumentNode[], index: number): boolean {
   return true;
 }
 
+
+/**
+ * The style a project sets its citations in. apacite and har2nat both speak
+ * natbib, so the body keeps \\citep/\\citet whichever one is chosen.
+ */
+export function citationStyleOf(settings: ProjectSettings): ProjectSettings["citationStyle"] {
+  return settings.citationStyle ?? "numeric";
+}
+
+function bibliographyBlock(settings: ProjectSettings): string {
+  const style = citationStyleOf(settings);
+  const name = style === "apa" ? "apacite" : style === "harvard" ? "agsm" : "plain";
+  return `\\bibliographystyle{${name}}\n\\bibliography{references}`;
+}
+
+function citationPackage(settings: ProjectSettings): string {
+  const style = citationStyleOf(settings);
+  // apacite's natbibapa option loads natbib itself; har2nat needs it first.
+  if (style === "apa") return "\\usepackage[natbibapa]{apacite}\n";
+  if (style === "harvard") return "\\usepackage{natbib}\n\\usepackage{har2nat}\n";
+  return "";
+}
 export function documentToLatex(
   document: SentenceDocument,
   settings: ProjectSettings,
 ): string {
-  const bibliography = nodesContainCitations(document.content)
-    ? "\\bibliographystyle{plain}\n\\bibliography{references}"
-    : "";
+  const bibliography = nodesContainCitations(document.content) ? bibliographyBlock(settings) : "";
   const content = document.content ?? [];
   const titleIndex = titleHeadingIndex(content, settings.title);
   const bodyNodes = content.filter((_, index) => index !== titleIndex);
@@ -1436,6 +1456,7 @@ ${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
 ${usesCaptionOf ? "\\usepackage{caption}\n" : ""}\\usepackage{booktabs}
+${citationPackage(settings)}
 \\usepackage{ulem}
 \\usepackage{microtype}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
@@ -3515,6 +3536,13 @@ export function latexToDocument(
   const packages = Array.from(latex.matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g))
     .flatMap((match) => match[1].split(","))
     .map((name) => name.trim());
+  if (packages.includes("apacite")) settings.citationStyle = "apa";
+  else if (packages.includes("har2nat") || latex.includes("\\bibliographystyle{agsm}")) {
+    settings.citationStyle = "harvard";
+  } else if (latex.includes("\\bibliographystyle{plain}")) {
+    settings.citationStyle = "numeric";
+  }
+
   const setMainFontMatch = latex.match(/\\setmainfont(?:\[[^\]]*\])?\{([^}]*)\}/);
   if (setMainFontMatch) {
     settings.fontFamily =

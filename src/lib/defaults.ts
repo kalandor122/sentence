@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   paragraphSpaceBefore: 0,
   paragraphSpaceAfter: 10,
   columns: "one",
+  citationStyle: "numeric",
   includeToc: false,
   header: "",
   footer: "",
