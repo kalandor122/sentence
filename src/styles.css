@@ -1786,23 +1786,41 @@ button:disabled {
   font-family: "Cambria Math", "Palatino Linotype", serif;
 }
 
+/* An inline formula is part of the sentence, so it takes its size and colour
+   from the text around it. The tint appears on hover and focus: it says the
+   formula is clickable without moving the line it sits on. */
 .math-inline {
-  display: inline-block;
-  padding: 0 4px;
-  color: #2b4c3d;
-  background: #eef3ee;
-  border: 1px solid #d9e4dc;
+  display: inline;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.math-inline:hover,
+.math-inline:focus-within {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   border-radius: 3px;
 }
 
+/* A display equation is centred on the text measure, at the page's own size -
+   no card, nothing that shifts it off the column the PDF uses. */
 .math-block {
   margin: 1.4em 0;
-  padding: 18px 24px;
-  color: #2b4c3d;
-  background: #f4f5ef;
-  border-left: 3px solid #7e9c88;
-  font-size: 17px;
-  white-space: pre-wrap;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font-size: inherit;
+  white-space: normal;
+  text-align: center;
+}
+
+.math-block:hover,
+.math-block:focus-within {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .math-block .katex-display {
