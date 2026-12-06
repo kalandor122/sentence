@@ -797,7 +797,7 @@ describe("LaTeX generation", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
-    expect(latex.match(/\\bibliographystyle\{plain\}/g)).toHaveLength(1);
+    expect(latex.match(/\\bibliographystyle\{plainnat\}/g)).toHaveLength(1);
     expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
 
     const parsed = latexToDocument(latex, settings).document;
@@ -4583,7 +4583,7 @@ describe("citation styles", () => {
 
   it("keeps numeric as the default", () => {
     const latex = documentToLatex(cited, settings);
-    expect(latex).toContain("\\bibliographystyle{plain}");
+    expect(latex).toContain("\\bibliographystyle{plainnat}");
     expect(latex).not.toContain("apacite");
   });
 

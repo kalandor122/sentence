@@ -1344,7 +1344,8 @@ export function citationStyleOf(settings: ProjectSettings): ProjectSettings["cit
 
 function bibliographyBlock(settings: ProjectSettings): string {
   const style = citationStyleOf(settings);
-  const name = style === "apa" ? "apacite" : style === "harvard" ? "agsm" : "plain";
+  // plainnat is plain\'s style written for natbib, so \\citet can print the author.
+  const name = style === "apa" ? "apacite" : style === "harvard" ? "agsm" : "plainnat";
   return `\\bibliographystyle{${name}}\n\\bibliography{references}`;
 }
 
@@ -1353,7 +1354,8 @@ function citationPackage(settings: ProjectSettings): string {
   // apacite's natbibapa option loads natbib itself; har2nat needs it first.
   if (style === "apa") return "\\usepackage[natbibapa]{apacite}\n";
   if (style === "harvard") return "\\usepackage{natbib}\n\\usepackage{har2nat}\n";
-  return "";
+  // Numeric keeps \\citep/\\citet working, which is natbib's job too.
+  return "\\usepackage[numbers]{natbib}\n";
 }
 export function documentToLatex(
   document: SentenceDocument,
@@ -1456,8 +1458,8 @@ ${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
 ${usesCaptionOf ? "\\usepackage{caption}\n" : ""}\\usepackage{booktabs}
-${citationPackage(settings)}
 \\usepackage{ulem}
+${citationPackage(settings)}
 \\usepackage{microtype}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
@@ -3539,7 +3541,7 @@ export function latexToDocument(
   if (packages.includes("apacite")) settings.citationStyle = "apa";
   else if (packages.includes("har2nat") || latex.includes("\\bibliographystyle{agsm}")) {
     settings.citationStyle = "harvard";
-  } else if (latex.includes("\\bibliographystyle{plain}")) {
+  } else if (/\\bibliographystyle\{(plain|plainnat)\}/.test(latex)) {
     settings.citationStyle = "numeric";
   }
 
