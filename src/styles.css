@@ -1456,11 +1456,12 @@ button:disabled {
 }
 
 /* A paragraph that follows a heading is not indented: \@afterheading suppresses
-   \everypar's indentation for the first paragraph after a \section. */
+   \everypar's indentation for the first paragraph after a \section. The first
+   body paragraph is indented, because TeX indents it too - only a heading
+   suppresses the indent, and the title block does not. */
 .sentence-editor h1 + p,
 .sentence-editor h2 + p,
-.sentence-editor h3 + p,
-.sentence-editor > p:first-child {
+.sentence-editor h3 + p {
   text-indent: 0;
 }
 
