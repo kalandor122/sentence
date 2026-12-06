@@ -804,7 +804,11 @@ function inlineNodeToLatex(
     // natbib spells the same citation several ways; keep the author's choice.
     const command = attribute(node, "command") ?? "cite";
     const name = /^cite[a-zA-Z]*$/.test(command) ? command : "cite";
-    return `\\${name}${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
+    // In the author-year styles natbib's plain \\cite is the textual form
+    // ("Deng, Liu, and Zhai (2025)"). APA and Harvard write the parenthetical
+    // form by default, so a bare \\cite means \\citep there.
+    const resolved = name === "cite" && citationStyleOf(settings) !== "numeric" ? "citep" : name;
+    return `\\${resolved}${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
   }
   if (node.type === "footnote") {
     if (skipFootnotes) return "";

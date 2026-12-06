@@ -4587,6 +4587,24 @@ describe("citation styles", () => {
     expect(latex).not.toContain("apacite");
   });
 
+  it("writes a bare citation parenthetically in the author-year styles", () => {
+    const bare: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "citation", attrs: { key: "knuth1984" } },
+          ],
+        },
+      ],
+    };
+    expect(documentToLatex(bare, { ...settings, citationStyle: "apa" })).toContain("\\citep{knuth1984}");
+    expect(documentToLatex(bare, { ...settings, citationStyle: "harvard" })).toContain("\\citep{knuth1984}");
+    expect(documentToLatex(bare, { ...settings, citationStyle: "numeric" })).toContain("\\cite{knuth1984}");
+  });
+
   it("reads the style back from the source", () => {
     for (const style of ["apa", "harvard", "numeric"] as const) {
       const latex = documentToLatex(cited, { ...settings, citationStyle: style });
