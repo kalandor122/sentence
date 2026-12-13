@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-03 page numbering",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 0,
+    "columns": "one",
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "roman",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": true,
+    "header": "",
+    "footer": "",
+    "lineNumbers": false,
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Roman numbering, page one."
+          }
+        ]
+      },
+      {
+        "type": "pageBreak"
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Roman numbering, page two."
+          }
+        ]
+      },
+      {
+        "type": "pageBreak"
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Roman numbering, page three."
+          }
+        ]
+      }
+    ]
+  },
+  "sourceHash": "",
+  "updatedAt": "2026-12-13T00:00:00Z"
+}

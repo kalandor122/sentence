@@ -58,7 +58,7 @@
       "n": 3,
       "title": "Page numbering format, start-at, X of Y",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\pagenumbering{roman}, \\setcounter{page}{n}, lastpage + \\pageref{LastPage}",
       "assertion": "\\pagenumbering{roman} before body for roman front matter; \\pageref{LastPage} only for X-of-Y",
       "acceptance": "Page 3 of a roman front-matter fixture shows iii; X-of-Y shows the total",

@@ -31,6 +31,13 @@ export interface SectionSetup {
   margins: ProjectSettings["margins"];
 }
 
+/**
+ * How the page number prints. Word offers more formats (letters, upper-case
+ * roman); the visual model holds the two a paper actually uses, and anything
+ * else in a hand-written source is reported as unrepresentable.
+ */
+export type PageNumberFormat = "arabic" | "roman";
+
 export interface SentenceDocument {
   type: "doc";
   content: DocumentNode[];
@@ -69,6 +76,12 @@ export interface ProjectSettings {
   /** How citations and the bibliography are set: numeric [1], APA (Author, 2020) or Harvard. */
   citationStyle: "numeric" | "apa" | "harvard";
   includeToc: boolean;
+  /** Page number format: 1, 2 (arabic) or i, ii (roman). */
+  pageNumberFormat: PageNumberFormat;
+  /** The number printed on the first page; the body starts at 1 by default. */
+  pageNumberStart: number;
+  /** Print "n of N" in the footer, using the last page as the total. */
+  pageNumberXOfY: boolean;
   header: string;
   footer: string;
   lineNumbers: boolean;

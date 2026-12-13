@@ -1447,9 +1447,31 @@ export function documentToLatex(
   const header = settings.header.trim()
     ? `\\fancyhead[C]{${escapeLatex(settings.header)}}`
     : "";
+  const pageNumberFormat = settings.pageNumberFormat ?? "arabic";
+  // The exported form only carries a counter change when the first page is not
+  // 1, so a default document keeps its exact previous source.
+  const pageNumberStart =
+    Number.isInteger(settings.pageNumberStart) && settings.pageNumberStart !== 1
+      ? settings.pageNumberStart
+      : null;
+  const pageNumberXOfY = settings.pageNumberXOfY === true;
+  // Word's "Page X of Y": lastpage's \pageref{LastPage} supplies the total. A
+  // custom footer shares the one centered line, so the page field follows its
+  // text after a quad; the importer splits the same spelling back apart.
+  const pageField = pageNumberXOfY
+    ? "\\thepage\\ of \\pageref{LastPage}"
+    : "\\thepage";
   const footer = settings.footer.trim()
-    ? `\\fancyfoot[C]{${escapeLatex(settings.footer)}}`
-    : "\\fancyfoot[C]{\\thepage}";
+    ? `\\fancyfoot[C]{${escapeLatex(settings.footer)}${pageNumberXOfY ? `\\quad ${pageField}` : ""}}`
+    : `\\fancyfoot[C]{${pageField}}`;
+  // \pagenumbering resets the page counter to 1, so a start-at value is set
+  // after it; arabic is LaTeX's own default and needs no command.
+  const pageNumbering = [
+    pageNumberFormat === "roman" ? "\\pagenumbering{roman}" : "",
+    pageNumberStart !== null ? `\\setcounter{page}{${pageNumberStart}}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
   const authors = authorToLatex(settings.author);
   const authorDetails = [
     settings.affiliation.trim()
@@ -1513,7 +1535,7 @@ ${citationPackage(settings)}
 \\usepackage{microtype}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
-\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
+${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
 \\pagestyle{fancy}
@@ -1524,7 +1546,7 @@ ${footer}
 ${preamble ? `${preamble}\n` : ""}${title}
 
 \\begin{document}
-${title ? "\\maketitle" : ""}
+${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
 ${subtitle}
 ${abstract}
 ${keywords}
@@ -3486,6 +3508,23 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   ) {
     features.push("a hand-written page geometry");
   }
+  // The visual model holds one document-wide page number format. Upper-case
+  // roman and the letter formats have no setting, and a switch after the text
+  // has started (roman front matter followed by arabic body, or a lone command
+  // after a title page) would be flattened into one format, so both are
+  // reported rather than regenerated away.
+  const numberedBody = stripBodyComments(masked);
+  const pageNumberings = [
+    ...numberedBody.matchAll(/\\pagenumbering\s*\{([a-zA-Z]+)\}/g),
+  ];
+  const numberingStartsBody =
+    pageNumberings.length === 1 &&
+    numberedBody.slice(0, pageNumberings[0].index ?? 0).trim() === "";
+  if (pageNumberings.some((match) => match[1] !== "arabic" && match[1] !== "roman")) {
+    features.push("a hand-written page numbering format");
+  } else if (pageNumberings.length > 0 && !numberingStartsBody) {
+    features.push("a mid-document page numbering change");
+  }
   const hasComment = masked.split(/\r?\n/).some((line) => {
     for (let index = 0; index < line.length; index += 1) {
       if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
@@ -3598,7 +3637,9 @@ export function latexToDocument(
     settings.columns = "two";
   }
   const headerMatch = latex.match(/\\fancyhead\[C\]\{([^}]*)\}/);
-  const footerMatch = latex.match(/\\fancyfoot\[C\]\{([^}]*)\}/);
+  // The X-of-Y footer nests braces (\pageref{LastPage}), so its argument is
+  // read with the balanced-brace helper rather than a single [^}]* run.
+  const footerArgument = commandArgument(latex, "\\fancyfoot[C]");
   if (titleValue !== null) settings.title = decodeLatexText(titleValue.trim());
   if (authorValue !== null) {
     settings.author = authorValue
@@ -3622,8 +3663,21 @@ export function latexToDocument(
   if (affiliationMatch) settings.affiliation = affiliationMatch[1].trim();
   if (emailMatch) settings.email = emailMatch[1].trim();
   if (headerMatch) settings.header = decodeLatexText(headerMatch[1]);
-  if (footerMatch && footerMatch[1] !== "\\thepage") {
-    settings.footer = decodeLatexText(footerMatch[1]);
+  if (footerArgument !== null) {
+    // The exporter spells X-of-Y as this exact field, optionally after the
+    // project's footer text (separated by \quad). Split the same way back.
+    const pageField = "\\thepage\\ of \\pageref{LastPage}";
+    if (footerArgument.includes(pageField)) {
+      settings.pageNumberXOfY = true;
+      // Do not trim the text itself: the exporter escaped it exactly as the
+      // project stores it, so a leading or trailing space is part of the footer.
+      const text = footerArgument
+        .slice(0, footerArgument.indexOf(pageField))
+        .replace(/\\quad\s*$/, "");
+      if (text) settings.footer = decodeLatexText(text);
+    } else if (footerArgument !== "\\thepage") {
+      settings.footer = decodeLatexText(footerArgument);
+    }
   }
   if (classMatch) {
     settings.documentClass = classMatch[2] as ProjectSettings["documentClass"];
@@ -3681,6 +3735,17 @@ export function latexToDocument(
   // is not part of the document, so it must not read as text after the body.
   const cleanLatex = latex.replace(/\\endinput[\s\S]*$/, "");
   const { body, startLine } = documentBody(cleanLatex);
+  // Page numbering is document-wide in the visual model: the first format and
+  // counter the body declares are what it holds. A command the model cannot
+  // spell (upper-case roman, letters) or a mid-document switch is left to
+  // unrepresentableLatexFeatures instead of being silently flattened here.
+  const numberingBody = stripBodyComments(body);
+  const pageNumberingMatch = numberingBody.match(/\\pagenumbering\s*\{([a-zA-Z]+)\}/);
+  if (pageNumberingMatch?.[1] === "arabic" || pageNumberingMatch?.[1] === "roman") {
+    settings.pageNumberFormat = pageNumberingMatch[1];
+  }
+  const pageCounterMatch = numberingBody.match(/\\setcounter\s*\{page\}\s*\{(-?\d+)\}/);
+  if (pageCounterMatch) settings.pageNumberStart = Number(pageCounterMatch[1]);
   assertBalancedEnvironments(body, startLine);
   assertBalancedBraces(body, startLine);
   assertBalancedMath(body, startLine);
@@ -3699,6 +3764,8 @@ export function latexToDocument(
     .replace(/\\begin\{abstract\}[\s\S]*?\\end\{abstract\}/g, "")
     .replace(/\\keywords\{[^}]*\}/g, "")
     .replace(/\\maketitle/g, "")
+    .replace(/\\pagenumbering\s*\{[a-zA-Z]+\}\s*/g, "")
+    .replace(/\\setcounter\s*\{page\}\s*\{-?\d+\}\s*/g, "")
     .replace(/\\bibliographystyle\{[^}]*\}\s*/g, "")
     .replace(/\\bibliography\{[^}]*\}\s*/g, "")
     .replace(/\\tableofcontents\\newpage/g, "")

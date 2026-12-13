@@ -4757,3 +4757,163 @@ describe("section breaks and page setup", () => {
     );
   });
 });
+
+describe("page numbering", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "One." }] },
+      { type: "pageBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+      { type: "pageBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Three." }] },
+    ],
+  };
+
+  it("writes no page numbering commands for the defaults", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\pagenumbering");
+    expect(latex).not.toContain("\\setcounter{page}");
+    expect(latex).not.toContain("lastpage");
+    expect(latex).not.toContain("\\pageref{LastPage}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.pageNumberFormat).toBe("arabic");
+    expect(parsed.settings.pageNumberStart).toBe(1);
+    expect(parsed.settings.pageNumberXOfY).toBe(false);
+  });
+
+  it("sets roman numbering before the body starts", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      pageNumberFormat: "roman",
+    });
+    const command = latex.indexOf("\\pagenumbering{roman}");
+    expect(command).toBeGreaterThan(latex.indexOf("\\begin{document}"));
+    expect(command).toBeLessThan(latex.indexOf("One."));
+    expect(latex).not.toContain("\\pageref{LastPage}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).settings.pageNumberFormat).toBe(
+      "roman",
+    );
+  });
+
+  it("sets the first page number after the format resets the counter", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      pageNumberFormat: "roman",
+      pageNumberStart: 4,
+    });
+    const numbering = latex.indexOf("\\pagenumbering{roman}");
+    const counter = latex.indexOf("\\setcounter{page}{4}");
+    expect(numbering).toBeGreaterThan(-1);
+    // \pagenumbering resets the page counter, so the start-at value must follow it.
+    expect(counter).toBeGreaterThan(numbering);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).settings.pageNumberStart).toBe(4);
+  });
+
+  it("writes the X of Y field only when it is enabled", () => {
+    const off = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(off).toContain("\\fancyfoot[C]{\\thepage}");
+    expect(off).not.toContain("\\pageref{LastPage}");
+    expect(off).not.toContain("\\usepackage{lastpage}");
+    const on = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      pageNumberXOfY: true,
+    });
+    expect(on).toContain("\\usepackage{lastpage}");
+    expect(on).toContain("\\fancyfoot[C]{\\thepage\\ of \\pageref{LastPage}}");
+    expect(latexToDocument(on, DEFAULT_SETTINGS).settings.pageNumberXOfY).toBe(true);
+  });
+
+  it("keeps the X of Y total beside a custom footer", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      footer: "Draft 50%",
+      pageNumberXOfY: true,
+    });
+    expect(latex).toContain(
+      "\\fancyfoot[C]{Draft 50\\%\\quad \\thepage\\ of \\pageref{LastPage}}",
+    );
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.footer).toBe("Draft 50%");
+    expect(parsed.settings.pageNumberXOfY).toBe(true);
+    // The quad separates the page field; spacing the author typed in the
+    // footer text is preserved like it is without X-of-Y.
+    const spaced = latexToDocument(
+      documentToLatex(document, {
+        ...DEFAULT_SETTINGS,
+        footer: " Draft ",
+        pageNumberXOfY: true,
+      }),
+      DEFAULT_SETTINGS,
+    );
+    expect(spaced.settings.footer).toBe(" Draft ");
+  });
+
+  it("round-trips format, start and X of Y together", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      pageNumberFormat: "roman",
+      pageNumberStart: 3,
+      pageNumberXOfY: true,
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.pageNumberFormat).toBe("roman");
+    expect(parsed.settings.pageNumberStart).toBe(3);
+    expect(parsed.settings.pageNumberXOfY).toBe(true);
+    // A second export is byte-identical, so a save/load cycle does not drift.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reports page numbering the visual model cannot hold", () => {
+    const wrap = (body: string) =>
+      `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+    expect(
+      unrepresentableLatexFeatures(wrap("\\pagenumbering{Roman}\n\nText.")),
+    ).toContain("a hand-written page numbering format");
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\pagenumbering{roman}\n\nFront.\n\n\\pagenumbering{arabic}\n\nBody."),
+      ),
+    ).toContain("a mid-document page numbering change");
+    // A lone command after the text starts is just as much a switch: the pages
+    // before it keep the default numbering in the source but turn roman in the
+    // visual document.
+    expect(
+      unrepresentableLatexFeatures(wrap("Front.\n\n\\pagenumbering{roman}\n\nBody.")),
+    ).toContain("a mid-document page numbering change");
+    expect(
+      unrepresentableLatexFeatures(wrap("\\pagenumbering{roman}\n\nText.")),
+    ).toEqual([]);
+    // The command is page setup, not text, so it never reaches the document.
+    const parsed = latexToDocument(
+      wrap("\\pagenumbering{roman}\n\nText."),
+      DEFAULT_SETTINGS,
+    );
+    expect(parsed.settings.pageNumberFormat).toBe("roman");
+    expect(documentPlainText(parsed.document)).toBe("Text.");
+  });
+
+  it("keeps the committed PAR-03 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-03");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    const command = tex.indexOf("\\pagenumbering{roman}");
+    expect(command).toBeGreaterThan(tex.indexOf("\\begin{document}"));
+    expect(tex).toContain("\\pageref{LastPage}");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.pageNumberFormat).toBe("roman");
+    expect(parsed.settings.pageNumberStart).toBe(1);
+    expect(parsed.settings.pageNumberXOfY).toBe(true);
+  });
+});

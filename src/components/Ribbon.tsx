@@ -14,6 +14,7 @@ import {
   Columns2,
   GitBranch,
   GitCommitHorizontal,
+  Hash,
   Highlighter,
   Image,
   IndentDecrease,
@@ -618,6 +619,39 @@ export default function Ribbon({
                 <ListTree size={18} />
                 <span>Contents</span>
               </button>
+            </RibbonGroup>
+            <RibbonGroup label="Page number">
+              <label className="ribbon-field">
+                Format
+                <select
+                  aria-label="Page number format"
+                  value={settings.pageNumberFormat ?? "arabic"}
+                  onChange={(event) => onSettingsChange({ pageNumberFormat: event.target.value as ProjectSettings["pageNumberFormat"] })}
+                >
+                  <option value="arabic">1, 2, 3</option>
+                  <option value="roman">i, ii, iii</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Start at
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Page number start"
+                  min={1}
+                  max={9999}
+                  step={1}
+                  value={settings.pageNumberStart ?? 1}
+                  onChange={(event) => onSettingsChange({ pageNumberStart: Math.max(1, Math.min(9999, Number(event.target.value) || 1)) })}
+                />
+              </label>
+              <IconButton
+                label="Show page numbers as X of Y"
+                active={settings.pageNumberXOfY ?? false}
+                onClick={() => onSettingsChange({ pageNumberXOfY: !(settings.pageNumberXOfY ?? false) })}
+              >
+                <Hash size={18} />
+              </IconButton>
             </RibbonGroup>
           </>
         ) : null}
