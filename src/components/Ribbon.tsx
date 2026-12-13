@@ -29,6 +29,7 @@ import {
   Paperclip,
   Quote,
   Redo2,
+  SeparatorHorizontal,
   Sigma,
   SpellCheck,
   SquareSplitHorizontal,
@@ -74,6 +75,9 @@ interface RibbonProps {
   activeTab: RibbonTab;
   mode: EditorMode;
   settings: ProjectSettings;
+  // Margins of the section that holds the caret; the document-wide setting
+  // when the document has no section breaks.
+  sectionMargins: ProjectSettings["margins"];
   tracking: boolean;
   editorVersion: number;
   inspectorOpen: boolean;
@@ -89,6 +93,8 @@ interface RibbonProps {
   onInsertLink: () => void;
   onInsertToc: () => void;
   onInsertPageBreak: () => void;
+  onInsertSectionBreak: () => void;
+  onSectionMarginsChange: (margins: ProjectSettings["margins"]) => void;
   onToggleTracking: () => void;
   onAddComment: () => void;
   onOpenGit: () => void;
@@ -287,6 +293,7 @@ export default function Ribbon({
   activeTab,
   mode,
   settings,
+  sectionMargins,
   tracking,
   editorVersion,
   inspectorOpen,
@@ -302,6 +309,8 @@ export default function Ribbon({
   onInsertLink,
   onInsertToc,
   onInsertPageBreak,
+  onInsertSectionBreak,
+  onSectionMarginsChange,
   onToggleTracking,
   onAddComment,
   onOpenGit,
@@ -617,9 +626,15 @@ export default function Ribbon({
           <>
             <RibbonGroup label="Page setup">
               <label className="ribbon-field">Size<select aria-label="Paper size" value={settings.paperSize} onChange={(event) => onSettingsChange({ paperSize: event.target.value as ProjectSettings["paperSize"] })}><option value="a4paper">A4</option><option value="letterpaper">Letter</option></select></label>
-              <label className="ribbon-field">Margins<select aria-label="Margins" value={settings.margins} onChange={(event) => onSettingsChange({ margins: event.target.value as ProjectSettings["margins"] })}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
+              <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
               <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
               <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
+            </RibbonGroup>
+            <RibbonGroup label="Sections">
+              <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertSectionBreak}>
+                <SeparatorHorizontal size={18} />
+                <span>Section break</span>
+              </button>
             </RibbonGroup>
             <RibbonGroup label="Document">
               <label className="ribbon-field">Type<select aria-label="Document class" value={settings.documentClass} onChange={(event) => onSettingsChange({ documentClass: event.target.value as ProjectSettings["documentClass"] })}><option value="article">Article</option><option value="report">Report</option><option value="book">Book</option></select></label>

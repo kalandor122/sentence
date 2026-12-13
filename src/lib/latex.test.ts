@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
 import {
@@ -4610,5 +4612,148 @@ describe("citation styles", () => {
       const latex = documentToLatex(cited, { ...settings, citationStyle: style });
       expect(latexToDocument(latex, settings).settings.citationStyle).toBe(style);
     }
+  });
+});
+
+describe("section breaks and page setup", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    sections: [{ margins: "normal" }, { margins: "wide" }],
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "First section." }] },
+      { type: "sectionBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Second section." }] },
+    ],
+  };
+
+  it("restates the geometry once per boundary and restores it once at the end", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage[margin=1in]{geometry}");
+    expect((latex.match(/\\newgeometry\{/g) ?? []).length).toBe(1);
+    expect(latex).toContain("\\newgeometry{margin=1.5in}");
+    expect((latex.match(/\\restoregeometry/g) ?? []).length).toBe(1);
+    // The one restore closes the document; a mid-body restore would have to
+    // appear before the last paragraph and fail this.
+    const tail = latex.slice(latex.indexOf("\\restoregeometry") + "\\restoregeometry".length).trim();
+    expect(tail).toBe("\\end{document}");
+    // Geometry changes go through \newgeometry only; no second mechanism.
+    expect(latex).not.toMatch(/\\geometry\s*\{/);
+    expect(latex).not.toContain("\\setlength{\\textwidth}");
+  });
+
+  it("round-trips two sections and their page setup", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+  });
+
+  it("lets the first section replace the document-wide margins", () => {
+    const replaced: SentenceDocument = {
+      ...document,
+      sections: [{ margins: "narrow" }, { margins: "wide" }],
+    };
+    const latex = documentToLatex(replaced, { ...DEFAULT_SETTINGS, margins: "normal" });
+    expect(latex).toContain("\\usepackage[margin=0.75in]{geometry}");
+    expect(latex).not.toContain("\\usepackage[margin=1in]{geometry}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(replaced);
+  });
+
+  it("writes one geometry command for every boundary", () => {
+    const three: SentenceDocument = {
+      type: "doc",
+      sections: [{ margins: "normal" }, { margins: "narrow" }, { margins: "wide" }],
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "One." }] },
+        { type: "sectionBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+        { type: "sectionBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Three." }] },
+      ],
+    };
+    const latex = documentToLatex(three, DEFAULT_SETTINGS);
+    expect((latex.match(/\\newgeometry\{/g) ?? []).length).toBe(2);
+    expect((latex.match(/\\restoregeometry/g) ?? []).length).toBe(1);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(three);
+  });
+
+  it("keeps every section marker out of the preamble", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const preamble = latex.slice(0, latex.indexOf("\\begin{document}"));
+    expect(preamble).not.toContain("\\newgeometry");
+    expect(preamble).not.toContain("\\restoregeometry");
+    expect(preamble.toLowerCase()).not.toContain("sectionbreak");
+  });
+
+  it("keeps the committed PAR-01 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-01");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    expect(documentToLatex(saved.document, saved.settings)).toBe(
+      readFileSync(resolve(root, "document.tex"), "utf8"),
+    );
+  });
+
+  it("writes no geometry commands for a single-section document", () => {
+    const single: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Only section." }] },
+      ],
+    };
+    const latex = documentToLatex(single, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\newgeometry");
+    expect(latex).not.toContain("\\restoregeometry");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document.sections).toBeUndefined();
+  });
+
+  it("keeps a single-section source's own margins on import", () => {
+    const source = [
+      "\\documentclass[a4paper]{article}",
+      "\\usepackage[margin=1.5in]{geometry}",
+      "\\begin{document}",
+      "Only section.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.margins).toBe("wide");
+    expect(parsed.document.sections).toBeUndefined();
+    expect(documentToLatex(parsed.document, parsed.settings)).toContain(
+      "\\usepackage[margin=1.5in]{geometry}",
+    );
+  });
+
+  it("imports a hand-written boundary and reports one it cannot hold", () => {
+    const supported = [
+      "\\documentclass[a4paper]{article}",
+      "\\usepackage[margin=0.75in]{geometry}",
+      "\\begin{document}",
+      "One.",
+      "",
+      "\\newgeometry{margin=1.5in}",
+      "",
+      "Two.",
+      "",
+      "\\restoregeometry",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(supported, DEFAULT_SETTINGS);
+    expect(parsed.document.sections).toEqual([
+      { margins: "narrow" },
+      { margins: "wide" },
+    ]);
+    expect(
+      parsed.document.content.filter((node) => node.type === "sectionBreak"),
+    ).toHaveLength(1);
+
+    const unsupported = supported.replace("margin=1.5in", "margin=2cm");
+    expect(unrepresentableLatexFeatures(unsupported)).toContain(
+      "a hand-written page geometry",
+    );
+    const customPackage = supported.replace("margin=0.75in", "margin=2cm");
+    expect(unrepresentableLatexFeatures(customPackage)).toContain(
+      "a hand-written page geometry",
+    );
   });
 });

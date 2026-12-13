@@ -19,9 +19,26 @@ export interface DocumentNode {
   text?: string;
 }
 
+/**
+ * Page setup for one section of the document. Sections replace the
+ * document-wide margins once they exist: the first entry sets the geometry at
+ * the start of the document, and each later entry the geometry after the
+ * matching section-break node. Paper size stays a document-wide setting:
+ * LaTeX fixes it in \documentclass, and geometry can only change the margins
+ * after \begin{document}.
+ */
+export interface SectionSetup {
+  margins: ProjectSettings["margins"];
+}
+
 export interface SentenceDocument {
   type: "doc";
   content: DocumentNode[];
+  // Present only while the document has section breaks. Entry 0 is the
+  // document start; a section-break node between two runs of text marks where
+  // the next entry takes over. It lives on the document, not in settings,
+  // because the boundary is document structure and must round-trip with it.
+  sections?: SectionSetup[];
 }
 
 export interface ProjectSettings {
@@ -39,6 +56,7 @@ export interface ProjectSettings {
   documentClass: "article" | "report" | "book";
   paperSize: "a4paper" | "letterpaper";
   fontSize: "10pt" | "11pt" | "12pt";
+  /** Single-section margins; also the setup a first section starts from. */
   margins: "normal" | "narrow" | "wide";
   fontFamily: "default" | "times" | "palatino";
   lineSpacing: "single" | "onehalf" | "double";

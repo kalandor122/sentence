@@ -8,12 +8,17 @@ import { documentToLatex } from "./latex";
 const enabled = process.env.SENTENCE_TECTONIC_TEST === "1";
 const workspace = resolve(process.cwd());
 const testDirectory = resolve(workspace, ".tools", "tectonic-integration");
-const engine = resolve(
-  workspace,
-  "src-tauri",
-  "binaries",
-  "tectonic-x86_64-pc-windows-msvc.exe",
-);
+// Tauri names the sidecar after the Rust target triple, so use the binary for
+// the machine running the test rather than the Windows one on every platform.
+const engineName =
+  process.platform === "win32"
+    ? "tectonic-x86_64-pc-windows-msvc.exe"
+    : process.platform === "darwin"
+      ? process.arch === "arm64"
+        ? "tectonic-aarch64-apple-darwin"
+        : "tectonic-x86_64-apple-darwin"
+      : "tectonic-x86_64-unknown-linux-gnu";
+const engine = resolve(workspace, "src-tauri", "binaries", engineName);
 const cache = resolve(workspace, ".tools", "tectonic-cache");
 
 describe("bundled Tectonic PDF pipeline", () => {

@@ -17,6 +17,7 @@ import {
 } from "./TocBlock";
 
 const generatedTocKey = new PluginKey("sentenceGeneratedToc");
+export const sectionBreakPlacementKey = new PluginKey("sentenceSectionBreakPlacement");
 
 function stringAttribute(node: { attrs?: Record<string, unknown> }, name: string): string {
   const value = node.attrs?.[name];
@@ -431,6 +432,71 @@ export const PageBreak = Node.create({
         contenteditable: "false",
       }),
       ["span", { class: "page-break-band" }, "Page break"],
+    ];
+  },
+});
+
+export const SectionBreak = Node.create({
+  name: "sectionBreak",
+  group: "block",
+  atom: true,
+
+  parseHTML() {
+    return [{ tag: "div[data-section-break]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    // A section break starts a new page, so it wears the page-break band; the
+    // data attribute is its own so the two nodes never parse as each other.
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        "data-section-break": "",
+        class: "page-break section-break",
+        contenteditable: "false",
+      }),
+      ["span", { class: "page-break-band" }, "Section break"],
+    ];
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: sectionBreakPlacementKey,
+        // A boundary is a page-level command, so it belongs at the top level.
+        // Pasting one into a quote, list or cell would hide it from the export
+        // and silently take every later boundary with it. Lift it out after
+        // the block that holds it instead.
+        appendTransaction(transactions, _oldState, newState) {
+          // The meta lets the editor ask for a check once after loading a
+          // project, where the initial content is not a transaction.
+          if (
+            !transactions.some(
+              (transaction) =>
+                transaction.docChanged || transaction.getMeta(sectionBreakPlacementKey),
+            )
+          ) {
+            return null;
+          }
+          const nested: Array<{ position: number; node: ProseMirrorNode }> = [];
+          newState.doc.descendants((node, pos) => {
+            if (nested.length > 0) return false;
+            if (node.type.name !== "sectionBreak") return true;
+            if (newState.doc.resolve(pos).depth === 0) return true;
+            nested.push({ position: pos, node });
+            return false;
+          });
+          if (nested.length === 0) return null;
+          const { position, node } = nested[0];
+          const after = newState.doc.resolve(position).after(1);
+          const transaction = newState.tr.delete(position, position + node.nodeSize);
+          transaction.insert(transaction.mapping.map(after), node);
+          // Lifting a saved malformed document is a repair, not an edit the
+          // user should have to undo.
+          transaction.setMeta("addToHistory", false);
+          return transaction;
+        },
+      }),
     ];
   },
 });

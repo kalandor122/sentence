@@ -5,6 +5,7 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import {
   useEffect,
@@ -26,6 +27,8 @@ import {
   MathInline,
   PageBreak,
   ProjectImage,
+  SectionBreak,
+  sectionBreakPlacementKey,
   TableOfContents,
   ViewModeShortcuts,
   RawLatexBlock,
@@ -37,6 +40,7 @@ import { changeIndent, nestListItem } from "./indent";
 import { liftEmptyNestedItem, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
 import { LineSpacing, setLineSpacing } from "./lineSpacing";
 import { PageGaps, setPageGaps } from "./pageGaps";
+import { countSectionBreaks, reconcileSectionSetups } from "./sectionBreaks";
 import { ParagraphSpacing } from "./paragraphSpacing";
 import { PAGE_FONTS, PAGE_MONO, typesetMetrics } from "./typeset";
 import {
@@ -70,6 +74,7 @@ import type {
   CommentThread,
   ProjectSettings,
   Revision,
+  SectionSetup,
   SentenceDocument,
 } from "../lib/types";
 
@@ -202,6 +207,12 @@ function commentMarkIds(document: SentenceDocument): Set<string> {
 function removedCommentIds(before: SentenceDocument, after: SentenceDocument): string[] {
   const remaining = commentMarkIds(after);
   return [...commentMarkIds(before)].filter((markId) => !remaining.has(markId));
+}
+
+// A section break starts a new page in the compiled document, so the sheet
+// treats it like a page break when it lays pages out.
+function isPageBoundary(element: HTMLElement): boolean {
+  return element.hasAttribute("data-page-break") || element.hasAttribute("data-section-break");
 }
 
 function offsetWithin(element: HTMLElement, ancestor: HTMLElement): number {
@@ -340,7 +351,7 @@ function lastBlockDocumentBox(
     const candidate = blocks[index];
     const hasText = (candidate.textContent ?? "").trim().length > 0;
     const hasAtom = candidate.querySelector(
-      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-footnote], [data-citation], [data-cross-reference]",
+      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-section-break], [data-footnote], [data-citation], [data-cross-reference]",
     );
     if (!hasText && !hasAtom && index > 0) continue;
     const box = candidate.getBoundingClientRect();
@@ -512,6 +523,16 @@ export default function EditorSurface({
   );
   const showFrontMatter = Boolean(!repeatsTitle && (hasFrontMatter || titleEditing));
   const lastEmittedDocument = useRef<SentenceDocument | null>(null);
+  // Tiptap serialises its own schema only, so the section page setups stored
+  // beside the content would vanish on the first keystroke. Carry them over
+  // from the document the editor was last given.
+  const sectionsRef = useRef<SentenceDocument["sections"]>(document.sections);
+  sectionsRef.current = document.sections;
+  // Setups of breaks that were deleted, keyed by node identity so undo can put
+  // one back when history restores the same node.
+  const removedSections = useRef(new Map<ProseMirrorNode, SectionSetup>());
+  const marginsRef = useRef(settings.margins);
+  marginsRef.current = settings.margins;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollTopRef = useRef(0);
   const scrollLeftRef = useRef(0);
@@ -867,6 +888,7 @@ export default function EditorSurface({
       CrossReference,
       HeadingLabel,
       PageBreak,
+      SectionBreak,
       PageGaps,
       TableOfContents,
       CommentMark,
@@ -1091,6 +1113,22 @@ export default function EditorSurface({
       // Tiptap defers focus from toolbar commands, so a Delete table click emits
       // a real one-step edit while the editor is still unfocused.
       if (![transaction, ...appendedTransactions].some((tr) => tr.steps.length > 0)) return;
+      const sections = sectionsRef.current;
+      const breaksBefore = countSectionBreaks(transaction.before);
+      const breaksAfter = countSectionBreaks(current.state.doc);
+      // Reconcile when there is setup to move or a break just appeared. A
+      // deleted break's setup is stashed by node identity so undo restores it.
+      if (sections || breaksAfter > breaksBefore) {
+        const next = reconcileSectionSetups(
+          sections ?? [{ margins: marginsRef.current }],
+          transaction.before,
+          current.state.doc,
+          removedSections.current,
+          { margins: marginsRef.current },
+        );
+        sectionsRef.current = next;
+        json.sections = next;
+      }
       // A comment whose mark a history step removed no longer has a highlight,
       // so its thread must be dropped too instead of looking like deleted text.
       // This covers undo and redo: undoing a comment deletion restores the mark
@@ -1137,12 +1175,21 @@ export default function EditorSurface({
 
   useEffect(() => {
     if (!editor) return;
+    // A project loads through the content option, not a transaction, so ask
+    // the placement plugin to check the saved document once.
+    editor.view.dispatch(editor.state.tr.setMeta(sectionBreakPlacementKey, true));
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
     // A document this editor emitted is already what it renders, so the common
     // per-keystroke path can stop on the identity and never re-serialize the
     // whole manuscript for comparison.
     if (document === lastEmittedDocument.current) return;
-    const incoming = JSON.stringify(document);
-    if (incoming === JSON.stringify(editor.getJSON())) {
+    // Sections live beside the ProseMirror content, so compare only the tree
+    // the editor owns. A page-setup change must not be read as a text edit.
+    const incoming = JSON.stringify(document.content);
+    if (incoming === JSON.stringify(editor.getJSON().content)) {
       lastEmittedDocument.current = document;
       return;
     }
@@ -1409,7 +1456,7 @@ export default function EditorSurface({
           last = body;
           body = body.nextElementSibling as HTMLElement | null;
         }
-        if (body && (body.hasAttribute("data-page-break") || !body.textContent?.trim())) {
+        if (body && (isPageBoundary(body) || !body.textContent?.trim())) {
           body = null;
         }
         return { last, body };
@@ -1425,7 +1472,7 @@ export default function EditorSurface({
         let gapShift = 0;
         gappedBlocks.clear();
         for (const block of blocks) {
-          if (!(block instanceof HTMLElement) || block.hasAttribute("data-page-break")) continue;
+          if (!(block instanceof HTMLElement) || isPageBoundary(block)) continue;
           const tag = block.tagName;
           // Lists and blockquotes hold their text in child blocks, but a long
           // one still has to be split at the page edges like a paragraph.
@@ -1538,14 +1585,14 @@ export default function EditorSurface({
         // are not split by line gaps: move their rows to the next page instead.
         for (let index = 0; index < blocks.length; index += 1) {
           const block = blocks[index];
-          if (!(block instanceof HTMLElement) || block.hasAttribute("data-page-break")) continue;
+          if (!(block instanceof HTMLElement) || isPageBoundary(block)) continue;
           if (block.offsetHeight <= geometry.contentHeight) continue;
           if (snapTableRows(block, index)) moved = true;
         }
         if (moved) break;
         for (let index = 0; index < blocks.length; index += 1) {
           const block = blocks[index];
-          if (!(block instanceof HTMLElement) || block.hasAttribute("data-page-break")) continue;
+          if (!(block instanceof HTMLElement) || isPageBoundary(block)) continue;
           // Blocks already split by a line gap sit where the gap put them.
           if (gappedBlocks.has(block)) continue;
           const box = contentBox(block);
@@ -1566,7 +1613,9 @@ export default function EditorSurface({
 
     const paginate = () => {
       frame = 0;
-      const wrappers = Array.from(dom.querySelectorAll<HTMLElement>("[data-page-break]"));
+      const wrappers = Array.from(
+        dom.querySelectorAll<HTMLElement>("[data-page-break], [data-section-break]"),
+      );
       for (const wrapper of wrappers) wrapper.style.paddingTop = "0px";
       // Measure every break before changing any padding: one break's fill moves
       // all the breaks that follow it.
@@ -1650,7 +1699,7 @@ export default function EditorSurface({
       resetSnap();
       snapStyle.remove();
       dom.removeAttribute(snapScope);
-      for (const wrapper of dom.querySelectorAll<HTMLElement>("[data-page-break]")) {
+      for (const wrapper of dom.querySelectorAll<HTMLElement>("[data-page-break], [data-section-break]")) {
         wrapper.style.paddingTop = "";
       }
     };

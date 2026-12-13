@@ -25,7 +25,7 @@
       "n": 1,
       "title": "Section breaks with different page setup",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\newgeometry + \\pagestyle per section, \\restoregeometry at end",
       "assertion": "\\newgeometry appears once per section boundary; final \\restoregeometry",
       "acceptance": "2-section fixture compiles; PDF text margins differ by >=10mm between sections; round-trip keeps the boundary",
