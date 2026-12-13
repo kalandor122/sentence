@@ -1207,15 +1207,45 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
 // few paragraphs gains 12pt of extra air and loses its first-line indent,
 // while the visual page keeps the normal paragraph rhythm. The group forms
 // (\raggedright, \centering, \raggedleft) align without touching spacing.
-function wrapAlignment(node: DocumentNode, body: string, settings: ProjectSettings): string {
+function wrapAlignment(
+  node: DocumentNode,
+  body: string,
+  settings: ProjectSettings,
+  penalties = "",
+): string {
   if (!body.trim()) return body;
   const align = attribute(node, "textAlign");
-  if (align === "center") return `{\\centering\n${body}\n\\par}`;
-  if (align === "right") return `{\\raggedleft\n${body}\n\\par}`;
-  if (align !== "left") return body;
+  const pad = penalties ? `\n${penalties}` : "";
+  if (align === "center") return `{\\centering${pad}\n${body}\n\\par}`;
+  if (align === "right") return `{\\raggedleft${pad}\n${body}\n\\par}`;
+  if (align !== "left") return penalties ? `{${penalties}\n${body}\n\\par}` : body;
   // Align left means flush with the margin: \raggedright zeroes \parindent,
   // which is the indent the justified paragraphs of the same document carry.
-  return `{\\raggedright\n${body}\n\\par}`;
+  return `{\\raggedright${pad}\n${body}\n\\par}`;
+}
+
+// Word's Paragraph ▸ Line and Page Breaks. Widow/orphan control sets the two
+// paragraph parameters that stop a single line being stranded at a page edge;
+// a group ending in \par scopes them to this paragraph. Keep with next adds
+// \needspace (room for the heading and the first lines of the following
+// paragraph) and \nopagebreak[4] (no break after the block). Both are opt-in:
+// an unset property emits nothing, so an ordinary document keeps its exact
+// previous source.
+const WIDOW_ORPHAN_PENALTIES = "\\widowpenalty=10000\\clubpenalty=10000";
+const KEEP_WITH_NEXT_HEADING = "\\needspace{3\\baselineskip}";
+const NO_PAGE_BREAK = "\\nopagebreak[4]";
+
+function widowOrphanPenalties(node: DocumentNode): string {
+  return node.attrs?.widowOrphanControl === true ? WIDOW_ORPHAN_PENALTIES : "";
+}
+
+// A heading's reserve is written on the same line so the heading, its
+// penalties and its alignment group stay one LaTeX block; the trailing
+// \nopagebreak is a block of its own, the way LaTeX applies it in vertical mode.
+function withKeepWithNext(node: DocumentNode, latex: string): string {
+  if (node.attrs?.keepWithNext !== true) return latex;
+  const reserve = node.type === "heading" ? KEEP_WITH_NEXT_HEADING : "";
+  return `${reserve}${latex}\n\n${NO_PAGE_BREAK}`;
 }
 
 const ENUM_COUNTERS = ["enumi", "enumii", "enumiii", "enumiv"];
@@ -1283,13 +1313,16 @@ function blockToLatex(
         : caption
           ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
           : inlineContent(node.content, settings);
-      const body = wrapAlignment(node, text, settings);
+      const body = wrapAlignment(node, text, settings, widowOrphanPenalties(node));
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
       const after = Number(node.attrs?.spaceAfter) || 0;
       const out: string[] = [];
       if (before > 0) out.push(`\\vspace*{${before.toFixed(1)}pt}`, "");
-      out.push(body);
+      // The \nopagebreak follows the paragraph itself, so Space after stays
+      // after the penalty: a break is forbidden between the two paragraphs,
+      // and the importer still reads the trailing \vspace as this paragraph's.
+      out.push(withKeepWithNext(node, body));
       if (after > 0) out.push("", `\\vspace*{${after.toFixed(1)}pt}`);
       return out.join("\n");
     }
@@ -1314,10 +1347,14 @@ function blockToLatex(
         (nodesContainFootnote(node.content) || nodesContainEndnote(node.content))
           ? inlineContent(node.content, settings, true, true)
           : short;
-      return wrapAlignment(
+      return withKeepWithNext(
         node,
-        `\\${command}${star}${contentsTitle === null ? "" : `[${contentsTitle}]`}{${inlineContent(node.content, settings, true)}}${label ? `\\label{${label}}` : ""}`,
-        settings,
+        wrapAlignment(
+          node,
+          `\\${command}${star}${contentsTitle === null ? "" : `[${contentsTitle}]`}{${inlineContent(node.content, settings, true)}}${label ? `\\label{${label}}` : ""}`,
+          settings,
+          widowOrphanPenalties(node),
+        ),
       );
     }
     case "bulletList":
@@ -1714,6 +1751,12 @@ function containsResumedList(nodes: DocumentNode[] | undefined): boolean {
   );
 }
 
+function nodesUseKeepWithNext(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) => node.attrs?.keepWithNext === true || nodesUseKeepWithNext(node.content),
+  );
+}
+
 // LaTeX drops a page break when the page it starts stays empty, which is the
 // case when the next thing it finds is another page-shipping break or
 // \end{document}. Blank paragraphs print nothing, so they do not fill it
@@ -2010,6 +2053,9 @@ export function documentToLatex(
   const captionFromPreamble = usesCaption && preambleLoadsPackage(preamble, "caption");
   const usesTableFootnotes = nodesContainTableFootnote(content);
   const usesDropCap = nodesContainDropCap(content);
+  // \needspace is the only package the line-and-page-break recipe needs; a
+  // document without keep-with-next must not gain it.
+  const usesNeedspace = nodesUseKeepWithNext(content);
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
@@ -2035,7 +2081,7 @@ ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
-${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
+${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
 \\pagestyle{fancy}
@@ -4398,6 +4444,13 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   ) {
     features.push("a wrapped figure inside a two-column layout");
   }
+  // Keep with next is the model's own \needspace{3\baselineskip} plus
+  // \nopagebreak[4]. Any other reserve is a hand-written length the setting
+  // cannot carry, so a regeneration would silently change it.
+  const needspaces = [...stripBodyComments(masked).matchAll(/\\needspace\s*\{([^}]*)\}/g)];
+  if (needspaces.some((match) => match[1].trim() !== "3\\baselineskip")) {
+    features.push("a hand-written keep-with-next length");
+  }
   // The visual model holds one document-wide page number format. Upper-case
   // roman and the letter formats have no setting, and a switch after the text
   // has started (roman front matter followed by arabic body, or a lone command
@@ -4834,6 +4887,22 @@ export function latexToDocument(
     .replace(/\\(newpage|clearpage|columnbreak)\s*\\mbox\{\}/g, "\\$1")
     .trim();
   const blocks = splitLatexBlocks(expandPreambleMacros(source, macros));
+  // Word's keep-with-next is written as \needspace on the heading's own line
+  // and \nopagebreak after the block. Both are page commands the visual model
+  // holds as a paragraph property, so they are folded back onto the block they
+  // belong to before it is parsed and never become document text.
+  const keepWithNextBlocks = new Set<number>();
+  const preparedBlocks = blocks.map((block, index) => {
+    const needspace = block.match(/^\\needspace\{3\\baselineskip\}([\s\S]*)$/);
+    if (!needspace) return block;
+    keepWithNextBlocks.add(index);
+    return needspace[1].trimStart();
+  });
+  blocks.forEach((block, index) => {
+    if (index > 0 && /^\\nopagebreak(?:\[4\])?$/.test(block.trim())) {
+      keepWithNextBlocks.add(index - 1);
+    }
+  });
   const content: DocumentNode[] = [];
 
   // One unreadable block must not abort the import. Probe each block on its own
@@ -4856,7 +4925,11 @@ export function latexToDocument(
   let pendingParagraphSpaceBefore = 0;
   const sectionSetups: SectionSetup[] = [];
   let currentMargins = firstSectionMargins;
-  for (const [blockIndex, block] of blocks.entries()) {
+  for (const [blockIndex, block] of preparedBlocks.entries()) {
+    // The trailing \nopagebreak belongs to the block before it; it is never a
+    // block of its own in the visual model. Skip it before the raw-block check
+    // so a tolerant import cannot keep it as verbatim text.
+    if (/^\\nopagebreak(?:\[4\])?$/.test(block.trim())) continue;
     if (rawBlocks.has(blockIndex)) {
       content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
       continue;
@@ -4894,7 +4967,13 @@ export function latexToDocument(
     if (aligned) {
       const textAlign =
         aligned[1] === "center" ? "center" : aligned[1] === "flushleft" ? "left" : "right";
-      const inner = aligned[2].trim();
+      // Widow/orphan control is written just after the alignment command so it
+      // stays inside the same group; read it back before the inner block is
+      // parsed as a heading or paragraph.
+      const widowAligned = aligned[2]
+        .trim()
+        .match(/^\\widowpenalty=10000\\clubpenalty=10000\s*([\s\S]*)$/);
+      const inner = (widowAligned ? widowAligned[1] : aligned[2]).trim();
       assertSupportedEnvironment(inner);
       const innerMath = mathBlockFromSource(inner, textAlign);
       if (innerMath) {
@@ -4908,6 +4987,8 @@ export function latexToDocument(
           attrs: {
             level: innerHeading.level,
             textAlign,
+            ...(widowAligned ? { widowOrphanControl: true } : {}),
+            ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
             ...(innerHeading.label ? { label: innerHeading.label } : {}),
             ...(innerHeading.short !== null ? { shortTitle: innerHeading.short } : {}),
             ...(innerHeading.unnumbered ? { unnumbered: true } : {}),
@@ -4916,11 +4997,73 @@ export function latexToDocument(
         });
       } else {
         const innerCaption = parseCaptionParagraph(inner);
-        content.push(
-          innerCaption
-            ? { ...innerCaption, attrs: { ...innerCaption.attrs, textAlign } }
-            : paragraphFromSource(inner, { textAlign }),
-        );
+        if (innerCaption) {
+          content.push({
+            ...innerCaption,
+            attrs: {
+              ...innerCaption.attrs,
+              textAlign,
+              ...(widowAligned ? { widowOrphanControl: true } : {}),
+              ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+            },
+          });
+        } else {
+          const alignedParagraph = paragraphFromSource(inner, { textAlign });
+          content.push({
+            ...alignedParagraph,
+            attrs: {
+              ...(alignedParagraph.attrs ?? {}),
+              ...(widowAligned ? { widowOrphanControl: true } : {}),
+              ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+            },
+          });
+        }
+      }
+      continue;
+    }
+    // Widow/orphan control with no alignment is the same group without the
+    // alignment command in front.
+    const widowGrouped = block.match(
+      /^\{\\widowpenalty=10000\\clubpenalty=10000\s*([\s\S]*?)\s*\\par\}$/,
+    );
+    if (widowGrouped) {
+      const inner = widowGrouped[1].trim();
+      const innerHeading = parseHeadingBlock(inner);
+      if (innerHeading) {
+        content.push({
+          type: "heading",
+          attrs: {
+            level: innerHeading.level,
+            widowOrphanControl: true,
+            ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+            ...(innerHeading.label ? { label: innerHeading.label } : {}),
+            ...(innerHeading.short !== null ? { shortTitle: innerHeading.short } : {}),
+            ...(innerHeading.unnumbered ? { unnumbered: true } : {}),
+          },
+          content: parseInline(innerHeading.title).content,
+        });
+      } else {
+        const innerCaption = parseCaptionParagraph(inner);
+        if (innerCaption) {
+          content.push({
+            ...innerCaption,
+            attrs: {
+              ...innerCaption.attrs,
+              widowOrphanControl: true,
+              ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+            },
+          });
+        } else {
+          const widowParagraph = paragraphFromSource(inner);
+          content.push({
+            ...widowParagraph,
+            attrs: {
+              ...(widowParagraph.attrs ?? {}),
+              widowOrphanControl: true,
+              ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+            },
+          });
+        }
       }
       continue;
     }
@@ -4930,6 +5073,7 @@ export function latexToDocument(
         type: "heading",
         attrs: {
           level: heading.level,
+          ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
           ...(heading.label ? { label: heading.label } : {}),
           ...(heading.short !== null ? { shortTitle: heading.short } : {}),
           ...(heading.unnumbered ? { unnumbered: true } : {}),
@@ -4940,7 +5084,11 @@ export function latexToDocument(
     }
     const caption = parseCaptionParagraph(block);
     if (caption) {
-      content.push(caption);
+      content.push(
+        keepWithNextBlocks.has(blockIndex)
+          ? { ...caption, attrs: { ...caption.attrs, keepWithNext: true } }
+          : caption,
+      );
       continue;
     }
     if (/^\\begin\{itemize\}[\s\S]*\\end\{itemize\}$/.test(block)) {
@@ -5150,7 +5298,13 @@ export function latexToDocument(
     // Splitting it out keeps the equation a block node instead of letting
     // parseInline read the delimiters as literal dollars and escape them.
     assertSupportedEnvironment(block);
+    const firstNew = content.length;
     pushBodyParagraphs(content, block);
+    // A \needspace-prefixed paragraph lands here; the property belongs to the
+    // paragraph the block starts with, not to any equation that follows it.
+    if (keepWithNextBlocks.has(blockIndex) && content[firstNew]?.type === "paragraph") {
+      content[firstNew].attrs = { ...(content[firstNew].attrs ?? {}), keepWithNext: true };
+    }
   }
 
   if (content.length === 0) {

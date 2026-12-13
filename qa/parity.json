@@ -122,7 +122,7 @@
       "n": 7,
       "title": "Keep with next, widow/orphan control",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\needspace, \\nopagebreak, \\widowpenalty/\\clubpenalty",
       "assertion": "penalty commands only when the property is set",
       "acceptance": "Heading never sits as the last line of a page in the compiled PDF",

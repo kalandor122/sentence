@@ -11,6 +11,11 @@ import {
   ParagraphStyle,
   ViewModeShortcuts,
 } from "./extensions";
+import {
+  LineAndPageBreaks,
+  lineAndPageBreaksAt,
+  setLineAndPageBreaks,
+} from "./lineAndPageBreaks";
 
 describe("HeadingLabel", () => {
   it("keeps a starred heading unnumbered through the editor", () => {
@@ -87,6 +92,55 @@ describe("ParagraphStyle", () => {
     expect(reloaded.getJSON().content?.[0]?.attrs?.style).toBe("caption");
     editor.destroy();
     reloaded.destroy();
+  });
+});
+
+describe("LineAndPageBreaks", () => {
+  it("keeps both properties through the editor and an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, LineAndPageBreaks],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "heading",
+            attrs: { level: 1, keepWithNext: true, widowOrphanControl: true },
+            content: [{ type: "text", text: "ZXKEEP HEADING" }],
+          },
+          { type: "paragraph", content: [{ type: "text", text: "ZXKEEP BODY" }] },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain("data-keep-with-next");
+    expect(html).toContain("data-widow-orphan-control");
+
+    const reloaded = new Editor({ extensions: [StarterKit, LineAndPageBreaks], content: html });
+    const heading = reloaded.getJSON().content?.[0];
+    expect(heading?.attrs?.keepWithNext).toBe(true);
+    expect(heading?.attrs?.widowOrphanControl).toBe(true);
+    expect(reloaded.getJSON().content?.[1]?.attrs?.keepWithNext ?? null).toBeNull();
+    editor.destroy();
+    reloaded.destroy();
+  });
+
+  it("toggles the properties of the paragraph under the caret", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, LineAndPageBreaks],
+      content: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "ZXKEEP PARAGRAPH" }] }],
+      },
+    });
+    editor.commands.setTextSelection(3);
+    setLineAndPageBreaks(editor, { keepWithNext: true });
+    expect(lineAndPageBreaksAt(editor).keepWithNext).toBe(true);
+    expect(editor.getJSON().content?.[0]?.attrs?.keepWithNext).toBe(true);
+
+    setLineAndPageBreaks(editor, { keepWithNext: null });
+    expect(lineAndPageBreaksAt(editor).keepWithNext).toBe(false);
+    expect(editor.getJSON().content?.[0]?.attrs?.keepWithNext ?? null).toBeNull();
+    editor.destroy();
   });
 });
 

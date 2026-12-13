@@ -4254,6 +4254,18 @@ button:disabled {
   text-align: right;
 }
 
+.spacing-panel label.spacing-check {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.spacing-panel input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
 .spacing-hint {
   margin: 0;
   color: var(--faint);

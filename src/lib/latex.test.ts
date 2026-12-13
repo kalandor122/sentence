@@ -28,6 +28,7 @@ import type {
   BreakType,
   DocumentMark,
   DocumentNode,
+  JSONValue,
   ProjectSettings,
   SentenceDocument,
 } from "./types";
@@ -5774,6 +5775,149 @@ describe("group dialog launchers (PAR-26)", () => {
     // A cancelled dialog never touches the model, so the exporter sees the
     // same input and writes the same bytes.
     expect(documentToLatex(doc, DEFAULT_SETTINGS)).toBe(latex);
+  });
+});
+
+describe("keep with next and widow/orphan control", () => {
+  const heading = (attrs: Record<string, JSONValue>): DocumentNode => ({
+    type: "heading",
+    attrs: { level: 1, ...attrs },
+    content: [{ type: "text", text: "Intro" }],
+  });
+  const paragraph = (
+    text: string,
+    attrs?: Record<string, JSONValue>,
+  ): DocumentNode => ({
+    type: "paragraph",
+    ...(attrs ? { attrs } : {}),
+    content: [{ type: "text", text }],
+  });
+
+  it("emits no page-break commands or package for an ordinary document", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [heading({}), paragraph("Plain text.")],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\needspace");
+    expect(latex).not.toContain("\\nopagebreak");
+    expect(latex).not.toContain("\\widowpenalty");
+    expect(latex).not.toContain("\\clubpenalty");
+    expect(latex).not.toContain("\\usepackage{needspace}");
+  });
+
+  it("reserves room before a heading and forbids a break after it", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [heading({ keepWithNext: true }), paragraph("Following text.")],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{needspace}");
+    expect(latex).toContain("\\needspace{3\\baselineskip}\\section{Intro}");
+    expect(latex).toContain("\\nopagebreak[4]");
+    expect((latex.match(/\\needspace/g) ?? []).length).toBe(1);
+    expect((latex.match(/\\nopagebreak\[4\]/g) ?? []).length).toBe(1);
+  });
+
+  it("keeps a paragraph with the next one through \\nopagebreak only", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph("Opening sentence.", { keepWithNext: true }),
+        paragraph("Following text."),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("Opening sentence.\n\n\\nopagebreak[4]");
+    expect(latex).not.toContain("\\needspace");
+    // Only the property's own command is new; the paragraph itself is unchanged.
+    expect(latex).toContain("\\nopagebreak[4]\n\nFollowing text.");
+  });
+
+  it("scopes the widow/orphan penalties to their paragraph", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph("Kept line.", { widowOrphanControl: true }),
+        paragraph("Ordinary line."),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain(
+      "{\\widowpenalty=10000\\clubpenalty=10000\nKept line.\n\\par}",
+    );
+    // The next paragraph is outside the group, so the penalties do not leak.
+    expect(latex).toContain("\\par}\n\nOrdinary line.");
+    expect((latex.match(/\\widowpenalty/g) ?? []).length).toBe(1);
+    expect((latex.match(/\\clubpenalty/g) ?? []).length).toBe(1);
+  });
+
+  it("keeps widow/orphan control inside an alignment group", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph("Centered line.", { textAlign: "center", widowOrphanControl: true }),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain(
+      "{\\centering\n\\widowpenalty=10000\\clubpenalty=10000\nCentered line.\n\\par}",
+    );
+  });
+
+  it("round-trips both properties on headings and paragraphs", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        heading({ level: 2, keepWithNext: true, widowOrphanControl: true }),
+        paragraph("Following text."),
+        paragraph("Kept line.", { keepWithNext: true }),
+        paragraph("Centered and kept.", {
+          textAlign: "center",
+          widowOrphanControl: true,
+        }),
+        paragraph("Ordinary line."),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+    // The editor's tolerant fallback reads its own source the same way.
+    expect(latexToDocument(latex, DEFAULT_SETTINGS, true).document).toEqual(document);
+  });
+
+  it("keeps Space after with a kept paragraph through the round trip", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        paragraph("Kept line.", { keepWithNext: true, spaceAfter: 24 }),
+        paragraph("Ordinary line."),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    // The penalty sits right after the paragraph, before its trailing space,
+    // so neither the break nor the Space after is lost.
+    expect(latex).toContain("Kept line.\n\n\\nopagebreak[4]\n\n\\vspace*{24.0pt}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS, true).document).toEqual(document);
+  });
+
+  it("reports a hand-written keep-with-next length but accepts its own", () => {
+    const source = [
+      "\\begin{document}",
+      "\\needspace{2\\baselineskip}",
+      "\\section{Intro}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    expect(unrepresentableLatexFeatures(source)).toContain(
+      "a hand-written keep-with-next length",
+    );
+
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [heading({ keepWithNext: true }), paragraph("Following text.")],
+    };
+    expect(unrepresentableLatexFeatures(documentToLatex(document, DEFAULT_SETTINGS))).toEqual([]);
   });
 });
 

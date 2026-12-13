@@ -2,11 +2,16 @@ import { ArrowUpDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
+import {
+  lineAndPageBreaksAt,
+  setLineAndPageBreaks,
+} from "../editor/lineAndPageBreaks";
 import { paragraphSpacingAt, setParagraphSpacing } from "../editor/paragraphSpacing";
 
 /**
- * Word's Paragraph → Spacing, for the paragraphs the cursor touches.
- * A compact popover so the ribbon does not overflow at 1280px.
+ * Word's Paragraph dialog, for the blocks the cursor touches: Spacing plus the
+ * Line and Page Breaks properties. A compact popover so the ribbon does not
+ * overflow at 1280px.
  */
 export default function ParagraphSpacingControl({
   editor,
@@ -19,6 +24,8 @@ export default function ParagraphSpacingControl({
   const [anchor, setAnchor] = useState({ top: 0, left: 0 });
   const [before, setBefore] = useState(0);
   const [after, setAfter] = useState(0);
+  const [keepWithNext, setKeepWithNext] = useState(false);
+  const [widowOrphanControl, setWidowOrphanControl] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const beforeInput = useRef<HTMLInputElement>(null);
@@ -29,6 +36,9 @@ export default function ParagraphSpacingControl({
     const current = paragraphSpacingAt(editor);
     setBefore(current.before);
     setAfter(current.after);
+    const breaks = lineAndPageBreaksAt(editor);
+    setKeepWithNext(breaks.keepWithNext);
+    setWidowOrphanControl(breaks.widowOrphanControl);
   }, [editor, editorVersion, open]);
 
   // The popover is portalled to the end of <body>, so move focus into it
@@ -66,8 +76,8 @@ export default function ParagraphSpacingControl({
         ref={button}
         type="button"
         className="ribbon-icon-button"
-        aria-label="Paragraph spacing"
-        title="Paragraph spacing"
+        aria-label="Paragraph"
+        title="Paragraph"
         aria-expanded={open}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
@@ -83,7 +93,7 @@ export default function ParagraphSpacingControl({
             <div
               className="spacing-panel"
               role="dialog"
-              aria-label="Paragraph spacing"
+              aria-label="Paragraph"
               ref={panel}
               style={{ position: "fixed", top: anchor.top, left: anchor.left }}
               onKeyDown={(event) => {
@@ -137,8 +147,33 @@ export default function ParagraphSpacingControl({
               }}
             />
           </label>
+          <strong>Line and Page Breaks</strong>
+          <label className="spacing-check">
+            <input
+              type="checkbox"
+              checked={keepWithNext}
+              onChange={(event) => {
+                setKeepWithNext(event.target.checked);
+                setLineAndPageBreaks(editor, { keepWithNext: event.target.checked || null });
+              }}
+            />
+            <span>Keep with next</span>
+          </label>
+          <label className="spacing-check">
+            <input
+              type="checkbox"
+              checked={widowOrphanControl}
+              onChange={(event) => {
+                setWidowOrphanControl(event.target.checked);
+                setLineAndPageBreaks(editor, {
+                  widowOrphanControl: event.target.checked || null,
+                });
+              }}
+            />
+            <span>Widow/orphan control</span>
+          </label>
               <p className="spacing-hint">
-                Applies to every paragraph you have selected. Adjacent spacing collapses, like Word.
+                Applies to every paragraph or heading you have selected. Adjacent spacing collapses, like Word.
               </p>
             </div>,
             document.body,
