@@ -4632,6 +4632,13 @@ describe("section breaks and page setup", () => {
     expect((latex.match(/\\newgeometry\{/g) ?? []).length).toBe(1);
     expect(latex).toContain("\\newgeometry{margin=1.5in}");
     expect((latex.match(/\\restoregeometry/g) ?? []).length).toBe(1);
+    // The one restore closes the document; a mid-body restore would have to
+    // appear before the last paragraph and fail this.
+    const tail = latex.slice(latex.indexOf("\\restoregeometry") + "\\restoregeometry".length).trim();
+    expect(tail).toBe("\\end{document}");
+    // Geometry changes go through \newgeometry only; no second mechanism.
+    expect(latex).not.toMatch(/\\geometry\s*\{/);
+    expect(latex).not.toContain("\\setlength{\\textwidth}");
   });
 
   it("round-trips two sections and their page setup", () => {
@@ -4699,6 +4706,22 @@ describe("section breaks and page setup", () => {
     expect(latex).not.toContain("\\newgeometry");
     expect(latex).not.toContain("\\restoregeometry");
     expect(latexToDocument(latex, DEFAULT_SETTINGS).document.sections).toBeUndefined();
+  });
+
+  it("keeps a single-section source's own margins on import", () => {
+    const source = [
+      "\\documentclass[a4paper]{article}",
+      "\\usepackage[margin=1.5in]{geometry}",
+      "\\begin{document}",
+      "Only section.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.margins).toBe("wide");
+    expect(parsed.document.sections).toBeUndefined();
+    expect(documentToLatex(parsed.document, parsed.settings)).toContain(
+      "\\usepackage[margin=1.5in]{geometry}",
+    );
   });
 
   it("imports a hand-written boundary and reports one it cannot hold", () => {

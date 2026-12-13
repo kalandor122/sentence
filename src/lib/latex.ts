@@ -3572,13 +3572,16 @@ export function latexToDocument(
   const affiliationMatch = latex.match(/% Sentence affiliation:\s*(.+)/i);
   const emailMatch = latex.match(/% Sentence contact email:\s*(.+)/i);
   const classMatch = latex.match(/\\documentclass\[([^\]]*)\]\{([^}]*)\}/);
-  // The first section's margins are the geometry package line rather than the
-  // fallback setting: a sectioned document may start narrower or wider than
-  // the project's single-section default.
+  // Margins come from the geometry package line rather than the fallback
+  // setting: a sectioned document may start narrower or wider than the
+  // project's single-section default, and a single-section document still has
+  // to keep whatever margins its source declares.
   const geometryMatch = latex.match(/\\usepackage\s*\[([^\]]*)\]\s*\{geometry\}/);
-  const firstSectionMargins =
-    (geometryMatch ? marginsFromGeometry(geometryMatch[1]) : null) ??
-    fallbackSettings.margins;
+  const geometryMargins = geometryMatch
+    ? marginsFromGeometry(geometryMatch[1])
+    : null;
+  if (geometryMargins) settings.margins = geometryMargins;
+  const firstSectionMargins = geometryMargins ?? fallbackSettings.margins;
   // Two columns come from the class option, or from a conference style file
   // (NeurIPS, ICML, AISTATS) whose body is always two-column — which is how
   // "Attention Is All You Need" and friends are laid out.

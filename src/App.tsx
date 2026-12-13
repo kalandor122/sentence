@@ -38,6 +38,7 @@ import WorkspaceTabs, {
 import { findDocumentMatches, findTextRanges, revealFindMatch, setFindHighlight } from "./editor/find";
 import { resetEditorHistory } from "./editor/history";
 import { toggleList } from "./editor/listToggle";
+import { countSectionBreaks, sectionIndexAt as sectionIndexInDoc } from "./editor/sectionBreaks";
 import { selectionHasText } from "./editor/selection";
 import {
   createWelcomeDocument,
@@ -534,22 +535,11 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | 
 // document, and the n-th section-break node opens section n. The caret's
 // section is the number of breaks before it.
 function sectionBreakCount(editor: Editor | null): number {
-  if (!editor) return 0;
-  let count = 0;
-  editor.state.doc.forEach((node) => {
-    if (node.type.name === "sectionBreak") count += 1;
-  });
-  return count;
+  return editor ? countSectionBreaks(editor.state.doc) : 0;
 }
 
 function sectionIndexAt(editor: Editor | null): number {
-  if (!editor) return 0;
-  const caret = editor.state.selection.from;
-  let index = 0;
-  editor.state.doc.forEach((node, offset) => {
-    if (node.type.name === "sectionBreak" && offset < caret) index += 1;
-  });
-  return index;
+  return editor ? sectionIndexInDoc(editor.state.doc, editor.state.selection.from) : 0;
 }
 
 function currentSectionMargins(

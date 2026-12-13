@@ -24,12 +24,13 @@ const engine = resolve(workspace, "src-tauri", "binaries", engineName);
 const pdftotext = spawnSync("pdftotext", ["-v"], { encoding: "utf8" });
 const hasPdftotext = !pdftotext.error;
 
-function pageTextMargins(pdf: string): number[] {
+function pageTextMargins(pdf: string): Array<{ margin: number; text: string }> {
   const result = spawnSync("pdftotext", ["-bbox", pdf, "-"], { encoding: "utf8" });
   const pages = [...(result.stdout ?? "").matchAll(/<page[^>]*>([\s\S]*?)<\/page>/g)];
   return pages.map((page) => {
-    const words = [...page[1].matchAll(/xMin="([\d.]+)"/g)].map((word) => Number(word[1]));
-    return Math.min(...words);
+    const xs = [...page[1].matchAll(/xMin="([\d.]+)"/g)].map((word) => Number(word[1]));
+    const words = [...page[1].matchAll(/<word[^>]*>([^<]*)<\/word>/g)].map((word) => word[1]);
+    return { margin: Math.min(...xs), text: words.join(" ") };
   });
 }
 
@@ -57,10 +58,14 @@ describe("section page setup in the compiled PDF", () => {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       const pdf = resolve(testDirectory, "document.pdf");
       expect(existsSync(pdf)).toBe(true);
-      const margins = pageTextMargins(pdf);
+      const pages = pageTextMargins(pdf);
       // \newgeometry starts the second section on its own page, so each page
-      // carries one section's text block.
-      expect(margins.length).toBeGreaterThanOrEqual(2);
+      // carries one section's text block. Pin which section is on which page
+      // before comparing their margins.
+      expect(pages.length).toBeGreaterThanOrEqual(2);
+      expect(pages[0].text).toContain("first section");
+      expect(pages[1].text).toContain("second section");
+      const margins = pages.map((page) => page.margin);
       const differenceMm = (Math.abs(margins[1] - margins[0]) * 25.4) / 72;
       expect(differenceMm, `margins in points: ${margins.join(" / ")}`).toBeGreaterThanOrEqual(10);
     },

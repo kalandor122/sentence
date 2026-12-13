@@ -17,6 +17,7 @@ import {
 } from "./TocBlock";
 
 const generatedTocKey = new PluginKey("sentenceGeneratedToc");
+const sectionBreakPlacementKey = new PluginKey("sentenceSectionBreakPlacement");
 
 function stringAttribute(node: { attrs?: Record<string, unknown> }, name: string): string {
   const value = node.attrs?.[name];
@@ -455,6 +456,35 @@ export const SectionBreak = Node.create({
         contenteditable: "false",
       }),
       ["span", { class: "page-break-band" }, "Section break"],
+    ];
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: sectionBreakPlacementKey,
+        // A boundary is a page-level command, so it belongs at the top level.
+        // Pasting one into a quote, list or cell would hide it from the export
+        // and silently take every later boundary with it. Lift it out after
+        // the block that holds it instead.
+        appendTransaction(transactions, _oldState, newState) {
+          if (!transactions.some((transaction) => transaction.docChanged)) return null;
+          const nested: Array<{ position: number; node: ProseMirrorNode }> = [];
+          newState.doc.descendants((node, pos) => {
+            if (nested.length > 0) return false;
+            if (node.type.name !== "sectionBreak") return true;
+            if (newState.doc.resolve(pos).depth === 0) return true;
+            nested.push({ position: pos, node });
+            return false;
+          });
+          if (nested.length === 0) return null;
+          const { position, node } = nested[0];
+          const after = newState.doc.resolve(position).after(1);
+          const transaction = newState.tr.delete(position, position + node.nodeSize);
+          transaction.insert(transaction.mapping.map(after), node);
+          return transaction;
+        },
+      }),
     ];
   },
 });
