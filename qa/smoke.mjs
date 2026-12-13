@@ -247,7 +247,7 @@ try {
           .or(page.getByRole("button", { name: "LaTeX", exact: true })).first().click();
         await page.waitForTimeout(500);
         const twoCol = await page.locator('textarea[aria-label="LaTeX source"]').first().inputValue();
-        hard("two columns reach the LaTeX", twoCol.includes("twocolumn"), twoCol.split("\n").find((l) => l.includes("documentclass")) ?? "");
+        hard("two columns reach the LaTeX", twoCol.includes("\\begin{multicols}{2}"), twoCol.split("\n").find((l) => l.includes("multicols")) ?? "");
 
         await page.getByRole("button", { name: "Visual", exact: true })
           .or(page.getByRole("tab", { name: "Visual", exact: true })).first().click();
@@ -262,7 +262,7 @@ try {
           .or(page.getByRole("button", { name: "LaTeX", exact: true })).first().click();
         await page.waitForTimeout(500);
         const oneCol = await page.locator('textarea[aria-label="LaTeX source"]').first().inputValue();
-        hard("switching back to one column removes it", !/twocolumn/.test(oneCol), "");
+        hard("switching back to one column removes it", !/twocolumn|\\begin\{multicols\}/.test(oneCol), "");
         await page.getByRole("button", { name: "Visual", exact: true })
           .or(page.getByRole("tab", { name: "Visual", exact: true })).first().click();
         await page.waitForTimeout(300);
