@@ -91,7 +91,7 @@
       "n": 5,
       "title": "Two columns with balanced final page",
       "batch": "R1",
-      "status": "partial",
+      "status": "done",
       "idiom": "multicols rather than twocolumn",
       "assertion": "\\begin{multicols}{2} when columns === two",
       "acceptance": "Column count visible in PDF layout; last page balanced within one line",
