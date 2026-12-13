@@ -441,6 +441,99 @@ function nodesContainDropCap(nodes: DocumentNode[] | undefined): boolean {
   );
 }
 
+// A boxed paragraph is one environment, and its two arguments name colour
+// tokens rather than colours: the preamble defines each token once, so editing
+// one definition recolours every box and no hex value ever reaches the source.
+// The fill/frame pair covers the three states the model holds: shading alone
+// (frame and fill match), an outline alone (paper fill), and both.
+const SENTENCE_BOX_SHADE = "sentenceShade";
+const SENTENCE_BOX_FRAME = "sentenceFrame";
+const SENTENCE_BOX_PAPER = "sentencePaper";
+
+function paragraphBoxTokens(node: DocumentNode): { fill: string; frame: string } | null {
+  const shaded = node.attrs?.shaded === true;
+  const bordered = node.attrs?.bordered === true;
+  if (!shaded && !bordered) return null;
+  return {
+    fill: shaded ? SENTENCE_BOX_SHADE : SENTENCE_BOX_PAPER,
+    frame: bordered ? SENTENCE_BOX_FRAME : SENTENCE_BOX_SHADE,
+  };
+}
+
+// Only the paragraphs the writer boxes count. A table cell prints its content
+// inline, with no environment of its own, so a shaded cell must not pull in
+// the preamble: the unused definition would be kept as project preamble on the
+// next import and collide with the real one.
+function nodesContainParagraphBox(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "table") return false;
+    if (node.type === "paragraph") return paragraphBoxTokens(node) !== null;
+    return nodesContainParagraphBox(node.content);
+  });
+}
+
+// Read the environment's token pair back into the paragraph attributes. A pair
+// the exporter would never write is an error rather than a silent flattening:
+// the source says "boxed in some colour" and the model cannot hold it.
+function sentenceBoxAttributes(fill: string, frame: string): Record<string, boolean> {
+  if (fill === SENTENCE_BOX_SHADE && frame === SENTENCE_BOX_SHADE) return { shaded: true };
+  if (fill === SENTENCE_BOX_PAPER && frame === SENTENCE_BOX_FRAME) return { bordered: true };
+  if (fill === SENTENCE_BOX_SHADE && frame === SENTENCE_BOX_FRAME) {
+    return { shaded: true, bordered: true };
+  }
+  throw new Error(
+    `Invalid LaTeX: sentencebox uses the colour tokens "${fill}" and "${frame}", which the visual model cannot hold.`,
+  );
+}
+
+// The environment can also appear inside a quote or a list item, where the
+// block carries running text around it; the body is matched without anchors.
+const SENTENCE_BOX_BODY =
+  /\\begin\{sentencebox\}\{([a-zA-Z]+)\}\{([a-zA-Z]+)\}\s*([\s\S]*?)\s*\\end\{sentencebox\}/;
+
+// The model boxes one paragraph. A list, a heading or a second paragraph
+// inside the environment has nowhere to land, so it is reported instead of
+// being flattened into escaped text. An empty box is the shaded blank line the
+// writer emits for a pressed Enter.
+function sentenceBoxParagraph(fill: string, frame: string, body: string): DocumentNode {
+  const attrs = sentenceBoxAttributes(fill, frame);
+  const inner = body.trim();
+  if (inner === "\\mbox{\\strut}") return { type: "paragraph", attrs };
+  const grouped = inner.match(
+    /^\{\\(raggedright|centering|raggedleft)(?:\\setlength\{\\parindent\}\{[^}]*\})?\s*([\s\S]*?)\s*\\par\}$/,
+  );
+  // Widow/orphan control is written inside the box: alone it is the whole
+  // braced group, and with alignment it follows the alignment command. Both
+  // spellings read back as the paragraph property.
+  const widowGrouped = grouped
+    ? null
+    : inner.match(/^\{\\widowpenalty=10000\\clubpenalty=10000\s*([\s\S]*?)\s*\\par\}$/);
+  const plain = grouped ? grouped[2] : widowGrouped ? widowGrouped[1] : inner;
+  const widow = plain
+    .trim()
+    .match(/^\\widowpenalty=10000\\clubpenalty=10000\s*([\s\S]*)$/);
+  const text = (widow ? widow[1] : plain).trim();
+  if (/^\\begin\{/.test(text) || parseHeadingBlock(text) || /\n[ \t]*\n/.test(text)) {
+    throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
+  }
+  const textAlign = grouped
+    ? grouped[1] === "centering"
+      ? "center"
+      : grouped[1] === "raggedright"
+        ? "left"
+        : "right"
+    : null;
+  return {
+    type: "paragraph",
+    attrs: {
+      ...attrs,
+      ...(textAlign ? { textAlign } : {}),
+      ...(widow || widowGrouped ? { widowOrphanControl: true } : {}),
+    },
+    content: parseInline(text).content,
+  };
+}
+
 // A float that a two-column document has to pin in place: a plain figure or a
 // table. A starred figure is written outside the columns and stays a float.
 function containsPinnedFloat(nodes: DocumentNode[] | undefined): boolean {
@@ -1305,15 +1398,25 @@ function blockToLatex(
       // An empty paragraph is a pressed Enter. TeX drops blank lines, so the
       // visual page would be the only place the gap existed; one baselineskip
       // of space makes the PDF show it too. An empty caption keeps its style:
-      // an empty \captionof still prints the figure number.
-      if (isBlankParagraph(node) && !caption) return "\\vspace{\\baselineskip}";
+      // an empty \captionof still prints the figure number. A boxed empty
+      // paragraph is a shaded line the user drew, so it keeps one strutted
+      // line inside the box instead of collapsing to the same gap.
+      const box = paragraphBoxTokens(node);
+      if (isBlankParagraph(node) && !caption) {
+        return box
+          ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n\\mbox{\\strut}\n\\end{sentencebox}`
+          : "\\vspace{\\baselineskip}";
+      }
       const dropCap = dropCapToLatex(node, settings);
       const text = dropCap
         ? `${dropCap.prefix}${dropCap.body}`
         : caption
           ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
           : inlineContent(node.content, settings);
-      const body = wrapAlignment(node, text, settings, widowOrphanPenalties(node));
+      const aligned = wrapAlignment(node, text, settings, widowOrphanPenalties(node));
+      const body = box
+        ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n${aligned}\n\\end{sentencebox}`
+        : aligned;
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
       const after = Number(node.attrs?.spaceAfter) || 0;
@@ -1654,6 +1757,25 @@ function letterSpacingPreamble(): string {
   ].join("\n");
 }
 
+// The one environment behind paragraph borders and shading. The two arguments
+// are the tokens emitted by paragraphBoxTokens; the environment itself never
+// names a colour, so a project can recolour every box by defining the tokens
+// in its own preamble (the \providecolor defaults below yield to it). framed
+// draws the box with \fcolorbox and splits it across pages, so a long shaded
+// paragraph keeps its text; it also leaves \parindent alone, which a minipage
+// would zero.
+const SENTENCE_BOX_PREAMBLE = `\\usepackage{framed}
+\\providecolor{${SENTENCE_BOX_SHADE}}{gray}{0.93}
+\\providecolor{${SENTENCE_BOX_FRAME}}{gray}{0.45}
+\\providecolor{${SENTENCE_BOX_PAPER}}{gray}{1}
+\\newenvironment{sentencebox}[2]{%
+  \\def\\FrameCommand{\\fcolorbox{#2}{#1}}%
+  \\MakeFramed{\\advance\\hsize-\\width\\FrameRestore}%
+}{%
+  \\endMakeFramed
+}
+`;
+
 const MARGIN_GEOMETRY: Record<ProjectSettings["margins"], string> = {
   narrow: "margin=0.75in",
   normal: "margin=1in",
@@ -1811,8 +1933,12 @@ export function documentToLatex(
   // A blank paragraph at the end is padding, not a pressed Enter: it would
   // only add space before \end{document}. A blank Caption paragraph is a style
   // the user chose, not padding: an empty \captionof still prints its number.
+  // A boxed blank is different too: it is a shaded line the user asked for, so
+  // it stays.
   const isPadding = (node: DocumentNode) =>
-    isBlankParagraph(node) && attribute(node, "style") !== "caption";
+    isBlankParagraph(node) &&
+    attribute(node, "style") !== "caption" &&
+    paragraphBoxTokens(node) === null;
   let bodyEnd = nodes.length;
   while (bodyEnd > 0 && isPadding(nodes[bodyEnd - 1])) bodyEnd -= 1;
   const bodyNodes = nodes.slice(0, bodyEnd);
@@ -2037,11 +2163,14 @@ export function documentToLatex(
   // and Word keeps the first-line indent when text is flush left.
   const justificationPreamble =
     (settings.justification ?? "justify") === "left" ? "\\raggedright\n" : "";
+  const usesParagraphBox = nodesContainParagraphBox(content);
   const usesColor =
+    usesParagraphBox ||
     containsMark(content, "color") ||
     containsMark(content, "highlight") ||
     nodesContainMathColor(content);
   const preamble = settings.preamble.trim();
+  const paragraphBoxPreamble = usesParagraphBox ? SENTENCE_BOX_PREAMBLE : "";
   const usesCaptionOf =
     hasCaptionedImageInCell(content) || hasCaptionParagraph(content);
   const captionSetups = captionSetupLines(settings);
@@ -2079,7 +2208,7 @@ ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrap
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
-${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
+${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
@@ -2164,6 +2293,11 @@ function extractCustomPreamble(
   // match the generated first-page style; otherwise its body could match a
   // generated command and be dropped, leaving a dangling brace.
   let customStyleDepth = 0;
+  // A generated definition can span lines (the sentencebox environment), and
+  // its body is a brace group like a project macro's. Track how many open
+  // braces belong to a generated line: inside those, a line that spells a
+  // generated command is still generated and must be consumed.
+  let generatedGroupDepth = 0;
   for (const [index, line] of sourceLines.entries()) {
     const text = line.trim();
     if (!text) continue;
@@ -2174,14 +2308,18 @@ function extractCustomPreamble(
     }
     const insideGroup = (maskedLines[index] ?? "").trim() === "";
     const count = generatedLines.get(text) ?? 0;
-    if (count > 0 && !insideGroup) {
+    if (count > 0 && (!insideGroup || generatedGroupDepth > 0)) {
       generatedLines.set(text, count - 1);
+      generatedGroupDepth = Math.max(0, generatedGroupDepth + braceDelta(line));
       continue;
     }
     // A line inside a multi-line macro or environment body belongs to the
     // project, even when it spells a generated command.
     if (insideGroup) {
       custom.push(line.trimEnd());
+      if (generatedGroupDepth > 0) {
+        generatedGroupDepth = Math.max(0, generatedGroupDepth + braceDelta(line));
+      }
       continue;
     }
     if (/^\\fancypagestyle\b/.test(text)) {
@@ -3024,6 +3162,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "gather*",
   "itemize",
   "quote",
+  "sentencebox",
   "table",
   "table*",
   "tabular",
@@ -3203,17 +3342,27 @@ function nextBodyBlock(
   const environment = text.match(MATH_ENVIRONMENT_BODY);
   const figure = text.match(FIGURE_BLOCK_BODY);
   const caption = nextCaptionBlock(text);
+  const box = text.match(SENTENCE_BOX_BODY);
   const mathIndex = math ? (math.index ?? 0) : Infinity;
   const environmentIndex = environment ? (environment.index ?? 0) : Infinity;
   const figureIndex = figure ? (figure.index ?? 0) : Infinity;
   const captionIndex = caption?.index ?? Infinity;
+  const boxIndex = box ? (box.index ?? 0) : Infinity;
   if (
     caption &&
     captionIndex < mathIndex &&
     captionIndex < environmentIndex &&
-    captionIndex < figureIndex
+    captionIndex < figureIndex &&
+    captionIndex < boxIndex
   ) {
     return caption;
+  }
+  if (box && boxIndex < mathIndex && boxIndex < environmentIndex && boxIndex < figureIndex) {
+    return {
+      index: boxIndex,
+      length: box[0].length,
+      node: sentenceBoxParagraph(box[1], box[2], box[3]),
+    };
   }
   if (figure && figureIndex < mathIndex && figureIndex < environmentIndex) {
     return { index: figureIndex, length: figure[0].length, node: figureImageNode(figure[0]) };
@@ -3313,7 +3462,7 @@ function mergeAdjacentText(nodes: DocumentNode[]): DocumentNode[] {
 
 function paragraphFromSource(
   source: string,
-  attrs: Record<string, string | number> = {},
+  attrs: Record<string, string | number | boolean> = {},
 ): DocumentNode {
   const dropCap = takeDropCap(source);
   if (!dropCap) {
@@ -4953,14 +5102,21 @@ export function latexToDocument(
       }
       continue;
     }
+    // A boxed paragraph is the sentencebox environment, written with the two
+    // colour tokens that say whether the fill, the frame or both print.
+    const boxed = block.match(
+      /^\\begin\{sentencebox\}\{([a-zA-Z]+)\}\{([a-zA-Z]+)\}\s*([\s\S]*?)\s*\\end\{sentencebox\}$/,
+    );
+    const boxAttrs = boxed ? sentenceBoxAttributes(boxed[1], boxed[2]) : null;
+    const unboxed = boxed ? boxed[3].trim() : block;
     // Alignment exported as a paragraph group ({"\\centering ... \\par"}) reads
     // back through the same branch as the older environment spelling.
-    const grouped = block.match(
+    const grouped = unboxed.match(
       /^\{\\(raggedright|centering|raggedleft)(?:\\setlength\{\\parindent\}\{[^}]*\})?\s*([\s\S]*?)\s*\\par\}$/,
     );
     const alignmentBlock = grouped
       ? `\\begin{${grouped[1] === "centering" ? "center" : grouped[1] === "raggedright" ? "flushleft" : "flushright"}}\n${grouped[2]}\n\\end{${grouped[1] === "centering" ? "center" : grouped[1] === "raggedright" ? "flushleft" : "flushright"}}`
-      : block;
+      : unboxed;
     const aligned = alignmentBlock.match(
       /^\\begin\{(center|flushleft|flushright)\}\s*([\s\S]*?)\s*\\end\{\1\}$/,
     );
@@ -4977,11 +5133,17 @@ export function latexToDocument(
       assertSupportedEnvironment(inner);
       const innerMath = mathBlockFromSource(inner, textAlign);
       if (innerMath) {
+        if (boxAttrs) {
+          throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
+        }
         content.push(innerMath);
         continue;
       }
       const innerHeading = parseHeadingBlock(inner);
       if (innerHeading) {
+        if (boxAttrs) {
+          throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
+        }
         content.push({
           type: "heading",
           attrs: {
@@ -5005,6 +5167,7 @@ export function latexToDocument(
               textAlign,
               ...(widowAligned ? { widowOrphanControl: true } : {}),
               ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+              ...(boxAttrs ?? {}),
             },
           });
         } else {
@@ -5015,6 +5178,7 @@ export function latexToDocument(
               ...(alignedParagraph.attrs ?? {}),
               ...(widowAligned ? { widowOrphanControl: true } : {}),
               ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+              ...(boxAttrs ?? {}),
             },
           });
         }
@@ -5067,7 +5231,11 @@ export function latexToDocument(
       }
       continue;
     }
-    const heading = parseHeadingBlock(block);
+    if (boxed) {
+      content.push(sentenceBoxParagraph(boxed[1], boxed[2], boxed[3]));
+      continue;
+    }
+    const heading = parseHeadingBlock(unboxed);
     if (heading) {
       content.push({
         type: "heading",

@@ -138,7 +138,7 @@
       "n": 8,
       "title": "Paragraph borders and shading",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "one sentencebox environment using colour tokens",
       "assertion": "env name + token name present; no hard-coded hex",
       "acceptance": "Shaded paragraph renders, round-trips, and recolours with the token",

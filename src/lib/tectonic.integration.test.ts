@@ -45,6 +45,81 @@ const hasPdffonts = (() => {
   const probe = spawnSync("pdffonts", ["-v"], { encoding: "utf8" });
   return probe.error === undefined && probe.status === 0;
 })();
+const hasPdftoppm = (() => {
+  const probe = spawnSync("pdftoppm", ["-v"], { encoding: "utf8" });
+  return probe.error === undefined && probe.status === 0;
+})();
+
+function compileSource(
+  name: string,
+  source: string,
+  keepIntermediates = false,
+): { directory: string; pdf: string } {
+  const directory = resolve(testDirectory, name);
+  mkdirSync(directory, { recursive: true });
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(resolve(directory, "document.tex"), source);
+  const result = spawnSync(
+    engine,
+    [
+      "document.tex",
+      "--outdir",
+      directory,
+      "--keep-logs",
+      ...(keepIntermediates ? ["--keep-intermediates"] : []),
+      "--untrusted",
+    ],
+    {
+      cwd: directory,
+      env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+      encoding: "utf8",
+      timeout: 120_000,
+    },
+  );
+  expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+  const pdf = resolve(directory, "document.pdf");
+  expect(existsSync(pdf)).toBe(true);
+  return { directory, pdf };
+}
+
+// A PDF outline title is a PDF string: hyperref writes the heading text as
+// UTF-16BE with a byte-order mark, but a literal string is legal too.
+function pdfStringText(value: string): string {
+  if (value.startsWith("<")) {
+    const bytes = Buffer.from(value.slice(1, -1).replace(/\s+/g, ""), "hex");
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+      let text = "";
+      for (let index = 2; index + 1 < bytes.length; index += 2) {
+        text += String.fromCharCode((bytes[index] << 8) | bytes[index + 1]);
+      }
+      return text;
+    }
+    return bytes.toString("latin1");
+  }
+  return value.slice(1, -1).replace(/\\([()\\])/g, "$1");
+}
+
+// xdvipdfmx packs the outline into compressed object streams, so the titles
+// are only readable after inflating every Flate-compressed stream in the file.
+function pdfOutlineTitles(pdf: string): string[] {
+  const buffer = readFileSync(pdf);
+  const latin = buffer.toString("latin1");
+  const parts: string[] = [];
+  for (const match of latin.matchAll(/stream\r?\n/g)) {
+    const start = (match.index ?? 0) + match[0].length;
+    const end = latin.indexOf("endstream", start);
+    if (end < 0) continue;
+    try {
+      parts.push(inflateSync(buffer.subarray(start, end)).toString("latin1"));
+    } catch {
+      // A stream that is not Flate-compressed holds no outline.
+    }
+  }
+  const text = parts.join("\n");
+  return [...text.matchAll(/\/Title\s*(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]+>)/g)].map((match) =>
+    pdfStringText(match[1]),
+  );
+}
 
 function compileFixture(
   fixtureId: string,
@@ -97,43 +172,26 @@ function compileFixture(
   return { directory, pdf };
 }
 
-// A PDF outline title is a PDF string: hyperref writes the heading text as
-// UTF-16BE with a byte-order mark, but a literal string is legal too.
-function pdfStringText(value: string): string {
-  if (value.startsWith("<")) {
-    const bytes = Buffer.from(value.slice(1, -1).replace(/\s+/g, ""), "hex");
-    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
-      let text = "";
-      for (let index = 2; index + 1 < bytes.length; index += 2) {
-        text += String.fromCharCode((bytes[index] << 8) | bytes[index + 1]);
-      }
-      return text;
-    }
-    return bytes.toString("latin1");
-  }
-  return value.slice(1, -1).replace(/\\([()\\])/g, "$1");
-}
-
-// xdvipdfmx packs the outline into compressed object streams, so the titles
-// are only readable after inflating every Flate-compressed stream in the file.
-function pdfOutlineTitles(pdf: string): string[] {
-  const buffer = readFileSync(pdf);
-  const latin = buffer.toString("latin1");
-  const parts: string[] = [];
-  for (const match of latin.matchAll(/stream\r?\n/g)) {
-    const start = (match.index ?? 0) + match[0].length;
-    const end = latin.indexOf("endstream", start);
-    if (end < 0) continue;
-    try {
-      parts.push(inflateSync(buffer.subarray(start, end)).toString("latin1"));
-    } catch {
-      // A stream that is not Flate-compressed holds no outline.
-    }
-  }
-  const text = parts.join("\n");
-  return [...text.matchAll(/\/Title\s*(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]+>)/g)].map((match) =>
-    pdfStringText(match[1]),
+// A grey-level histogram of the first page. With antialiasing off, a flat fill
+// is one exact byte value, so counting it tells a shaded paragraph apart from
+// glyph coverage without needing an image library.
+function grayPixelCount(pdf: string, value: number): number {
+  const output = resolve(testDirectory, "page");
+  spawnSync(
+    "pdftoppm",
+    ["-gray", "-r", "72", "-aa", "no", "-singlefile", pdf, output],
+    { encoding: "utf8" },
   );
+  const pgm = readFileSync(`${output}.pgm`);
+  const header = /^P5\s+(?:#[^\n]*\n\s*)*(\d+)\s+(\d+)\s+(\d+)\s/.exec(
+    pgm.subarray(0, 128).toString("latin1"),
+  );
+  expect(header, "pdftoppm writes a bitmap PGM").not.toBeNull();
+  let count = 0;
+  for (const byte of pgm.subarray(header![0].length)) {
+    if (byte === value) count += 1;
+  }
+  return count;
 }
 
 describe("bundled Tectonic PDF pipeline", () => {
@@ -970,6 +1028,32 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled || !hasPdftoppm)(
+    "recolours a shaded paragraph when the sentencebox token changes",
+    () => {
+      const source = readFileSync(
+        resolve(workspace, "qa", "fixtures", "PAR-08", "document.tex"),
+        "utf8",
+      );
+      const shaded = compileSource("PAR-08-token-default", source);
+      // 0.93 grey (237) fills the shaded paragraph; nothing on an unshaded
+      // page prints that value with antialiasing off.
+      expect(grayPixelCount(shaded.pdf, 237)).toBeGreaterThan(4000);
+
+      // The body names the token, so changing only its definition recolours
+      // the paragraph without touching the environment or the text.
+      const recoloured = source.replace(
+        "\\providecolor{sentenceShade}{gray}{0.93}",
+        "\\providecolor{sentenceShade}{gray}{0.75}",
+      );
+      expect(recoloured).not.toBe(source);
+      const recolouredBox = compileSource("PAR-08-token-recoloured", recoloured);
+      expect(grayPixelCount(recolouredBox.pdf, 191)).toBeGreaterThan(4000);
+      expect(grayPixelCount(recolouredBox.pdf, 237)).toBe(0);
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "prints the quote and the caption of the PAR-06 fixture",
     () => {
@@ -1190,6 +1274,55 @@ describe("bundled Tectonic PDF pipeline", () => {
       const span = (line: typeof words) =>
         Math.max(...line.map((word) => word.xMax)) - Math.min(...line.map((word) => word.xMin));
       expect(span(textAfter("Spaced"))).toBeGreaterThan(span(textAfter("Plain")) + 2);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "keeps every line of a long shaded paragraph and its first-line indent",
+    () => {
+      const sentence =
+        "The quick brown fox jumps over the lazy dog and keeps running across the shaded page. ";
+      const source = documentToLatex(
+        {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "text", text: "Normal paragraph before the box." }],
+            },
+            {
+              type: "paragraph",
+              attrs: { shaded: true },
+              content: [
+                { type: "text", text: `Shaded ${sentence.repeat(90)}LASTLINEBOX` },
+              ],
+            },
+          ],
+        },
+        { ...DEFAULT_SETTINGS, title: "" },
+      );
+      const { pdf } = compileSource("PAR-08-long", source);
+      const text = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" }).stdout;
+      // The box splits across pages instead of clipping its tail.
+      expect(text).toContain("LASTLINEBOX");
+
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const xOf = (word: string) => {
+        const match = bbox.match(
+          new RegExp(`<word xMin="([\\d.]+)"[^>]*>${word}</word>`),
+        );
+        return match ? Number(match[1]) : Number.NaN;
+      };
+      // The shaded paragraph keeps the class's 1.5em first-line indent; the
+      // frame adds only its own padding (fboxsep + fboxrule, about 3.4pt).
+      const normal = xOf("Normal");
+      const shaded = xOf("Shaded");
+      expect(normal).toBeGreaterThan(0);
+      expect(shaded - normal).toBeGreaterThan(2);
+      expect(shaded - normal).toBeLessThan(6);
     },
     120_000,
   );

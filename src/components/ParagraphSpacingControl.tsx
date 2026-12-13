@@ -1,4 +1,4 @@
-import { ArrowUpDown } from "lucide-react";
+import { Pilcrow } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
@@ -6,11 +6,13 @@ import {
   lineAndPageBreaksAt,
   setLineAndPageBreaks,
 } from "../editor/lineAndPageBreaks";
+import { paragraphBoxAt, toggleParagraphBox } from "../editor/paragraphBox";
 import { paragraphSpacingAt, setParagraphSpacing } from "../editor/paragraphSpacing";
 
 /**
- * Word's Paragraph dialog, for the blocks the cursor touches: Spacing plus the
- * Line and Page Breaks properties. A compact popover so the ribbon does not
+ * Word's Paragraph dialog, for the paragraphs the cursor touches: Spacing, the
+ * Line and Page Breaks properties, and the Borders and Shading box. A compact
+ * popover so the ribbon does not
  * overflow at 1280px.
  */
 export default function ParagraphSpacingControl({
@@ -69,6 +71,16 @@ export default function ParagraphSpacingControl({
   }, [open]);
 
   const clamp = (value: number) => Math.max(0, Math.min(96, value));
+  const box = paragraphBoxAt(editor);
+  // A table cell prints its paragraphs inline, with no environment of its
+  // own; a list item and a quote sit the framed box on a fresh baseline,
+  // which detaches the item label and drops the indentation. The box is only
+  // offered where the PDF can reproduce it.
+  const noParagraphBox = Boolean(
+    editor?.isActive("table") ||
+      editor?.isActive("listItem") ||
+      editor?.isActive("blockquote"),
+  );
 
   return (
     <div className="spacing-control" ref={panel}>
@@ -76,8 +88,8 @@ export default function ParagraphSpacingControl({
         ref={button}
         type="button"
         className="ribbon-icon-button"
-        aria-label="Paragraph"
-        title="Paragraph"
+        aria-label="Paragraph formatting"
+        title="Paragraph formatting"
         aria-expanded={open}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
@@ -86,14 +98,14 @@ export default function ParagraphSpacingControl({
         }}
         disabled={!editor}
       >
-        <ArrowUpDown size={15} />
+        <Pilcrow size={15} />
       </button>
       {open
         ? createPortal(
             <div
               className="spacing-panel"
               role="dialog"
-              aria-label="Paragraph"
+              aria-label="Paragraph formatting"
               ref={panel}
               style={{ position: "fixed", top: anchor.top, left: anchor.left }}
               onKeyDown={(event) => {
@@ -175,6 +187,27 @@ export default function ParagraphSpacingControl({
               <p className="spacing-hint">
                 Applies to every paragraph or heading you have selected. Adjacent spacing collapses, like Word.
               </p>
+              <div className="spacing-borders" role="group" aria-label="Borders">
+                <strong>Borders</strong>
+                <label className="spacing-toggle">
+                  <input
+                    type="checkbox"
+                    checked={box.shaded}
+                    disabled={!editor || noParagraphBox}
+                    onChange={() => toggleParagraphBox(editor, "shaded")}
+                  />
+                  <span>Shading</span>
+                </label>
+                <label className="spacing-toggle">
+                  <input
+                    type="checkbox"
+                    checked={box.bordered}
+                    disabled={!editor || noParagraphBox}
+                    onChange={() => toggleParagraphBox(editor, "bordered")}
+                  />
+                  <span>Border</span>
+                </label>
+              </div>
             </div>,
             document.body,
           )

@@ -1532,6 +1532,17 @@ button:disabled {
   line-height: inherit;
 }
 
+/* Paragraph borders and shading. The fill spans the paragraph's own line
+   boxes and the frame is an inset shadow, so neither changes the measure the
+   page geometry was drawn with. */
+.sentence-editor p[data-shaded] {
+  background-color: var(--chrome-strong);
+}
+
+.sentence-editor p[data-bordered] {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
 .sentence-editor h1,
 .sentence-editor h2,
 .sentence-editor h3 {
@@ -4271,6 +4282,24 @@ button:disabled {
   color: var(--faint);
   font-size: 11px;
   line-height: 1.4;
+}
+
+.spacing-borders {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.spacing-borders label {
+  justify-content: flex-start;
+}
+
+.spacing-panel input[type="checkbox"] {
+  width: auto;
+  padding: 0;
+  border: 0;
+  accent-color: var(--accent);
 }
 
 /* Zotero import (Bibliography dialog) */

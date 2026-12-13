@@ -5921,6 +5921,255 @@ describe("keep with next and widow/orphan control", () => {
   });
 });
 
+describe("paragraph borders and shading", () => {
+  const shaded: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Plain." }] },
+      {
+        type: "paragraph",
+        attrs: { shaded: true },
+        content: [{ type: "text", text: "Shaded." }],
+      },
+    ],
+  };
+
+  it("wraps a shaded paragraph in one sentencebox environment with token arguments", () => {
+    const latex = documentToLatex(shaded, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\begin{sentencebox}{sentenceShade}{sentenceShade}");
+    expect(latex).toContain("\\end{sentencebox}");
+    expect((latex.match(/\\begin\{sentencebox\}/g) ?? []).length).toBe(1);
+    // The tokens are defined once in the preamble, and the body never carries
+    // a literal colour value.
+    expect(latex).toContain("\\providecolor{sentenceShade}{gray}{0.93}");
+    expect(latex).toContain("\\usepackage{xcolor}");
+    expect(latex).toContain("\\usepackage{framed}");
+    // framed splits the box across pages; a minipage would clip a long one.
+    expect(latex).toContain("\\MakeFramed");
+    expect(latex).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it("uses the frame token for a border and both tokens for a full box", () => {
+    const bordered = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            attrs: { bordered: true },
+            content: [{ type: "text", text: "Bordered." }],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(bordered).toContain("\\begin{sentencebox}{sentencePaper}{sentenceFrame}");
+
+    const both = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            attrs: { shaded: true, bordered: true },
+            content: [{ type: "text", text: "Boxed." }],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(both).toContain("\\begin{sentencebox}{sentenceShade}{sentenceFrame}");
+  });
+
+  it("round-trips shading, borders and the alignment inside the box", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { shaded: true },
+          content: [{ type: "text", text: "Shaded." }],
+        },
+        {
+          type: "paragraph",
+          attrs: { bordered: true },
+          content: [{ type: "text", text: "Bordered." }],
+        },
+        {
+          type: "paragraph",
+          attrs: { shaded: true, bordered: true },
+          content: [{ type: "text", text: "Both." }],
+        },
+        {
+          type: "paragraph",
+          attrs: { textAlign: "center", shaded: true },
+          content: [{ type: "text", text: "Centred and shaded." }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const back = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(back.document).toEqual(document);
+    // The generated token block belongs to the exporter, not to the project.
+    expect(back.settings.preamble).toBe("");
+  });
+
+  it("recolours every box with the token and keeps a project's own definition", () => {
+    const themed = {
+      ...DEFAULT_SETTINGS,
+      preamble: "\\definecolor{sentenceShade}{gray}{0.75}",
+    };
+    const latex = documentToLatex(shaded, themed);
+    // \providecolor only fills in a token the project has not defined; the
+    // project line comes later and wins.
+    expect(latex.indexOf("\\definecolor{sentenceShade}")).toBeGreaterThan(
+      latex.indexOf("\\providecolor{sentenceShade}"),
+    );
+    const back = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(back.settings.preamble).toContain("\\definecolor{sentenceShade}{gray}{0.75}");
+    expect(documentToLatex(back.document, back.settings)).toContain(
+      "\\definecolor{sentenceShade}{gray}{0.75}",
+    );
+  });
+
+  it("keeps a boxed paragraph in a list item and in a quote", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  attrs: { shaded: true },
+                  content: [{ type: "text", text: "Shaded item." }],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: "blockquote",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "Quoted." }] },
+            {
+              type: "paragraph",
+              attrs: { bordered: true },
+              content: [{ type: "text", text: "Boxed quote." }],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\item \\begin{sentencebox}");
+    expect(latex).toContain("Boxed quote.");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("keeps a shaded blank line, but not an unshaded one", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+        { type: "paragraph", attrs: { shaded: true } },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain(
+      "\\begin{sentencebox}{sentenceShade}{sentenceShade}\n\\mbox{\\strut}\n\\end{sentencebox}",
+    );
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("does not pull the box preamble into a table cell that cannot print it", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "paragraph",
+                      attrs: { shaded: true },
+                      content: [{ type: "text", text: "Cell." }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("Cell.");
+    expect(latex).not.toContain("sentencebox");
+    expect(latex).not.toContain("sentenceShade");
+  });
+
+  it("imports a hand-written box and rejects tokens or content it cannot hold", () => {
+    const wrap = (body: string) =>
+      `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+    const parsed = latexToDocument(
+      wrap(
+        "\\begin{sentencebox}{sentenceShade}{sentenceFrame}\nHand boxed.\n\\end{sentencebox}",
+      ),
+      DEFAULT_SETTINGS,
+    );
+    expect(parsed.document.content[0]).toEqual({
+      type: "paragraph",
+      attrs: { shaded: true, bordered: true },
+      content: [{ type: "text", text: "Hand boxed." }],
+    });
+    expect(() =>
+      latexToDocument(
+        wrap("\\begin{sentencebox}{red}{blue}\nX.\n\\end{sentencebox}"),
+        DEFAULT_SETTINGS,
+      ),
+    ).toThrow(/colour tokens/);
+    expect(() =>
+      latexToDocument(
+        wrap("\\begin{sentencebox}{sentenceShade}{sentenceShade}\n\\section{X}\n\\end{sentencebox}"),
+        DEFAULT_SETTINGS,
+      ),
+    ).toThrow(/only wrap a paragraph/);
+    // Two paragraphs inside one box have nowhere to land either.
+    expect(() =>
+      latexToDocument(
+        wrap("\\begin{sentencebox}{sentenceShade}{sentenceShade}\nOne.\n\nTwo.\n\\end{sentencebox}"),
+        DEFAULT_SETTINGS,
+      ),
+    ).toThrow(/only wrap a paragraph/);
+  });
+
+  it("keeps the committed PAR-08 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-08");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\begin{sentencebox}{sentenceShade}{sentenceShade}");
+    expect(tex).not.toMatch(/#[0-9a-fA-F]{6}/);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.preamble).toBe("");
+  });
+});
+
 describe("hand-written LaTeX the visual model cannot represent", () => {
   it("names the column specification, short caption and comment a regeneration drops", () => {
     const source = [
