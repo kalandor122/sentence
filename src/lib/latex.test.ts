@@ -3902,6 +3902,26 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("keeps a multicols sample inside verbatim from selecting two columns", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{verbatim}",
+      "\\begin{multicols}{2}",
+      "\\end{multicols}",
+      "\\end{verbatim}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.columns).toBe("one");
+    expect(parsed.document.content).toEqual([
+      {
+        type: "codeBlock",
+        content: [{ type: "text", text: "\\begin{multicols}{2}\n\\end{multicols}" }],
+      },
+    ]);
+  });
+
   it("drops the old twocolumn column break definition when multicol supplies it", () => {
     const latex = [
       "\\documentclass{article}",

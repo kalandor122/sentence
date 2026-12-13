@@ -3537,6 +3537,22 @@ function maskVerbatim(latex: string): string {
   return masked + latex.slice(index);
 }
 
+// The exporter wraps a two-column body in multicols. The wrapper is a
+// document-wide setting, not a block, so applying a source drops it; verbatim
+// is printed as typed, so a code sample showing the environment is left alone.
+function stripMulticolsWrapper(source: string): string {
+  return source
+    .split(/(\\begin\{verbatim\}[\s\S]*?\\end\{verbatim\})/)
+    .map((part, index) =>
+      index % 2 === 1
+        ? part
+        : part
+            .replace(/\\begin\{multicols\}\{2\}[ \t]*\r?\n?/g, "")
+            .replace(/\\end\{multicols\}[ \t]*\r?\n?/g, ""),
+    )
+    .join("");
+}
+
 // LaTeX ignores a `%`-commented `\begin{document}`/`\end{document}`, so the
 // delimiters have to be searched on comment-stripped lines. Searching the raw
 // source would let a commented-out `\end{document}` truncate the document.
@@ -3614,7 +3630,9 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   // multicols{2} is the visual model's own two-column spelling. The starred
   // form leaves the final page ragged, and any other count has no setting, so
   // an Apply has to report them instead of rewriting the layout.
-  const multicols = [...masked.matchAll(/\\begin\{multicols(\*?)\}\{(\d+)\}/g)];
+  const multicols = [
+    ...stripBodyComments(masked).matchAll(/\\begin\{multicols(\*?)\}\{(\d+)\}/g),
+  ];
   if (multicols.some((match) => match[1] === "*")) {
     features.push("an unbalanced multicols environment");
   }
@@ -3851,7 +3869,7 @@ export function latexToDocument(
   // multicols is the exporter's two-column spelling: the environment, not a
   // class option, is what balances the final page. The starred form leaves the
   // last page ragged, which the model cannot hold, so only {2} counts here.
-  if (/\\begin\{multicols\}\{2\}/.test(stripBodyComments(body))) {
+  if (/\\begin\{multicols\}\{2\}/.test(stripBodyComments(maskVerbatim(body)))) {
     settings.columns = "two";
   }
   // Page numbering is document-wide in the visual model: the first format and
@@ -3875,11 +3893,8 @@ export function latexToDocument(
     // narrowing it to `figure` would silently change the paper's layout.
     // \twocolumn[<title block>] switches layout and wraps title material.
     .replace(/\\twocolumn\s*\[([\s\S]*?)\]\s*/g, "$1\n\n")
-    .replace(/\\twocolumn\b/g, "")
-    // Two columns are a document-wide setting, so the multicols wrapper is not
-    // content: reading it as text would escape it on the next export.
-    .replace(/\\begin\{multicols\}\{2\}\s*/g, "")
-    .replace(/\\end\{multicols\}\s*/g, "");
+    .replace(/\\twocolumn\b/g, "");
+  source = stripMulticolsWrapper(source);
   for (const command of ["title", "author", "date", "thanks", "affiliation", "email"]) {
     source = stripCommandArgument(source, command);
   }
