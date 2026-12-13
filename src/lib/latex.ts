@@ -418,6 +418,27 @@ function containsMark(nodes: DocumentNode[] | undefined, type: string): boolean 
   );
 }
 
+// Word's Drop Cap lowers the first glyph over one to ten lines. The model holds
+// the same range so a hand-written source cannot ask for a cap taller than the
+// page; the menu offers two to five, and lettrine's own default of two lines is
+// what a bare command means.
+const DROP_CAP_MIN_LINES = 1;
+const DROP_CAP_MAX_LINES = 10;
+const DROP_CAP_DEFAULT_LINES = 2;
+
+function dropCapLineCount(node: DocumentNode): number | null {
+  const lines = Number(node.attrs?.dropCapLines);
+  return Number.isInteger(lines) && lines >= DROP_CAP_MIN_LINES && lines <= DROP_CAP_MAX_LINES
+    ? lines
+    : null;
+}
+
+function nodesContainDropCap(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) => dropCapLineCount(node) !== null || nodesContainDropCap(node.content),
+  );
+}
+
 // A float that a two-column document has to pin in place: a plain figure or a
 // table. A starred figure is written outside the columns and stays a float.
 function containsPinnedFloat(nodes: DocumentNode[] | undefined): boolean {
@@ -1104,6 +1125,35 @@ function orderedListStart(node: DocumentNode): number | null {
   return Number.isSafeInteger(start) && start !== 1 ? start : null;
 }
 
+// A drop cap is a paragraph property in the visual model but a command in the
+// source: lettrine takes the first glyph and the rest of its word as its two
+// arguments, and the rest of the paragraph follows as ordinary running text.
+function dropCapToLatex(
+  node: DocumentNode,
+  settings: ProjectSettings,
+): { prefix: string; body: string } | null {
+  const lines = dropCapLineCount(node);
+  if (lines === null) return null;
+  const content = node.content ?? [];
+  const first = content[0];
+  if (first?.type !== "text" || !first.text) return null;
+  // Leading spaces print as nothing at the start of a paragraph, so they do
+  // not stop the first visible glyph from becoming the cap.
+  const glyphs = first.text.match(/^\s*(\S)(\S*)([\s\S]*)$/u);
+  if (!glyphs) return null;
+  const [, glyph, word, tail] = glyphs;
+  const marks = first.marks;
+  const marked = (text: string) => (text ? applyMarks(text, marks) : "");
+  // The word separator stays outside the mark's group: the inline parser eats
+  // the whitespace that follows a style declaration such as \color{red}, so a
+  // styled tail would otherwise lose the space and fuse with the next word.
+  const separator = tail.match(/^\s*/u)?.[0] ?? "";
+  return {
+    prefix: `\\lettrine[lines=${lines}]{${marked(glyph)}}{${marked(word)}}`,
+    body: `${escapeLatex(separator)}${marked(tail.slice(separator.length))}${inlineContent(content.slice(1), settings)}`,
+  };
+}
+
 function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth = 0): string {
   switch (node.type) {
     case "rawLatex":
@@ -1118,12 +1168,13 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       // of space makes the PDF show it too. An empty caption keeps its style:
       // an empty \captionof still prints the figure number.
       if (isBlankParagraph(node) && !caption) return "\\vspace{\\baselineskip}";
-      const text = inlineContent(node.content, settings);
-      const body = wrapAlignment(
-        node,
-        caption ? `${STYLE_LATEX.caption}{${text}}` : text,
-        settings,
-      );
+      const dropCap = dropCapToLatex(node, settings);
+      const text = dropCap
+        ? `${dropCap.prefix}${dropCap.body}`
+        : caption
+          ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
+          : inlineContent(node.content, settings);
+      const body = wrapAlignment(node, text, settings);
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
       const after = Number(node.attrs?.spaceAfter) || 0;
@@ -1737,6 +1788,7 @@ export function documentToLatex(
   const usesCaptionOf =
     hasCaptionedImageInCell(content) || hasCaptionParagraph(content);
   const usesTableFootnotes = nodesContainTableFootnote(content);
+  const usesDropCap = nodesContainDropCap(content);
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
@@ -1759,7 +1811,7 @@ ${justificationPreamble}${typography}
 ${mathPreamble}\\usepackage{graphicx}
 ${usesCaptionOf ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
-${citationPackage(settings)}
+${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
@@ -2857,18 +2909,104 @@ function nextBodyBlock(
   };
 }
 
+// A drop cap is a paragraph property in the visual model but a command in the
+// source. Pull \lettrine[lines=N]{<glyph>}{<rest of word>} off the front of a
+// paragraph and hand the printed text back to the ordinary inline parser.
+function takeDropCap(
+  source: string,
+): { lines: number; cap: string; word: string; tail: string } | null {
+  const match = source.match(/^\s*\\lettrine\s*(?:\[([^\]]*)\])?\s*\{/);
+  if (!match) return null;
+  const capOpen = match[0].length - 1;
+  const capClose = findMatchingBrace(source, capOpen);
+  if (capClose < 0) return null;
+  let cursor = capClose + 1;
+  while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
+  if (source[cursor] !== "{") return null;
+  const wordClose = findMatchingBrace(source, cursor);
+  if (wordClose < 0) return null;
+  const linesOption = match[1]?.match(/(?:^|,)\s*lines\s*=\s*(\d+)/);
+  const lines = linesOption ? Number(linesOption[1]) : DROP_CAP_DEFAULT_LINES;
+  if (!Number.isInteger(lines) || lines < DROP_CAP_MIN_LINES || lines > DROP_CAP_MAX_LINES) {
+    return null;
+  }
+  return {
+    lines,
+    cap: source.slice(capOpen + 1, capClose),
+    word: source.slice(cursor + 1, wordClose),
+    tail: source.slice(wordClose + 1),
+  };
+}
+
+// The drop cap splits one run of text into the raised glyph, the rest of the
+// word and the remaining text. Parsing them separately keeps their marks, and
+// this puts an unmarked (or identically marked) run back together as the one
+// text node the visual model had.
+function mergeAdjacentText(nodes: DocumentNode[]): DocumentNode[] {
+  const merged: DocumentNode[] = [];
+  for (const node of nodes) {
+    const previous = merged[merged.length - 1];
+    // The exporter writes the word separator outside the styled run, so it
+    // arrives as a plain space node; give it back to the run it separates
+    // before runs with identical marks are joined below. Whitespace carries no
+    // visible formatting, so the marks of the text it joins are the right ones.
+    if (
+      node.type === "text" &&
+      previous?.type === "text" &&
+      !node.marks?.length &&
+      /^\s+$/u.test(node.text ?? "")
+    ) {
+      previous.text = (previous.text ?? "") + (node.text ?? "");
+      continue;
+    }
+    const sameMarks =
+      previous?.type === "text" &&
+      node.type === "text" &&
+      JSON.stringify(previous.marks ?? []) === JSON.stringify(node.marks ?? []);
+    if (sameMarks) {
+      previous.text = (previous.text ?? "") + (node.text ?? "");
+      continue;
+    }
+    merged.push(node);
+  }
+  return merged;
+}
+
+function paragraphFromSource(
+  source: string,
+  attrs: Record<string, string | number> = {},
+): DocumentNode {
+  const dropCap = takeDropCap(source);
+  if (!dropCap) {
+    return {
+      type: "paragraph",
+      ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
+      content: parseInline(source).content,
+    };
+  }
+  return {
+    type: "paragraph",
+    attrs: { ...attrs, dropCapLines: dropCap.lines },
+    content: mergeAdjacentText([
+      ...parseInline(dropCap.cap).content,
+      ...parseInline(dropCap.word).content,
+      ...parseInline(dropCap.tail).content,
+    ]),
+  };
+}
+
 function pushBodyParagraphs(content: DocumentNode[], text: string): void {
   let rest = text;
   for (;;) {
     const block = nextBodyBlock(rest);
     if (!block) break;
     const before = rest.slice(0, block.index).trim();
-    if (before) content.push({ type: "paragraph", content: parseInline(before).content });
+    if (before) content.push(paragraphFromSource(before));
     content.push(block.node);
     rest = rest.slice(block.index + block.length);
   }
   const trailing = rest.trim();
-  if (trailing) content.push({ type: "paragraph", content: parseInline(trailing).content });
+  if (trailing) content.push(paragraphFromSource(trailing));
 }
 
 function parseListItemContent(body: string, listDepth = 1): DocumentNode[] {
@@ -3868,6 +4006,30 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   if (/\\captionof\s*\{(?!figure\})/.test(stripBodyComments(masked))) {
     features.push("a caption for a non-figure float");
   }
+  // The model holds lettrine's line count and nothing else. Other options
+  // change the shape of the cap, so an Apply would silently regenerate the
+  // paragraph without them; report the loss instead.
+  const dropCapOptions = [
+    ...stripBodyComments(masked).matchAll(/\\lettrine\s*\[([^\]]*)\]/g),
+  ];
+  if (
+    dropCapOptions.some((match) =>
+      match[1]
+        .split(",")
+        .map((option) => option.trim())
+        .filter(Boolean)
+        .some((option) => {
+          const lines = option.match(/^lines\s*=\s*(\d+)$/);
+          return (
+            !lines ||
+            Number(lines[1]) < DROP_CAP_MIN_LINES ||
+            Number(lines[1]) > DROP_CAP_MAX_LINES
+          );
+        }),
+    )
+  ) {
+    features.push("a hand-written drop cap option");
+  }
   // The geometry package line and \newgeometry in one of the three shipped
   // margin sizes are the visual model's own spelling. A hand-written size has
   // no section preset to land on, and rounding it would print different
@@ -4363,11 +4525,7 @@ export function latexToDocument(
         content.push(
           innerCaption
             ? { ...innerCaption, attrs: { ...innerCaption.attrs, textAlign } }
-            : {
-                type: "paragraph",
-                attrs: { textAlign },
-                content: parseInline(inner).content,
-              },
+            : paragraphFromSource(inner, { textAlign }),
         );
       }
       continue;

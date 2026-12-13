@@ -47,6 +47,7 @@ import { ListNumbering } from "./listNumbering";
 import { PageGaps, setPageGaps } from "./pageGaps";
 import { countSectionBreaks, reconcileSectionSetups } from "./sectionBreaks";
 import { ParagraphSpacing } from "./paragraphSpacing";
+import { DropCap } from "./dropCap";
 import { PAGE_FONTS, PAGE_MONO, typesetMetrics } from "./typeset";
 import {
   pageBreakFill,
@@ -867,6 +868,7 @@ export default function EditorSurface({
       ParagraphSpacing,
       ListResume,
       ListNumbering,
+      DropCap,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         link: {

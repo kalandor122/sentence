@@ -23,7 +23,13 @@ import {
   unrepresentableLatexFeatures,
 } from "./latex";
 import { PARAGRAPH_STYLES, STYLE_LATEX, type ParagraphStyleKey } from "./textStyles";
-import type { BreakType, DocumentNode, ProjectSettings, SentenceDocument } from "./types";
+import type {
+  BreakType,
+  DocumentMark,
+  DocumentNode,
+  ProjectSettings,
+  SentenceDocument,
+} from "./types";
 
 const settings: ProjectSettings = {
   ...DEFAULT_SETTINGS,
@@ -6112,5 +6118,165 @@ describe("different first page and odd/even headers", () => {
     expect(parsed.settings.differentFirstPage).toBe(true);
     expect(parsed.settings.mirrorMargins).toBe(true);
     expect(parsed.settings.header).toBe("RUNNINGHEAD");
+  });
+});
+
+describe("drop caps", () => {
+  const wrap = (body: string) =>
+    `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+
+  const dropCap = (lines: number): SentenceDocument => ({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        attrs: { dropCapLines: lines },
+        content: [{ type: "text", text: "Large initials begin the paragraph." }],
+      },
+    ],
+  });
+
+  it("writes lettrine with the configured line count and loads the package", () => {
+    const latex = documentToLatex(dropCap(3), DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{lettrine}");
+    expect(latex).toContain("\\lettrine[lines=3]{L}{arge} initials begin the paragraph.");
+    // A document without a drop cap keeps the command and the package out.
+    const plain = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: "Large initials begin the paragraph." }],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(plain).not.toContain("lettrine");
+  });
+
+  it("round-trips the drop cap and its line count", () => {
+    const document = dropCap(4);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    // A second export is byte-identical, so a save/load cycle does not drift.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+  });
+
+  it("keeps marks on the dropped word", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { dropCapLines: 3 },
+          content: [
+            {
+              type: "text",
+              text: "Bold opening words.",
+              marks: [{ type: "bold" }],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain(
+      "\\lettrine[lines=3]{\\textbf{B}}{\\textbf{old}} \\textbf{opening words.}",
+    );
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("keeps a styled opening word from fusing across the drop cap", () => {
+    const styled = (marks: DocumentMark[]): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { dropCapLines: 3 },
+          content: [{ type: "text", text: "Red opening words.", marks }],
+        },
+      ],
+    });
+    // A style declaration such as \color{red} ends with a space the parser
+    // reads as part of the command, so the separator has to sit outside it.
+    const marksList: DocumentMark[][] = [
+      [{ type: "color", attrs: { color: "#c00000" } }],
+      [{ type: "fontFamily", attrs: { family: "times" } }],
+      [{ type: "fontSize", attrs: { size: "large" } }],
+    ];
+    for (const marks of marksList) {
+      const document = styled(marks);
+      const latex = documentToLatex(document, DEFAULT_SETTINGS);
+      const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+      expect(documentPlainText(parsed.document)).toBe("Red opening words.");
+      expect(parsed.document).toEqual(document);
+      expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    }
+  });
+
+  it("reads a hand-written lettrine and keeps a centred paragraph centred", () => {
+    const parsed = latexToDocument(
+      wrap("\\lettrine[lines=4]{A}{nd} so on."),
+      DEFAULT_SETTINGS,
+    );
+    expect(parsed.document.content).toEqual([
+      {
+        type: "paragraph",
+        attrs: { dropCapLines: 4 },
+        content: [{ type: "text", text: "And so on." }],
+      },
+    ]);
+    // lettrine's own default is two lines when the option is absent.
+    const bare = latexToDocument(wrap("\\lettrine{A}{nd} so on."), DEFAULT_SETTINGS);
+    expect(documentToLatex(bare.document, bare.settings)).toContain(
+      "\\lettrine[lines=2]{A}{nd} so on.",
+    );
+    const centred: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { textAlign: "center", dropCapLines: 3 },
+          content: [{ type: "text", text: "Wide opening words." }],
+        },
+      ],
+    };
+    const centredLatex = documentToLatex(centred, DEFAULT_SETTINGS);
+    expect(centredLatex).toContain(
+      "{\\centering\n\\lettrine[lines=3]{W}{ide} opening words.\n\\par}",
+    );
+    expect(latexToDocument(centredLatex, DEFAULT_SETTINGS).document).toEqual(centred);
+  });
+
+  it("reports lettrine options the visual model cannot hold", () => {
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\lettrine[lines=3,lhang=0.2]{L}{arge} text."),
+      ),
+    ).toContain("a hand-written drop cap option");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(
+      unrepresentableLatexFeatures(wrap("\\lettrine[lines=3]{L}{arge} text.")),
+    ).toEqual([]);
+  });
+
+  it("keeps the committed PAR-09 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-09");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\usepackage{lettrine}");
+    expect(tex).toContain("\\lettrine[lines=3]{L}{arge}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.preamble).toBe("");
   });
 });

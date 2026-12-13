@@ -421,6 +421,26 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-09 drop-cap fixture with lettrine",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-09");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-09 assertion: lettrine carries the configured line count.
+      expect(source).toContain("\\usepackage{lettrine}");
+      expect(source).toContain("\\lettrine[lines=3]{L}{arge}");
+      compileFixture("PAR-09");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "prints the quote and the caption of the PAR-06 fixture",
     () => {
@@ -490,6 +510,60 @@ describe("bundled Tectonic PDF pipeline", () => {
       const head = second.find((word) => word.text === "RUNNINGHEAD");
       expect(head).toBeDefined();
       expect(head!.x).toBeLessThan(width / 2);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "lowers the first glyph of the PAR-09 fixture over three baselines",
+    () => {
+      const { pdf } = compileFixture("PAR-09");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const pages = bbox.split(/<page /).slice(1);
+      expect(pages.length).toBe(1);
+      const page = pages[0];
+      const height = Number(page.match(/height="([\d.]+)"/)?.[1]);
+      const words = [
+        ...page.matchAll(
+          /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g,
+        ),
+      ]
+        .map((match) => ({
+          text: match[5],
+          top: Number(match[2]),
+          bottom: Number(match[4]),
+          height: Number(match[4]) - Number(match[2]),
+        }))
+        // The footer page number sits below the text block: it is not a line.
+        .filter((word) => word.bottom < height - 50);
+      // The drop cap is far taller than any body word.
+      const cap = words.reduce((tallest, word) =>
+        word.height > tallest.height ? word : tallest,
+      );
+      expect(cap.text.startsWith("L")).toBe(true);
+      const body = words.filter((word) => word !== cap);
+      const heights = body.map((word) => word.height).sort((a, b) => a - b);
+      const bodyHeight = heights[Math.floor(heights.length / 2)];
+      // Three lines of body text need more than two lines' worth of glyph.
+      expect(cap.height).toBeGreaterThan(3 * bodyHeight);
+      // Distinct baselines of the paragraph, in reading order.
+      const baselines: number[] = [];
+      for (const bottom of body.map((word) => word.bottom).sort((a, b) => a - b)) {
+        if (baselines.length === 0 || bottom - baselines[baselines.length - 1] > 2) {
+          baselines.push(bottom);
+        }
+      }
+      expect(baselines.length).toBeGreaterThanOrEqual(4);
+      const lineHeight = baselines[1] - baselines[0];
+      // The cap's own baseline is two body baselines below the first line and
+      // above the fourth, so the first glyph spans exactly the three indented
+      // lines: lettrine's lines=3, seen in the PDF.
+      expect(cap.bottom - baselines[0]).toBeGreaterThan(2 * lineHeight);
+      expect(cap.bottom - baselines[0]).toBeLessThan(3 * lineHeight);
+      expect(baselines.filter((baseline) => baseline < cap.bottom)).toHaveLength(3);
+      expect(cap.top).toBeLessThan(baselines[0]);
     },
     120_000,
   );

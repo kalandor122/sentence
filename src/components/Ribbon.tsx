@@ -52,6 +52,7 @@ import ImageToolbar from "./ImageToolbar";
 import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
+import DropCapControl from "./DropCapControl";
 import { changeIndent } from "../editor/indent";
 import { isListActive, toggleList } from "../editor/listToggle";
 import { selectionHasText } from "../editor/selection";
@@ -641,6 +642,9 @@ export default function Ribbon({
                 <Image size={18} />
                 <span>Image</span>
               </button>
+            </RibbonGroup>
+            <RibbonGroup label="Drop cap">
+              <DropCapControl editor={editor} inTable={inTable} />
             </RibbonGroup>
             <RibbonGroup label="Mathematics">
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => onInsertMath(false)}>

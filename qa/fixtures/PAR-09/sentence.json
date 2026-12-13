@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-09 drop cap",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 0,
+    "columns": "one",
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "lineNumbers": false,
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "attrs": {
+          "dropCapLines": 3
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Large initials begin the paragraph and the rest of the first line wraps beside the letter while it occupies three lines of text, so the shape of the opening is visible in the PDF and the source still reads as LaTeX while the paragraph continues below the drop cap at the full width of the text block."
+          }
+        ]
+      }
+    ]
+  },
+  "sourceHash": "",
+  "updatedAt": "2026-12-14T00:00:00Z"
+}

@@ -154,7 +154,7 @@
       "n": 9,
       "title": "Drop cap",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "lettrine",
       "assertion": "\\lettrine{...}{...} with the configured line count",
       "acceptance": "First glyph spans N lines (pdftotext -bbox baseline delta)",
