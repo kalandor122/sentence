@@ -106,7 +106,7 @@
       "n": 6,
       "title": "Style gallery: Normal, Heading 1-3, Quote, Caption",
       "batch": "R1",
-      "status": "partial",
+      "status": "done",
       "idiom": "\\section..\\subsubsection, \\begin{quote}, \\captionof",
       "assertion": "style -> command map exact and total; no direct size override",
       "acceptance": "Apply each style to a fixture, assert .tex and the compiled PDF outline",

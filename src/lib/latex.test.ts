@@ -22,6 +22,7 @@ import {
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
 } from "./latex";
+import { PARAGRAPH_STYLES, STYLE_LATEX, type ParagraphStyleKey } from "./textStyles";
 import type { BreakType, DocumentNode, ProjectSettings, SentenceDocument } from "./types";
 
 const settings: ProjectSettings = {
@@ -2683,6 +2684,122 @@ describe("LaTeX generation", () => {
     expect(parsed.content.map((node) => node.attrs?.level)).toEqual([1, 2, 3]);
   });
 
+  it("maps every gallery style to exactly one command and no size override", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "ZXNORMAL" }] },
+        { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "ZXHEADONE" }] },
+        { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "ZXHEADTWO" }] },
+        { type: "heading", attrs: { level: 3 }, content: [{ type: "text", text: "ZXHEADTHREE" }] },
+        {
+          type: "blockquote",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "ZXQUOTE" }] }],
+        },
+        {
+          type: "paragraph",
+          attrs: { style: "caption" },
+          content: [{ type: "text", text: "ZXCAPTION" }],
+        },
+      ],
+    };
+    const expected: Record<ParagraphStyleKey, string> = {
+      normal: "ZXNORMAL",
+      "heading-1": "\\section{ZXHEADONE}",
+      "heading-2": "\\subsection{ZXHEADTWO}",
+      "heading-3": "\\subsubsection{ZXHEADTHREE}",
+      quote: "\\begin{quote}\nZXQUOTE\n\\end{quote}",
+      caption: "\\captionof{figure}{ZXCAPTION}",
+    };
+    // The map is total: one entry per gallery name, no extras, and Normal is
+    // the one style with no command at all.
+    expect(Object.keys(STYLE_LATEX).sort()).toEqual(
+      PARAGRAPH_STYLES.map((style) => style.key).sort(),
+    );
+    expect(PARAGRAPH_STYLES).toHaveLength(6);
+    expect(STYLE_LATEX.normal).toBe("");
+    const latex = documentToLatex(document, settings);
+    for (const style of PARAGRAPH_STYLES) {
+      expect(latex).toContain(expected[style.key]);
+      // The style's own spelling is the map entry, not a formatting command.
+      if (style.key !== "normal") expect(expected[style.key]).toContain(STYLE_LATEX[style.key]);
+    }
+    // The caption paragraph is a non-floating caption, so the caption package
+    // is loaded for it.
+    expect(latex).toContain("\\usepackage{caption}");
+    // A style is a semantic command, never a direct size, face or weight.
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect(body).not.toMatch(
+      /\\(?:fontsize|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b/,
+    );
+    expect(body).not.toMatch(/\\(?:textbf|textit|emph|textsf|texttt|rmfamily|sffamily|ttfamily)\b/);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("reads a caption paragraph back from its command", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage{caption}",
+      "\\begin{document}",
+      "\\captionof{figure}{ZXCAPTION with \\textbf{face}}",
+      "",
+      "\\begin{quote}",
+      "\\captionof{figure}{ZXQUOTEDCAPTION}",
+      "\\end{quote}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content.map((node) => node.type)).toEqual(["paragraph", "blockquote"]);
+    expect(parsed.content[0]?.attrs).toEqual({ style: "caption" });
+    expect(parsed.content[0]?.content?.map((node) => node.text).join("")).toBe(
+      "ZXCAPTION with face",
+    );
+    const quoted = parsed.content[1]?.content?.[0];
+    expect(quoted?.attrs).toEqual({ style: "caption" });
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\captionof{figure}{ZXCAPTION with \\textbf{face}}");
+    expect(exported).toContain("\\begin{quote}\n\\captionof{figure}{ZXQUOTEDCAPTION}\n\\end{quote}");
+    expect(exported).not.toContain("\\textbackslash{}captionof");
+  });
+
+  it("keeps a caption's alignment through the round trip", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { style: "caption", textAlign: "center" },
+          content: [{ type: "text", text: "ZXCENTERCAPTION" }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("{\\centering\n\\captionof{figure}{ZXCENTERCAPTION}\n\\par}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("keeps an empty caption paragraph styled", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", attrs: { style: "caption" } }],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\captionof{figure}{}");
+    expect(latex).not.toContain("\\vspace{\\baselineskip}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("reports a caption written for a float the gallery cannot hold", () => {
+    const wrap = (body: string) =>
+      `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+    expect(() => latexToDocument(wrap("\\captionof{table}{ZXTABLECAPTION}"), DEFAULT_SETTINGS)).toThrow(
+      'Invalid LaTeX: unsupported command "\\captionof".',
+    );
+    expect(unrepresentableLatexFeatures(wrap("\\captionof{table}{ZXTABLECAPTION}"))).toContain(
+      "a caption for a non-figure float",
+    );
+  });
+
   it("keeps a section label on the line after the heading", () => {
     const source = [
       "\\begin{document}",
@@ -5315,5 +5432,30 @@ describe("page numbering", () => {
     expect(parsed.settings.pageNumberFormat).toBe("roman");
     expect(parsed.settings.pageNumberStart).toBe(1);
     expect(parsed.settings.pageNumberXOfY).toBe(true);
+  });
+
+  it("keeps the committed PAR-06 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-06");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // The fixture exercises the whole gallery: one block per style, each with
+    // the map's own spelling in the source.
+    expect(PARAGRAPH_STYLES).toHaveLength(6);
+    expect(saved.document.content).toHaveLength(6);
+    expect(tex).toContain("Body line.");
+    expect(tex).toContain("\n\\section{Heading one}");
+    expect(tex).toContain("\n\\subsection{Heading two}");
+    expect(tex).toContain("\n\\subsubsection{Heading three}");
+    for (const style of PARAGRAPH_STYLES) {
+      if (style.key === "normal") continue;
+      expect(tex).toContain(STYLE_LATEX[style.key]);
+    }
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
   });
 });

@@ -24,6 +24,30 @@ function stringAttribute(node: { attrs?: Record<string, unknown> }, name: string
   return typeof value === "string" ? value : "";
 }
 
+// A paragraph can carry one gallery style beyond Normal. "caption" is the only
+// value the model holds today: it exports \captionof{figure} and reads back to
+// the same paragraph. The attribute lives on the node so the next visual edit
+// does not drop it before the LaTeX is regenerated.
+export const ParagraphStyle = Extension.create({
+  name: "paragraphStyle",
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          style: {
+            default: null,
+            parseHTML: (element) => element.getAttribute("data-style"),
+            renderHTML: (attributes) =>
+              attributes.style ? { "data-style": attributes.style } : {},
+          },
+        },
+      },
+    ];
+  },
+});
+
 // A section label (`\label{sec:intro}`) is metadata for \ref, not heading text.
 // Keeping it on the heading node means the next visual edit does not drop it
 // before the LaTeX is regenerated. The same goes for the star in

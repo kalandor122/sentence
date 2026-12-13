@@ -2,7 +2,15 @@
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
-import { Citation, CommentMark, HeadingLabel, MathBlock, MathInline, ViewModeShortcuts } from "./extensions";
+import {
+  Citation,
+  CommentMark,
+  HeadingLabel,
+  MathBlock,
+  MathInline,
+  ParagraphStyle,
+  ViewModeShortcuts,
+} from "./extensions";
 
 describe("HeadingLabel", () => {
   it("keeps a starred heading unnumbered through the editor", () => {
@@ -51,6 +59,32 @@ describe("HeadingLabel", () => {
 
     const reloaded = new Editor({ extensions: [StarterKit, HeadingLabel], content: html });
     expect(reloaded.getJSON().content?.[0]?.attrs?.shortTitle).toBe("ZXSHORT");
+    editor.destroy();
+    reloaded.destroy();
+  });
+});
+
+describe("ParagraphStyle", () => {
+  it("keeps a caption paragraph through an edit and an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, ParagraphStyle],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            attrs: { style: "caption" },
+            content: [{ type: "text", text: "ZXCAPTION" }],
+          },
+        ],
+      },
+    });
+    expect(editor.getJSON().content?.[0]?.attrs?.style).toBe("caption");
+    const html = editor.getHTML();
+    expect(html).toContain('data-style="caption"');
+
+    const reloaded = new Editor({ extensions: [StarterKit, ParagraphStyle], content: html });
+    expect(reloaded.getJSON().content?.[0]?.attrs?.style).toBe("caption");
     editor.destroy();
     reloaded.destroy();
   });

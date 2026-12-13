@@ -1687,12 +1687,23 @@ button:disabled {
   margin: 1.4em 0;
 }
 
-.sentence-editor figure.figure-block figcaption {
-  margin: -0.6em 0 1.4em;
+.sentence-editor figure.figure-block figcaption,
+.sentence-editor p[data-style="caption"] {
   color: #4e5f53;
   font-size: 0.9em;
   line-height: 1.5;
   text-align: center;
+  text-indent: 0;
+}
+
+.sentence-editor figure.figure-block figcaption {
+  margin: -0.6em 0 1.4em;
+}
+
+/* \captionof: a caption paragraph keeps the paragraph rhythm without the
+   figure's negative top margin. */
+.sentence-editor p[data-style="caption"] {
+  margin: var(--para-before, 0pt) 0 var(--para-after, 13.33px);
 }
 
 .sentence-editor img.inline-image {

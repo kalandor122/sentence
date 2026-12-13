@@ -16,6 +16,8 @@ import {
   HIGHLIGHT_BY_LATEX,
   highlightLatex,
   SIZE_PX,
+  STYLE_LATEX,
+  type ParagraphStyleKey,
 } from "./textStyles";
 
 const SPECIAL_CHARACTERS: Record<string, string> = {
@@ -558,6 +560,16 @@ function hasCaptionedImageInCell(nodes: DocumentNode[] | undefined): boolean {
   });
 }
 
+// A paragraph styled Caption exports \captionof, so it needs the caption
+// package just like a captioned picture inside a table cell.
+function hasCaptionParagraph(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) =>
+      (node.type === "paragraph" && attribute(node, "style") === "caption") ||
+      hasCaptionParagraph(node.content),
+  );
+}
+
 export function hasCitations(document: SentenceDocument): boolean {
   return nodesContainCitations(document.content);
 }
@@ -1089,11 +1101,20 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       // Kept verbatim: this is LaTeX Sentence does not model, printed as-is.
       return verbatimText(node.content);
     case "paragraph": {
+      // A Caption paragraph is a non-floating caption: \captionof prints the
+      // figure number and text without turning the paragraph into a float.
+      const caption = attribute(node, "style") === "caption";
       // An empty paragraph is a pressed Enter. TeX drops blank lines, so the
       // visual page would be the only place the gap existed; one baselineskip
-      // of space makes the PDF show it too.
-      if (isBlankParagraph(node)) return "\\vspace{\\baselineskip}";
-      const body = wrapAlignment(node, inlineContent(node.content, settings), settings);
+      // of space makes the PDF show it too. An empty caption keeps its style:
+      // an empty \captionof still prints the figure number.
+      if (isBlankParagraph(node) && !caption) return "\\vspace{\\baselineskip}";
+      const text = inlineContent(node.content, settings);
+      const body = wrapAlignment(
+        node,
+        caption ? `${STYLE_LATEX.caption}{${text}}` : text,
+        settings,
+      );
       // Word-style per-paragraph spacing: space* blocks between paragraphs.
       const before = Number(node.attrs?.spaceBefore) || 0;
       const after = Number(node.attrs?.spaceAfter) || 0;
@@ -1105,7 +1126,10 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
     }
     case "heading": {
       const level = Number(node.attrs?.level ?? 1);
-      const command = level <= 1 ? "section" : level === 2 ? "subsection" : "subsubsection";
+      // Levels outside 1-3 clamp to the nearest style the gallery offers.
+      const styleKey: ParagraphStyleKey =
+        level <= 1 ? "heading-1" : level === 2 ? "heading-2" : "heading-3";
+      const command = STYLE_LATEX[styleKey].slice(1);
       // A starred command is the user's unnumbered heading: keep the star or a
       // round trip would silently number a section they deliberately left out.
       const star = node.attrs?.unnumbered === true ? "*" : "";
@@ -1141,12 +1165,15 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
         "\\end{enumerate}",
       ].join("\n");
     }
-    case "blockquote":
+    case "blockquote": {
+      const open = STYLE_LATEX.quote;
+      const close = open.replace("\\begin", "\\end");
       return [
-        "\\begin{quote}",
+        open,
         ...(node.content ?? []).map((child) => blockToLatex(child, settings, enumDepth)),
-        "\\end{quote}",
+        close,
       ].join("\n");
+    }
     case "codeBlock":
       return `\\begin{verbatim}\n${verbatimText(node.content)}\n\\end{verbatim}`;
     case "horizontalRule":
@@ -1469,9 +1496,12 @@ export function documentToLatex(
   const titleIndex = titleHeadingIndex(content, settings.title);
   const nodes = content.filter((_, index) => index !== titleIndex);
   // A blank paragraph at the end is padding, not a pressed Enter: it would
-  // only add space before \end{document}.
+  // only add space before \end{document}. A blank Caption paragraph is a style
+  // the user chose, not padding: an empty \captionof still prints its number.
+  const isPadding = (node: DocumentNode) =>
+    isBlankParagraph(node) && attribute(node, "style") !== "caption";
   let bodyEnd = nodes.length;
-  while (bodyEnd > 0 && isBlankParagraph(nodes[bodyEnd - 1])) bodyEnd -= 1;
+  while (bodyEnd > 0 && isPadding(nodes[bodyEnd - 1])) bodyEnd -= 1;
   const bodyNodes = nodes.slice(0, bodyEnd);
   // Page-shipping breaks left at the end ask for blank pages after the text,
   // which are the pages the editor draws. LaTeX drops a break that only another
@@ -1643,7 +1673,8 @@ export function documentToLatex(
     containsMark(content, "color") ||
     containsMark(content, "highlight") ||
     nodesContainMathColor(content);
-  const usesCaptionOf = hasCaptionedImageInCell(content);
+  const usesCaptionOf =
+    hasCaptionedImageInCell(content) || hasCaptionParagraph(content);
   const usesTableFootnotes = nodesContainTableFootnote(content);
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
@@ -2642,15 +2673,42 @@ function figureImageNode(source: string): DocumentNode {
 const MATH_ENVIRONMENT_BODY =
   /\\begin\{(align\*?|alignat\*?|gather\*?|eqnarray\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}/;
 
+// A Caption paragraph is a block like the delimited math and figure forms: a
+// caption written beside running text has to be split out or parseInline reads
+// \captionof as an unsupported command.
+function nextCaptionBlock(
+  text: string,
+): { index: number; length: number; node: DocumentNode } | null {
+  const start = text.match(/\\captionof\s*\{[a-zA-Z*]+\}\s*\{/);
+  if (!start) return null;
+  const index = start.index ?? 0;
+  const open = index + start[0].length - 1;
+  const close = findMatchingBrace(text, open);
+  if (close < 0) return null;
+  const node = parseCaptionParagraph(text.slice(index, close + 1));
+  if (!node) return null;
+  return { index, length: close + 1 - index, node };
+}
+
 function nextBodyBlock(
   text: string,
 ): { index: number; length: number; node: DocumentNode } | null {
   const math = text.match(DISPLAY_MATH_BODY);
   const environment = text.match(MATH_ENVIRONMENT_BODY);
   const figure = text.match(FIGURE_BLOCK_BODY);
+  const caption = nextCaptionBlock(text);
   const mathIndex = math ? (math.index ?? 0) : Infinity;
   const environmentIndex = environment ? (environment.index ?? 0) : Infinity;
   const figureIndex = figure ? (figure.index ?? 0) : Infinity;
+  const captionIndex = caption?.index ?? Infinity;
+  if (
+    caption &&
+    captionIndex < mathIndex &&
+    captionIndex < environmentIndex &&
+    captionIndex < figureIndex
+  ) {
+    return caption;
+  }
   if (figure && figureIndex < mathIndex && figureIndex < environmentIndex) {
     return { index: figureIndex, length: figure[0].length, node: figureImageNode(figure[0]) };
   }
@@ -2744,11 +2802,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -3657,6 +3715,11 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   if (/\\caption\s*\[/.test(stripBodyComments(masked))) {
     features.push("the optional short caption");
   }
+  // \captionof{figure} is the Caption style's own spelling; a caption written
+  // for another float class has no gallery entry and cannot be held.
+  if (/\\captionof\s*\{(?!figure\})/.test(stripBodyComments(masked))) {
+    features.push("a caption for a non-figure float");
+  }
   // The geometry package line and \newgeometry in one of the three shipped
   // margin sizes are the visual model's own spelling. A hand-written size has
   // no section preset to land on, and rounding it would print different
@@ -3766,6 +3829,27 @@ function parseHeadingBlock(
     short: heading[3] ?? null,
     label: labelMatch ? labelMatch[1] : null,
     unnumbered: heading[2] === "*",
+  };
+}
+
+// The Caption style is a paragraph carrying \captionof{figure}{...}, the
+// caption package's non-floating caption. Only the figure class has a style in
+// the gallery; \captionof{table} and friends stay unsupported and are reported
+// like any other command the model cannot hold.
+function parseCaptionParagraph(source: string): DocumentNode | null {
+  const block = source.trim();
+  const start = block.match(/^\\captionof\s*\{([a-zA-Z*]+)\}\s*\{/);
+  if (!start || start[1] !== "figure") return null;
+  const open = start[0].length - 1;
+  const close = findMatchingBrace(block, open);
+  if (close < 0 || block.slice(close + 1).trim()) return null;
+  const content = parseInline(block.slice(open + 1, close)).content;
+  // An empty caption is a paragraph with a style and no content, exactly the
+  // shape the editor holds for a blank Caption line.
+  return {
+    type: "paragraph",
+    attrs: { style: "caption" },
+    ...(content.length > 0 ? { content } : {}),
   };
 }
 
@@ -4038,11 +4122,16 @@ export function latexToDocument(
           content: parseInline(innerHeading.title).content,
         });
       } else {
-        content.push({
-          type: "paragraph",
-          attrs: { textAlign },
-          content: parseInline(inner).content,
-        });
+        const innerCaption = parseCaptionParagraph(inner);
+        content.push(
+          innerCaption
+            ? { ...innerCaption, attrs: { ...innerCaption.attrs, textAlign } }
+            : {
+                type: "paragraph",
+                attrs: { textAlign },
+                content: parseInline(inner).content,
+              },
+        );
       }
       continue;
     }
@@ -4058,6 +4147,11 @@ export function latexToDocument(
         },
         content: parseInline(heading.title).content,
       });
+      continue;
+    }
+    const caption = parseCaptionParagraph(block);
+    if (caption) {
+      content.push(caption);
       continue;
     }
     if (/^\\begin\{itemize\}[\s\S]*\\end\{itemize\}$/.test(block)) {

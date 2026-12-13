@@ -36,7 +36,6 @@ import {
   SquareSplitHorizontal,
   Strikethrough,
   Table2,
-  TextCursorInput,
   Trash2,
   Underline,
   Undo2,
@@ -63,9 +62,11 @@ import type {
 } from "../lib/types";
 import {
   HIGHLIGHT_COLORS,
+  PARAGRAPH_STYLES,
   TEXT_COLORS,
   TEXT_FONTS,
   TEXT_SIZES,
+  type ParagraphStyleKey,
   type TextColorOption,
 } from "../lib/textStyles";
 import { nextTabIndex } from "../lib/tabKeys";
@@ -118,19 +119,38 @@ function RibbonGroup({ label, children }: { label: string; children: React.React
   );
 }
 
-function styleValue(editor: Editor | null): string {
-  if (!editor) return "paragraph";
-  for (const level of [1, 2, 3]) {
+function styleValue(editor: Editor | null): ParagraphStyleKey {
+  if (!editor) return "normal";
+  for (const level of [1, 2, 3] as const) {
     if (editor.isActive("heading", { level })) return `heading-${level}`;
   }
-  return "paragraph";
+  // A caption inside a quote keeps its own name; the quote is the wrapper
+  // around it, not the style of the line the caret sits on.
+  if (editor.isActive("paragraph", { style: "caption" })) return "caption";
+  if (editor.isActive("blockquote")) return "quote";
+  return "normal";
 }
 
-function applyStyle(editor: Editor | null, value: string) {
+// The gallery sets the style instead of toggling it: choosing Heading 1 while
+// already in Heading 1 keeps the heading, and Normal clears whatever the block
+// carried. A quote is a wrapper, so leaving another style unwraps it first.
+function applyStyle(editor: Editor | null, value: ParagraphStyleKey) {
   if (!editor) return;
   const chain = editor.chain().focus();
-  if (value === "paragraph") chain.setParagraph().run();
-  else chain.toggleHeading({ level: Number(value.slice(-1)) as 1 | 2 | 3 }).run();
+  if (editor.isActive("blockquote")) chain.lift("blockquote");
+  if (value === "quote") {
+    chain.setParagraph().updateAttributes("paragraph", { style: null }).wrapIn("blockquote").run();
+    return;
+  }
+  if (value === "caption") {
+    chain.setParagraph().updateAttributes("paragraph", { style: "caption" }).run();
+    return;
+  }
+  if (value !== "normal") {
+    chain.setHeading({ level: Number(value.slice(-1)) as 1 | 2 | 3 }).run();
+    return;
+  }
+  chain.setParagraph().updateAttributes("paragraph", { style: null }).run();
 }
 
 function activeMarkAttribute(editor: Editor | null, markName: string, attribute: string): string {
@@ -504,18 +524,6 @@ export default function Ribbon({
               />
             </RibbonGroup>
             <RibbonGroup label="Format">
-              <select
-                className="ribbon-select style-select"
-                value={styleValue(editor)}
-                disabled={disabled}
-                onChange={(event) => applyStyle(editor, event.target.value)}
-                aria-label="Paragraph style"
-              >
-                <option value="paragraph">Normal text</option>
-                <option value="heading-1">Heading 1</option>
-                <option value="heading-2">Heading 2</option>
-                <option value="heading-3">Heading 3</option>
-              </select>
               <IconButton label="Bold (Ctrl+B)" active={editor?.isActive("bold")} disabled={disabled} onClick={() => editor?.chain().focus().toggleBold().run()}>
                 <Bold size={18} />
               </IconButton>
@@ -569,10 +577,19 @@ export default function Ribbon({
               </button>
             </RibbonGroup>
             <RibbonGroup label="Styles">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => applyStyle(editor, "heading-1")}>
-                <TextCursorInput size={17} />
-                <span>Apply heading</span>
-              </button>
+              <select
+                className="ribbon-select style-select"
+                value={styleValue(editor)}
+                disabled={disabled}
+                onChange={(event) => applyStyle(editor, event.target.value as ParagraphStyleKey)}
+                aria-label="Paragraph style"
+              >
+                {PARAGRAPH_STYLES.map((style) => (
+                  <option key={style.key} value={style.key}>
+                    {style.label}
+                  </option>
+                ))}
+              </select>
             </RibbonGroup>
           </>
         ) : null}

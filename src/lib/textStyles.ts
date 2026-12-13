@@ -63,6 +63,41 @@ export const HIGHLIGHT_COLORS: TextColorOption[] = [
   { key: "#ffb0c0", label: "Pink", latex: "pink" },
 ];
 
+// The Home ▸ Styles gallery. Each entry names one block the visual model holds
+// and its one spelling in the LaTeX source. The table is the contract: a style
+// never adds a direct size or font override, and every gallery entry maps to
+// exactly the command below.
+export type ParagraphStyleKey =
+  | "normal"
+  | "heading-1"
+  | "heading-2"
+  | "heading-3"
+  | "quote"
+  | "caption";
+
+export const STYLE_LATEX: Record<ParagraphStyleKey, string> = {
+  normal: "",
+  "heading-1": "\\section",
+  "heading-2": "\\subsection",
+  "heading-3": "\\subsubsection",
+  quote: "\\begin{quote}",
+  caption: "\\captionof{figure}",
+};
+
+export interface ParagraphStyleOption {
+  key: ParagraphStyleKey;
+  label: string;
+}
+
+export const PARAGRAPH_STYLES: ParagraphStyleOption[] = [
+  { key: "normal", label: "Normal" },
+  { key: "heading-1", label: "Heading 1" },
+  { key: "heading-2", label: "Heading 2" },
+  { key: "heading-3", label: "Heading 3" },
+  { key: "quote", label: "Quote" },
+  { key: "caption", label: "Caption" },
+];
+
 export const FONT_CSS: Record<string, string> = Object.fromEntries(
   TEXT_FONTS.map((font) => [font.key, font.css]),
 );

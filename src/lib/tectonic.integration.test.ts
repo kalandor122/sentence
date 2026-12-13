@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { inflateSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, DEMO_DOCUMENT } from "./defaults";
 import { documentToLatex, latexToDocument } from "./latex";
+import { PARAGRAPH_STYLES, STYLE_LATEX } from "./textStyles";
 import type { ProjectSettings, SentenceDocument } from "./types";
 
 const enabled = process.env.SENTENCE_TECTONIC_TEST === "1";
@@ -26,7 +28,10 @@ const hasPdftotext = (() => {
   return probe.error === undefined && probe.status === 0;
 })();
 
-function compileFixture(fixtureId: string): { directory: string; pdf: string } {
+function compileFixture(
+  fixtureId: string,
+  keepIntermediates = false,
+): { directory: string; pdf: string } {
   const directory = resolve(testDirectory, fixtureId);
   mkdirSync(directory, { recursive: true });
   mkdirSync(cache, { recursive: true });
@@ -42,6 +47,7 @@ function compileFixture(fixtureId: string): { directory: string; pdf: string } {
       "--outdir",
       directory,
       "--keep-logs",
+      ...(keepIntermediates ? ["--keep-intermediates"] : []),
       "--untrusted",
     ],
     {
@@ -55,6 +61,45 @@ function compileFixture(fixtureId: string): { directory: string; pdf: string } {
   const pdf = resolve(directory, "document.pdf");
   expect(existsSync(pdf)).toBe(true);
   return { directory, pdf };
+}
+
+// A PDF outline title is a PDF string: hyperref writes the heading text as
+// UTF-16BE with a byte-order mark, but a literal string is legal too.
+function pdfStringText(value: string): string {
+  if (value.startsWith("<")) {
+    const bytes = Buffer.from(value.slice(1, -1).replace(/\s+/g, ""), "hex");
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+      let text = "";
+      for (let index = 2; index + 1 < bytes.length; index += 2) {
+        text += String.fromCharCode((bytes[index] << 8) | bytes[index + 1]);
+      }
+      return text;
+    }
+    return bytes.toString("latin1");
+  }
+  return value.slice(1, -1).replace(/\\([()\\])/g, "$1");
+}
+
+// xdvipdfmx packs the outline into compressed object streams, so the titles
+// are only readable after inflating every Flate-compressed stream in the file.
+function pdfOutlineTitles(pdf: string): string[] {
+  const buffer = readFileSync(pdf);
+  const latin = buffer.toString("latin1");
+  const parts: string[] = [];
+  for (const match of latin.matchAll(/stream\r?\n/g)) {
+    const start = (match.index ?? 0) + match[0].length;
+    const end = latin.indexOf("endstream", start);
+    if (end < 0) continue;
+    try {
+      parts.push(inflateSync(buffer.subarray(start, end)).toString("latin1"));
+    } catch {
+      // A stream that is not Flate-compressed holds no outline.
+    }
+  }
+  const text = parts.join("\n");
+  return [...text.matchAll(/\/Title\s*(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]+>)/g)].map((match) =>
+    pdfStringText(match[1]),
+  );
 }
 
 describe("bundled Tectonic PDF pipeline", () => {
@@ -243,6 +288,71 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(sharedLine.indexOf("RIGHTMARK")).toBeGreaterThan(
         sharedLine.indexOf("LEFTMARK") + 20,
       );
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-06 gallery fixture and its PDF outline",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-06");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // The style -> command map is total over the gallery, and every entry is
+      // the exact spelling the fixture carries.
+      expect(Object.keys(STYLE_LATEX).sort()).toEqual(
+        PARAGRAPH_STYLES.map((style) => style.key).sort(),
+      );
+      for (const style of PARAGRAPH_STYLES) {
+        if (style.key === "normal") continue;
+        expect(source).toContain(STYLE_LATEX[style.key]);
+      }
+      // No direct size or face override stands in for a style.
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      expect(body).not.toMatch(
+        /\\(?:fontsize|tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge)\b/,
+      );
+      expect(body).not.toMatch(
+        /\\(?:textbf|textit|emph|textsf|texttt|rmfamily|sffamily|ttfamily)\b/,
+      );
+      const { directory, pdf } = compileFixture("PAR-06", true);
+      // The PDF outline holds the three headings and nothing the other styles
+      // print. The titles live in an object stream, hence the inflate.
+      const titles = pdfOutlineTitles(pdf);
+      expect(titles).toHaveLength(3);
+      expect(titles.sort()).toEqual(["Heading one", "Heading three", "Heading two"]);
+      expect(titles).not.toContain("Quoted line.");
+      expect(titles).not.toContain("Captioned line.");
+      // hyperref's bookmark data, which xdvipdfmx embeds in the PDF, carries
+      // the nesting: section, subsection, subsubsection.
+      const outline = readFileSync(resolve(directory, "document.out"), "utf8");
+      const levels = outline
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("\\BOOKMARK"))
+        .map((line) => line.match(/^\\BOOKMARK \[(\d+)\]/)?.[1]);
+      expect(levels).toEqual(["1", "2", "3"]);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints the quote and the caption of the PAR-06 fixture",
+    () => {
+      const { pdf } = compileFixture("PAR-06");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      expect(layout).toContain("Quoted line.");
+      expect(layout).toContain("Figure 1: Captioned line.");
+      for (const heading of ["Heading one", "Heading two", "Heading three"]) {
+        expect(layout).toContain(heading);
+      }
     },
     120_000,
   );
