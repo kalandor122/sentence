@@ -407,9 +407,14 @@ function containsMark(nodes: DocumentNode[] | undefined, type: string): boolean 
   );
 }
 
-function containsNodeType(nodes: DocumentNode[] | undefined, type: string): boolean {
+// A float that a two-column document has to pin in place: a plain figure or a
+// table. A starred figure is written outside the columns and stays a float.
+function containsPinnedFloat(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some(
-    (node) => node.type === type || containsNodeType(node.content, type),
+    (node) =>
+      node.type === "table" ||
+      (node.type === "image" && attribute(node, "env") !== "figure*") ||
+      containsPinnedFloat(node.content),
   );
 }
 
@@ -1493,13 +1498,14 @@ export function documentToLatex(
   let sectionMargins = firstSectionMargins;
   let sectionIndex = 0;
   let hasSectionBreaks = false;
-  const bodyParts = bodyNodes
-    .map((node, index) => {
+  type BodyChunk = { kind: "text" | "boundary" | "fullWidth"; latex: string };
+  const bodyChunks: BodyChunk[] = bodyNodes
+    .map((node, index): BodyChunk => {
       if (node.type === "sectionBreak") {
         hasSectionBreaks = true;
         sectionIndex += 1;
         sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
-        return { latex: `\\newgeometry{${marginGeometry(sectionMargins)}}`, opensSection: true };
+        return { kind: "boundary", latex: `\\newgeometry{${marginGeometry(sectionMargins)}}` };
       }
       const part = blockToLatex(node, settings);
       // A break also needs the box when another break follows it, wherever it
@@ -1511,37 +1517,55 @@ export function documentToLatex(
         followedByPageBreak(bodyNodes, index, shipsPage)
           ? "\n\n\\mbox{}"
           : "";
-      return { latex: part + filler, opensSection: false };
+      // multicols rejects every float, a starred figure included. The
+      // full-width figure is written between two column environments instead,
+      // where it spans the page as it did under the class option.
+      const spansColumns =
+        settings.columns === "two" &&
+        node.type === "image" &&
+        attribute(node, "env") === "figure*";
+      return { kind: spansColumns ? "fullWidth" : "text", latex: part + filler };
     })
-    .filter((part) => part.latex.trim().length > 0);
+    .filter((chunk) => chunk.latex.trim().length > 0);
+  if (settings.columns === "two" && bibliography) {
+    bodyChunks.push({ kind: "text", latex: bibliography });
+  }
+  const columnBody = (text: string) =>
+    text
+      ? `\\begin{multicols}{2}\n\n${text}\n\n\\end{multicols}`
+      : "\\begin{multicols}{2}\n\\end{multicols}";
   // Two columns are multicols, not the class option: multicols balances the
   // final page, which is what Word's column layout does. The environment cannot
   // change geometry mid-flow, so a section boundary closes it and the next
-  // section opens a fresh one. The bibliography belongs to the last section,
-  // inside its columns.
-  const sections: Array<{ boundary: string | null; parts: string[] }> = [
-    { boundary: null, parts: [] },
-  ];
-  for (const part of bodyParts) {
-    if (part.opensSection) sections.push({ boundary: part.latex, parts: [] });
-    else sections[sections.length - 1].parts.push(part.latex);
-  }
-  if (settings.columns === "two" && bibliography) {
-    sections[sections.length - 1].parts.push(bibliography);
-  }
-  const columnBody = (text: string) =>
-    text ? `\\begin{multicols}{2}\n\n${text}\n\n\\end{multicols}` : "";
-  const body =
-    settings.columns === "two"
-      ? sections
-          .map((section) =>
-            [section.boundary, columnBody(section.parts.join("\n\n"))]
-              .filter(Boolean)
-              .join("\n\n"),
-          )
-          .filter(Boolean)
-          .join("\n\n")
-      : bodyParts.map((part) => part.latex).join("\n\n");
+  // section opens a fresh one; a full-width figure does the same. The
+  // bibliography belongs to the last run of text, inside its columns.
+  const body = (() => {
+    if (settings.columns !== "two") {
+      return bodyChunks.map((chunk) => chunk.latex).join("\n\n");
+    }
+    const rendered: string[] = [];
+    let columnParts: string[] = [];
+    const flushColumns = () => {
+      const text = columnParts.join("\n\n");
+      if (text) rendered.push(columnBody(text));
+      columnParts = [];
+    };
+    for (const chunk of bodyChunks) {
+      if (chunk.kind === "text") columnParts.push(chunk.latex);
+      else {
+        flushColumns();
+        rendered.push(chunk.latex);
+      }
+    }
+    flushColumns();
+    // A two-column document with no text still has to say so, or the setting
+    // is lost when the source is applied again: the environment is the only
+    // spelling the importer reads.
+    if (!bodyChunks.some((chunk) => chunk.kind === "text")) {
+      rendered.unshift(columnBody(""));
+    }
+    return rendered.join("\n\n");
+  })();
   const header = settings.header.trim()
     ? `\\fancyhead[C]{${escapeLatex(settings.header)}}`
     : "";
@@ -1624,8 +1648,7 @@ export function documentToLatex(
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
-    settings.columns === "two" &&
-    (containsNodeType(content, "image") || containsNodeType(content, "table"));
+    settings.columns === "two" && containsPinnedFloat(content);
   // multicol supplies \columnbreak for a two-column document, so no definition
   // of our own may shadow it. In one column the kernel has no \columnbreak and
   // the break degrades to the page break Word's column break means there, so
@@ -3565,7 +3588,10 @@ function stripMulticolsWrapper(source: string): string {
       index % 2 === 1
         ? part
         : part
-            .replace(/\\begin\{multicols\}\{2\}[ \t]*\r?\n?/g, "")
+            // The optional argument is a heading local to the environment;
+            // the model has nowhere to keep it, so it is reported by
+            // unrepresentableLatexFeatures rather than read as body text.
+            .replace(/\\begin\{multicols\}\{2\}(?:\[[^\]\r\n]*\])?[ \t]*\r?\n?/g, "")
             .replace(/\\end\{multicols\}[ \t]*\r?\n?/g, ""),
     )
     .join("");
@@ -3656,6 +3682,9 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   }
   if (multicols.some((match) => match[2] !== "2")) {
     features.push("a hand-written column count");
+  }
+  if (/\\begin\{multicols\*?\}\{\d+\}\s*\[/.test(stripBodyComments(masked))) {
+    features.push("a multicols local title");
   }
   // The visual model holds one document-wide page number format. Upper-case
   // roman and the letter formats have no setting, and a switch after the text

@@ -3877,6 +3877,47 @@ describe("LaTeX generation", () => {
     expect(oneColumn).toContain("\\begin{table}[htbp]");
   });
 
+  it("writes a full-width figure between the column environments", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+        {
+          type: "image",
+          attrs: { path: "assets/images/wide.png", env: "figure*" },
+        },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+      ],
+    };
+    // multicols rejects floats, so a spanning figure sits outside its columns.
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    expect(latex).toContain(
+      "\\begin{multicols}{2}\n\nBefore.\n\n\\end{multicols}\n\n\\begin{figure*}[htbp]",
+    );
+    expect(latex).toContain("\\end{figure*}\n\n\\begin{multicols}{2}\n\nAfter.\n\n\\end{multicols}");
+    // The spanning figure stays a float, so float's [H] package is not needed.
+    expect(latex).not.toContain("\\usepackage{float}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS).document;
+    expect(parsed.content?.map((node) => node.type)).toEqual([
+      "paragraph",
+      "image",
+      "paragraph",
+    ]);
+    expect(parsed.content?.[1]?.attrs?.env).toBe("figure*");
+  });
+
+  it("keeps the column setting when there is no text to flow", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph" }],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    // The environment is the only spelling of the setting, so an empty
+    // document still carries it; otherwise Apply would read one column back.
+    expect(latex).toContain("\\begin{multicols}{2}\n\\end{multicols}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).settings.columns).toBe("two");
+  });
+
   it("keeps the title, abstract and page numbering outside the columns", () => {
     const document: SentenceDocument = {
       type: "doc",
@@ -3936,6 +3977,26 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toContain(
       "\\begin{multicols}{2}\n\nOne paragraph.\n\n\\end{multicols}",
     );
+  });
+
+  it("drops and reports a title local to the multicols environment", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{multicols}{2}[Local title]",
+      "",
+      "Text.",
+      "",
+      "\\end{multicols}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.columns).toBe("two");
+    // The heading belongs to the environment, not to the body text.
+    expect(parsed.document.content).toEqual([
+      { type: "paragraph", content: [{ type: "text", text: "Text." }] },
+    ]);
+    expect(unrepresentableLatexFeatures(latex)).toContain("a multicols local title");
   });
 
   it("keeps a multicols sample inside verbatim from selecting two columns", () => {
