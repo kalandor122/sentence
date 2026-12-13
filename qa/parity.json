@@ -40,18 +40,18 @@
     {
       "id": "PAR-02",
       "n": 2,
-      "title": "Different first page and odd/even headers",
+      "title": "Different first page (odd/even headers only when mirror margins are on)",
       "batch": "R1",
       "status": "gap",
-      "idiom": "\\fancypagestyle{first} + \\thispagestyle{first}; \\fancyhead[LE,RO]",
-      "assertion": "\\fancypagestyle only when a variant is enabled; no bare \\fancyhead for that variant",
-      "acceptance": "pdftotext page 1 has no header text, page 2 does",
+      "idiom": "\\fancypagestyle{first} + \\thispagestyle{first}; odd/even needs the twoside class option, emitted only when the option is on",
+      "assertion": "\\fancypagestyle only when a variant is enabled; \\documentclass contains twoside iff odd/even is on; no bare \\fancyhead for a disabled variant",
+      "acceptance": "pdftotext page 1 has no header text and page 2 does; with odd/even on, \\documentclass contains twoside and a left (even) page carries the even header",
       "fixture": "qa/fixtures/PAR-02",
       "areas": [
         "src/lib/latex.ts"
       ],
       "blocked_by": [],
-      "note": "independent of PAR-01: per-document option (D7)"
+      "note": "twoside must be emitted by the exporter, not assumed: under oneside \\fancyhead[LE,RO] silently does nothing"
     },
     {
       "id": "PAR-03",
@@ -450,6 +450,24 @@
       "blocked_by": [
         "PAR-06"
       ]
+    },
+    {
+      "id": "PAR-28",
+      "n": 28,
+      "title": "Wrap text around a figure",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "wrapfig: \\begin{wrapfigure}{r}{0.4\\textwidth} with the caption inside it",
+      "assertion": "wrapfigure appears only with the toggle on, carrying the chosen side and width; an unwrapped image still emits a plain figure",
+      "acceptance": "compiled PDF puts body text in the same vertical band as the figure and reflows the paragraph around it; the toggle-off fixture is byte-identical to today; the control is refused inside multicols with a stated reason",
+      "fixture": "qa/fixtures/PAR-28",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/components/ImageToolbar.tsx",
+        "src/lib/types.ts"
+      ],
+      "blocked_by": [],
+      "note": "wrapfig is fragile near page breaks, lists and minipages — the UI must say so and refuse it in the multicols path instead of falling back silently"
     }
   ],
   "deferred": [

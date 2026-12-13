@@ -36,7 +36,7 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 | ID | Feature (Word wording) | LaTeX idiom | `.tex` assertion | Acceptance test | Status |
 |---|---|---|---|---|---|
 | PAR-01 | Section breaks with different page setup (Layout ▸ Breaks ▸ Section) | `\newgeometry{…}` + `\pagestyle` switch per section, `\restoregeometry` at end | `\newgeometry` appears once per section boundary; final `\restoregeometry` | 2-section fixture compiles; PDF media box / text margins differ by ≥10 mm between sections; round-trip keeps the boundary | done |
-| PAR-02 | Different first page, odd/even headers (Header & Footer ▸ Options) | `\fancypagestyle{first}` + `\thispagestyle{first}`, `\fancyhead[LE,RO]` | `\fancypagestyle` emitted only when a variant is enabled; no bare `\fancyhead` for that variant | `pdftotext` page 1 has no header text, page 2 does | gap |
+| PAR-02 | Different first page, odd/even headers (Header & Footer ▸ Options) | `\fancypagestyle{first}` + `\thispagestyle{first}`; odd/even needs the `twoside` class option, emitted only when the option is on | `\fancypagestyle` only when a variant is enabled; `\documentclass` carries `twoside` iff odd/even is on; no bare `\fancyhead` for a disabled variant | `pdftotext` page 1 has no header text and page 2 does; with odd/even on, a left (even) page carries the even header | gap |
 | PAR-03 | Page numbering: format (i, ii / 1, 2), start at, "X of Y" (Insert ▸ Page Number) | `\pagenumbering{roman}` / `\setcounter{page}{n}`, `lastpage` + `\pageref{LastPage}` | `\pagenumbering{roman}` before body when front matter is roman; `\pageref{LastPage}` only for X-of-Y | Page 3 of a roman-front-matter fixture shows `iii`; X-of-Y shows total | done |
 | PAR-04 | Break types: page / column / continuous (Layout ▸ Breaks) | `\newpage`, `\columnbreak`, `\clearpage` | exact command for the chosen break type, no duplicates | Two-column fixture: column break fills left column first (text order in `pdftotext -layout`) | done |
 | PAR-05 | Two columns with balanced final page (Layout ▸ Columns) | `multicols` (balanced) rather than `twocolumn` | `\begin{multicols}{2}` when `columns === "two"` | Column count visible in PDF layout; last page balanced within one line | done |
@@ -62,6 +62,7 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 | PAR-25 | Document properties → PDF metadata (File ▸ Info) | `hyperref` `pdftitle`/`pdfauthor`/`pdfkeywords`, `\hypersetup` | one `\hypersetup` block, no duplicate keys | `pdfinfo` shows title/author/keywords matching the settings panel | partial |
 | PAR-26 | Group dialog launcher (the corner arrow in Word's ribbon groups) | none of its own — the dialog edits settings that already map to LaTeX | opening the dialog and cancelling leaves the `.tex` byte-identical | Paragraph and Layout launchers open `role=dialog`, focus trapped, Esc closes; "space before" set there equals the inline control's `.tex`; cancel is a no-op | gap |
 | PAR-27 | Editable style definitions (Modify Style / New Style) | `\titleformat`/`\titlespacing` (`titlesec`) or `\newenvironment` written into the preamble, gallery names reference them | one definition block per edited style; unedited styles keep their default | Heading 1 → 14 pt bold, 6 pt before: heading metrics change in `pdftotext -bbox`, body unchanged; revert restores the default block; round-trip preserves both | gap (blocked by PAR-06) |
+| PAR-28 | Wrap text around a figure (Picture ▸ Wrap Text) | `wrapfig`: `\begin{wrapfigure}{r}{0.4\textwidth}` with the caption inside | `wrapfigure` only with the toggle on, carrying the chosen side and width; unwrapped images stay a plain `figure` | body text sits in the same vertical band as the figure and reflows around it; toggle-off fixture is byte-identical to today; refused inside `multicols` with a stated reason | gap |
 
 ## Explicitly unsupported — and therefore absent from the UI (D2)
 
@@ -78,7 +79,11 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 | Tracked-changes markup in the export (D3) | poisons round-trip and readability | Review ▸ Compare (PAR-24) |
 | Page borders | per-page TikZ overlay on every page, against the spirit of D2 | nothing |
 
-## Deferred candidates (not in the 25, idiom recorded so nobody invents one)
+## Risk notes
+
+- **PAR-28 (`wrapfig`)** is the one item with a known-bad failure mode: it breaks near page breaks, inside lists and inside minipages, and `multicols` drops floats altogether (`Floats and marginpars not allowed inside multicols`). The UI must refuse the toggle in those cases with a reason rather than emitting markup the engine will silently reflow wrongly. Free dragging and absolute page placement stay unplanned for the same reason: TeX owns the layout, so a drag the engine may override would be a lie in the UI (D2).
+
+## Deferred candidates (not in the sheet, idiom recorded so nobody invents one)
 
 | Candidate | Idiom when it returns | Why deferred |
 |---|---|---|
@@ -108,7 +113,7 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 - **R1 — structure and paper:** PAR-01…PAR-10 (sections, headers, page numbers, breaks, style gallery, borders, drop cap). PAR-02 is independent of PAR-01 (D7) and can run in parallel.
 - **R2 — references:** PAR-11…PAR-18 (endnotes, captions, cross-refs, lists, tables, figures).
 - **R3 — polish:** PAR-19…PAR-25 (lists, hyphenation, line numbers, fonts, compare, metadata).
-- **R3 — shell:** PAR-26 launchers, PAR-27 editable styles. PAR-26 is what keeps the ribbon from bloating as the other items land; PAR-27 needs PAR-06 (the gallery) first, and is the honest LaTeX answer to Word's style editor — a style here is a macro definition in the preamble, not a formatting bag.
+- **R3 — shell:** PAR-26 launchers, PAR-27 editable styles, PAR-28 figure wrap. PAR-26 is what keeps the ribbon from bloating as the other items land; PAR-27 needs PAR-06 (the gallery) first, and is the honest LaTeX answer to Word's style editor — a style here is a macro definition in the preamble, not a formatting bag.
 
 ## Resolved questions
 
