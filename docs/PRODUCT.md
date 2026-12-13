@@ -21,7 +21,7 @@ controls follow it:
 | `letter` | no numbering, single `\begin{letter}` body | none |
 
 Options that must reach the preamble and round-trip back into the settings:
-`twocolumn`, paper size, geometry margins, base font size, `\linespread`,
+`multicols`, paper size, geometry margins, base font size, `\linespread`,
 paragraph indent vs parskip, `secnumdepth`, TOC depth, header/footer text,
 line numbers, theorem numbering scope.
 

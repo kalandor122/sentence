@@ -3563,10 +3563,13 @@ describe("LaTeX generation", () => {
         { type: "paragraph", content: [{ type: "text", text: "After." }] },
       ],
     };
-    // twocolumn's \newpage is the column break; one column falls back to a page.
-    expect(documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" })).toContain(
-      "\\def\\columnbreak{\\newpage}",
-    );
+    // multicol supplies \columnbreak for two columns, so the export must not
+    // shadow it with \newpage: that would turn a column break into a page break.
+    const twoColumn = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    expect(twoColumn).toContain("\\usepackage{multicol}");
+    expect(twoColumn).not.toContain("\\def\\columnbreak");
+    // One column has no multicol, so the missing command is defined there and
+    // the break degrades to the page break it means in one column.
     expect(documentToLatex(document, DEFAULT_SETTINGS)).toContain(
       "\\def\\columnbreak{\\newpage}",
     );
@@ -3802,13 +3805,153 @@ describe("LaTeX generation", () => {
     };
     const twoColumn: ProjectSettings = { ...settings, columns: "two" };
     const latex = documentToLatex(document, twoColumn);
-    expect(latex).toContain("\\documentclass[11pt,a4paper,twocolumn]{article}");
+    // multicols balances the final page; the twocolumn class option cannot.
+    expect(latex).toContain("\\documentclass[11pt,a4paper]{article}");
+    expect(latex).toContain("\\usepackage{multicol}");
+    expect(latex).toContain("\\begin{multicols}{2}\n\nTwo columns.\n\n\\end{multicols}");
+    expect(latex).not.toContain("twocolumn");
     expect(latexToDocument(latex, DEFAULT_SETTINGS).settings.columns).toBe("two");
 
     const singleColumn = documentToLatex(document, { ...settings, columns: "one" });
     expect(singleColumn).toContain("\\documentclass[11pt,a4paper]{article}");
     expect(singleColumn).not.toContain("twocolumn");
+    expect(singleColumn).not.toContain("multicol");
     expect(latexToDocument(singleColumn, DEFAULT_SETTINGS).settings.columns).toBe("one");
+  });
+
+  it("sets the bibliography inside the columns", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "A citation " },
+            { type: "citation", attrs: { key: "knuth1984" } },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    const columns = latex.indexOf("\\begin{multicols}{2}");
+    const end = latex.indexOf("\\end{multicols}");
+    expect(latex.indexOf("\\bibliography{references}")).toBeGreaterThan(columns);
+    expect(latex.indexOf("\\bibliography{references}")).toBeLessThan(end);
+    // The reference list is printed once, inside the last section's columns.
+    expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
+  });
+
+  it("keeps the title, abstract and page numbering outside the columns", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Body text." }] }],
+    };
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      title: "Columns",
+      abstract: "An abstract spans the page.",
+      pageNumberFormat: "roman",
+      columns: "two",
+    });
+    const columns = latex.indexOf("\\begin{multicols}{2}");
+    expect(columns).toBeGreaterThan(0);
+    expect(latex.indexOf("\\maketitle")).toBeLessThan(columns);
+    expect(latex.indexOf("\\begin{abstract}")).toBeLessThan(columns);
+    expect(latex.indexOf("\\pagenumbering{roman}")).toBeLessThan(columns);
+  });
+
+  it("closes the columns at a section boundary and reopens them", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      sections: [{ margins: "normal" }, { margins: "wide" }],
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First section." }] },
+        { type: "sectionBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Second section." }] },
+      ],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    // multicols cannot change geometry mid-environment, so each section gets
+    // its own balanced pair of columns.
+    expect(latex).toContain(
+      "\\begin{multicols}{2}\n\nFirst section.\n\n\\end{multicols}\n\n\\newgeometry{margin=1.5in}\n\n\\begin{multicols}{2}\n\nSecond section.\n\n\\end{multicols}",
+    );
+    expect(latex).toContain("\\restoregeometry");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("reads a hand-written multicols source as a two-column document", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\usepackage{multicol}",
+      "\\begin{document}",
+      "\\begin{multicols}{2}",
+      "",
+      "One paragraph.",
+      "",
+      "\\end{multicols}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.columns).toBe("two");
+    expect(parsed.document.content).toEqual([
+      { type: "paragraph", content: [{ type: "text", text: "One paragraph." }] },
+    ]);
+    expect(documentToLatex(parsed.document, parsed.settings)).toContain(
+      "\\begin{multicols}{2}\n\nOne paragraph.\n\n\\end{multicols}",
+    );
+  });
+
+  it("drops the old twocolumn column break definition when multicol supplies it", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\usepackage{multicol}",
+      "\\def\\columnbreak{\\newpage}",
+      "\\begin{document}",
+      "\\begin{multicols}{2}",
+      "",
+      "Before.",
+      "",
+      "\\columnbreak",
+      "",
+      "After.",
+      "",
+      "\\end{multicols}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.columns).toBe("two");
+    expect(parsed.settings.preamble).not.toContain("\\def\\columnbreak");
+    expect(parsed.document.content?.map((node) => node.type)).toEqual([
+      "paragraph",
+      "columnBreak",
+      "paragraph",
+    ]);
+  });
+
+  it("reports multicols layouts the visual model cannot hold", () => {
+    const source = (begin: string) => {
+      const name = begin.match(/^\\begin\{([^}]*)\}/)?.[1] ?? "";
+      return [
+        "\\documentclass{article}",
+        "\\begin{document}",
+        begin,
+        "",
+        "Text.",
+        "",
+        `\\end{${name}}`,
+        "\\end{document}",
+      ].join("\n");
+    };
+    expect(unrepresentableLatexFeatures(source("\\begin{multicols}{2}"))).not.toContain(
+      "a hand-written column count",
+    );
+    expect(unrepresentableLatexFeatures(source("\\begin{multicols}{3}"))).toContain(
+      "a hand-written column count",
+    );
+    expect(unrepresentableLatexFeatures(source("\\begin{multicols*}{2}"))).toContain(
+      "an unbalanced multicols environment",
+    );
   });
 
   it("serializes and round-trips per-selection text styles", () => {

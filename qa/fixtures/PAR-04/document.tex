@@ -1,4 +1,4 @@
-\documentclass[11pt,a4paper,twocolumn]{article}
+\documentclass[11pt,a4paper]{article}
 \usepackage{fontspec}
 \setmainfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{lmroman10}
 \setsansfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-oblique, BoldItalicFont=*-boldoblique]{lmsans10}
@@ -17,6 +17,7 @@
 \usepackage{microtype}
 \usepackage[hidelinks]{hyperref}
 \usepackage{fancyhdr}
+\usepackage{multicol}
 \usepackage[margin=1in]{geometry}
 \providecommand{\keywords}[1]{\par\noindent\textbf{Keywords:} #1\par}
 
@@ -25,7 +26,6 @@
 
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{0pt}
-\def\columnbreak{\newpage}
 
 
 \begin{document}
@@ -35,11 +35,15 @@
 
 
 
+\begin{multicols}{2}
+
 LEFTMARK The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. The left column keeps the opening note on this side of the page. LEFTEND.
 
 \columnbreak
 
 RIGHTMARK the column break starts the right column at the top of this page.
+
+\end{multicols}
 
 
 

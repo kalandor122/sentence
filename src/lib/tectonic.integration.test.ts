@@ -161,6 +161,60 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-05 balanced-columns fixture with multicols",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-05");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-05 assertion: two columns are multicols, not the class option.
+      expect(source).toContain("\\begin{multicols}{2}");
+      expect(source).not.toContain("twocolumn");
+      compileFixture("PAR-05");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "balances the columns on the last page of the two-column fixture",
+    () => {
+      const { pdf } = compileFixture("PAR-05");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const pages = bbox.split(/<page /).slice(1);
+      expect(pages.length).toBe(1);
+      const page = pages[0];
+      const width = Number(page.match(/width="([\d.]+)"/)?.[1]);
+      const height = Number(page.match(/height="([\d.]+)"/)?.[1]);
+      const words = [
+        ...page.matchAll(
+          /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">[^<]*<\/word>/g,
+        ),
+      ]
+        .map((match) => ({ x: Number(match[1]), bottom: Number(match[4]) }))
+        // The footer page number sits below the text block: it is not a column.
+        .filter((word) => word.bottom < height - 50);
+      const left = words.filter((word) => word.x < width / 2);
+      const right = words.filter((word) => word.x >= width / 2);
+      // Both columns carry text, so the page really is two columns wide.
+      expect(left.length).toBeGreaterThan(50);
+      expect(right.length).toBeGreaterThan(50);
+      const bottom = (column: typeof words) =>
+        Math.max(...column.map((word) => word.bottom));
+      // "Balanced within one line": an 11pt line is ~13.6pt, so the columns may
+      // differ by at most one baseline.
+      expect(Math.abs(bottom(left) - bottom(right))).toBeLessThanOrEqual(14);
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "fills the left column before the column break",
     () => {

@@ -1218,9 +1218,9 @@ function naturalImageSize(node: DocumentNode): { width: number; height: number }
 // LaTeX length instead, which also keeps a figure from growing past the page.
 const BP_PER_CSS_PX = 0.75;
 
-// `twocolumn` splits the text block into two columns with a 10pt \columnsep
-// between them, so a graphic that fits the single-column text block can still
-// be wider than the column it is printed in and run across both.
+// A two-column layout splits the text block into two columns with a 10pt
+// \columnsep between them, so a graphic that fits the single-column text block
+// can still be wider than the column it is printed in and run across both.
 const COLUMN_SEP_CSS_PX = (10 * 96) / 72;
 
 // A table column pads its content with \tabcolsep on both sides, and every
@@ -1480,29 +1480,55 @@ export function documentToLatex(
   let sectionMargins = firstSectionMargins;
   let sectionIndex = 0;
   let hasSectionBreaks = false;
+  const bodyParts = bodyNodes
+    .map((node, index) => {
+      if (node.type === "sectionBreak") {
+        hasSectionBreaks = true;
+        sectionIndex += 1;
+        sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
+        return { latex: `\\newgeometry{${marginGeometry(sectionMargins)}}`, opensSection: true };
+      }
+      const part = blockToLatex(node, settings);
+      // A break also needs the box when another break follows it, wherever it
+      // sits: the page it starts would otherwise stay empty and TeX drops it,
+      // so the blank sheet the editor draws never reaches the PDF.
+      const filler =
+        shipsPage(node) &&
+        (!bibliography || index < firstTrailingBreak) &&
+        followedByPageBreak(bodyNodes, index, shipsPage)
+          ? "\n\n\\mbox{}"
+          : "";
+      return { latex: part + filler, opensSection: false };
+    })
+    .filter((part) => part.latex.trim().length > 0);
+  // Two columns are multicols, not the class option: multicols balances the
+  // final page, which is what Word's column layout does. The environment cannot
+  // change geometry mid-flow, so a section boundary closes it and the next
+  // section opens a fresh one. The bibliography belongs to the last section,
+  // inside its columns.
+  const sections: Array<{ boundary: string | null; parts: string[] }> = [
+    { boundary: null, parts: [] },
+  ];
+  for (const part of bodyParts) {
+    if (part.opensSection) sections.push({ boundary: part.latex, parts: [] });
+    else sections[sections.length - 1].parts.push(part.latex);
+  }
+  if (settings.columns === "two" && bibliography) {
+    sections[sections.length - 1].parts.push(bibliography);
+  }
+  const columnBody = (text: string) =>
+    text ? `\\begin{multicols}{2}\n\n${text}\n\n\\end{multicols}` : "";
   const body =
-    bodyNodes
-      .map((node, index) => {
-        if (node.type === "sectionBreak") {
-          hasSectionBreaks = true;
-          sectionIndex += 1;
-          sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
-          return `\\newgeometry{${marginGeometry(sectionMargins)}}`;
-        }
-        const part = blockToLatex(node, settings);
-        // A break also needs the box when another break follows it, wherever it
-        // sits: the page it starts would otherwise stay empty and TeX drops it,
-        // so the blank sheet the editor draws never reaches the PDF.
-        const filler =
-          shipsPage(node) &&
-          (!bibliography || index < firstTrailingBreak) &&
-          followedByPageBreak(bodyNodes, index, shipsPage)
-            ? "\n\n\\mbox{}"
-            : "";
-        return part + filler;
-      })
-      .filter((part) => part.trim().length > 0)
-      .join("\n\n");
+    settings.columns === "two"
+      ? sections
+          .map((section) =>
+            [section.boundary, columnBody(section.parts.join("\n\n"))]
+              .filter(Boolean)
+              .join("\n\n"),
+          )
+          .filter(Boolean)
+          .join("\n\n")
+      : bodyParts.map((part) => part.latex).join("\n\n");
   const header = settings.header.trim()
     ? `\\fancyhead[C]{${escapeLatex(settings.header)}}`
     : "";
@@ -1582,18 +1608,18 @@ export function documentToLatex(
     nodesContainMathColor(content);
   const usesCaptionOf = hasCaptionedImageInCell(content);
   const usesTableFootnotes = nodesContainTableFootnote(content);
-  // The LaTeX kernel has no \columnbreak. In a twocolumn document \newpage is
-  // the column break; in one column it is the page break Word's column break
-  // degrades to. Define it after the project preamble: multicol also defines
-  // \columnbreak, but its version is meant for multicols and drops the column
-  // when used in twocolumn mode. Only documents that use a column break carry
-  // the definition, so every other source stays exactly as it was.
-  const columnBreakPreamble = containsBreakType(content, "column")
-    ? "\\def\\columnbreak{\\newpage}\n"
-    : "";
+  // multicol supplies \columnbreak for a two-column document, so no definition
+  // of our own may shadow it. In one column the kernel has no \columnbreak and
+  // the break degrades to the page break Word's column break means there, so
+  // define it after the project preamble. Only documents that use a column
+  // break carry the definition, so every other source stays exactly as it was.
+  const columnBreakPreamble =
+    settings.columns !== "two" && containsBreakType(content, "column")
+      ? "\\def\\columnbreak{\\newpage}\n"
+      : "";
   const mathPreamble = mathPackages(content);
   const preamble = settings.preamble.trim();
-  return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${settings.columns === "two" ? ",twocolumn" : ""}]{${settings.documentClass}}
+  return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}]{${settings.documentClass}}
 ${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
@@ -1603,7 +1629,7 @@ ${citationPackage(settings)}
 \\usepackage{microtype}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
-${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
+${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
 \\pagestyle{fancy}
@@ -1622,7 +1648,7 @@ ${settings.includeToc && !documentHasToc(document) ? "\\tableofcontents\\newpage
 
 ${body}
 
-${bibliography}${hasSectionBreaks ? "\n\\restoregeometry" : ""}
+${settings.columns === "two" ? "" : bibliography}${hasSectionBreaks ? "\n\\restoregeometry" : ""}
 
 \\end{document}
 `;
@@ -1684,6 +1710,11 @@ function extractCustomPreamble(
       generatedLines.set(text, count - 1);
       continue;
     }
+    // Before multicols, a two-column document was the class option plus this
+    // line, because the kernel has no \columnbreak. multicol now supplies the
+    // command, and keeping the old definition would override it and turn every
+    // column break into a page break, so the former generated line is dropped.
+    if (settings.columns === "two" && text === "\\def\\columnbreak{\\newpage}") continue;
     const packages = text.match(/^\\usepackage(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (packages) {
       const names = packages[2].split(",").map((name) => name.trim()).filter(Boolean);
@@ -3580,6 +3611,16 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   ) {
     features.push("a hand-written page geometry");
   }
+  // multicols{2} is the visual model's own two-column spelling. The starred
+  // form leaves the final page ragged, and any other count has no setting, so
+  // an Apply has to report them instead of rewriting the layout.
+  const multicols = [...masked.matchAll(/\\begin\{multicols(\*?)\}\{(\d+)\}/g)];
+  if (multicols.some((match) => match[1] === "*")) {
+    features.push("an unbalanced multicols environment");
+  }
+  if (multicols.some((match) => match[2] !== "2")) {
+    features.push("a hand-written column count");
+  }
   // The visual model holds one document-wide page number format. Upper-case
   // roman and the letter formats have no setting, and a switch after the text
   // has started (roman front matter followed by arabic body, or a lone command
@@ -3807,6 +3848,12 @@ export function latexToDocument(
   // is not part of the document, so it must not read as text after the body.
   const cleanLatex = latex.replace(/\\endinput[\s\S]*$/, "");
   const { body, startLine } = documentBody(cleanLatex);
+  // multicols is the exporter's two-column spelling: the environment, not a
+  // class option, is what balances the final page. The starred form leaves the
+  // last page ragged, which the model cannot hold, so only {2} counts here.
+  if (/\\begin\{multicols\}\{2\}/.test(stripBodyComments(body))) {
+    settings.columns = "two";
+  }
   // Page numbering is document-wide in the visual model: the first format and
   // counter the body declares are what it holds. A command the model cannot
   // spell (upper-case roman, letters) or a mid-document switch is left to
@@ -3828,7 +3875,11 @@ export function latexToDocument(
     // narrowing it to `figure` would silently change the paper's layout.
     // \twocolumn[<title block>] switches layout and wraps title material.
     .replace(/\\twocolumn\s*\[([\s\S]*?)\]\s*/g, "$1\n\n")
-    .replace(/\\twocolumn\b/g, "");
+    .replace(/\\twocolumn\b/g, "")
+    // Two columns are a document-wide setting, so the multicols wrapper is not
+    // content: reading it as text would escape it on the next export.
+    .replace(/\\begin\{multicols\}\{2\}\s*/g, "")
+    .replace(/\\end\{multicols\}\s*/g, "");
   for (const command of ["title", "author", "date", "thanks", "affiliation", "email"]) {
     source = stripCommandArgument(source, command);
   }
