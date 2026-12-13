@@ -407,6 +407,12 @@ function containsMark(nodes: DocumentNode[] | undefined, type: string): boolean 
   );
 }
 
+function containsNodeType(nodes: DocumentNode[] | undefined, type: string): boolean {
+  return (nodes ?? []).some(
+    (node) => node.type === type || containsNodeType(node.content, type),
+  );
+}
+
 // The preview renders colour commands inside a formula, so the export has to
 // load xcolor whenever one appears in math as well as in a text mark.
 const MATH_COLOR_COMMAND =
@@ -1029,8 +1035,11 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // A header row changes the first row's cell type, which LaTeX itself cannot
   // express. Mark the header-less case so a source round trip keeps it off.
   const headerRow = rows[0]?.[0]?.type === "tableHeader";
+  // multicols drops floats with "Floats and marginpars not allowed inside
+  // multicols", so a two-column table is pinned where it sits with float's [H].
+  const placement = settings.columns === "two" ? "H" : "htbp";
   return [
-    "\\begin{table}[htbp]",
+    `\\begin{table}[${placement}]`,
     "\\centering",
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
     label ? `\\label{${label}}` : "",
@@ -1270,8 +1279,12 @@ function imageToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // source round trip does not lose it: a figure has no other place for it.
   // A starred figure spans both columns; keep it that way.
   const env = attribute(node, "env") === "figure*" ? "figure*" : "figure";
+  // multicols drops floats, and Word's pictures are inline, so a two-column
+  // document pins the figure in place with float's [H]. One column keeps the
+  // ordinary float placement.
+  const placement = settings.columns === "two" && env === "figure" ? "H" : "htbp";
   return [
-    `\\begin{${env}}[htbp]`,
+    `\\begin{${env}}[${placement}]`,
     "\\centering",
     alt ? `${graphics}% Sentence alt: ${metadataComment(alt)}` : graphics,
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
@@ -1608,6 +1621,11 @@ export function documentToLatex(
     nodesContainMathColor(content);
   const usesCaptionOf = hasCaptionedImageInCell(content);
   const usesTableFootnotes = nodesContainTableFootnote(content);
+  // [H] is float's placement and is only written for two columns, where
+  // multicols would otherwise drop a figure or table instead of printing it.
+  const usesFloatPlacement =
+    settings.columns === "two" &&
+    (containsNodeType(content, "image") || containsNodeType(content, "table"));
   // multicol supplies \columnbreak for a two-column document, so no definition
   // of our own may shadow it. In one column the kernel has no \columnbreak and
   // the break degrades to the page break Word's column break means there, so
@@ -1623,7 +1641,7 @@ export function documentToLatex(
 ${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
-${usesCaptionOf ? "\\usepackage{caption}\n" : ""}\\usepackage{booktabs}
+${usesCaptionOf ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
 \\usepackage{ulem}
 ${citationPackage(settings)}
 \\usepackage{microtype}

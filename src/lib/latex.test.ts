@@ -3841,6 +3841,42 @@ describe("LaTeX generation", () => {
     expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
   });
 
+  it("pins figures and tables in place inside two columns", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "image", attrs: { path: "assets/images/plot.png" } },
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Cell" }] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    // multicols drops floats, so a two-column figure or table is placed [H].
+    const twoColumn = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    expect(twoColumn).toContain("\\usepackage{float}");
+    expect(twoColumn).toContain("\\begin{figure}[H]");
+    expect(twoColumn).toContain("\\begin{table}[H]");
+    const parsed = latexToDocument(twoColumn, DEFAULT_SETTINGS).document;
+    expect(parsed.content?.[0]?.attrs?.src).toBe("assets/images/plot.png");
+    expect(parsed.content?.[1]?.type).toBe("table");
+
+    const oneColumn = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(oneColumn).not.toContain("\\usepackage{float}");
+    expect(oneColumn).toContain("\\begin{figure}[htbp]");
+    expect(oneColumn).toContain("\\begin{table}[htbp]");
+  });
+
   it("keeps the title, abstract and page numbering outside the columns", () => {
     const document: SentenceDocument = {
       type: "doc",
