@@ -60,6 +60,8 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 | PAR-23 | Document font family and pairing (Font) | `newtxtext`/`mathpazo`-style package per family + matching math | the package for the chosen family; no raw `\fontfamily` | `pdffonts` lists the chosen family; math still renders | partial |
 | PAR-24 | Compare with a baseline version (Review ▸ Compare) | `latexdiff` run out-of-band → `.sentence/review/diff.tex` + PDF | clean `.tex` contains **no** `\DIFadd`/`\DIFdel`; diff file exists only after the action | Diff PDF shows insertions/deletions; clean export byte-identical after the diff run | gap |
 | PAR-25 | Document properties → PDF metadata (File ▸ Info) | `hyperref` `pdftitle`/`pdfauthor`/`pdfkeywords`, `\hypersetup` | one `\hypersetup` block, no duplicate keys | `pdfinfo` shows title/author/keywords matching the settings panel | partial |
+| PAR-26 | Group dialog launcher (the corner arrow in Word's ribbon groups) | none of its own — the dialog edits settings that already map to LaTeX | opening the dialog and cancelling leaves the `.tex` byte-identical | Paragraph and Layout launchers open `role=dialog`, focus trapped, Esc closes; "space before" set there equals the inline control's `.tex`; cancel is a no-op | gap |
+| PAR-27 | Editable style definitions (Modify Style / New Style) | `\titleformat`/`\titlespacing` (`titlesec`) or `\newenvironment` written into the preamble, gallery names reference them | one definition block per edited style; unedited styles keep their default | Heading 1 → 14 pt bold, 6 pt before: heading metrics change in `pdftotext -bbox`, body unchanged; revert restores the default block; round-trip preserves both | gap (blocked by PAR-06) |
 
 ## Explicitly unsupported — and therefore absent from the UI (D2)
 
@@ -106,6 +108,7 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 - **R1 — structure and paper:** PAR-01…PAR-10 (sections, headers, page numbers, breaks, style gallery, borders, drop cap). PAR-02 is independent of PAR-01 (D7) and can run in parallel.
 - **R2 — references:** PAR-11…PAR-18 (endnotes, captions, cross-refs, lists, tables, figures).
 - **R3 — polish:** PAR-19…PAR-25 (lists, hyphenation, line numbers, fonts, compare, metadata).
+- **R3 — shell:** PAR-26 launchers, PAR-27 editable styles. PAR-26 is what keeps the ribbon from bloating as the other items land; PAR-27 needs PAR-06 (the gallery) first, and is the honest LaTeX answer to Word's style editor — a style here is a macro definition in the preamble, not a formatting bag.
 
 ## Resolved questions
 

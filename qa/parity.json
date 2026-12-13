@@ -414,6 +414,42 @@
         "src/lib/latex.ts"
       ],
       "blocked_by": []
+    },
+    {
+      "id": "PAR-26",
+      "n": 26,
+      "title": "Group dialog launchers (corner arrow)",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "no LaTeX idiom of its own — the dialogs edit settings that already map to LaTeX",
+      "assertion": "opening a launcher dialog and cancelling changes nothing in the emitted .tex",
+      "acceptance": "Paragraph and Layout groups expose a launcher; it opens role=dialog with focus trapped and Esc to close; 'space before' set there yields the same .tex as the inline control; cancel is a no-op",
+      "fixture": "qa/fixtures/PAR-26",
+      "areas": [
+        "src/components/Ribbon.tsx",
+        "src/components/Modal.tsx",
+        "src/styles.css"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-27",
+      "n": 27,
+      "title": "Editable style definitions (Modify Style)",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "\\titleformat/\\titlespacing (titlesec) or \\newenvironment written into the preamble; the gallery references those names",
+      "assertion": "exactly one definition block per edited style in the preamble; unedited styles keep their default block",
+      "acceptance": "edit Heading 1 to 14pt bold with 6pt space before, recompile: heading metrics change (pdftotext -bbox) and body text does not; revert restores the default block; round-trip preserves both",
+      "fixture": "qa/fixtures/PAR-27",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/components/Ribbon.tsx",
+        "src/lib/types.ts"
+      ],
+      "blocked_by": [
+        "PAR-06"
+      ]
     }
   ],
   "deferred": [
