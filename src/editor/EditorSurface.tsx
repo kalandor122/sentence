@@ -18,7 +18,9 @@ import {
 } from "react";
 import {
   Citation,
+  ColumnBreak,
   CommentMark,
+  ContinuousBreak,
   CrossReference,
   Footnote,
   HeadingLabel,
@@ -210,9 +212,16 @@ function removedCommentIds(before: SentenceDocument, after: SentenceDocument): s
 }
 
 // A section break starts a new page in the compiled document, so the sheet
-// treats it like a page break when it lays pages out.
+// treats it like a page break when it lays pages out. A column break is also a
+// boundary the page maths must not nudge; whether it claims a page depends on
+// the layout, which pageBreakSelector below decides.
 function isPageBoundary(element: HTMLElement): boolean {
-  return element.hasAttribute("data-page-break") || element.hasAttribute("data-section-break");
+  return (
+    element.hasAttribute("data-page-break") ||
+    element.hasAttribute("data-column-break") ||
+    element.hasAttribute("data-continuous-break") ||
+    element.hasAttribute("data-section-break")
+  );
 }
 
 function offsetWithin(element: HTMLElement, ancestor: HTMLElement): number {
@@ -351,7 +360,7 @@ function lastBlockDocumentBox(
     const candidate = blocks[index];
     const hasText = (candidate.textContent ?? "").trim().length > 0;
     const hasAtom = candidate.querySelector(
-      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-section-break], [data-footnote], [data-citation], [data-cross-reference]",
+      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-citation], [data-cross-reference]",
     );
     if (!hasText && !hasAtom && index > 0) continue;
     const box = candidate.getBoundingClientRect();
@@ -888,6 +897,8 @@ export default function EditorSurface({
       CrossReference,
       HeadingLabel,
       PageBreak,
+      ColumnBreak,
+      ContinuousBreak,
       SectionBreak,
       PageGaps,
       TableOfContents,
@@ -1280,6 +1291,14 @@ export default function EditorSurface({
     // scrolled to the caret, so a paste lands below the visible area. Follow the
     // caret once the page layout has settled after an edit.
     let followCaret = false;
+    // In a two-column layout a column break stays inside the page, so it never
+    // claims one; the page and continuous breaks do. One column has no second
+    // column to start, so the exporter's \columnbreak becomes a page break and
+    // the sheet has to show that page.
+    const pageBreakSelector =
+      settings.columns === "two"
+        ? "[data-page-break], [data-continuous-break], [data-section-break]"
+        : "[data-page-break], [data-column-break], [data-continuous-break], [data-section-break]";
     // Blocks nudged down when they do not fit inside a page's text area, so no
     // line or heading is left in the top or bottom margin. The rules live in a
     // style element because ProseMirror re-renders text nodes and would drop
@@ -1613,9 +1632,7 @@ export default function EditorSurface({
 
     const paginate = () => {
       frame = 0;
-      const wrappers = Array.from(
-        dom.querySelectorAll<HTMLElement>("[data-page-break], [data-section-break]"),
-      );
+      const wrappers = Array.from(dom.querySelectorAll<HTMLElement>(pageBreakSelector));
       for (const wrapper of wrappers) wrapper.style.paddingTop = "0px";
       // Measure every break before changing any padding: one break's fill moves
       // all the breaks that follow it.
@@ -1699,7 +1716,7 @@ export default function EditorSurface({
       resetSnap();
       snapStyle.remove();
       dom.removeAttribute(snapScope);
-      for (const wrapper of dom.querySelectorAll<HTMLElement>("[data-page-break], [data-section-break]")) {
+      for (const wrapper of dom.querySelectorAll<HTMLElement>(pageBreakSelector)) {
         wrapper.style.paddingTop = "";
       }
     };

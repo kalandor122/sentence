@@ -1,6 +1,7 @@
 import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
 import type {
+  BreakType,
   DocumentMark,
   DocumentNode,
   ProjectSettings,
@@ -1164,7 +1165,9 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       return wrapAlignment(node, content, settings);
     }
     case "pageBreak":
-      return "\\newpage";
+    case "columnBreak":
+    case "continuousBreak":
+      return breakCommand(node) ?? "\\newpage";
     case "toc":
       return "\\tableofcontents";
     case "sectionBreak":
@@ -1353,13 +1356,64 @@ function isBlankParagraph(node: DocumentNode): boolean {
   );
 }
 
-// LaTeX drops a \newpage when the page it starts stays empty, which is the case
-// when the next thing it finds is another \newpage or \end{document}. Blank
-// paragraphs print nothing, so they do not fill the page either.
-function followedByPageBreak(nodes: DocumentNode[], index: number): boolean {
+// Each break type is its own node. A page break keeps the node the model
+// already had, so documents written before the choice existed still round-trip
+// to the exact same shape.
+export type BreakNodeType = "pageBreak" | "columnBreak" | "continuousBreak";
+
+const BREAK_NODE_TYPE: Record<BreakType, BreakNodeType> = {
+  page: "pageBreak",
+  column: "columnBreak",
+  continuous: "continuousBreak",
+};
+
+const BREAK_TYPE_BY_NODE: Record<string, BreakType> = {
+  pageBreak: "page",
+  columnBreak: "column",
+  continuousBreak: "continuous",
+};
+
+const BREAK_COMMAND: Record<BreakType, string> = {
+  page: "\\newpage",
+  column: "\\columnbreak",
+  continuous: "\\clearpage",
+};
+
+export function breakNodeType(breakType: BreakType): BreakNodeType {
+  return BREAK_NODE_TYPE[breakType];
+}
+
+function breakCommand(node: DocumentNode): string | null {
+  const breakType = BREAK_TYPE_BY_NODE[node.type];
+  return breakType ? BREAK_COMMAND[breakType] : null;
+}
+
+// A page and a continuous break both ship the current page (a column break
+// does not), which is what the blank-page filler and the trailing-break scan
+// care about.
+function isPageShippingBreak(node: DocumentNode): boolean {
+  return node.type === "pageBreak" || node.type === "continuousBreak";
+}
+
+function containsBreakType(nodes: DocumentNode[] | undefined, breakType: BreakType): boolean {
+  return (nodes ?? []).some(
+    (node) =>
+      node.type === BREAK_NODE_TYPE[breakType] || containsBreakType(node.content, breakType),
+  );
+}
+
+// LaTeX drops a page break when the page it starts stays empty, which is the
+// case when the next thing it finds is another page-shipping break or
+// \end{document}. Blank paragraphs print nothing, so they do not fill it
+// either.
+function followedByPageBreak(
+  nodes: DocumentNode[],
+  index: number,
+  shipsPage: (node: DocumentNode) => boolean,
+): boolean {
   for (let next = index + 1; next < nodes.length; next += 1) {
     if (isBlankParagraph(nodes[next])) continue;
-    return nodes[next].type === "pageBreak";
+    return shipsPage(nodes[next]);
   }
   return true;
 }
@@ -1401,16 +1455,21 @@ export function documentToLatex(
   let bodyEnd = nodes.length;
   while (bodyEnd > 0 && isBlankParagraph(nodes[bodyEnd - 1])) bodyEnd -= 1;
   const bodyNodes = nodes.slice(0, bodyEnd);
-  // Page breaks left at the end ask for blank pages after the text, which are
-  // the pages the editor draws. LaTeX drops a \newpage that only another
-  // \newpage or \end{document} follows, so those pages never reach the PDF. An
-  // empty box on each new page makes TeX ship it. A bibliography already fills
-  // the page after the first break.
+  // Page-shipping breaks left at the end ask for blank pages after the text,
+  // which are the pages the editor draws. LaTeX drops a break that only another
+  // page-shipping break or \end{document} follows, so those pages never reach
+  // the PDF. An empty box on each new page makes TeX ship it. A bibliography
+  // already fills the page after the first break. One column has no second
+  // column, so \columnbreak is a page break there and a blank page after it is
+  // as real as one after \newpage.
+  const shipsPage = (node: DocumentNode) =>
+    isPageShippingBreak(node) ||
+    (settings.columns !== "two" && node.type === "columnBreak");
   let firstTrailingBreak = bodyNodes.length;
   for (let index = bodyNodes.length - 1; index >= 0; index -= 1) {
     const node = bodyNodes[index];
     if (isBlankParagraph(node)) continue;
-    if (node.type !== "pageBreak") break;
+    if (!shipsPage(node)) break;
     firstTrailingBreak = index;
   }
   // Sections replace the document-wide margins once they exist; the first
@@ -1435,9 +1494,9 @@ export function documentToLatex(
         // sits: the page it starts would otherwise stay empty and TeX drops it,
         // so the blank sheet the editor draws never reaches the PDF.
         const filler =
-          node.type === "pageBreak" &&
+          shipsPage(node) &&
           (!bibliography || index < firstTrailingBreak) &&
-          followedByPageBreak(bodyNodes, index)
+          followedByPageBreak(bodyNodes, index, shipsPage)
             ? "\n\n\\mbox{}"
             : "";
         return part + filler;
@@ -1523,6 +1582,15 @@ export function documentToLatex(
     nodesContainMathColor(content);
   const usesCaptionOf = hasCaptionedImageInCell(content);
   const usesTableFootnotes = nodesContainTableFootnote(content);
+  // The LaTeX kernel has no \columnbreak. In a twocolumn document \newpage is
+  // the column break; in one column it is the page break Word's column break
+  // degrades to. Define it after the project preamble: multicol also defines
+  // \columnbreak, but its version is meant for multicols and drops the column
+  // when used in twocolumn mode. Only documents that use a column break carry
+  // the definition, so every other source stays exactly as it was.
+  const columnBreakPreamble = containsBreakType(content, "column")
+    ? "\\def\\columnbreak{\\newpage}\n"
+    : "";
   const mathPreamble = mathPackages(content);
   const preamble = settings.preamble.trim();
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${settings.columns === "two" ? ",twocolumn" : ""}]{${settings.documentClass}}
@@ -1543,7 +1611,7 @@ ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
 ${header}
 ${footer}
 \\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${title}
+${preamble ? `${preamble}\n` : ""}${columnBreakPreamble}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -1650,6 +1718,10 @@ function preambleMacros(preamble: string): Map<string, string> {
     /\\(?:newcommand|renewcommand|providecommand)\*?\s*(?:\{\s*\\([a-zA-Z]+)\s*\}|\\([a-zA-Z]+))|\\def\s*\\([a-zA-Z]+)/g;
   for (const match of preamble.matchAll(definitions)) {
     const name = match[1] ?? match[2] ?? match[3];
+    // Break commands are structure the parser reads, not text macros. Expanding
+    // the exporter's own \def\columnbreak{\newpage} would turn every column
+    // break in the body into a page break on import.
+    if (name === "newpage" || name === "columnbreak" || name === "clearpage") continue;
     let cursor = (match.index ?? 0) + match[0].length;
     const optionalCount = preamble.slice(cursor).match(/^\s*\[(\d*)\]/);
     if (optionalCount) {
@@ -2600,11 +2672,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|newpage\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|newpage\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -3769,10 +3841,11 @@ export function latexToDocument(
     .replace(/\\bibliographystyle\{[^}]*\}\s*/g, "")
     .replace(/\\bibliography\{[^}]*\}\s*/g, "")
     .replace(/\\tableofcontents\\newpage/g, "")
-    // The exporter writes an empty box after a trailing page break so LaTeX
-    // ships the blank page the editor shows. It prints nothing, so dropping it
-    // keeps the break as the document's last block when the source is applied.
-    .replace(/\\newpage\s*\\mbox\{\}/g, "\\newpage")
+    // The exporter writes an empty box after a trailing page-shipping break so
+    // LaTeX ships the blank page the editor shows. It prints nothing, so
+    // dropping it keeps the break as the document's last block when the source
+    // is applied.
+    .replace(/\\(newpage|clearpage|columnbreak)\s*\\mbox\{\}/g, "\\$1")
     .trim();
   const blocks = splitLatexBlocks(expandPreambleMacros(source, macros));
   const content: DocumentNode[] = [];
@@ -3915,8 +3988,15 @@ export function latexToDocument(
       content.push(figureImageNode(block));
       continue;
     }
-    if (/^\\newpage$/.test(block)) {
-      content.push({ type: "pageBreak" });
+    const breakMatch = block.match(/^\\(newpage|columnbreak|clearpage)$/);
+    if (breakMatch) {
+      const breakType: BreakType =
+        breakMatch[1] === "columnbreak"
+          ? "column"
+          : breakMatch[1] === "clearpage"
+            ? "continuous"
+            : "page";
+      content.push({ type: BREAK_NODE_TYPE[breakType] });
       continue;
     }
     const newGeometry = block.match(/^\\newgeometry\s*\{([^}]*)\}$/);

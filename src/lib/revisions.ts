@@ -443,7 +443,15 @@ export function revisionText(document: SentenceDocument): string {
       const label = typeof alt === "string" && alt ? alt : typeof path === "string" ? path : "";
       return label ? `[image: ${label}]` : "[image]";
     }
-    if (node.type === "pageBreak") return "\n[page break]\n";
+    if (node.type === "pageBreak" || node.type === "columnBreak" || node.type === "continuousBreak") {
+      const label =
+        node.type === "columnBreak"
+          ? "column break"
+          : node.type === "continuousBreak"
+            ? "continuous break"
+            : "page break";
+      return `\n[${label}]\n`;
+    }
     if (node.type === "toc") return "\n[table of contents]\n";
     // A table row is structure, not a paragraph: an inserted row would otherwise
     // preview as a run of bare "¶" placeholders with nothing naming the row the

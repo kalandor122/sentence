@@ -38,6 +38,14 @@ export interface SectionSetup {
  */
 export type PageNumberFormat = "arabic" | "roman";
 
+/**
+ * The break a pageBreak-family node asks for: a new page, the next column of a
+ * two-column layout, or a new page after flushing pending floats. The document
+ * stores each as its own node type (`pageBreak`, `columnBreak`,
+ * `continuousBreak`); Word's Layout ▸ Breaks offers the same three choices.
+ */
+export type BreakType = "page" | "column" | "continuous";
+
 export interface SentenceDocument {
   type: "doc";
   content: DocumentNode[];

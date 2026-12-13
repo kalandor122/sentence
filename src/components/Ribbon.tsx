@@ -56,6 +56,7 @@ import { changeIndent } from "../editor/indent";
 import { isListActive, toggleList } from "../editor/listToggle";
 import { selectionHasText } from "../editor/selection";
 import type {
+  BreakType,
   EditorMode,
   ProjectSettings,
   RibbonTab,
@@ -94,6 +95,7 @@ interface RibbonProps {
   onInsertLink: () => void;
   onInsertToc: () => void;
   onInsertPageBreak: () => void;
+  onInsertBreak: (breakType: BreakType) => void;
   onInsertSectionBreak: () => void;
   onSectionMarginsChange: (margins: ProjectSettings["margins"]) => void;
   onToggleTracking: () => void;
@@ -310,6 +312,7 @@ export default function Ribbon({
   onInsertLink,
   onInsertToc,
   onInsertPageBreak,
+  onInsertBreak,
   onInsertSectionBreak,
   onSectionMarginsChange,
   onToggleTracking,
@@ -324,6 +327,7 @@ export default function Ribbon({
 }: RibbonProps) {
   void editorVersion;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [breakType, setBreakType] = useState<BreakType>("page");
   const disabled = !editor;
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
@@ -663,6 +667,31 @@ export default function Ribbon({
               <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
               <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
               <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
+            </RibbonGroup>
+            <RibbonGroup label="Breaks">
+              <label className="ribbon-field">
+                Type
+                <select
+                  aria-label="Break type"
+                  title="A column break starts the next column; in a one-column document it starts a new page."
+                  value={breakType}
+                  disabled={disabled}
+                  onChange={(event) => setBreakType(event.target.value as BreakType)}
+                >
+                  <option value="page">Page</option>
+                  <option value="column">Column</option>
+                  <option value="continuous">Continuous</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || inTable}
+                onClick={() => onInsertBreak(breakType)}
+              >
+                <Columns2 size={18} />
+                <span>Insert break</span>
+              </button>
             </RibbonGroup>
             <RibbonGroup label="Sections">
               <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertSectionBreak}>

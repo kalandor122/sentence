@@ -63,6 +63,7 @@ import {
 } from "./lib/exporters";
 import {
   appendCitationKeys,
+  breakNodeType,
   citationKeys,
   completeLinkAddress,
   countWords,
@@ -450,21 +451,30 @@ function insertBlockContent(
   caretAfterBlockAtom(editor);
 }
 
-function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | "sectionBreak") {
+type PageFurniture =
+  | "pageBreak"
+  | "columnBreak"
+  | "continuousBreak"
+  | "toc"
+  | "sectionBreak";
+
+function insertPageFurniture(editor: Editor | null, type: PageFurniture) {
   if (!editor) return;
+  // Every break type is its own node, so all the branches below (list split,
+  // heading, mid-paragraph, plain insert) share the same content.
+  const content = { type };
+  const isBreak =
+    type === "pageBreak" || type === "columnBreak" || type === "continuousBreak";
   const { $from } = editor.state.selection;
   // Page furniture belongs between top-level blocks. Nested in a quote it
   // exports inside the environment and comes back from source sync as literal
   // text, so put it after the outermost block that holds the caret.
   if ($from.depth > 1) {
-    // A page break at a top-level list splits the list after the item that
-    // holds the caret, so the items below it follow the break on the next page
-    // instead of staying on the first one.
+    // A break at a top-level list splits the list after the item that holds the
+    // caret, so the items below it follow the break instead of staying before
+    // it.
     const list = $from.node(1);
-    if (
-      type === "pageBreak" &&
-      (list.type.name === "bulletList" || list.type.name === "orderedList")
-    ) {
+    if (isBreak && (list.type.name === "bulletList" || list.type.name === "orderedList")) {
       const items: ProseMirrorNode[] = [];
       list.forEach((item) => items.push(item));
       const index = $from.index(1);
@@ -477,7 +487,7 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | 
             : list.attrs;
         const tr = editor.state.tr.replaceWith(listPos, listPos + list.nodeSize, [
           list.type.create(list.attrs, items.slice(0, index + 1)),
-          editor.schema.nodes.pageBreak.create(),
+          editor.schema.nodes[type].create(),
           list.type.create(tailAttrs, items.slice(index + 1)),
         ]);
         // The first half keeps the original items (and the caret) in place, so
@@ -492,7 +502,7 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | 
     editor
       .chain()
       .focus()
-      .insertContentAt($from.after(1), { type })
+      .insertContentAt($from.after(1), content)
       .setTextSelection(caret)
       .run();
     return;
@@ -505,11 +515,12 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | 
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     if ($from.node(depth).type.name === "heading") {
       const atStart = $from.parentOffset === 0;
-      const caret = $from.pos + (atStart ? editor.schema.nodes[type].create().nodeSize : 0);
+      const node = editor.schema.nodes[type].create();
+      const caret = $from.pos + (atStart ? node.nodeSize : 0);
       editor
         .chain()
         .focus()
-        .insertContentAt(atStart ? $from.before(depth) : $from.after(depth), { type })
+        .insertContentAt(atStart ? $from.before(depth) : $from.after(depth), content)
         .setTextSelection(caret)
         .run();
       return;
@@ -523,12 +534,12 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | 
     editor
       .chain()
       .focus()
-      .insertContentAt($from.after(1), { type })
+      .insertContentAt($from.after(1), content)
       .setTextSelection(caret)
       .run();
     return;
   }
-  insertBlockContent(editor, { type });
+  insertBlockContent(editor, content);
 }
 
 // A document's sections are ordered like its breaks: section 0 starts the
@@ -2948,6 +2959,7 @@ export default function App() {
         onInsertLink={openLinkDialog}
         onInsertToc={insertTableOfContents}
         onInsertPageBreak={() => insertPageFurniture(editor, "pageBreak")}
+        onInsertBreak={(breakType) => insertPageFurniture(editor, breakNodeType(breakType))}
         onInsertSectionBreak={insertSectionBreak}
         onSectionMarginsChange={handleSectionMarginsChange}
         onToggleTracking={() => {

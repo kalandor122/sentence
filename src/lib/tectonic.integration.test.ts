@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, DEMO_DOCUMENT } from "./defaults";
-import { documentToLatex } from "./latex";
+import { documentToLatex, latexToDocument } from "./latex";
+import type { ProjectSettings, SentenceDocument } from "./types";
 
 const enabled = process.env.SENTENCE_TECTONIC_TEST === "1";
 const workspace = resolve(process.cwd());
@@ -20,6 +21,41 @@ const engineName =
       : "tectonic-x86_64-unknown-linux-gnu";
 const engine = resolve(workspace, "src-tauri", "binaries", engineName);
 const cache = resolve(workspace, ".tools", "tectonic-cache");
+const hasPdftotext = (() => {
+  const probe = spawnSync("pdftotext", ["-v"], { encoding: "utf8" });
+  return probe.error === undefined && probe.status === 0;
+})();
+
+function compileFixture(fixtureId: string): { directory: string; pdf: string } {
+  const directory = resolve(testDirectory, fixtureId);
+  mkdirSync(directory, { recursive: true });
+  mkdirSync(cache, { recursive: true });
+  const source = readFileSync(
+    resolve(workspace, "qa", "fixtures", fixtureId, "document.tex"),
+    "utf8",
+  );
+  writeFileSync(resolve(directory, "document.tex"), source);
+  const result = spawnSync(
+    engine,
+    [
+      "document.tex",
+      "--outdir",
+      directory,
+      "--keep-logs",
+      "--untrusted",
+    ],
+    {
+      cwd: directory,
+      env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+      encoding: "utf8",
+      timeout: 120_000,
+    },
+  );
+  expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+  const pdf = resolve(directory, "document.pdf");
+  expect(existsSync(pdf)).toBe(true);
+  return { directory, pdf };
+}
 
 describe("bundled Tectonic PDF pipeline", () => {
   afterAll(() => {
@@ -101,6 +137,58 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
       expect(existsSync(resolve(testDirectory, "document.pdf"))).toBe(true);
       expect(existsSync(resolve(testDirectory, "document.bbl"))).toBe(true);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-04 break fixture with one command per break",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-04");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      expect(body.match(/\\columnbreak/g)).toHaveLength(1);
+      expect(body).not.toMatch(/\\(?:newpage|clearpage)\b/);
+      compileFixture("PAR-04");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "fills the left column before the column break",
+    () => {
+      const { pdf } = compileFixture("PAR-04");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // A column break keeps the text on one sheet: the next column, not a new
+      // page.
+      expect(layout.split("\f").filter((page) => page.trim()).length).toBe(1);
+      const leftStart = layout.indexOf("LEFTMARK");
+      const rightStart = layout.indexOf("RIGHTMARK");
+      const leftEnd = layout.indexOf("LEFTEND");
+      expect(leftStart).toBeGreaterThanOrEqual(0);
+      // Reading order in -layout is per physical line, left column first: the
+      // post-break text appears before the pre-break text's last line because
+      // the left column kept filling while the right column started at the top.
+      expect(rightStart).toBeGreaterThan(leftStart);
+      expect(leftEnd).toBeGreaterThan(rightStart);
+      const lines = layout.split(/\r?\n/);
+      const rightLine = lines.findIndex((line) => line.includes("RIGHTMARK"));
+      const leftEndLine = lines.findIndex((line) => line.includes("LEFTEND"));
+      expect(rightLine).toBeLessThanOrEqual(1);
+      expect(leftEndLine - rightLine).toBeGreaterThan(20);
+      const sharedLine = lines[rightLine];
+      expect(sharedLine.indexOf("RIGHTMARK")).toBeGreaterThan(
+        sharedLine.indexOf("LEFTMARK") + 20,
+      );
     },
     120_000,
   );

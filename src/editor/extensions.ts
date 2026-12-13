@@ -414,27 +414,40 @@ export const CrossReference = Node.create({
   },
 });
 
-export const PageBreak = Node.create({
-  name: "pageBreak",
-  group: "block",
-  atom: true,
+// One node per break type. Keeping them apart means a document's break is its
+// type with no attribute that could be dropped on the way through LaTeX, and
+// the page break keeps the shape documents already use.
+function breakNode(name: string, attribute: string, label: string) {
+  return Node.create({
+    name,
+    group: "block",
+    atom: true,
 
-  parseHTML() {
-    return [{ tag: "div[data-page-break]" }];
-  },
+    parseHTML() {
+      return [{ tag: `div[${attribute}]` }];
+    },
 
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "div",
-      mergeAttributes(HTMLAttributes, {
-        "data-page-break": "",
-        class: "page-break",
-        contenteditable: "false",
-      }),
-      ["span", { class: "page-break-band" }, "Page break"],
-    ];
-  },
-});
+    renderHTML({ HTMLAttributes }) {
+      return [
+        "div",
+        mergeAttributes(HTMLAttributes, {
+          [attribute]: "",
+          class: "page-break",
+          contenteditable: "false",
+        }),
+        ["span", { class: "page-break-band" }, label],
+      ];
+    },
+  });
+}
+
+export const PageBreak = breakNode("pageBreak", "data-page-break", "Page break");
+export const ColumnBreak = breakNode("columnBreak", "data-column-break", "Column break");
+export const ContinuousBreak = breakNode(
+  "continuousBreak",
+  "data-continuous-break",
+  "Continuous break",
+);
 
 export const SectionBreak = Node.create({
   name: "sectionBreak",

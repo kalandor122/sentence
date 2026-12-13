@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
 import {
   appendCitationKeys,
+  breakNodeType,
   citationSearchKey,
   completeLinkAddress,
   countWords,
@@ -21,7 +22,7 @@ import {
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
 } from "./latex";
-import type { DocumentNode, ProjectSettings, SentenceDocument } from "./types";
+import type { BreakType, DocumentNode, ProjectSettings, SentenceDocument } from "./types";
 
 const settings: ProjectSettings = {
   ...DEFAULT_SETTINGS,
@@ -3524,6 +3525,145 @@ describe("LaTeX generation", () => {
       ],
     };
     expect(documentToLatex(document, DEFAULT_SETTINGS)).not.toContain("\\mbox{}");
+  });
+
+  it("writes the exact command for each break type", () => {
+    const commands: Array<[BreakType, string]> = [
+      ["page", "\\newpage"],
+      ["column", "\\columnbreak"],
+      ["continuous", "\\clearpage"],
+    ];
+    for (const [breakType, command] of commands) {
+      const document: SentenceDocument = {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+          { type: breakNodeType(breakType) },
+          { type: "paragraph", content: [{ type: "text", text: "After." }] },
+        ],
+      };
+      const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+      const body = latex.slice(latex.indexOf("\\begin{document}"));
+      expect(body).toContain(`Before.\n\n${command}\n\nAfter.`);
+      for (const [, other] of commands) {
+        const count = body.split(other).length - 1;
+        expect(count).toBe(other === command ? 1 : 0);
+      }
+      // A break is one command, never the command plus a blank-page filler.
+      expect(body).not.toContain("\\mbox{}");
+    }
+  });
+
+  it("defines the column break the kernel does not provide", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+        { type: "columnBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+      ],
+    };
+    // twocolumn's \newpage is the column break; one column falls back to a page.
+    expect(documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" })).toContain(
+      "\\def\\columnbreak{\\newpage}",
+    );
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).toContain(
+      "\\def\\columnbreak{\\newpage}",
+    );
+    // A document without a column break does not carry the definition.
+    const pageOnly: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+        { type: "pageBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+      ],
+    };
+    expect(documentToLatex(pageOnly, DEFAULT_SETTINGS)).not.toContain("\\columnbreak");
+  });
+
+  it("round-trips page, column and continuous breaks", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Page one." }] },
+        { type: "pageBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Page two." }] },
+        { type: "columnBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Next column." }] },
+        { type: "continuousBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Cleared page." }] },
+      ],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    expect(latex.slice(latex.indexOf("\\begin{document}"))).toContain(
+      "Page one.\n\n\\newpage\n\nPage two.\n\n\\columnbreak\n\nNext column.\n\n\\clearpage\n\nCleared page.",
+    );
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("ships the blank page a trailing continuous break asks for", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Only page." }] },
+        { type: "continuousBreak" },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("Only page.\n\n\\clearpage\n\n\\mbox{}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("does not add a blank page after a trailing column break", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Only page." }] },
+        { type: "columnBreak" },
+        { type: "paragraph" },
+      ],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
+    expect(latex).toContain("Only page.\n\n\\columnbreak");
+    expect(latex).not.toContain("\\mbox{}");
+  });
+
+  it("ships the page a trailing column break starts in one column", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Only page." }] },
+        { type: "columnBreak" },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("Only page.\n\n\\columnbreak\n\n\\mbox{}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("reads each break command from a hand-written source", () => {
+    const latex = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "One.",
+      "",
+      "\\columnbreak",
+      "",
+      "Two.",
+      "",
+      "\\clearpage",
+      "Three.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document.content).toEqual([
+      { type: "paragraph", content: [{ type: "text", text: "One." }] },
+      { type: "columnBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+      { type: "continuousBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Three." }] },
+    ]);
   });
 
   it("lets the bibliography fill the page after a trailing page break", () => {

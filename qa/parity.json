@@ -75,7 +75,7 @@
       "n": 4,
       "title": "Break types: page, column, continuous",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\newpage, \\columnbreak, \\clearpage",
       "assertion": "exact command for the chosen break type; no duplicates",
       "acceptance": "Two-column fixture: column break fills the left column first (pdftotext -layout order)",
