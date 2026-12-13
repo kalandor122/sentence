@@ -5,6 +5,7 @@ import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import {
   useEffect,
@@ -27,6 +28,7 @@ import {
   PageBreak,
   ProjectImage,
   SectionBreak,
+  sectionBreakPlacementKey,
   TableOfContents,
   ViewModeShortcuts,
   RawLatexBlock,
@@ -38,7 +40,7 @@ import { changeIndent, nestListItem } from "./indent";
 import { liftEmptyNestedItem, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
 import { LineSpacing, setLineSpacing } from "./lineSpacing";
 import { PageGaps, setPageGaps } from "./pageGaps";
-import { removedSectionBreakOrdinals } from "./sectionBreaks";
+import { countSectionBreaks, reconcileSectionSetups } from "./sectionBreaks";
 import { ParagraphSpacing } from "./paragraphSpacing";
 import { PAGE_FONTS, PAGE_MONO, typesetMetrics } from "./typeset";
 import {
@@ -72,6 +74,7 @@ import type {
   CommentThread,
   ProjectSettings,
   Revision,
+  SectionSetup,
   SentenceDocument,
 } from "../lib/types";
 
@@ -525,6 +528,11 @@ export default function EditorSurface({
   // from the document the editor was last given.
   const sectionsRef = useRef<SentenceDocument["sections"]>(document.sections);
   sectionsRef.current = document.sections;
+  // Setups of breaks that were deleted, keyed by node identity so undo can put
+  // one back when history restores the same node.
+  const removedSections = useRef(new Map<ProseMirrorNode, SectionSetup>());
+  const marginsRef = useRef(settings.margins);
+  marginsRef.current = settings.margins;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollTopRef = useRef(0);
   const scrollLeftRef = useRef(0);
@@ -1106,18 +1114,19 @@ export default function EditorSurface({
       // a real one-step edit while the editor is still unfocused.
       if (![transaction, ...appendedTransactions].some((tr) => tr.steps.length > 0)) return;
       const sections = sectionsRef.current;
-      if (sections) {
-        // A deleted break would otherwise leave its margins assigned to the
-        // break after it, so the section's setup is removed with its boundary.
-        const removedBreaks = removedSectionBreakOrdinals(transaction.before, current.state.doc);
-        let next = sections;
-        if (removedBreaks.length > 0) {
-          next = [...sections];
-          for (const ordinal of removedBreaks.sort((left, right) => right - left)) {
-            if (ordinal + 1 < next.length) next.splice(ordinal + 1, 1);
-          }
-          sectionsRef.current = next;
-        }
+      const breaksBefore = countSectionBreaks(transaction.before);
+      const breaksAfter = countSectionBreaks(current.state.doc);
+      // Reconcile when there is setup to move or a break just appeared. A
+      // deleted break's setup is stashed by node identity so undo restores it.
+      if (sections || breaksAfter > breaksBefore) {
+        const next = reconcileSectionSetups(
+          sections ?? [{ margins: marginsRef.current }],
+          transaction.before,
+          current.state.doc,
+          removedSections.current,
+          { margins: marginsRef.current },
+        );
+        sectionsRef.current = next;
         json.sections = next;
       }
       // A comment whose mark a history step removed no longer has a highlight,
@@ -1163,6 +1172,13 @@ export default function EditorSurface({
     onReady(editor);
     return () => onReady(null);
   }, [editor, onReady]);
+
+  useEffect(() => {
+    if (!editor) return;
+    // A project loads through the content option, not a transaction, so ask
+    // the placement plugin to check the saved document once.
+    editor.view.dispatch(editor.state.tr.setMeta(sectionBreakPlacementKey, true));
+  }, [editor]);
 
   useEffect(() => {
     if (!editor) return;

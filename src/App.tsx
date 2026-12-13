@@ -2028,23 +2028,9 @@ export default function App() {
 
   const insertSectionBreak = () => {
     if (!editor) return;
-    const current = workspaceRef.current;
-    if (!current) return;
-    const index = sectionIndexAt(editor);
-    const breakCount = sectionBreakCount(editor);
+    // The editor attaches the new section's setup as part of the same
+    // transaction, so an undo puts the boundary and its margins back together.
     insertPageFurniture(editor, "sectionBreak");
-    const existing = current.document.sections?.length
-      ? current.document.sections
-      : [{ margins: current.settings.margins }];
-    // A deleted break leaves its setup behind; trim it so the new break opens
-    // the section after the last boundary that still exists.
-    const sections = existing.slice(0, breakCount + 1);
-    while (sections.length <= breakCount) {
-      sections.push({ ...sections[sections.length - 1] });
-    }
-    // The break opens the section after the one that holds the caret.
-    sections.splice(index + 1, 0, { ...sections[Math.min(index, sections.length - 1)] });
-    updateSections(sections);
     setToast("Section break inserted.");
   };
 

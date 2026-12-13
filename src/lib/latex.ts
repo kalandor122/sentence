@@ -3472,11 +3472,18 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   if (/\\caption\s*\[/.test(stripBodyComments(masked))) {
     features.push("the optional short caption");
   }
-  // \newgeometry in one of the three shipped margin sizes is the visual
-  // model's own spelling. A hand-written size has no section preset to land
-  // on, and rounding it would print different margins than the source asks for.
+  // The geometry package line and \newgeometry in one of the three shipped
+  // margin sizes are the visual model's own spelling. A hand-written size has
+  // no section preset to land on, and rounding it would print different
+  // margins than the source asks for.
+  const geometryPackage = stripBodyComments(preambleSource(latex)).match(
+    /\\usepackage\s*\[([^\]]*)\]\s*\{geometry\}/,
+  );
   const newGeometries = [...masked.matchAll(/\\newgeometry\s*\{([^}]*)\}/g)];
-  if (newGeometries.some((match) => marginsFromGeometry(match[1]) === null)) {
+  if (
+    (geometryPackage && marginsFromGeometry(geometryPackage[1]) === null) ||
+    newGeometries.some((match) => marginsFromGeometry(match[1]) === null)
+  ) {
     features.push("a hand-written page geometry");
   }
   const hasComment = masked.split(/\r?\n/).some((line) => {

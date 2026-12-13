@@ -17,7 +17,7 @@ import {
 } from "./TocBlock";
 
 const generatedTocKey = new PluginKey("sentenceGeneratedToc");
-const sectionBreakPlacementKey = new PluginKey("sentenceSectionBreakPlacement");
+export const sectionBreakPlacementKey = new PluginKey("sentenceSectionBreakPlacement");
 
 function stringAttribute(node: { attrs?: Record<string, unknown> }, name: string): string {
   const value = node.attrs?.[name];
@@ -468,7 +468,16 @@ export const SectionBreak = Node.create({
         // and silently take every later boundary with it. Lift it out after
         // the block that holds it instead.
         appendTransaction(transactions, _oldState, newState) {
-          if (!transactions.some((transaction) => transaction.docChanged)) return null;
+          // The meta lets the editor ask for a check once after loading a
+          // project, where the initial content is not a transaction.
+          if (
+            !transactions.some(
+              (transaction) =>
+                transaction.docChanged || transaction.getMeta(sectionBreakPlacementKey),
+            )
+          ) {
+            return null;
+          }
           const nested: Array<{ position: number; node: ProseMirrorNode }> = [];
           newState.doc.descendants((node, pos) => {
             if (nested.length > 0) return false;
@@ -482,6 +491,9 @@ export const SectionBreak = Node.create({
           const after = newState.doc.resolve(position).after(1);
           const transaction = newState.tr.delete(position, position + node.nodeSize);
           transaction.insert(transaction.mapping.map(after), node);
+          // Lifting a saved malformed document is a repair, not an edit the
+          // user should have to undo.
+          transaction.setMeta("addToHistory", false);
           return transaction;
         },
       }),

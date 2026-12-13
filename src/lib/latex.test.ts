@@ -4751,5 +4751,9 @@ describe("section breaks and page setup", () => {
     expect(unrepresentableLatexFeatures(unsupported)).toContain(
       "a hand-written page geometry",
     );
+    const customPackage = supported.replace("margin=0.75in", "margin=2cm");
+    expect(unrepresentableLatexFeatures(customPackage)).toContain(
+      "a hand-written page geometry",
+    );
   });
 });
