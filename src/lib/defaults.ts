@@ -35,6 +35,8 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   pageNumberXOfY: false,
   header: "",
   footer: "",
+  differentFirstPage: false,
+  mirrorMargins: false,
   lineNumbers: false,
   spellcheck: true,
   preamble: "",

@@ -436,4 +436,61 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-02 first-page and odd/even header fixture",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-02");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-02 assertion: twoside only with odd/even headers, no bare centered
+      // header beside the outer-edge one.
+      expect(source).toContain("\\documentclass[11pt,a4paper,twoside]{article}");
+      expect(source).toContain("\\fancypagestyle{first}");
+      expect(source).toContain("\\thispagestyle{first}");
+      expect(source).toContain("\\fancyhead[LE,RO]{RUNNINGHEAD}");
+      expect(source).not.toContain("\\fancyhead[C]");
+      compileFixture("PAR-02");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "keeps the header off page 1 and on the left of the even page",
+    () => {
+      const { pdf } = compileFixture("PAR-02");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const pages = bbox.split(/<page /).slice(1);
+      expect(pages.length).toBeGreaterThanOrEqual(2);
+      const words = (page: string) =>
+        [
+          ...page.matchAll(
+            /<word xMin="([\d.]+)"[^>]*>([^<]*)<\/word>/g,
+          ),
+        ].map((match) => ({ x: Number(match[1]), text: match[2] }));
+      const first = words(pages[0]);
+      const second = words(pages[1]);
+      // Page 1 is the document's first page and page 2 the one after the
+      // break, so a header found on page 1 would be the same running head.
+      expect(first.map((word) => word.text).join(" ")).toContain("First page text.");
+      expect(second.map((word) => word.text).join(" ")).toContain("Second page text.");
+      expect(first.some((word) => word.text === "RUNNINGHEAD")).toBe(false);
+      expect(second.some((word) => word.text === "RUNNINGHEAD")).toBe(true);
+      // Page 2 is even, so it is a left page in twoside: \fancyhead[LE] sets
+      // the header at the left margin, well inside the left half of the sheet.
+      const width = Number(pages[1].match(/width="([\d.]+)"/)?.[1]);
+      const head = second.find((word) => word.text === "RUNNINGHEAD");
+      expect(head).toBeDefined();
+      expect(head!.x).toBeLessThan(width / 2);
+    },
+    120_000,
+  );
 });

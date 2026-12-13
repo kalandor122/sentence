@@ -5863,3 +5863,254 @@ describe("hyphenation and justification", () => {
     );
   });
 });
+
+describe("different first page and odd/even headers", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "One." }] },
+      { type: "pageBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+    ],
+  };
+
+  it("writes neither variant for the defaults", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "Running title",
+    });
+    expect(latex).not.toContain("\\fancypagestyle");
+    expect(latex).not.toContain("\\thispagestyle");
+    expect(latex).not.toContain("twoside");
+    expect(latex).toContain("\\fancyhead[C]{Running title}");
+    expect(latex).not.toContain("\\fancyhead[LE,RO]");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.differentFirstPage).toBe(false);
+    expect(parsed.settings.mirrorMargins).toBe(false);
+  });
+
+  it("gives page 1 a blank fancy style only when different first page is on", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "Running title",
+      differentFirstPage: true,
+    });
+    expect(latex).toContain("\\fancypagestyle{first}{");
+    expect(latex).toContain("\\thispagestyle{first}");
+    // \maketitle resets the page style, so the switch has to follow it; with
+    // no title it is the first thing after \begin{document}.
+    expect(latex.indexOf("\\thispagestyle{first}")).toBeGreaterThan(
+      latex.indexOf("\\begin{document}"),
+    );
+    expect(latex).toContain("\\fancyhead[C]{Running title}");
+    expect(latex).not.toContain("twoside");
+    // \maketitle sets \thispagestyle{plain}, so the switch has to follow it to
+    // keep page 1 on the first-page style.
+    const titled = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      title: "Paper",
+      differentFirstPage: true,
+    });
+    expect(titled.indexOf("\\thispagestyle{first}")).toBeGreaterThan(
+      titled.indexOf("\\maketitle"),
+    );
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.differentFirstPage).toBe(true);
+  });
+
+  it("pairs twoside with the outer-edge header only when mirror margins is on", () => {
+    const on = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "Running title",
+      mirrorMargins: true,
+    });
+    expect(on).toContain("\\documentclass[11pt,a4paper,twoside]{article}");
+    expect(on).toContain("\\fancyhead[LE,RO]{Running title}");
+    expect(on).not.toContain("\\fancyhead[C]");
+    // Odd/even alone does not need a first-page style: no \fancypagestyle
+    // unless different-first-page is the variant that is on.
+    expect(on).not.toContain("\\fancypagestyle");
+    const off = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "Running title",
+      mirrorMargins: false,
+    });
+    expect(off).not.toContain("twoside");
+    expect(off).not.toContain("\\fancyhead[LE,RO]");
+    expect(off).toContain("\\fancyhead[C]{Running title}");
+  });
+
+  it("round-trips both options and exports the same source twice", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "Running title",
+      differentFirstPage: true,
+      mirrorMargins: true,
+    });
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.differentFirstPage).toBe(true);
+    expect(parsed.settings.mirrorMargins).toBe(true);
+    expect(parsed.settings.header).toBe("Running title");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    // The switch is page setup, not text.
+    expect(documentPlainText(parsed.document)).toBe("One.\n\nTwo.");
+  });
+
+  it("reads a hand-written twoside and outer header back into the model", () => {
+    const source = [
+      "\\documentclass[11pt,a4paper,twoside]{article}",
+      "\\usepackage{fancyhdr}",
+      "\\pagestyle{fancy}",
+      "\\fancyhf{}",
+      "\\fancyhead[RO,LE]{Running title}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.mirrorMargins).toBe(true);
+    expect(parsed.settings.header).toBe("Running title");
+    // A class with no option list is the oneside default, so a stale fallback
+    // mirror setting turns back off just like it does for an explicit class.
+    const plain = latexToDocument(
+      "\\documentclass{article}\n\\begin{document}\nText.\n\\end{document}\n",
+      { ...DEFAULT_SETTINGS, differentFirstPage: true, mirrorMargins: true },
+    );
+    expect(plain.settings.differentFirstPage).toBe(false);
+    expect(plain.settings.mirrorMargins).toBe(false);
+  });
+
+  it("accepts a spaced header declaration and ignores commented-out setup", () => {
+    const spaced = latexToDocument(
+      [
+        "\\documentclass[11pt,a4paper,twoside]{article}",
+        "\\usepackage{fancyhdr}",
+        "\\fancyhead [LE, RO] {Running title}",
+        "\\begin{document}",
+        "Text.",
+        "\\end{document}",
+        "",
+      ].join("\n"),
+      DEFAULT_SETTINGS,
+    );
+    expect(spaced.settings.mirrorMargins).toBe(true);
+    expect(spaced.settings.header).toBe("Running title");
+    const commented = latexToDocument(
+      [
+        "\\documentclass[11pt,a4paper]{article}",
+        "\\usepackage{fancyhdr}",
+        "% \\thispagestyle{first}",
+        "% \\fancypagestyle{first}{\\fancyhf{}}",
+        "\\begin{document}",
+        "Text.",
+        "\\end{document}",
+        "",
+      ].join("\n"),
+      { ...DEFAULT_SETTINGS, differentFirstPage: true },
+    );
+    expect(commented.settings.differentFirstPage).toBe(false);
+  });
+
+  it("keeps multi-line project macros when the first-page switch is present", () => {
+    // The generated first-page style is one line, so its closing brace is not
+    // a bare `}` the preamble comparison could consume from a project macro.
+    const source = [
+      "\\documentclass[11pt,a4paper]{article}",
+      "\\usepackage{fancyhdr}",
+      "\\newcommand{\\note}[1]{%",
+      "  \\textbf{#1}%",
+      "}",
+      "\\newcommand{\\other}[1]{%",
+      "  \\emph{#1}%",
+      "}",
+      "\\begin{document}",
+      "\\thispagestyle{first}",
+      "Text.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.differentFirstPage).toBe(true);
+    expect(parsed.settings.preamble).toContain("\\newcommand{\\note}[1]{%\n  \\textbf{#1}%\n}");
+    expect(parsed.settings.preamble).toContain("\\newcommand{\\other}[1]{%\n  \\emph{#1}%\n}");
+    expect(documentToLatex(parsed.document, parsed.settings)).toContain(
+      "\\newcommand{\\note}[1]{%\n  \\textbf{#1}%\n}",
+    );
+  });
+
+  it("keeps a project's own fancypagestyle beside the first-page style", () => {
+    const preamble = [
+      "\\fancypagestyle{plain}{%",
+      "  \\fancyfoot[C]{\\thepage}%",
+      "}",
+    ].join("\n");
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      differentFirstPage: true,
+      preamble,
+    });
+    // The generated first-page style is consumed by the preamble comparison;
+    // the project's multi-line style has to come back whole, not with its
+    // body lines filtered out and a dangling brace.
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.preamble).toBe(preamble);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reports header variants the visual model cannot hold", () => {
+    const wrap = (preamble: string) =>
+      `\\documentclass{article}\n${preamble}\n\\begin{document}\nText.\n\\end{document}\n`;
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\usepackage{fancyhdr}\n\\fancyhead[LE]{Even}\n\\fancyhead[RO]{Odd}"),
+      ),
+    ).toContain("separate odd and even headers");
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\usepackage{fancyhdr}\n\\fancyhead[L]{Title}"),
+      ),
+    ).toContain("a hand-written header position");
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\usepackage{fancyhdr}\n\\fancypagestyle{first}{\\fancyhead[C]{First}}"),
+      ),
+    ).toContain("a hand-written first-page header");
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\usepackage{fancyhdr}\n\\fancypagestyle {first} {\\fancyhead[C]{First}}"),
+      ),
+    ).toContain("a hand-written first-page header");
+    // The generated blank style can sit beside a project's second definition;
+    // the later one wins in LaTeX, so it has to be reported too.
+    expect(
+      unrepresentableLatexFeatures(
+        wrap(
+          "\\usepackage{fancyhdr}\n\\fancypagestyle{first}{\\fancyhf{}}\n\\fancypagestyle {first}{\\fancyhead[C]{Late}}",
+        ),
+      ),
+    ).toContain("a hand-written first-page header");
+  });
+
+  it("keeps the committed PAR-02 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-02");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\documentclass[11pt,a4paper,twoside]{article}");
+    expect(tex).toContain("\\fancypagestyle{first}");
+    expect(tex).toContain("\\thispagestyle{first}");
+    expect(tex).toContain("\\fancyhead[LE,RO]{RUNNINGHEAD}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.differentFirstPage).toBe(true);
+    expect(parsed.settings.mirrorMargins).toBe(true);
+    expect(parsed.settings.header).toBe("RUNNINGHEAD");
+  });
+});

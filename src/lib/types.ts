@@ -102,6 +102,14 @@ export interface ProjectSettings {
   pageNumberXOfY: boolean;
   header: string;
   footer: string;
+  /** Word's "Different first page": page 1 prints the blank first-page header and footer. */
+  differentFirstPage: boolean;
+  /**
+   * Word's "Mirror margins": odd pages are right pages and even pages left,
+   * so the header prints on the outer edge. Emitted as the twoside class
+   * option, which is what makes both halves of `\fancyhead[LE,RO]` print.
+   */
+  mirrorMargins: boolean;
   lineNumbers: boolean;
   spellcheck: boolean;
   // Preamble lines the visual model does not own (packages, macro and

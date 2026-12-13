@@ -200,6 +200,14 @@ export default function Inspector({
           <h3><ChevronDown size={15} /> Page furniture</h3>
           <label className="property-field"><span>Header</span><input value={settings.header} placeholder="None" onChange={(event) => onSettingsChange({ header: event.target.value })} /></label>
           <label className="property-field"><span>Footer</span><input value={settings.footer} placeholder="Page number" onChange={(event) => onSettingsChange({ footer: event.target.value })} /></label>
+          <label className="property-toggle">
+            <input type="checkbox" checked={settings.differentFirstPage} onChange={(event) => onSettingsChange({ differentFirstPage: event.target.checked })} />
+            <span>Different first page</span>
+          </label>
+          <label className="property-toggle">
+            <input type="checkbox" checked={settings.mirrorMargins} onChange={(event) => onSettingsChange({ mirrorMargins: event.target.checked })} />
+            <span>Mirror margins (odd/even headers)</span>
+          </label>
         </section>
         <section className="inspector-section">
           <h3><UserRound size={15} /> Git identity</h3>

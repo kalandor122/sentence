@@ -42,7 +42,7 @@
       "n": 2,
       "title": "Different first page (odd/even headers only when mirror margins are on)",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\fancypagestyle{first} + \\thispagestyle{first}; odd/even needs the twoside class option, emitted only when the option is on",
       "assertion": "\\fancypagestyle only when a variant is enabled; \\documentclass contains twoside iff odd/even is on; no bare \\fancyhead for a disabled variant",
       "acceptance": "pdftotext page 1 has no header text and page 2 does; with odd/even on, \\documentclass contains twoside and a left (even) page carries the even header",

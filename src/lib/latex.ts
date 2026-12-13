@@ -1628,8 +1628,16 @@ export function documentToLatex(
     }
     return rendered.join("\n\n");
   })();
+  // Mirror margins is LaTeX's twoside: odd pages are right pages and even
+  // pages left, so the one header string prints on the outer edge. A oneside
+  // class ignores the even half of \fancyhead[LE,RO], so the class option and
+  // the odd/even spelling are emitted together.
+  const mirrorMargins = settings.mirrorMargins === true;
+  const differentFirstPage = settings.differentFirstPage === true;
   const header = settings.header.trim()
-    ? `\\fancyhead[C]{${escapeLatex(settings.header)}}`
+    ? mirrorMargins
+      ? `\\fancyhead[LE,RO]{${escapeLatex(settings.header)}}`
+      : `\\fancyhead[C]{${escapeLatex(settings.header)}}`
     : "";
   const pageNumberFormat = settings.pageNumberFormat ?? "arabic";
   // The exported form only carries a counter change when the first page is not
@@ -1648,6 +1656,15 @@ export function documentToLatex(
   const footer = settings.footer.trim()
     ? `\\fancyfoot[C]{${escapeLatex(settings.footer)}${pageNumberXOfY ? `\\quad ${pageField}` : ""}}`
     : `\\fancyfoot[C]{${pageField}}`;
+  // Word's "Different first page" gives page 1 its own header and footer.
+  // The model holds one header/footer string, so the first-page variant is
+  // the blank one Word starts from: \fancyhf{} clears both for that page. The
+  // definition stays on one line so the line-by-line preamble comparison
+  // cannot mistake its closing brace for a line of the project's own.
+  const firstPageStyle = differentFirstPage
+    ? "\\fancypagestyle{first}{\\fancyhf{}}\n"
+    : "";
+  const firstPageStyleUse = differentFirstPage ? "\\thispagestyle{first}" : "";
   // \pagenumbering resets the page counter to 1, so a start-at value is set
   // after it; arabic is LaTeX's own default and needs no command.
   const pageNumbering = [
@@ -1736,7 +1753,7 @@ export function documentToLatex(
       : "";
   const mathPreamble = mathPackages(content);
   const preamble = settings.preamble.trim();
-  return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}]{${settings.documentClass}}
+  return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${mirrorMargins ? ",twoside" : ""}]{${settings.documentClass}}
 ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
@@ -1753,12 +1770,12 @@ ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
 \\fancyhf{}
 ${header}
 ${footer}
-\\renewcommand{\\headrulewidth}{0pt}
+${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
 ${preamble ? `${preamble}\n` : ""}${columnBreakPreamble}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
-${subtitle}
+${firstPageStyleUse ? `${firstPageStyleUse}\n` : ""}${subtitle}
 ${abstract}
 ${keywords}
 ${settings.includeToc && !documentHasToc(document) ? "\\tableofcontents\\newpage" : ""}
@@ -1824,9 +1841,19 @@ function extractCustomPreamble(
   // line that lies entirely inside a brace group must not consume the
   // generated line of the same spelling.
   const maskedLines = maskBraceGroups(source).split(/\r?\n/);
+  // A project's own \fancypagestyle block spans lines. The filter below works
+  // one line at a time, so copy the whole block once its first line does not
+  // match the generated first-page style; otherwise its body could match a
+  // generated command and be dropped, leaving a dangling brace.
+  let customStyleDepth = 0;
   for (const [index, line] of sourceLines.entries()) {
     const text = line.trim();
     if (!text) continue;
+    if (customStyleDepth > 0) {
+      custom.push(line.trimEnd());
+      customStyleDepth = Math.max(0, customStyleDepth + braceDelta(line));
+      continue;
+    }
     const insideGroup = (maskedLines[index] ?? "").trim() === "";
     const count = generatedLines.get(text) ?? 0;
     if (count > 0 && !insideGroup) {
@@ -1837,6 +1864,11 @@ function extractCustomPreamble(
     // project, even when it spells a generated command.
     if (insideGroup) {
       custom.push(line.trimEnd());
+      continue;
+    }
+    if (/^\\fancypagestyle\b/.test(text)) {
+      custom.push(line.trimEnd());
+      customStyleDepth = Math.max(0, braceDelta(line));
       continue;
     }
     // Before multicols, a two-column document was the class option plus this
@@ -3394,6 +3426,20 @@ function precedingBackslashes(source: string, index: number): number {
   return count;
 }
 
+// How many braces a preamble line opens, ignoring escaped braces and anything
+// after an unescaped comment. Used to copy a multi-line style definition as a
+// block instead of filtering its body line by line.
+function braceDelta(line: string): number {
+  let depth = 0;
+  for (let index = 0; index < line.length; index += 1) {
+    if (line[index] === "%" && precedingBackslashes(line, index) % 2 === 0) break;
+    if (precedingBackslashes(line, index) % 2 === 1) continue;
+    if (line[index] === "{") depth += 1;
+    else if (line[index] === "}") depth -= 1;
+  }
+  return depth;
+}
+
 function stripLatexComment(line: string): string {
   for (let index = 0; index < line.length; index += 1) {
     if (line[index] === "%" && precedingBackslashes(line, index) % 2 === 0) {
@@ -3836,6 +3882,42 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   ) {
     features.push("a hand-written page geometry");
   }
+  // The model holds one header, printed centered or on the outer edge. A
+  // hand-written inner/outer or per-parity header has no field to land on, so
+  // regenerating would silently change which pages print it.
+  const fancyHeadPositions = [
+    ...stripBodyComments(preambleSource(latex)).matchAll(/\\fancyhead\s*\[([^\]]*)\]\s*\{/g),
+  ].map((match) => match[1].replace(/\s+/g, ""));
+  if (new Set(fancyHeadPositions).size > 1) {
+    features.push("separate odd and even headers");
+  } else if (
+    fancyHeadPositions.some(
+      (position) => position !== "C" && position !== "LE,RO" && position !== "RO,LE",
+    )
+  ) {
+    features.push("a hand-written header position");
+  }
+  // The first-page variant is the blank one; text typed into that style has
+  // no field in the model and would otherwise be flattened away on Apply. The
+  // style name and body brace may be spaced, so each block is found by regex
+  // and its argument read with the balanced-brace helper. Every definition is
+  // checked: a project preamble can hold a second one beside the generated
+  // style and the later definition wins.
+  const firstPageStyleBodies = [
+    ...latex.matchAll(/\\fancypagestyle\s*\{\s*first\s*\}/g),
+  ].flatMap((match) => {
+    const open = latex.indexOf("{", (match.index ?? 0) + match[0].length);
+    if (open < 0) return [];
+    const close = findMatchingBrace(latex, open);
+    return close < 0 ? [] : [latex.slice(open + 1, close)];
+  });
+  if (
+    firstPageStyleBodies.some(
+      (body) => body.replace(/%[^\n]*/g, "").replace(/\s+/g, "") !== "\\fancyhf{}",
+    )
+  ) {
+    features.push("a hand-written first-page header");
+  }
   // multicols{2} is the visual model's own two-column spelling. The starred
   // form leaves the final page ragged, and any other count has no setting, so
   // an Apply has to report them instead of rewriting the layout.
@@ -3981,7 +4063,13 @@ export function latexToDocument(
   const arxivCommentMatch = latex.match(/% arXiv comments:\s*(.+)/i);
   const affiliationMatch = latex.match(/% Sentence affiliation:\s*(.+)/i);
   const emailMatch = latex.match(/% Sentence contact email:\s*(.+)/i);
-  const classMatch = latex.match(/\\documentclass\[([^\]]*)\]\{([^}]*)\}/);
+  // Page setup is read from the source with its comments removed, so a
+  // commented-out class option or \thispagestyle{first} does not switch an
+  // option on. Spacing around the option list and the class name is legal.
+  const latexWithoutComments = stripBodyComments(latex);
+  const classMatch = latexWithoutComments.match(
+    /\\documentclass\s*\[([^\]]*)\]\s*\{([^}]*)\}/,
+  );
   // Margins come from the geometry package line rather than the fallback
   // setting: a sectioned document may start narrower or wider than the
   // project's single-section default, and a single-section document still has
@@ -4000,7 +4088,24 @@ export function latexToDocument(
   } else if (/\\usepackage(?:\[[^\]]*\])?\{[^}]*(?:nips_?\d*|neurips|icml|aistats|colm)[^}]*\}/i.test(latex)) {
     settings.columns = "two";
   }
-  const headerMatch = latex.match(/\\fancyhead\[C\]\{([^}]*)\}/);
+  // The exporter centers the header, or puts it on the outer edge when mirror
+  // margins is on. Hand-written inner/outer or per-parity headers have no
+  // model field and are reported by unrepresentableLatexFeatures instead.
+  // Positions are compared without spaces, as TeX allows `[LE, RO]`.
+  const headerMatch =
+    [...latexWithoutComments.matchAll(/\\fancyhead\s*\[([^\]]*)\]\s*\{([^}]*)\}/g)].find(
+      (match) => {
+        const position = match[1].replace(/\s+/g, "");
+        return position === "C" || position === "LE,RO" || position === "RO,LE";
+      },
+    ) ?? null;
+  // Word's "Different first page" is the exporter's \fancypagestyle{first}
+  // definition plus the \thispagestyle{first} switch. Either one in a source
+  // means page 1 is meant to carry the blank first-page style, and the
+  // generated preamble then supplies whichever half the source omitted.
+  settings.differentFirstPage =
+    /\\fancypagestyle\s*\{\s*first\s*\}/.test(latexWithoutComments) ||
+    /\\thispagestyle\s*\{\s*first\s*\}/.test(latexWithoutComments);
   // The X-of-Y footer nests braces (\pageref{LastPage}), so its argument is
   // read with the balanced-brace helper rather than a single [^}]* run.
   const footerArgument = commandArgument(latex, "\\fancyfoot[C]");
@@ -4026,7 +4131,7 @@ export function latexToDocument(
   if (arxivCommentMatch) settings.arxivComment = arxivCommentMatch[1].trim();
   if (affiliationMatch) settings.affiliation = affiliationMatch[1].trim();
   if (emailMatch) settings.email = emailMatch[1].trim();
-  if (headerMatch) settings.header = decodeLatexText(headerMatch[1]);
+  if (headerMatch) settings.header = decodeLatexText(headerMatch[2]);
   if (footerArgument !== null) {
     // The exporter spells X-of-Y as this exact field, optionally after the
     // project's footer text (separated by \quad). Split the same way back.
@@ -4051,6 +4156,13 @@ export function latexToDocument(
     if (size) settings.fontSize = size as ProjectSettings["fontSize"];
     if (paper) settings.paperSize = paper as ProjectSettings["paperSize"];
     settings.columns = options.includes("twocolumn") ? "two" : "one";
+    // twoside is what makes both halves of \fancyhead[LE,RO] print; an explicit
+    // oneside (or the default) means the mirror setting is off.
+    settings.mirrorMargins = options.includes("twoside");
+  } else if (/\\documentclass\s*\{/.test(latexWithoutComments)) {
+    // A class declaration without an option list is the oneside default, so a
+    // fallback mirror setting must not survive an Apply.
+    settings.mirrorMargins = false;
   }
 
   const packages = Array.from(latex.matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g))
@@ -4157,6 +4269,9 @@ export function latexToDocument(
     .replace(/\\maketitle/g, "")
     .replace(/\\pagenumbering\s*\{[a-zA-Z]+\}\s*/g, "")
     .replace(/\\setcounter\s*\{page\}\s*\{-?\d+\}\s*/g, "")
+    // The first-page switch is page setup, not text; the model holds it as
+    // the differentFirstPage setting.
+    .replace(/\\thispagestyle\s*\{\s*first\s*\}\s*/g, "")
     .replace(/\\bibliographystyle\{[^}]*\}\s*/g, "")
     .replace(/\\bibliography\{[^}]*\}\s*/g, "")
     .replace(/\\tableofcontents\\newpage/g, "")
