@@ -1,0 +1,437 @@
+{
+  "version": 1,
+  "spec": "docs/parity/PARITY.md",
+  "decisions": {
+    "reference": "Word desktop feature wording",
+    "unsupported": "absent from UI entirely (no greyed controls)",
+    "review": "visual-only in sentence.json; diff exported on demand",
+    "docx": "out of scope",
+    "first_page_variant": "per document, not per section",
+    "review_artifacts": ".sentence/review/ (gitignored)",
+    "front_matter": "deferred to candidate list",
+    "watermark": "deferred",
+    "page_borders": "unsupported, absent from UI"
+  },
+  "gate": [
+    "npx tsc -b",
+    "npm test",
+    "tectonic compile of qa/fixtures/<id>",
+    "assertion on emitted .tex",
+    "round-trip deep-equal"
+  ],
+  "items": [
+    {
+      "id": "PAR-01",
+      "n": 1,
+      "title": "Section breaks with different page setup",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "\\newgeometry + \\pagestyle per section, \\restoregeometry at end",
+      "assertion": "\\newgeometry appears once per section boundary; final \\restoregeometry",
+      "acceptance": "2-section fixture compiles; PDF text margins differ by >=10mm between sections; round-trip keeps the boundary",
+      "fixture": "qa/fixtures/PAR-01",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-02",
+      "n": 2,
+      "title": "Different first page and odd/even headers",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "\\fancypagestyle{first} + \\thispagestyle{first}; \\fancyhead[LE,RO]",
+      "assertion": "\\fancypagestyle only when a variant is enabled; no bare \\fancyhead for that variant",
+      "acceptance": "pdftotext page 1 has no header text, page 2 does",
+      "fixture": "qa/fixtures/PAR-02",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": [],
+      "note": "independent of PAR-01: per-document option (D7)"
+    },
+    {
+      "id": "PAR-03",
+      "n": 3,
+      "title": "Page numbering format, start-at, X of Y",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "\\pagenumbering{roman}, \\setcounter{page}{n}, lastpage + \\pageref{LastPage}",
+      "assertion": "\\pagenumbering{roman} before body for roman front matter; \\pageref{LastPage} only for X-of-Y",
+      "acceptance": "Page 3 of a roman front-matter fixture shows iii; X-of-Y shows the total",
+      "fixture": "qa/fixtures/PAR-03",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts"
+      ],
+      "blocked_by": [],
+      "note": "roman front matter is page numbering only; the title page is deferred"
+    },
+    {
+      "id": "PAR-04",
+      "n": 4,
+      "title": "Break types: page, column, continuous",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "\\newpage, \\columnbreak, \\clearpage",
+      "assertion": "exact command for the chosen break type; no duplicates",
+      "acceptance": "Two-column fixture: column break fills the left column first (pdftotext -layout order)",
+      "fixture": "qa/fixtures/PAR-04",
+      "areas": [
+        "src/editor/extensions.ts",
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-05",
+      "n": 5,
+      "title": "Two columns with balanced final page",
+      "batch": "R1",
+      "status": "partial",
+      "idiom": "multicols rather than twocolumn",
+      "assertion": "\\begin{multicols}{2} when columns === two",
+      "acceptance": "Column count visible in PDF layout; last page balanced within one line",
+      "fixture": "qa/fixtures/PAR-05",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-06",
+      "n": 6,
+      "title": "Style gallery: Normal, Heading 1-3, Quote, Caption",
+      "batch": "R1",
+      "status": "partial",
+      "idiom": "\\section..\\subsubsection, \\begin{quote}, \\captionof",
+      "assertion": "style -> command map exact and total; no direct size override",
+      "acceptance": "Apply each style to a fixture, assert .tex and the compiled PDF outline",
+      "fixture": "qa/fixtures/PAR-06",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-07",
+      "n": 7,
+      "title": "Keep with next, widow/orphan control",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "\\needspace, \\nopagebreak, \\widowpenalty/\\clubpenalty",
+      "assertion": "penalty commands only when the property is set",
+      "acceptance": "Heading never sits as the last line of a page in the compiled PDF",
+      "fixture": "qa/fixtures/PAR-07",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/editor/pagination.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-08",
+      "n": 8,
+      "title": "Paragraph borders and shading",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "one sentencebox environment using colour tokens",
+      "assertion": "env name + token name present; no hard-coded hex",
+      "acceptance": "Shaded paragraph renders, round-trips, and recolours with the token",
+      "fixture": "qa/fixtures/PAR-08",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/styles.css"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-09",
+      "n": 9,
+      "title": "Drop cap",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "lettrine",
+      "assertion": "\\lettrine{...}{...} with the configured line count",
+      "acceptance": "First glyph spans N lines (pdftotext -bbox baseline delta)",
+      "fixture": "qa/fixtures/PAR-09",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-10",
+      "n": 10,
+      "title": "Small caps, all caps, letter spacing",
+      "batch": "R1",
+      "status": "gap",
+      "idiom": "\\textsc, \\MakeUppercase, \\textls",
+      "assertion": "the specific command for the chosen effect",
+      "acceptance": "Round-trip of each effect; PDF glyph case matches",
+      "fixture": "qa/fixtures/PAR-10",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/editor/extensions.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-11",
+      "n": 11,
+      "title": "Endnotes",
+      "batch": "R2",
+      "status": "gap",
+      "idiom": "endnotes package: \\endnote + \\theendnotes",
+      "assertion": "\\endnote at the anchor, one \\theendnotes before \\end{document}",
+      "acceptance": "Note text appears at document end, never as \\footnote",
+      "fixture": "qa/fixtures/PAR-11",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/editor/Footnote.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-12",
+      "n": 12,
+      "title": "Caption position and label wording",
+      "batch": "R2",
+      "status": "partial",
+      "idiom": "\\captionsetup[figure]{position=top} / [table]{position=bottom}",
+      "assertion": "one \\captionsetup per moved class",
+      "acceptance": "Figure caption above, table caption below in the compiled PDF",
+      "fixture": "qa/fixtures/PAR-12",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-13",
+      "n": 13,
+      "title": "Cross-reference to any label",
+      "batch": "R2",
+      "status": "partial",
+      "idiom": "\\label + \\ref (or \\autoref when the item names its type)",
+      "assertion": "\\ref{<label>} with a label that exists in the document",
+      "acceptance": "Insert a figure before an existing \\ref, recompile, number updates",
+      "fixture": "qa/fixtures/PAR-13",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/components/Inspector.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-14",
+      "n": 14,
+      "title": "List of figures and tables",
+      "batch": "R2",
+      "status": "gap",
+      "idiom": "\\listoffigures, \\listoftables",
+      "assertion": "one list command per enabled list, after \\tableofcontents",
+      "acceptance": "Entry count equals figure/table count; page numbers resolve on the second compile",
+      "fixture": "qa/fixtures/PAR-14",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-15",
+      "n": 15,
+      "title": "Table column widths",
+      "batch": "R2",
+      "status": "gap",
+      "idiom": "tabularx with X ratio columns",
+      "assertion": "\\begin{tabularx}{\\textwidth} and exactly one spec per column",
+      "acceptance": "40/60 fixture measures 40%/60% of the text width in the PDF",
+      "fixture": "qa/fixtures/PAR-15",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/components/TableToolbar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-16",
+      "n": 16,
+      "title": "Merged cells",
+      "batch": "R2",
+      "status": "gap",
+      "idiom": "\\multicolumn, \\multirow",
+      "assertion": "count matches the visual model",
+      "acceptance": "Spanning cell renders; unrepresentableLatexFeatures no longer flags hand-written specs",
+      "fixture": "qa/fixtures/PAR-16",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-17",
+      "n": 17,
+      "title": "Table borders and header-row shading",
+      "batch": "R2",
+      "status": "gap",
+      "idiom": "booktabs rules and/or \\rowcolor from a token",
+      "assertion": "rules per model; \\rowcolor only for shaded rows",
+      "acceptance": "Header row shaded, rule weights visible, round-trip stable",
+      "fixture": "qa/fixtures/PAR-17",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-18",
+      "n": 18,
+      "title": "Figure placement and width",
+      "batch": "R2",
+      "status": "partial",
+      "idiom": "[htbp] default, [H] for in-line, width=0.N\\textwidth",
+      "assertion": "float placement option and width fraction present",
+      "acceptance": "Figure stays on the page after its anchor; width measures to the configured fraction",
+      "fixture": "qa/fixtures/PAR-18",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/components/ImageToolbar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-19",
+      "n": 19,
+      "title": "Numbered list continuation and multilevel",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "enumitem [resume] and nested enumerate",
+      "assertion": "[resume] on continued lists; nesting depth within the model",
+      "acceptance": "Numbering continues across an intervening paragraph",
+      "fixture": "qa/fixtures/PAR-19",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/editor/listToggle.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-20",
+      "n": 20,
+      "title": "Bullet glyph and number format",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "enumitem label= / \\renewcommand{\\labelitemi}",
+      "assertion": "label= value matches the chosen format",
+      "acceptance": "Glyph and format render as chosen",
+      "fixture": "qa/fixtures/PAR-20",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-21",
+      "n": 21,
+      "title": "Hyphenation and justification control",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "\\hyphenpenalty, \\raggedright, microtype when available",
+      "assertion": "penalty/microtype lines only when the setting is on",
+      "acceptance": "No hyphenation in a hyphenation-off fixture; ragged right where set",
+      "fixture": "qa/fixtures/PAR-21",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-22",
+      "n": 22,
+      "title": "Line numbers, scope and restart",
+      "batch": "R3",
+      "status": "partial",
+      "idiom": "lineno with per-section \\linenumbers / \\nolinenumbers",
+      "assertion": "numbering restarts at each section boundary when restart-each-section is on",
+      "acceptance": "Number restarts at 1 on section 2",
+      "fixture": "qa/fixtures/PAR-22",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-23",
+      "n": 23,
+      "title": "Document font family and pairing",
+      "batch": "R3",
+      "status": "partial",
+      "idiom": "newtxtext/mathpazo-style package per family plus matching math",
+      "assertion": "the package for the chosen family; no raw \\fontfamily",
+      "acceptance": "pdffonts lists the chosen family; math still renders",
+      "fixture": "qa/fixtures/PAR-23",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-24",
+      "n": 24,
+      "title": "Compare with a baseline version",
+      "batch": "R3",
+      "status": "gap",
+      "idiom": "latexdiff out-of-band -> .sentence/review/diff.tex",
+      "assertion": "clean .tex contains no \\DIFadd/\\DIFdel; diff file exists only after the action",
+      "acceptance": "Diff PDF shows insertions and deletions; clean export is byte-identical after the diff run",
+      "fixture": "qa/fixtures/PAR-24",
+      "areas": [
+        "src-tauri/src/latex.rs",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": [],
+      "artifacts": ".sentence/review/diff.tex + diff PDF (gitignored)"
+    },
+    {
+      "id": "PAR-25",
+      "n": 25,
+      "title": "Document properties to PDF metadata",
+      "batch": "R3",
+      "status": "partial",
+      "idiom": "hyperref pdftitle/pdfauthor/pdfkeywords, \\hypersetup",
+      "assertion": "one \\hypersetup block, no duplicate keys",
+      "acceptance": "pdfinfo shows title/author/keywords matching the settings panel",
+      "fixture": "qa/fixtures/PAR-25",
+      "areas": [
+        "src/lib/latex.ts"
+      ],
+      "blocked_by": []
+    }
+  ],
+  "deferred": [
+    {
+      "candidate": "watermark",
+      "idiom": "draftwatermark"
+    },
+    {
+      "candidate": "front matter / title-page template",
+      "idiom": "titlepage env or \\maketitle class option"
+    },
+    {
+      "candidate": "footnotes in tables",
+      "idiom": "threeparttable"
+    },
+    {
+      "candidate": "more bibliography styles",
+      "idiom": "biblatex styles"
+    }
+  ]
+}
