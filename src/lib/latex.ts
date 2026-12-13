@@ -4,6 +4,7 @@ import type {
   DocumentMark,
   DocumentNode,
   ProjectSettings,
+  SectionSetup,
   SentenceDocument,
 } from "./types";
 import {
@@ -1166,6 +1167,10 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       return "\\newpage";
     case "toc":
       return "\\tableofcontents";
+    case "sectionBreak":
+      // A boundary needs the section list to know the new geometry, so
+      // documentToLatex emits it; a nested break has no section of its own.
+      return "";
     case "text":
       return applyMarks(node.text ?? "", node.marks);
     default:
@@ -1308,15 +1313,25 @@ function typographyPackages(settings: ProjectSettings): string {
   return lines.join("\n");
 }
 
-function marginGeometry(settings: ProjectSettings): string {
-  switch (settings.margins) {
-    case "narrow":
-      return "margin=0.75in";
-    case "wide":
-      return "margin=1.5in";
-    default:
-      return "margin=1in";
+const MARGIN_GEOMETRY: Record<ProjectSettings["margins"], string> = {
+  narrow: "margin=0.75in",
+  normal: "margin=1in",
+  wide: "margin=1.5in",
+};
+
+function marginGeometry(margins: ProjectSettings["margins"]): string {
+  return MARGIN_GEOMETRY[margins];
+}
+
+// Read back the one geometry form Sentence writes. A hand-written size such as
+// margin=2cm has no preset to land on, so it is reported as unrepresentable
+// instead of being rounded to a preset that prints something else.
+function marginsFromGeometry(options: string): ProjectSettings["margins"] | null {
+  const compact = options.replace(/\s+/g, "");
+  for (const [margins, geometry] of Object.entries(MARGIN_GEOMETRY)) {
+    if (compact === geometry) return margins as ProjectSettings["margins"];
   }
+  return null;
 }
 
 // A document-level \tableofcontents prints one contents page. Projects keep
@@ -1398,9 +1413,23 @@ export function documentToLatex(
     if (node.type !== "pageBreak") break;
     firstTrailingBreak = index;
   }
+  // Sections replace the document-wide margins once they exist; the first
+  // entry applies at the start of the document. Each boundary restates the
+  // full margin option for the section it opens, so one \newgeometry per
+  // boundary is enough for geometry to change the text block.
+  const firstSectionMargins = document.sections?.[0]?.margins ?? settings.margins;
+  let sectionMargins = firstSectionMargins;
+  let sectionIndex = 0;
+  let hasSectionBreaks = false;
   const body =
     bodyNodes
       .map((node, index) => {
+        if (node.type === "sectionBreak") {
+          hasSectionBreaks = true;
+          sectionIndex += 1;
+          sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
+          return `\\newgeometry{${marginGeometry(sectionMargins)}}`;
+        }
         const part = blockToLatex(node, settings);
         // A break also needs the box when another break follows it, wherever it
         // sits: the page it starts would otherwise stay empty and TeX drops it,
@@ -1484,7 +1513,7 @@ ${citationPackage(settings)}
 \\usepackage{microtype}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
-\\usepackage[${marginGeometry(settings)}]{geometry}
+\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
 \\pagestyle{fancy}
@@ -1503,7 +1532,7 @@ ${settings.includeToc && !documentHasToc(document) ? "\\tableofcontents\\newpage
 
 ${body}
 
-${bibliography}
+${bibliography}${hasSectionBreaks ? "\n\\restoregeometry" : ""}
 
 \\end{document}
 `;
@@ -3443,6 +3472,13 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   if (/\\caption\s*\[/.test(stripBodyComments(masked))) {
     features.push("the optional short caption");
   }
+  // \newgeometry in one of the three shipped margin sizes is the visual
+  // model's own spelling. A hand-written size has no section preset to land
+  // on, and rounding it would print different margins than the source asks for.
+  const newGeometries = [...masked.matchAll(/\\newgeometry\s*\{([^}]*)\}/g)];
+  if (newGeometries.some((match) => marginsFromGeometry(match[1]) === null)) {
+    features.push("a hand-written page geometry");
+  }
   const hasComment = masked.split(/\r?\n/).some((line) => {
     for (let index = 0; index < line.length; index += 1) {
       if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
@@ -3536,6 +3572,13 @@ export function latexToDocument(
   const affiliationMatch = latex.match(/% Sentence affiliation:\s*(.+)/i);
   const emailMatch = latex.match(/% Sentence contact email:\s*(.+)/i);
   const classMatch = latex.match(/\\documentclass\[([^\]]*)\]\{([^}]*)\}/);
+  // The first section's margins are the geometry package line rather than the
+  // fallback setting: a sectioned document may start narrower or wider than
+  // the project's single-section default.
+  const geometryMatch = latex.match(/\\usepackage\s*\[([^\]]*)\]\s*\{geometry\}/);
+  const firstSectionMargins =
+    (geometryMatch ? marginsFromGeometry(geometryMatch[1]) : null) ??
+    fallbackSettings.margins;
   // Two columns come from the class option, or from a conference style file
   // (NeurIPS, ICML, AISTATS) whose body is always two-column — which is how
   // "Attention Is All You Need" and friends are laid out.
@@ -3675,6 +3718,8 @@ export function latexToDocument(
   }
 
   let pendingParagraphSpaceBefore = 0;
+  const sectionSetups: SectionSetup[] = [];
+  let currentMargins = firstSectionMargins;
   for (const [blockIndex, block] of blocks.entries()) {
     if (rawBlocks.has(blockIndex)) {
       content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
@@ -3797,6 +3842,19 @@ export function latexToDocument(
       content.push({ type: "pageBreak" });
       continue;
     }
+    const newGeometry = block.match(/^\\newgeometry\s*\{([^}]*)\}$/);
+    if (newGeometry) {
+      const margins = marginsFromGeometry(newGeometry[1]);
+      // A size outside the presets still marks a boundary; the loss is reported
+      // by unrepresentableLatexFeatures instead of dropping the break here.
+      sectionSetups.push({ margins: margins ?? currentMargins });
+      if (margins) currentMargins = margins;
+      content.push({ type: "sectionBreak" });
+      continue;
+    }
+    // The exporter closes the last section with \restoregeometry. It is a page
+    // setup command, not document content, so it never becomes a node.
+    if (/^\\restoregeometry$/.test(block)) continue;
     if (/^\\tableofcontents$/.test(block)) {
       content.push({ type: "toc" });
       continue;
@@ -3921,18 +3979,19 @@ export function latexToDocument(
     content.push({ type: "paragraph" });
   }
   assertValidMath(content);
+  const document: SentenceDocument = { type: "doc", content };
+  if (sectionSetups.length > 0) {
+    document.sections = [{ margins: firstSectionMargins }, ...sectionSetups];
+  }
   // Keep the user's own preamble lines so the next Refresh from visual writes
   // them back instead of silently reporting a successful sync without them.
-  settings.preamble = extractCustomPreamble(latex, settings, {
-    type: "doc",
-    content,
-  });
+  settings.preamble = extractCustomPreamble(latex, settings, document);
   // A leading \vspace* (before the first paragraph) has no previous block to
   // attach to, so it becomes that paragraph's Space before.
   if (pendingParagraphSpaceBefore > 0 && content[0]?.type === "paragraph") {
     content[0].attrs = { ...(content[0].attrs ?? {}), spaceBefore: pendingParagraphSpaceBefore };
   }
-  return { document: { type: "doc", content }, settings };
+  return { document, settings };
 }
 
 export function documentPlainText(document: SentenceDocument): string {
