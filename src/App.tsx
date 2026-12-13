@@ -131,6 +131,7 @@ import type {
   ProjectSnapshot,
   Revision,
   RibbonTab,
+  SectionSetup,
   SentenceDocument,
 } from "./lib/types";
 
@@ -448,7 +449,7 @@ function insertBlockContent(
   caretAfterBlockAtom(editor);
 }
 
-function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc") {
+function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc" | "sectionBreak") {
   if (!editor) return;
   const { $from } = editor.state.selection;
   // Page furniture belongs between top-level blocks. Nested in a quote it
@@ -527,6 +528,44 @@ function insertPageFurniture(editor: Editor | null, type: "pageBreak" | "toc") {
     return;
   }
   insertBlockContent(editor, { type });
+}
+
+// A document's sections are ordered like its breaks: section 0 starts the
+// document, and the n-th section-break node opens section n. The caret's
+// section is the number of breaks before it.
+function sectionBreakCount(editor: Editor | null): number {
+  if (!editor) return 0;
+  let count = 0;
+  editor.state.doc.forEach((node) => {
+    if (node.type.name === "sectionBreak") count += 1;
+  });
+  return count;
+}
+
+function sectionIndexAt(editor: Editor | null): number {
+  if (!editor) return 0;
+  const caret = editor.state.selection.from;
+  let index = 0;
+  editor.state.doc.forEach((node, offset) => {
+    if (node.type.name === "sectionBreak" && offset < caret) index += 1;
+  });
+  return index;
+}
+
+function currentSectionMargins(
+  editor: Editor | null,
+  document: SentenceDocument,
+  settings: ProjectSettings,
+): ProjectSettings["margins"] {
+  const sections = document.sections;
+  if (!sections?.length) return settings.margins;
+  // With no break left (an undone insertion), the first entry still sets the
+  // opening geometry, so that is the value the page actually prints.
+  const index =
+    sectionBreakCount(editor) === 0
+      ? 0
+      : Math.min(sectionIndexAt(editor), sections.length - 1);
+  return sections[index]?.margins ?? settings.margins;
 }
 
 function tocNodePosition(editor: Editor | null): number | null {
@@ -1980,6 +2019,62 @@ export default function App() {
     markDirty();
   };
 
+  // Section setup lives on the document beside its content, so editing it also
+  // rewrites the source exactly as a page-setup setting change would.
+  const updateSections = (sections: SectionSetup[]) => {
+    setWorkspace((current) => {
+      if (!current) return current;
+      const document = { ...current.document, sections };
+      if (!sourceDirtyRef.current) {
+        const latex = documentToLatex(document, current.settings);
+        setSource(latex);
+        sourceRef.current = latex;
+      }
+      return { ...current, document };
+    });
+    if (!sourceDirtyRef.current) warnSourceLoss();
+    markDirty();
+  };
+
+  const insertSectionBreak = () => {
+    if (!editor) return;
+    const current = workspaceRef.current;
+    if (!current) return;
+    const index = sectionIndexAt(editor);
+    const breakCount = sectionBreakCount(editor);
+    insertPageFurniture(editor, "sectionBreak");
+    const existing = current.document.sections?.length
+      ? current.document.sections
+      : [{ margins: current.settings.margins }];
+    // A deleted break leaves its setup behind; trim it so the new break opens
+    // the section after the last boundary that still exists.
+    const sections = existing.slice(0, breakCount + 1);
+    while (sections.length <= breakCount) {
+      sections.push({ ...sections[sections.length - 1] });
+    }
+    // The break opens the section after the one that holds the caret.
+    sections.splice(index + 1, 0, { ...sections[Math.min(index, sections.length - 1)] });
+    updateSections(sections);
+    setToast("Section break inserted.");
+  };
+
+  const handleSectionMarginsChange = (margins: ProjectSettings["margins"]) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const sections = current.document.sections;
+    if (sections?.length) {
+      const index =
+        sectionBreakCount(editor) === 0
+          ? 0
+          : Math.min(sectionIndexAt(editor), sections.length - 1);
+      updateSections(
+        sections.map((section, position) => (position === index ? { margins } : section)),
+      );
+      return;
+    }
+    handleSettingsChange({ margins });
+  };
+
   const insertTableOfContents = () => {
     const current = workspaceRef.current;
     if (!editor || !current) return;
@@ -2861,6 +2956,7 @@ export default function App() {
         activeTab={ribbonTab}
         mode={mode}
         settings={workspace.settings}
+        sectionMargins={currentSectionMargins(editor, workspace.document, workspace.settings)}
         tracking={tracking}
         editorVersion={editorVersion}
         inspectorOpen={inspectorOpen}
@@ -2876,6 +2972,8 @@ export default function App() {
         onInsertLink={openLinkDialog}
         onInsertToc={insertTableOfContents}
         onInsertPageBreak={() => insertPageFurniture(editor, "pageBreak")}
+        onInsertSectionBreak={insertSectionBreak}
+        onSectionMarginsChange={handleSectionMarginsChange}
         onToggleTracking={() => {
           const next = !tracking;
           if (!next) commitTrackedRevision();

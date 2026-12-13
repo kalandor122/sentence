@@ -26,6 +26,7 @@ import {
   MathInline,
   PageBreak,
   ProjectImage,
+  SectionBreak,
   TableOfContents,
   ViewModeShortcuts,
   RawLatexBlock,
@@ -512,6 +513,11 @@ export default function EditorSurface({
   );
   const showFrontMatter = Boolean(!repeatsTitle && (hasFrontMatter || titleEditing));
   const lastEmittedDocument = useRef<SentenceDocument | null>(null);
+  // Tiptap serialises its own schema only, so the section page setups stored
+  // beside the content would vanish on the first keystroke. Carry them over
+  // from the document the editor was last given.
+  const sectionsRef = useRef<SentenceDocument["sections"]>(document.sections);
+  sectionsRef.current = document.sections;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const scrollTopRef = useRef(0);
   const scrollLeftRef = useRef(0);
@@ -867,6 +873,7 @@ export default function EditorSurface({
       CrossReference,
       HeadingLabel,
       PageBreak,
+      SectionBreak,
       PageGaps,
       TableOfContents,
       CommentMark,
@@ -1084,6 +1091,7 @@ export default function EditorSurface({
     },
     onUpdate: ({ editor: current, transaction, appendedTransactions }) => {
       const json = current.getJSON() as SentenceDocument;
+      if (sectionsRef.current) json.sections = sectionsRef.current;
       // Editor setup (including React StrictMode's discarded instance) emits a
       // transaction with no edit steps but with Tiptap's default attrs filled
       // in. Treating that as an edit dirtied a restored document and made an
@@ -1141,8 +1149,10 @@ export default function EditorSurface({
     // per-keystroke path can stop on the identity and never re-serialize the
     // whole manuscript for comparison.
     if (document === lastEmittedDocument.current) return;
-    const incoming = JSON.stringify(document);
-    if (incoming === JSON.stringify(editor.getJSON())) {
+    // Sections live beside the ProseMirror content, so compare only the tree
+    // the editor owns. A page-setup change must not be read as a text edit.
+    const incoming = JSON.stringify(document.content);
+    if (incoming === JSON.stringify(editor.getJSON().content)) {
       lastEmittedDocument.current = document;
       return;
     }

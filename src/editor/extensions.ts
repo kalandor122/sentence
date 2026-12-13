@@ -435,6 +435,30 @@ export const PageBreak = Node.create({
   },
 });
 
+export const SectionBreak = Node.create({
+  name: "sectionBreak",
+  group: "block",
+  atom: true,
+
+  parseHTML() {
+    return [{ tag: "div[data-section-break]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    // A section break starts a new page, so it wears the page-break band; the
+    // data attribute is its own so the two nodes never parse as each other.
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        "data-section-break": "",
+        class: "page-break section-break",
+        contenteditable: "false",
+      }),
+      ["span", { class: "page-break-band" }, "Section break"],
+    ];
+  },
+});
+
 export const TableOfContents = Node.create({
   name: "toc",
   group: "block",
