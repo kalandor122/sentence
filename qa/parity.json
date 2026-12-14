@@ -440,7 +440,7 @@
       "n": 27,
       "title": "Editable style definitions (Modify Style)",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\titleformat/\\titlespacing (titlesec) or \\newenvironment written into the preamble; the gallery references those names",
       "assertion": "exactly one definition block per edited style in the preamble; unedited styles keep their default block",
       "acceptance": "edit Heading 1 to 14pt bold with 6pt space before, recompile: heading metrics change (pdftotext -bbox) and body text does not; revert restores the default block; round-trip preserves both",
