@@ -11720,3 +11720,219 @@ describe("header and footer distance (PAR-48)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+
+describe("tab stops with alignment and leaders (PAR-51)", () => {
+  const tabbedDocument = (): SentenceDocument => ({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        attrs: {
+          tabStops: [
+            { position: 2, alignment: "left", leader: "none" },
+            { position: 8, alignment: "right", leader: "dot" },
+          ],
+        },
+        content: [{ type: "text", text: "Alpha\tBeta\tGamma" }],
+      },
+    ],
+  });
+
+  it("writes one tabbing environment per paragraph with stops, one stop per configured stop", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        ...(tabbedDocument().content ?? []),
+        { type: "paragraph", content: [{ type: "text", text: "Plain." }] },
+        {
+          type: "paragraph",
+          attrs: {
+            tabStops: [{ position: 1.5, alignment: "left", leader: "none" }],
+          },
+          content: [{ type: "text", text: "One\tstop" }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex.match(/\\begin\{tabbing\}/g)).toHaveLength(2);
+    expect(latex.match(/\\end\{tabbing\}/g)).toHaveLength(2);
+    const blocks = [
+      ...latex.matchAll(/\\begin\{tabbing\}([\s\S]*?)\\end\{tabbing\}/g),
+    ].map((match) => match[1]);
+    expect(blocks[0]?.match(/\\=/g)).toHaveLength(2);
+    expect(blocks[1]?.match(/\\=/g)).toHaveLength(1);
+    expect(blocks[0]).toContain("\\hspace{2cm}\\=\\hspace{6cm}\\=\\kill");
+    expect(blocks[0]).toContain("\\hspace{\\fill}");
+    expect(blocks[0]).toContain("\\dotfill ");
+    expect(blocks[0]).toContain("\\>");
+    expect(blocks[0]).toContain("\\hbox to 2cm{Alpha\\hspace{\\fill}}");
+    expect(blocks[0]).toContain("\\hbox to 6cm{Beta\\dotfill Gamma}");
+  });
+
+  it("round-trips the stop positions, alignments, leaders and tab characters", () => {
+    const document = tabbedDocument();
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("round-trips centered stops and hard breaks inside a tabbing paragraph", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: {
+            tabStops: [
+              { position: 1.5, alignment: "left", leader: "none" },
+              { position: 5, alignment: "center", leader: "none" },
+              { position: 9, alignment: "right", leader: "dot" },
+            ],
+          },
+          content: [
+            { type: "text", text: "A\tB\tC" },
+            { type: "hardBreak" },
+            { type: "text", text: "D\tE\tF" },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\makebox[0pt][c]{C}");
+    expect(latex).toContain("\\makebox[0pt][c]{F}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("round-trips tab stops combined with paragraph formatting wrappers", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: {
+            tabStops: [
+              { position: 2, alignment: "left", leader: "none" },
+              { position: 8, alignment: "right", leader: "dot" },
+            ],
+            textAlign: "right",
+            lineSpacing: 1.5,
+            specialIndent: "firstLine",
+            specialIndentBy: 0.5,
+            leftIndent: 1,
+            rightIndent: 0.5,
+            shaded: true,
+            bordered: true,
+            widowOrphanControl: true,
+            keepWithNext: true,
+            spaceBefore: 6,
+            spaceAfter: 8,
+          },
+          content: [{ type: "text", text: "Alpha\tBeta\tGamma" }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\begin{tabbing}");
+    expect(latex).toContain("\\begin{sentencebox}");
+    expect(latex).toContain("\\nopagebreak[4]");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps a caption and a drop cap when a tabbed paragraph carries them", () => {
+    const caption: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: {
+            style: "caption",
+            tabStops: [
+              { position: 2, alignment: "left", leader: "none" },
+              { position: 8, alignment: "right", leader: "dot" },
+            ],
+          },
+          content: [{ type: "text", text: "Alpha\tBeta\tGamma" }],
+        },
+      ],
+    };
+    const captionLatex = documentToLatex(caption, DEFAULT_SETTINGS);
+    expect(captionLatex).toContain("\\captionof{figure}{\\parbox{\\linewidth}{");
+    expect(captionLatex).toContain("\\begin{tabbing}");
+    const parsedCaption = latexToDocument(captionLatex, DEFAULT_SETTINGS);
+    expect(parsedCaption.document).toEqual(caption);
+    expect(documentToLatex(parsedCaption.document, parsedCaption.settings)).toBe(captionLatex);
+
+    const dropCap: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: {
+            dropCapLines: 2,
+            tabStops: [
+              { position: 2, alignment: "left", leader: "none" },
+              { position: 8, alignment: "right", leader: "dot" },
+            ],
+          },
+          content: [{ type: "text", text: "Alpha\tBeta\tGamma" }],
+        },
+      ],
+    };
+    const dropCapLatex = documentToLatex(dropCap, DEFAULT_SETTINGS);
+    expect(dropCapLatex).toContain("\\lettrine[lines=2]{A}{lpha}");
+    const parsedDropCap = latexToDocument(dropCapLatex, DEFAULT_SETTINGS);
+    expect(parsedDropCap.document).toEqual(dropCap);
+    expect(documentToLatex(parsedDropCap.document, parsedDropCap.settings)).toBe(dropCapLatex);
+  });
+
+  it("keeps marks across tab characters when parsing a tabbing line", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: {
+            tabStops: [
+              { position: 2, alignment: "left", leader: "none" },
+              { position: 6, alignment: "right", leader: "none" },
+            ],
+          },
+          content: [
+            {
+              type: "text",
+              marks: [{ type: "bold" }],
+              text: "Alpha\tBeta\tGamma",
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-51 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-51");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // The row assertion: one tabbing env and one \= per configured stop.
+    expect(tex.match(/\\begin\{tabbing\}/g)).toHaveLength(1);
+    expect(tex.match(/\\=/g)).toHaveLength(2);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

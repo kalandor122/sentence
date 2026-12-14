@@ -57,6 +57,7 @@ import { LineAndPageBreaks } from "./lineAndPageBreaks";
 import { ParagraphBox } from "./paragraphBox";
 import { ParagraphSpacing } from "./paragraphSpacing";
 import { DropCap } from "./dropCap";
+import { TabStops } from "./tabStops";
 import { PAGE_FONTS, PAGE_MONO, typesetMetrics } from "./typeset";
 import {
   pageBreakFill,
@@ -953,6 +954,7 @@ export default function EditorSurface({
       ListResume,
       ListNumbering,
       DropCap,
+      TabStops,
       LineAndPageBreaks,
       ParagraphBox,
       StarterKit.configure({

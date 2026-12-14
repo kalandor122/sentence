@@ -26,7 +26,11 @@ import type {
   SectionStart,
   SentenceDocument,
   TableBorders,
+  TabStop,
+  TabStopAlignment,
+  TabStopLeader,
 } from "./types";
+import { normalizeTabStops, paragraphTabStops } from "./tabStops";
 import {
   COLOR_BY_LATEX,
   colorLatex,
@@ -719,7 +723,13 @@ function sentenceBoxParagraph(fill: string, frame: string, body: string): Docume
     Object.assign(typographyAttrs, typography.attrs);
     text = typography.body.trim();
   }
-  if (/^\\begin\{/.test(text) || parseHeadingBlock(text) || /\n[ \t]*\n/.test(text)) {
+  const tabbing = /^\\begin\{tabbing\}[\s\S]*\\end\{tabbing\}$/.test(text)
+    ? parseTabbingBlock(text)
+    : null;
+  if (
+    !tabbing &&
+    (/^\\begin\{/.test(text) || parseHeadingBlock(text) || /\n[ \t]*\n/.test(text))
+  ) {
     throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
   }
   const textAlign = grouped
@@ -729,14 +739,17 @@ function sentenceBoxParagraph(fill: string, frame: string, body: string): Docume
         ? "left"
         : "right"
     : null;
+  const combinedAttrs = {
+    ...attrs,
+    ...typographyAttrs,
+    ...(tabbing?.attrs ?? {}),
+    ...(textAlign ? { textAlign } : {}),
+    ...(widow || widowGrouped ? { widowOrphanControl: true } : {}),
+  };
+  if (tabbing) return { ...tabbing, attrs: combinedAttrs };
   return {
     type: "paragraph",
-    attrs: {
-      ...attrs,
-      ...typographyAttrs,
-      ...(textAlign ? { textAlign } : {}),
-      ...(widow || widowGrouped ? { widowOrphanControl: true } : {}),
-    },
+    attrs: combinedAttrs,
     content: parseInline(text).content,
   };
 }
@@ -2620,6 +2633,128 @@ function wrapParagraphTypography(node: DocumentNode, body: string): string {
   return `{${declarations.join("")}\n${body}\n\\par}`;
 }
 
+const TAB_DEFAULT_SPACING = 1.27;
+
+// Split a paragraph's inline content into visual lines (hard breaks) and cells
+// (tab characters). A tab that sits inside a marked run splits the text but
+// keeps each half's marks, so the cells round-trip through inlineContent.
+function paragraphTabLines(nodes: DocumentNode[] | undefined): DocumentNode[][][] {
+  const lines: DocumentNode[][][] = [];
+  let cells: DocumentNode[][] = [[]];
+  const finishLine = () => {
+    lines.push(cells);
+    cells = [[]];
+  };
+  for (const node of nodes ?? []) {
+    if (node.type === "hardBreak") {
+      finishLine();
+      continue;
+    }
+    if (node.type === "text") {
+      const parts = (node.text ?? "").split("\t");
+      parts.forEach((part, index) => {
+        if (index > 0) cells.push([]);
+        if (!part) return;
+        cells[cells.length - 1].push({
+          type: "text",
+          text: part,
+          ...(node.marks?.length ? { marks: node.marks } : {}),
+        });
+      });
+      continue;
+    }
+    cells[cells.length - 1].push(node);
+  }
+  finishLine();
+  return lines;
+}
+
+// One tabbing line. Each interval between consecutive stops is an \hbox of the
+// exact stop distance, which is what lets \dotfill or \hspace{\fill} take the
+// remaining space and still land a right-aligned cell on its stop. The \>
+// commands advance through the stops defined by the template line.
+function tabbingLineToLatex(
+  cells: DocumentNode[][],
+  stops: TabStop[],
+  settings: ProjectSettings,
+  firstCellOverride: string | null = null,
+): string {
+  const rendered = cells.map((cell, index) =>
+    index === 0 && firstCellOverride !== null
+      ? firstCellOverride
+      : inlineContent(cell, settings),
+  );
+  const totalTabs = rendered.length - 1;
+  const used = Math.min(totalTabs, stops.length);
+  if (used === 0) return rendered.join("");
+
+  const pieces: string[] = [];
+  let previousPosition = 0;
+  for (let index = 1; index <= used; index += 1) {
+    const stop = stops[index - 1];
+    const width = stop.position - previousPosition;
+    previousPosition = stop.position;
+    const previousStop = index > 1 ? stops[index - 2] : null;
+    const left =
+      index === 1
+        ? rendered[0]
+        : previousStop?.alignment === "left"
+          ? rendered[index - 1]
+          : "";
+    const separator = stop.leader === "dot" ? "\\dotfill " : "\\hspace{\\fill}";
+    const cell = rendered[index];
+    const right =
+      stop.alignment === "right"
+        ? cell
+        : stop.alignment === "center"
+          ? `\\makebox[0pt][c]{${cell}}`
+          : "";
+    pieces.push(`\\hbox to ${formatCmValue(width)}{${left}${separator}${right}}`);
+    pieces.push("\\>");
+  }
+
+  let trailing = "";
+  if (stops[used - 1].alignment === "left") trailing += rendered[used];
+  // Tabs past the last configured stop advance by the default spacing instead
+  // of adding a \= stop the paragraph did not configure.
+  for (let index = used + 1; index <= totalTabs; index += 1) {
+    trailing += `\\hspace{${formatCmValue(TAB_DEFAULT_SPACING)}}${rendered[index]}`;
+  }
+  const line = pieces.join(" ");
+  return trailing ? `${line} ${trailing}` : line;
+}
+
+function tabbingEnvironmentToLatex(
+  node: DocumentNode,
+  stops: TabStop[],
+  settings: ProjectSettings,
+): string {
+  const gaps = stops.map((stop, index) =>
+    stop.position - (index === 0 ? 0 : stops[index - 1].position),
+  );
+  const template = `${gaps.map((gap) => `\\hspace{${formatCmValue(gap)}}\\=`).join("")}\\kill`;
+  const marker = `% Sentence tab stops: ${stops
+    .map((stop) => `${stop.alignment} ${stop.leader}`)
+    .join("; ")}`;
+  const tabLines = paragraphTabLines(node.content);
+  let firstCellOverride: string | null = null;
+  if (dropCapLineCount(node) !== null && tabLines[0]) {
+    // The drop cap belongs to the paragraph's first glyph, so only the first
+    // cell of the first line carries \lettrine; the rest of the cells stay
+    // ordinary tabbing content.
+    const firstCell = { ...node, content: tabLines[0][0] };
+    const dropCap = dropCapToLatex(firstCell, settings);
+    if (dropCap) firstCellOverride = `${dropCap.prefix}${dropCap.body}`;
+  }
+  const lines = tabLines.map((cells, lineIndex) =>
+    tabbingLineToLatex(cells, stops, settings, lineIndex === 0 ? firstCellOverride : null),
+  );
+  const body = lines
+    .map((line, index) => (index < lines.length - 1 ? `${line} \\\\` : line))
+    .join("\n");
+  return ["\\begin{tabbing}", template, marker, body, "\\end{tabbing}"].join("\n");
+}
+
 function paragraphBodyToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // A Caption paragraph is a non-floating caption: \captionof prints the
   // figure number and text without turning the paragraph into a float.
@@ -2631,17 +2766,28 @@ function paragraphBodyToLatex(node: DocumentNode, settings: ProjectSettings): st
   // paragraph is a shaded line the user drew, so it keeps one strutted
   // line inside the box instead of collapsing to the same gap.
   const box = paragraphBoxTokens(node);
-  if (isBlankParagraph(node) && !caption) {
+  const tabStops = paragraphTabStops(node);
+  if (isBlankParagraph(node) && !caption && tabStops.length === 0) {
     return box
       ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n\\mbox{\\strut}\n\\end{sentencebox}`
       : "\\vspace{\\baselineskip}";
   }
   const dropCap = dropCapToLatex(node, settings);
-  const text = dropCap
-    ? `${dropCap.prefix}${dropCap.body}`
-    : caption
-      ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
-      : inlineContent(node.content, settings);
+  let text: string;
+  if (tabStops.length > 0) {
+    const tabbing = tabbingEnvironmentToLatex(node, tabStops, settings);
+    // A caption's argument cannot hold a tabbing environment directly, so the
+    // caption keeps its style and wraps the tabbing in a full-width parbox.
+    text = caption
+      ? `${STYLE_LATEX.caption}{\\parbox{\\linewidth}{${tabbing}}}`
+      : tabbing;
+  } else {
+    text = dropCap
+      ? `${dropCap.prefix}${dropCap.body}`
+      : caption
+        ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
+        : inlineContent(node.content, settings);
+  }
   const styled = wrapParagraphTypography(node, text);
   const aligned = wrapAlignment(node, styled, settings, widowOrphanPenalties(node));
   const body = box
@@ -3499,7 +3645,8 @@ export function documentToLatex(
   const isPadding = (node: DocumentNode) =>
     isBlankParagraph(node) &&
     attribute(node, "style") !== "caption" &&
-    paragraphBoxTokens(node) === null;
+    paragraphBoxTokens(node) === null &&
+    paragraphTabStops(node).length === 0;
   let bodyEnd = nodes.length;
   while (bodyEnd > 0 && isPadding(nodes[bodyEnd - 1])) bodyEnd -= 1;
   const bodyNodes = nodes.slice(0, bodyEnd);
@@ -5292,6 +5439,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "table*",
   "tabular",
   "tabularx",
+  "tabbing",
   "verbatim",
 ]);
 
@@ -5635,6 +5783,13 @@ function paragraphFromSource(
   source: string,
   attrs: Record<string, string | number | boolean> = {},
 ): DocumentNode {
+  const trimmed = source.trim();
+  if (/^\\begin\{tabbing\}[\s\S]*\\end\{tabbing\}$/.test(trimmed)) {
+    const tabbing = parseTabbingBlock(trimmed);
+    return Object.keys(attrs).length > 0
+      ? { ...tabbing, attrs: { ...(tabbing.attrs ?? {}), ...attrs } }
+      : tabbing;
+  }
   const dropCap = takeDropCap(source);
   if (!dropCap) {
     return {
@@ -5651,6 +5806,236 @@ function paragraphFromSource(
       ...parseInline(dropCap.word).content,
       ...parseInline(dropCap.tail).content,
     ]),
+  };
+}
+
+// The template line of a tabbing environment carries the stop distances as
+// \hspace{gap}\= pairs. Each \= is one stop, so the stop count is exactly the
+// configured count.
+function parseTabbingTemplate(line: string): TabStop[] | null {
+  const cleaned = stripLatexComment(line).trim();
+  if (!cleaned.endsWith("\\kill")) return null;
+  const body = cleaned.slice(0, -"\\kill".length).trim();
+  const stops: TabStop[] = [];
+  const pattern = /\\hspace\s*\{([^{}]*)\}\s*\\=/g;
+  let position = 0;
+  let consumed = 0;
+  for (const match of body.matchAll(pattern)) {
+    const index = match.index ?? 0;
+    if (body.slice(consumed, index).trim() !== "") return null;
+    const gap = parseCmValue(match[1]);
+    if (gap === null || gap <= 0) return null;
+    position += gap;
+    stops.push({
+      position: Math.round(position * 10000) / 10000,
+      alignment: "left",
+      leader: "none",
+    });
+    consumed = index + match[0].length;
+  }
+  if (body.slice(consumed).trim() !== "") return null;
+  return stops.length > 0 ? stops : null;
+}
+
+function parseTabStopsMarker(
+  line: string,
+): Array<{ alignment: TabStopAlignment; leader: TabStopLeader }> {
+  const prefix = "% Sentence tab stops:";
+  const start = line.indexOf(prefix);
+  const value = start < 0 ? "" : line.slice(start + prefix.length).trim();
+  if (!value) return [];
+  return value.split(";").map((part) => {
+    const [alignmentRaw, leaderRaw] = part.trim().split(/\s+/);
+    return {
+      alignment:
+        alignmentRaw === "center" || alignmentRaw === "right" ? alignmentRaw : "left",
+      leader: leaderRaw === "dot" ? "dot" : "none",
+    };
+  });
+}
+
+// Split a tabbing line back into the cells between its tab advances. The
+// exporter's fixed-width interval boxes are inverted stop by stop: each box
+// holds the previous cell, the stop's fill, and any right/center-aligned cell.
+function parseTabbingLine(line: string, stops: TabStop[]): string[] {
+  const boxes: string[] = [];
+  let rest = line.trim();
+  for (;;) {
+    const box = rest.match(/^\\hbox\s+to\s+[^{}]+\{/);
+    if (!box) break;
+    const open = box[0].length - 1;
+    const close = findMatchingBrace(rest, open);
+    if (close < 0) throw new Error("Invalid LaTeX: unbalanced tabbing box.");
+    boxes.push(rest.slice(open + 1, close));
+    rest = rest.slice(close + 1);
+    const advance = rest.match(/^[ \t]*\\>[ \t]?/);
+    if (!advance) {
+      rest = rest.trim();
+      break;
+    }
+    rest = rest.slice(advance[0].length);
+  }
+  if (boxes.length === 0) return [rest.trim()];
+
+  const cells: string[] = Array.from({ length: boxes.length + 1 }, () => "");
+  for (let index = 1; index <= boxes.length; index += 1) {
+    const stop = stops[index - 1];
+    if (!stop) {
+      throw new Error("Invalid LaTeX: tabbing uses more stops than its template defines.");
+    }
+    const separator = stop.leader === "dot" ? "\\dotfill " : "\\hspace{\\fill}";
+    const box = boxes[index - 1];
+    const splitAt = box.indexOf(separator);
+    if (splitAt < 0) throw new Error("Invalid LaTeX: unsupported tabbing cell.");
+    const left = box.slice(0, splitAt);
+    const right = box.slice(splitAt + separator.length);
+    if (index === 1) cells[0] = left;
+    else if (stops[index - 2].alignment === "left") cells[index - 1] = left;
+    if (stop.alignment === "right") {
+      cells[index] = right;
+    } else if (stop.alignment === "center") {
+      const wrapped = right.match(/^\\makebox\[0pt\]\[c\]\{/);
+      if (!wrapped) throw new Error("Invalid LaTeX: unsupported centered tabbing cell.");
+      const open = wrapped[0].length - 1;
+      const close = findMatchingBrace(right, open);
+      if (close < 0) throw new Error("Invalid LaTeX: unbalanced centered tabbing cell.");
+      cells[index] = right.slice(open + 1, close);
+    }
+  }
+
+  const lastUsed = boxes.length;
+  const lastStop = stops[lastUsed - 1];
+  const marker = `\\hspace{${formatCmValue(TAB_DEFAULT_SPACING)}}`;
+  const parts = rest.split(marker);
+  const extraCells: string[] = [];
+  if (lastStop.alignment === "left") {
+    cells[lastUsed] = parts[0] ?? "";
+    extraCells.push(...parts.slice(1));
+  } else if (parts.length > 1) {
+    extraCells.push(...parts.slice(1));
+  } else if (rest && !cells[lastUsed]) {
+    cells[lastUsed] = rest;
+  }
+  cells.push(...extraCells);
+  return cells;
+}
+
+function mergeTabText(nodes: DocumentNode[]): DocumentNode[] {
+  const marksOf = (node: DocumentNode | undefined) => JSON.stringify(node?.marks ?? []);
+  const merged: DocumentNode[] = [];
+  for (const node of nodes) {
+    const previous = merged[merged.length - 1];
+    if (
+      previous?.type === "text" &&
+      node.type === "text" &&
+      marksOf(previous) === marksOf(node)
+    ) {
+      previous.text = (previous.text ?? "") + (node.text ?? "");
+      continue;
+    }
+    merged.push(node);
+  }
+  return merged;
+}
+
+function parseTabbingBlock(block: string): DocumentNode {
+  const match = block.trim().match(/^\\begin\{tabbing\}\s*([\s\S]*?)\s*\\end\{tabbing\}$/);
+  if (!match) throw new Error("Invalid LaTeX: unbalanced tabbing environment.");
+  const rawLines = match[1].split(/\r?\n/);
+  const templateIndex = rawLines.findIndex((line) => line.trim() !== "");
+  if (templateIndex < 0) {
+    throw new Error("Invalid LaTeX: tabbing environment has no tab stops.");
+  }
+  const parsedStops = parseTabbingTemplate(rawLines[templateIndex].trim());
+  if (!parsedStops) throw new Error("Invalid LaTeX: unsupported tabbing tab stops.");
+  let annotations: Array<{ alignment: TabStopAlignment; leader: TabStopLeader }> = [];
+  const bodyLines: Array<{ content: string; lineBreak: boolean }> = [];
+  for (let index = templateIndex + 1; index < rawLines.length; index += 1) {
+    const trimmed = rawLines[index].trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("% Sentence tab stops:")) {
+      annotations = parseTabStopsMarker(trimmed);
+      continue;
+    }
+    if (trimmed.startsWith("%")) continue;
+    let content = trimmed;
+    let lineBreak = false;
+    if (content.endsWith("\\\\")) {
+      content = content.slice(0, -2).trimEnd();
+      lineBreak = true;
+    }
+    bodyLines.push({ content, lineBreak });
+  }
+  if (bodyLines.length === 0) bodyLines.push({ content: "", lineBreak: false });
+  const stops = normalizeTabStops(
+    parsedStops.map((stop, index) => ({
+      ...stop,
+      alignment: annotations[index]?.alignment ?? "left",
+      leader: annotations[index]?.leader ?? "none",
+    })),
+  );
+  const content: DocumentNode[] = [];
+  let dropCapLines: number | null = null;
+  bodyLines.forEach((line, lineIndex) => {
+    if (lineIndex > 0 && bodyLines[lineIndex - 1].lineBreak) {
+      content.push({ type: "hardBreak" });
+    }
+    const cells = parseTabbingLine(line.content, stops);
+    const parsedCells = cells.map((cell, cellIndex) => {
+      if (lineIndex === 0 && cellIndex === 0) {
+        const dropCap = takeDropCap(cell);
+        if (dropCap) {
+          dropCapLines = dropCap.lines;
+          return mergeAdjacentText([
+            ...parseInline(dropCap.cap).content,
+            ...parseInline(dropCap.word).content,
+            ...parseInline(dropCap.tail).content,
+          ]);
+        }
+      }
+      return parseInline(cell).content;
+    });
+    const marksOf = (node: DocumentNode | undefined) =>
+      JSON.stringify(node?.marks ?? []);
+    const inline: DocumentNode[] = [];
+    parsedCells.forEach((cellNodes, cellIndex) => {
+      if (cellIndex > 0) {
+        const previous = inline[inline.length - 1];
+        const next = cellNodes[0];
+        if (
+          previous?.type === "text" &&
+          next?.type === "text" &&
+          marksOf(previous) === marksOf(next)
+        ) {
+          previous.text = (previous.text ?? "") + "\t";
+        } else if (previous?.type === "text" && next === undefined) {
+          previous.text = (previous.text ?? "") + "\t";
+        } else if (previous === undefined && next?.type === "text") {
+          inline.push({
+            type: "text",
+            text: "\t",
+            ...(next.marks?.length ? { marks: next.marks } : {}),
+          });
+        } else {
+          inline.push({ type: "text", text: "\t" });
+        }
+      }
+      inline.push(...cellNodes);
+    });
+    content.push(...mergeTabText(inline));
+  });
+  const attrs: NonNullable<DocumentNode["attrs"]> = {
+    tabStops: stops.map(({ position, alignment, leader }) => ({
+      position,
+      alignment,
+      leader,
+    })),
+  };
+  if (dropCapLines !== null) attrs.dropCapLines = dropCapLines;
+  return {
+    type: "paragraph",
+    attrs,
+    ...(content.length > 0 ? { content } : {}),
   };
 }
 
@@ -5832,7 +6217,7 @@ function splitLatexBlocks(source: string): string[] {
         closedAt = (match.index ?? 0) + match[0].length;
       }
     }
-    if (closedAt !== null) {
+    if (closedAt !== null && braceDepthOf(current) === 0) {
       const trailing = line.slice(closedAt);
       if (trailing.trim()) {
         current.push(line.slice(0, closedAt));
@@ -6642,7 +7027,8 @@ function isSentenceMarkerComment(comment: string): boolean {
     comment.startsWith("% Sentence table header:") ||
     comment.startsWith("% Sentence list bullet:") ||
     comment.startsWith("% Sentence list number:") ||
-    comment.startsWith("% Sentence source")
+    comment.startsWith("% Sentence source") ||
+    comment.startsWith("% Sentence tab stops:")
   );
 }
 
@@ -7480,7 +7866,19 @@ function parseCaptionParagraph(source: string): DocumentNode | null {
   const open = start[0].length - 1;
   const close = findMatchingBrace(block, open);
   if (close < 0 || block.slice(close + 1).trim()) return null;
-  const content = parseInline(block.slice(open + 1, close)).content;
+  const inner = block.slice(open + 1, close).trim();
+  const parbox = inner.match(/^\\parbox\s*\{\\linewidth\}\s*\{([\s\S]*)\}$/);
+  if (parbox) {
+    const innerText = parbox[1].trim();
+    if (/^\\begin\{tabbing\}[\s\S]*\\end\{tabbing\}$/.test(innerText)) {
+      const tabbing = parseTabbingBlock(innerText);
+      return {
+        ...tabbing,
+        attrs: { ...(tabbing.attrs ?? {}), style: "caption" },
+      };
+    }
+  }
+  const content = parseInline(inner).content;
   // An empty caption is a paragraph with a style and no content, exactly the
   // shape the editor holds for a blank Caption line.
   return {
@@ -8260,6 +8658,7 @@ export function latexToDocument(
           ...typographyCaption,
           attrs: {
             ...typographyCaption.attrs,
+            ...(boxAttrs ?? {}),
             ...unattachedTypography.attrs,
             ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
           },
@@ -8273,6 +8672,7 @@ export function latexToDocument(
           ...styledParagraph,
           attrs: {
             ...(styledParagraph.attrs ?? {}),
+            ...(boxAttrs ?? {}),
             ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
           },
         });

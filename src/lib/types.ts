@@ -138,6 +138,26 @@ export type CaptionNumberFormat =
 export type LineNumberRestart = "continuous" | "eachSection";
 
 /**
+ * How the text after a tab stop lines up with the stop: left-aligned starts at
+ * the stop, right-aligned ends at it, and center is centered on it.
+ */
+export type TabStopAlignment = "left" | "center" | "right";
+
+/** What fills the gap before a tab stop. "none" leaves the gap blank. */
+export type TabStopLeader = "none" | "dot";
+
+/**
+ * One Word tab stop on a paragraph. `position` is measured in centimetres from
+ * the left text margin, matching the paragraph indents and the exporter's cm
+ * units. The exporter writes the stops as a LaTeX tabbing environment.
+ */
+export interface TabStop {
+  position: number;
+  alignment: TabStopAlignment;
+  leader: TabStopLeader;
+}
+
+/**
  * The named colours a watermark can print in. The exporter loads xcolor for
  * the watermark, because draftwatermark's own color package has no `gray`.
  */

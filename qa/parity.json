@@ -851,7 +851,7 @@
       "n": 51,
       "title": "Tab stops with alignment and leaders",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "a tabbing environment with \\= stops and \\> advances, \\hspace{\\fill} for a leader",
       "assertion": "one tabbing env per paragraph with stops, stop count equal to the configured stops",
       "acceptance": "two stops (left at 2 cm, right at 8 cm with a dot leader) align in the PDF; round-trip keeps the stop positions",

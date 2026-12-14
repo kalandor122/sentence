@@ -67,6 +67,7 @@ import ParagraphDialog from "./ParagraphDialog";
 import StyleDialog from "./StyleDialog";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
+import TabStopsControl from "./TabStopsControl";
 import ListFormatControl from "./ListFormatControl";
 import SpecialCharacterControl from "./SpecialCharacterControl";
 import SymbolPalette from "./SymbolPalette";
@@ -751,6 +752,9 @@ export default function Ribbon({
               </IconButton>
                       <ParagraphSpacingControl editor={editor} editorVersion={editorVersion} />
         </RibbonGroup>
+            <RibbonGroup label="Tabs">
+              <TabStopsControl editor={editor} disabled={disabled} />
+            </RibbonGroup>
             <RibbonGroup label="Links">
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertLink}>
                 <Link2 size={17} />
