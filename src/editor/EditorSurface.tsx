@@ -25,6 +25,7 @@ import {
   Footnote,
   HeadingLabel,
   InlineProjectImage,
+  ListResume,
   MathBlock,
   MathInline,
   PageBreak,
@@ -42,6 +43,7 @@ import { focusAfterEditor } from "./focus";
 import { changeIndent, nestListItem } from "./indent";
 import { liftEmptyNestedItem, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
 import { LineSpacing, setLineSpacing } from "./lineSpacing";
+import { ListNumbering } from "./listNumbering";
 import { PageGaps, setPageGaps } from "./pageGaps";
 import { countSectionBreaks, reconcileSectionSetups } from "./sectionBreaks";
 import { ParagraphSpacing } from "./paragraphSpacing";
@@ -863,6 +865,8 @@ export default function EditorSurface({
     extensions: [
       RawLatexBlock,
       ParagraphSpacing,
+      ListResume,
+      ListNumbering,
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         link: {

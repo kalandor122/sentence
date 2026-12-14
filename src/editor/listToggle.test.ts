@@ -5,10 +5,21 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../lib/defaults";
 import { documentToLatex } from "../lib/latex";
 import type { SentenceDocument } from "../lib/types";
-import { liftEmptyNestedItem, isListActive, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
+import { ListResume } from "./extensions";
+import {
+  canContinueOrderedList,
+  liftEmptyNestedItem,
+  isListActive,
+  isOrderedListResumed,
+  removeListItem,
+  setOrderedListResume,
+  splitListItemKeepingSublist,
+  splitOrderedListOnEmptyItem,
+  toggleList,
+} from "./listToggle";
 
 function createEditor(content: string): Editor {
-  return new Editor({ extensions: [StarterKit], content });
+  return new Editor({ extensions: [StarterKit, ListResume], content });
 }
 
 // Input rules run from the editor view's handleTextInput prop, not from
@@ -806,6 +817,145 @@ describe("splitOrderedListOnEmptyItem", () => {
     filled.commands.setTextSelection(5);
     expect(splitOrderedListOnEmptyItem(filled)).toBe(false);
     filled.destroy();
+  });
+});
+
+describe("setOrderedListResume", () => {
+  function caretAtText(editor: Editor, text: string): void {
+    let position = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (position >= 0) return false;
+      if (node.isText && node.text === text) {
+        position = pos;
+        return false;
+      }
+      return true;
+    });
+    expect(position).toBeGreaterThanOrEqual(0);
+    editor.commands.setTextSelection(position + 1);
+  }
+
+  it("marks the list at the caret as continuing the previous one", () => {
+    const editor = createEditor(
+      "<p>before</p><ol><li><p>one</p></li></ol><p>middle</p><ol><li><p>two</p></li></ol>",
+    );
+    caretAtText(editor, "two");
+    // The paragraph between the lists is what "Continue numbering" crosses,
+    // so the earlier list makes the option available and the first list has
+    // nothing to continue.
+    expect(canContinueOrderedList(editor)).toBe(true);
+    expect(isOrderedListResumed(editor)).toBe(false);
+    caretAtText(editor, "one");
+    expect(canContinueOrderedList(editor)).toBe(false);
+
+    caretAtText(editor, "two");
+    expect(setOrderedListResume(editor, true)).toBe(true);
+    expect(isOrderedListResumed(editor)).toBe(true);
+    expect(getHTML(editor)).toContain('<ol><li><p>one</p></li></ol>');
+    expect(getHTML(editor)).toContain('<ol data-resume=""><li><p>two</p></li></ol>');
+
+    // The flag rides on the node's data-resume attribute, so it survives a
+    // reload of the editor's HTML as well as the JSON the project saves.
+    const reloaded = createEditor(editor.getHTML());
+    caretAtText(reloaded, "two");
+    expect(isOrderedListResumed(reloaded)).toBe(true);
+    reloaded.destroy();
+
+    expect(setOrderedListResume(editor, false)).toBe(true);
+    expect(isOrderedListResumed(editor)).toBe(false);
+    expect(getHTML(editor)).not.toContain("data-resume");
+    editor.destroy();
+  });
+
+  it("drops an explicit start when the list continues", () => {
+    const editor = createEditor(
+      '<ol><li><p>one</p></li></ol><p>middle</p><ol start="4"><li><p>four</p></li></ol>',
+    );
+    caretAtText(editor, "four");
+    expect(setOrderedListResume(editor, true)).toBe(true);
+    expect(getHTML(editor)).toContain('<ol data-resume=""><li><p>four</p></li></ol>');
+    expect(getHTML(editor)).not.toContain('start="4"');
+    editor.destroy();
+  });
+
+  it("leaves a bullet list, a plain paragraph and a read-only editor alone", () => {
+    const bullet = createEditor('<ol><li><p>one</p><ul><li><p>child</p></li></ul></li></ol>');
+    caretAtText(bullet, "child");
+    expect(canContinueOrderedList(bullet)).toBe(false);
+    expect(setOrderedListResume(bullet, true)).toBe(false);
+
+    const paragraph = createEditor("<p>plain</p>");
+    paragraph.commands.setTextSelection(2);
+    expect(canContinueOrderedList(paragraph)).toBe(false);
+    expect(setOrderedListResume(paragraph, true)).toBe(false);
+
+    const readOnly = createEditor('<ol><li><p>one</p></li></ol>');
+    readOnly.setEditable(false);
+    caretAtText(readOnly, "one");
+    expect(setOrderedListResume(readOnly, true)).toBe(false);
+    bullet.destroy();
+    paragraph.destroy();
+    readOnly.destroy();
+  });
+
+  it("keeps a continued list's tail on resume when an empty item splits it", () => {
+    const editor = createEditor(
+      '<ol><li><p>Alpha</p></li></ol><p>middle</p><ol data-resume=""><li><p>Gamma</p></li><li><p></p></li><li><p>Delta</p></li></ol>',
+    );
+    let caret = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (caret >= 0) return false;
+      const paragraph = node.firstChild;
+      if (
+        node.type.name === "listItem" &&
+        node.childCount === 1 &&
+        paragraph?.type.name === "paragraph" &&
+        paragraph.content.size === 0
+      ) {
+        caret = pos + 2;
+        return false;
+      }
+      return true;
+    });
+    expect(caret).toBeGreaterThanOrEqual(0);
+    editor.commands.setTextSelection(caret);
+    expect(splitOrderedListOnEmptyItem(editor)).toBe(true);
+    // Both halves continue, and neither carries a counter that would
+    // override the continuation in the PDF.
+    expect(getHTML(editor)).toContain('<ol data-resume=""><li><p>Gamma</p></li></ol>');
+    expect(getHTML(editor)).toContain('<p></p><ol data-resume=""><li><p>Delta</p></li></ol>');
+    expect(getHTML(editor)).not.toContain('start="2"');
+    const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\setcounter{enumi}");
+    expect(latex.match(/\\begin\{enumerate\}\[resume\]/g)).toHaveLength(2);
+    editor.destroy();
+  });
+
+  it("keeps a continued list's tail on resume when a middle item loses its number", () => {
+    const editor = createEditor(
+      '<p>before</p><ol><li><p>one</p></li></ol><p>middle</p><ol data-resume=""><li><p>Gamma</p></li><li><p>Delta</p></li><li><p>Epsilon</p></li></ol>',
+    );
+    caretAtText(editor, "Delta");
+    expect(removeListItem(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toContain("<p>Delta</p>");
+    expect(getHTML(editor)).toContain('<ol data-resume=""><li><p>Epsilon</p></li></ol>');
+    expect(getHTML(editor)).not.toContain('start="3"');
+    const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\setcounter{enumi}");
+    editor.destroy();
+  });
+
+  it("exports the continued list with enumitem resume", () => {
+    const editor = createEditor(
+      "<ol><li><p>one</p></li></ol><p>middle</p><ol><li><p>two</p></li></ol>",
+    );
+    caretAtText(editor, "two");
+    expect(setOrderedListResume(editor, true)).toBe(true);
+    const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{enumitem}");
+    expect(latex).toContain("\\begin{enumerate}[resume]\n\\item two\n\\end{enumerate}");
+    expect(latex).not.toContain("\\setcounter{enumi}");
+    editor.destroy();
   });
 });
 

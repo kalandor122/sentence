@@ -89,6 +89,30 @@ export const HeadingLabel = Extension.create({
   },
 });
 
+// A numbered list can continue the previous list's numbering instead of
+// restarting at 1 (Word's "Continue Numbering"). The flag lives on the
+// orderedList node so a visual edit does not drop it before the LaTeX is
+// regenerated; documentToLatex writes it as enumitem's [resume].
+export const ListResume = Extension.create({
+  name: "listResume",
+
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["orderedList"],
+        attributes: {
+          resume: {
+            default: false,
+            parseHTML: (element) => element.hasAttribute("data-resume"),
+            renderHTML: (attributes) =>
+              attributes.resume ? { "data-resume": "" } : {},
+          },
+        },
+      },
+    ];
+  },
+});
+
 // Ctrl+Alt+1/2/3 switch the view (Visual, LaTeX, Split) and the ribbon and
 // status bar advertise them. StarterKit's heading extension binds the same
 // keys to setHeading, so pressing one both switched the view and turned the

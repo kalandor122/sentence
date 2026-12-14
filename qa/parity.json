@@ -309,7 +309,7 @@
       "n": 19,
       "title": "Numbered list continuation and multilevel",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "enumitem [resume] and nested enumerate",
       "assertion": "[resume] on continued lists; nesting depth within the model",
       "acceptance": "Numbering continues across an intervening paragraph",

@@ -226,6 +226,47 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-19 continued-numbering fixture with enumitem resume",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-19");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-19 assertion: the continued list carries enumitem's [resume], and
+      // the intervening paragraph is not numbered by a \setcounter restart.
+      expect(source).toContain("\\usepackage{enumitem}");
+      expect(source).toContain("\\begin{enumerate}[resume]\n\\item Gamma\n\\item Delta");
+      expect(source).not.toContain("\\setcounter{enumi}");
+      compileFixture("PAR-19");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "numbers a continued list 3 and 4 after an intervening paragraph",
+    () => {
+      const { pdf } = compileFixture("PAR-19");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      expect(layout.split("\f").filter((page) => page.trim()).length).toBe(1);
+      // The second list continues the first one's counter instead of
+      // restarting, so the paragraph between them does not print two "1."s.
+      expect(layout).toMatch(/^\s*1\.\s+Alpha/m);
+      expect(layout).toMatch(/^\s*2\.\s+Beta/m);
+      expect(layout).toMatch(/^\s*3\.\s+Gamma/m);
+      expect(layout).toMatch(/^\s*4\.\s+Delta/m);
+      expect(layout).not.toMatch(/^\s*1\.\s+Gamma/m);
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "balances the columns on the last page of the two-column fixture",
     () => {

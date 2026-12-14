@@ -1720,6 +1720,179 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain(expected);
   });
 
+  it("continues numbering across an intervening paragraph with enumitem", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "one" }] }],
+            },
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "two" }] }],
+            },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "An intervening paragraph." }],
+        },
+        {
+          type: "orderedList",
+          attrs: { resume: true },
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "three" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    // The resumed list keeps the counter where the first one stopped, so the
+    // paragraph between them does not restart it at 1.
+    expect(latex).toContain("\\usepackage{enumitem}");
+    expect(latex).toContain("\\begin{enumerate}[resume]\n\\item three\n\\end{enumerate}");
+    expect(latex).not.toContain("\\setcounter{enumi}");
+
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed.content.map((node) => node.type)).toEqual([
+      "orderedList",
+      "paragraph",
+      "orderedList",
+    ]);
+    expect(parsed.content[2]?.attrs).toEqual({ resume: true });
+    const again = documentToLatex(parsed, settings);
+    expect(again).toContain("\\begin{enumerate}[resume]");
+    expect(again).not.toContain("\\setcounter{enumi}");
+  });
+
+  it("imports a hand-written [resume] as a continued list", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{enumerate}",
+      "\\item one",
+      "\\end{enumerate}",
+      "",
+      "An intervening paragraph.",
+      "",
+      "\\begin{enumerate}[resume]",
+      "\\item three",
+      "\\end{enumerate}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content.map((node) => node.type)).toEqual([
+      "orderedList",
+      "paragraph",
+      "orderedList",
+    ]);
+    expect(parsed.content[2]?.attrs).toEqual({ resume: true });
+  });
+
+  it("round-trips resume on a nested enumerate", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "parent" }] },
+                {
+                  type: "orderedList",
+                  attrs: { resume: true },
+                  content: [
+                    {
+                      type: "listItem",
+                      content: [{ type: "paragraph", content: [{ type: "text", text: "child" }] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const nested = "\\begin{enumerate}[resume]\n\\item child\n\\end{enumerate}";
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\usepackage{enumitem}");
+    expect(latex).toContain(nested);
+
+    const parsed = latexToDocument(latex, settings).document;
+    const child = parsed.content[0]?.content?.[0]?.content?.[1];
+    expect(child?.type).toBe("orderedList");
+    expect(child?.attrs).toEqual({ resume: true });
+    expect(documentToLatex(parsed, settings)).toContain(nested);
+  });
+
+  it("writes a resumed list without an explicit counter", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          // A stray start left by an older split must not override [resume]:
+          // the PDF would start at 5 while the page draws the continuation.
+          attrs: { resume: true, start: 5 },
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "five" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\begin{enumerate}[resume]\n\\item five");
+    expect(latex).not.toContain("\\setcounter{enumi}");
+  });
+
+  it("lets a hand-written explicit counter win over [resume]", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{enumerate}[resume]",
+      "\\setcounter{enumi}{4}",
+      "\\item five",
+      "\\end{enumerate}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const list = parsed.content[0];
+    expect(list?.type).toBe("orderedList");
+    expect(list?.attrs).toEqual({ start: 5 });
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain("\\begin{enumerate}\n\\setcounter{enumi}{4}\n\\item five");
+    expect(exported).not.toContain("[resume]");
+  });
+
+  it("loads enumitem only when a list continues", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "one" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(documentToLatex(document, settings)).not.toContain("\\usepackage{enumitem}");
+  });
+
   it("imports hand-authored mixed nested lists without flattening them", () => {
     const latex = [
       "\\begin{document}",

@@ -1166,10 +1166,16 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       ].join("\n");
     case "orderedList": {
       const start = orderedListStart(node);
+      // enumitem's [resume] continues the counter where the previous
+      // enumerate stopped instead of resetting it, so a list that an
+      // intervening paragraph separates from its predecessor keeps counting.
+      // The two spellings disagree, and a setcounter would override the
+      // continuation in the PDF, so a resumed list never writes one.
+      const resumed = node.attrs?.resume === true;
       const counter = ENUM_COUNTERS[Math.min(enumDepth, ENUM_COUNTERS.length - 1)];
       return [
-        "\\begin{enumerate}",
-        ...(start === null ? [] : [`\\setcounter{${counter}}{${start - 1}}`]),
+        `\\begin{enumerate}${resumed ? "[resume]" : ""}`,
+        ...(resumed || start === null ? [] : [`\\setcounter{${counter}}{${start - 1}}`]),
         ...(node.content ?? []).map((item) => listItemToLatex(item, settings, enumDepth + 1)),
         "\\end{enumerate}",
       ].join("\n");
@@ -1462,6 +1468,17 @@ function containsBreakType(nodes: DocumentNode[] | undefined, breakType: BreakTy
   );
 }
 
+// enumitem is what gives enumerate its optional [resume] argument and the
+// package is only written for a document that continues a list; every other
+// source keeps exactly the preamble it had.
+function containsResumedList(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) =>
+      (node.type === "orderedList" && node.attrs?.resume === true) ||
+      containsResumedList(node.content),
+  );
+}
+
 // LaTeX drops a page break when the page it starts stays empty, which is the
 // case when the next thing it finds is another page-shipping break or
 // \end{document}. Blank paragraphs print nothing, so they do not fill it
@@ -1695,6 +1712,7 @@ export function documentToLatex(
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
     settings.columns === "two" && containsPinnedFloat(content);
+  const usesEnumitem = containsResumedList(content);
   // multicol supplies \columnbreak for a two-column document, so no definition
   // of our own may shadow it. In one column the kernel has no \columnbreak and
   // the break degrades to the page break Word's column break means there, so
@@ -1711,7 +1729,7 @@ ${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
 ${usesCaptionOf ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
-\\usepackage{ulem}
+${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${citationPackage(settings)}
 \\usepackage{microtype}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
@@ -3030,8 +3048,16 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
     throw new Error("Invalid LaTeX: lists can be nested at most four levels.");
   }
   const environment = type === "bulletList" ? "itemize" : "enumerate";
+  // enumitem's [resume] is the export spelling for a list that continues the
+  // previous one at the same depth, so it is read back onto the list itself.
+  const resumeOption =
+    type === "orderedList" && /^\\begin\{enumerate\}\[resume\]/.test(source);
+  const begin =
+    type === "orderedList"
+      ? /^\\begin\{enumerate\}(?:\[resume\])?\s*/
+      : /^\\begin\{itemize\}\s*/;
   let inner = source
-    .replace(new RegExp(`^\\\\begin\\{${environment}\\}\\s*`), "")
+    .replace(begin, "")
     .replace(new RegExp(`\\s*\\\\end\\{${environment}\\}$`), "");
   let start: number | null = null;
   if (type === "orderedList") {
@@ -3044,6 +3070,9 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
       }
     }
   }
+  // A hand-written \setcounter after [resume] is what the PDF actually
+  // prints, so the explicit counter wins and the list is not a continuation.
+  const resume = resumeOption && start === null;
   const starts: Array<{ start: number; bodyStart: number }> = [];
   let depth = 0;
   for (const match of inner.matchAll(/\\item\b|\\(?:begin|end)\{(?:itemize|enumerate)\}/g)) {
@@ -3059,7 +3088,13 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
   if (starts.length === 0) starts.push({ start: 0, bodyStart: 0 });
   return {
     type,
-    ...(start !== null && start !== 1 ? { attrs: { start } } : {}),
+    // The two are exclusive: [resume] continues the counter and an explicit
+    // \setcounter replaces it.
+    ...(resume
+      ? { attrs: { resume: true } }
+      : start !== null && start !== 1
+        ? { attrs: { start } }
+        : {}),
     content: starts.map((item, index) => ({
       type: "listItem",
       content: parseListItemContent(
@@ -4177,7 +4212,7 @@ export function latexToDocument(
       content.push(parseList(block, "bulletList"));
       continue;
     }
-    if (/^\\begin\{enumerate\}[\s\S]*\\end\{enumerate\}$/.test(block)) {
+    if (/^\\begin\{enumerate\}(?:\[resume\])?[\s\S]*\\end\{enumerate\}$/.test(block)) {
       content.push(parseList(block, "orderedList"));
       continue;
     }

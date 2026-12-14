@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import IconButton from "./IconButton";
 import ImageToolbar from "./ImageToolbar";
+import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import { changeIndent } from "../editor/indent";
@@ -436,6 +437,7 @@ export default function Ribbon({
 
       <TableToolbar editor={editor} />
       <ImageToolbar editor={editor} />
+      <ListToolbar editor={editor} />
 
       <div
         className="ribbon-content"

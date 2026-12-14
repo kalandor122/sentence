@@ -76,6 +76,77 @@ function isListNode(node: ProseMirrorNode): boolean {
 }
 
 /**
+ * Whether the numbered list holding the caret continues the previous list's
+ * numbering (Word's "Continue Numbering"). The innermost list decides, so a
+ * bullet list around the caret reports false rather than the number outside it.
+ */
+export function isOrderedListResumed(editor: Editor | null): boolean {
+  if (!editor) return false;
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth >= 1; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === "bulletList") return false;
+    if (node.type.name === "orderedList") return node.attrs.resume === true;
+  }
+  return false;
+}
+
+/**
+ * Whether the numbered list at the caret has an earlier numbered list beside
+ * it at the same level to continue. The toolbar offers Word's "Continue
+ * Numbering" for that common case; paragraphs between the two do not break the
+ * continuation, which is the whole point of the command. A nested list under
+ * a different parent item can still arrive with [resume] from a hand-written
+ * source; it exports the counter it continues even though the button is not
+ * offered there.
+ */
+export function canContinueOrderedList(editor: Editor | null): boolean {
+  if (!editor) return false;
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth >= 1; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === "bulletList") return false;
+    if (node.type.name !== "orderedList") continue;
+    if (node.attrs.resume === true) return true;
+    const container = $from.node(depth - 1);
+    const index = $from.index(depth - 1);
+    let earlier = false;
+    // Fragment.forEach's second argument is a position offset, not an index.
+    container.forEach((child, _offset, childIndex) => {
+      if (childIndex < index && child.type.name === "orderedList") earlier = true;
+    });
+    return earlier;
+  }
+  return false;
+}
+
+/**
+ * Continue the numbered list at the caret from the number the previous list
+ * stopped at, or restart it at 1. The export spells continuation as enumitem's
+ * [resume], so an explicit start is dropped when continuing: the two disagree,
+ * and the previous list's counter is what the continuation means. A bullet
+ * list or a plain paragraph has no number to continue.
+ */
+export function setOrderedListResume(editor: Editor, resume: boolean): boolean {
+  if (!editor.isEditable) return false;
+  const { state } = editor;
+  const { $from } = state.selection;
+  const list = findInnermostList($from, "orderedList");
+  if (!list) return false;
+  const tr = state.tr.setNodeMarkup($from.before(list.depth), undefined, {
+    ...list.node.attrs,
+    resume,
+    // Either direction starts from a clean counter: continuing follows the
+    // previous list, and restarting starts at 1. A start left behind by an
+    // older split would otherwise pin the list to a stale number.
+    start: 1,
+  });
+  editor.view.dispatch(tr.scrollIntoView());
+  editor.commands.focus();
+  return true;
+}
+
+/**
  * Enter at the end of a list item that owns a nested sublist should add a
  * sibling item after the sublist. ProseMirror's splitListItem instead moves the
  * sublist into the new item, silently reparenting every child. A sublist
@@ -208,6 +279,13 @@ export function splitOrderedListOnEmptyItem(editor: Editor): boolean {
   if (index >= items.length - 1) return false;
 
   const start = Number(list.attrs.start ?? 1);
+  // A continued list's tail keeps counting from the half above it, which is
+  // what [resume] means; an explicit start here would override that in the
+  // PDF and make the tail print a different number than the page draws.
+  const continuation =
+    list.attrs.resume === true
+      ? { ...list.attrs, start: 1 }
+      : { ...list.attrs, start: (Number.isSafeInteger(start) ? start : 1) + index };
   const blocks: ProseMirrorNode[] = [];
   const listPos = $from.before(-2);
   let paragraphPos = listPos;
@@ -217,12 +295,7 @@ export function splitOrderedListOnEmptyItem(editor: Editor): boolean {
     paragraphPos += before.nodeSize;
   }
   blocks.push($from.parent.type.create($from.parent.attrs));
-  blocks.push(
-    list.type.create(
-      { ...list.attrs, start: (Number.isSafeInteger(start) ? start : 1) + index },
-      items.slice(index + 1),
-    ),
-  );
+  blocks.push(list.type.create(continuation, items.slice(index + 1)));
 
   const tr = state.tr.replaceWith(listPos, listPos + list.nodeSize, blocks);
   tr.setSelection(TextSelection.create(tr.doc, paragraphPos + 1));
@@ -317,8 +390,11 @@ function liftSelectedItems(
     itemPos += item.nodeSize;
   });
   if (range.last < items.length - 1) {
+    // A continued list has no local number to pin the tail to: [resume] makes
+    // it count on from the half above, so the tail keeps the flag and no
+    // explicit start that would override it.
     const attrs =
-      listType === "orderedList"
+      listType === "orderedList" && list.attrs.resume !== true
         ? { ...list.attrs, start: baseStart + range.last + 1 }
         : list.attrs;
     blocks.push(list.type.create(attrs, items.slice(range.last + 1)));
@@ -518,7 +594,9 @@ function restoreListItem(
     // sublist earlier so the items land on the numbers they had before.
     const start = Number(next.attrs.start ?? 1);
     const baseStart = Number.isSafeInteger(start) && start > 1 ? start : 1;
-    if (baseStart > newItems.length) {
+    // A continued sublist counts on from the list above it, so it has no local
+    // start to move back; setting one would override [resume] in the PDF.
+    if (next.attrs.resume !== true && baseStart > newItems.length) {
       tr = tr.setNodeMarkup(blockStart, undefined, {
         ...next.attrs,
         start: baseStart - newItems.length,
