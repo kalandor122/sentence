@@ -201,6 +201,30 @@ export const ProjectImage = Image.extend({
         renderHTML: (attributes) =>
           attributes.wrapWidth ? { "data-wrap-width": attributes.wrapWidth } : {},
       },
+      // A figure floats by default. "In line with text" (Word's wrapping
+      // choice) pins it where it sits; the exporter writes that as float's [H].
+      placement: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-figure-placement"),
+        renderHTML: (attributes) =>
+          attributes.placement === "inline" ? { "data-figure-placement": "inline" } : {},
+      },
+      // A width the user picked, as a fraction of the text block. Without one
+      // the exporter prints the picture at its own size.
+      widthFraction: {
+        default: null,
+        parseHTML: (element) => {
+          const value = element.getAttribute("data-figure-width");
+          const fraction = value === null ? NaN : Number(value);
+          // The model stores a number; an HTML reload must not turn it into a
+          // string the exporter then has to coerce.
+          return Number.isFinite(fraction) ? fraction : null;
+        },
+        renderHTML: (attributes) =>
+          attributes.widthFraction !== null && attributes.widthFraction !== undefined
+            ? { "data-figure-width": String(attributes.widthFraction) }
+            : {},
+      },
     };
   },
 
@@ -208,7 +232,16 @@ export const ProjectImage = Image.extend({
   // \caption is visible under it while editing.
   renderHTML({ node, HTMLAttributes }) {
     const caption = stringAttribute(node, "caption");
-    const image: DOMOutputSpec = ["img", HTMLAttributes];
+    // The page previews a chosen fraction of the text block, so a half-width
+    // figure looks on screen the way it prints.
+    const rawWidth = node.attrs.widthFraction;
+    const fraction =
+      typeof rawWidth === "number" ? rawWidth : typeof rawWidth === "string" ? Number(rawWidth) : NaN;
+    const sized =
+      Number.isFinite(fraction) && fraction > 0 && fraction <= 1
+        ? { ...HTMLAttributes, style: `width: ${fraction * 100}%` }
+        : HTMLAttributes;
+    const image: DOMOutputSpec = ["img", sized];
     return caption
       ? ["figure", { class: "figure-block" }, image, ["figcaption", {}, caption]]
       : ["figure", { class: "figure-block" }, image];

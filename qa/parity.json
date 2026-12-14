@@ -293,7 +293,7 @@
       "n": 18,
       "title": "Figure placement and width",
       "batch": "R2",
-      "status": "partial",
+      "status": "done",
       "idiom": "[htbp] default, [H] for in-line, width=0.N\\textwidth",
       "assertion": "float placement option and width fraction present",
       "acceptance": "Figure stays on the page after its anchor; width measures to the configured fraction",

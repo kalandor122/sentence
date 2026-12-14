@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-18 figure placement and width",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 0,
+    "columns": "one",
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "lineNumbers": false,
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "ANCHORMARK the figure follows this line."
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "assets/plot.png",
+          "alt": "plot",
+          "caption": "FIGUREMARK inline figure",
+          "placement": "inline",
+          "widthFraction": 0.5
+        }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "AFTERMARK the text continues after the figure."
+          }
+        ]
+      }
+    ]
+  },
+  "sourceHash": "",
+  "updatedAt": "2026-12-14T00:00:00Z"
+}

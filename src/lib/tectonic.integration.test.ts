@@ -49,6 +49,10 @@ const hasPdftoppm = (() => {
   const probe = spawnSync("pdftoppm", ["-v"], { encoding: "utf8" });
   return probe.error === undefined && probe.status === 0;
 })();
+const hasPdfimages = (() => {
+  const probe = spawnSync("pdfimages", ["-v"], { encoding: "utf8" });
+  return probe.error === undefined && probe.status === 0;
+})();
 
 function compileSource(
   name: string,
@@ -1094,6 +1098,27 @@ describe("bundled Tectonic PDF pipeline", () => {
   );
 
   it.skipIf(!enabled)(
+    "compiles the PAR-18 figure fixture with an in-line placement and width",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-18");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-18 assertion: float placement option and width fraction present.
+      expect(source).toContain("\\begin{figure}[H]");
+      expect(source).toContain("width=0.5\\textwidth");
+      expect(source).toContain("\\usepackage{float}");
+      compileFixture("PAR-18");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
     "compiles the PAR-09 drop-cap fixture with lettrine",
     () => {
       const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-09");
@@ -1563,6 +1588,49 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(runs).toHaveLength(3);
       expect(runs[0]).toBeGreaterThan(runs[1]);
       expect(runs[2]).toBeGreaterThan(runs[1]);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext || !hasPdfimages)(
+    "keeps the figure after its anchor and at half the text width",
+    () => {
+      const { pdf } = compileFixture("PAR-18");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const pages = bbox.split(/<page /).slice(1);
+      // [H] keeps the figure on the page that holds its anchor.
+      expect(pages.length).toBe(1);
+      const wordY = (word: string) => {
+        const match = bbox.match(new RegExp(`<word [^>]*yMax="([\\d.]+)"[^>]*>${word}</word>`));
+        return match ? Number(match[1]) : NaN;
+      };
+      const anchor = wordY("ANCHORMARK");
+      const caption = wordY("FIGUREMARK");
+      const after = wordY("AFTERMARK");
+      expect(anchor).toBeGreaterThanOrEqual(0);
+      // Reading down the page: anchor text, then the figure's caption, then the
+      // text that follows the figure.
+      expect(caption).toBeGreaterThan(anchor);
+      expect(after).toBeGreaterThan(caption);
+
+      // pdfimages reports the picture in pixels and its resolution; the width
+      // on the page is width * 72 / x-ppi points.
+      const list = spawnSync("pdfimages", ["-list", pdf], { encoding: "utf8" }).stdout;
+      const row = list
+        .split(/\r?\n/)
+        .find((line) => /^\s*1\s+\d+\s+image\b/.test(line));
+      expect(row).toBeDefined();
+      const columns = (row ?? "").trim().split(/\s+/);
+      const pixels = Number(columns[3]);
+      const xPpi = Number(columns[12]);
+      expect(pixels).toBeGreaterThan(0);
+      expect(xPpi).toBeGreaterThan(0);
+      const printed = (pixels * 72) / xPpi;
+      // A4 is 595.28pt wide; 1in margins leave a 451.28pt text block.
+      const textWidth = 595.28 - 2 * 72;
+      expect(Math.abs(printed / textWidth - 0.5)).toBeLessThan(0.02);
     },
     120_000,
   );

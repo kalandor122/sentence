@@ -584,6 +584,20 @@ function nodesContainColumnWidths(nodes: DocumentNode[] | undefined): boolean {
       : nodesContainColumnWidths(node.content),
   );
 }
+
+// A figure the user placed "in line with text" is pinned with float's [H] in
+// one column too. A cell picture is not a float and never needs the package.
+function containsInLineFigure(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "table") return false;
+    return (
+      (node.type === "image" &&
+        attribute(node, "placement") === "inline" &&
+        attribute(node, "env") !== "figure*") ||
+      containsInLineFigure(node.content)
+    );
+  });
+}
 // The preview renders colour commands inside a formula, so the export has to
 // load xcolor whenever one appears in math as well as in a text mark.
 const MATH_COLOR_COMMAND =
@@ -1746,6 +1760,17 @@ function cellImageWidth(columns: number): string {
   return `\\dimexpr\\linewidth-${2 * columns}\\tabcolsep\\relax`;
 }
 
+// A width the user picked, as a fraction of the text block. The model stores a
+// number, but an HTML paste and a hand-written source can carry the same value
+// as a string, so both are accepted; anything outside (0, 1] is not a fraction
+// the exporter wrote and falls back to the picture's own size.
+function figureWidthFraction(node: DocumentNode): number | null {
+  const value = node.attrs?.widthFraction;
+  const fraction =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(fraction) && fraction > 0 && fraction <= 1 ? fraction : null;
+}
+
 function imageOptions(
   node: DocumentNode,
   settings: ProjectSettings,
@@ -1753,6 +1778,10 @@ function imageOptions(
   columns = 0,
   widthLimit?: number,
 ): string | null {
+  const fraction = inline ? null : figureWidthFraction(node);
+  if (fraction !== null) {
+    return fraction >= 1 ? "width=\\textwidth" : `width=${fraction}\\textwidth`;
+  }
   const size = naturalImageSize(node);
   if (!size) return null;
   const geometry = pageGeometry(settings);
@@ -1821,10 +1850,14 @@ function imageToLatex(
   // source round trip does not lose it: a figure has no other place for it.
   // A starred figure spans both columns; keep it that way.
   const env = attribute(node, "env") === "figure*" ? "figure*" : "figure";
-  // multicols drops floats, and Word's pictures are inline, so a two-column
-  // document pins the figure in place with float's [H]. One column keeps the
-  // ordinary float placement.
-  const placement = settings.columns === "two" && env === "figure" ? "H" : "htbp";
+  // multicols drops floats, so a two-column document pins its figures in place
+  // with float's [H]. One column floats the figure unless the user chose "in
+  // line with text", which asks for the same pinned placement.
+  const placement =
+    env === "figure" &&
+    (settings.columns === "two" || attribute(node, "placement") === "inline")
+      ? "H"
+      : "htbp";
   // The caption package's position option does not move the caption, so a
   // caption set above the picture is written before the graphic. The label
   // travels with the caption that numbers the float.
@@ -2343,10 +2376,12 @@ export function documentToLatex(
   // has to be loaded before the body.
   const usesTabularx = nodesContainColumnWidths(content);
   const shadedHeader = nodesContainHeaderShade(content);
-  // [H] is float's placement and is only written for two columns, where
-  // multicols would otherwise drop a figure or table instead of printing it.
+  // [H] is float's placement. Two columns need it because multicols would
+  // otherwise drop a float instead of printing it; one column needs it when the
+  // figure is placed in line with the text.
   const usesFloatPlacement =
-    settings.columns === "two" && containsPinnedFloat(content);
+    containsInLineFigure(content) ||
+    (settings.columns === "two" && containsPinnedFloat(content));
   const usesEnumitem = containsResumedList(content);
   // multicol supplies \columnbreak for a two-column document, so no definition
   // of our own may shadow it. In one column the kernel has no \columnbreak and
@@ -3448,10 +3483,22 @@ function parsedWrapFigure(source: string): { side: "left" | "right"; width: numb
   return { side: match[1] === "l" ? "left" : "right", width };
 }
 
+// The width fraction the exporter writes into \includegraphics. A width in
+// `bp` or \linewidth is the automatic sizing, not a choice the user made, so
+// only `0.N\textwidth` and `\textwidth` are read back as a fraction.
+function imageWidthFraction(options: string): number | null {
+  const match = options.match(
+    /(?:^|,)\s*width\s*=\s*(?:(\d*\.?\d+)\s*)?\\textwidth(?![a-zA-Z])/,
+  );
+  if (!match) return null;
+  const fraction = match[1] === undefined ? 1 : Number(match[1]);
+  return Number.isFinite(fraction) && fraction > 0 && fraction <= 1 ? fraction : null;
+}
+
 // A figure's caption is the only text LaTeX carries for it, so it doubles as the
 // alt text unless an explicit alt comment says otherwise.
 function figureImageNode(source: string): DocumentNode {
-  const graphic = source.match(/\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}/);
+  const graphic = source.match(/\\includegraphics(?:\[([^\]]*)\])?\{([^}]*)\}/);
   const caption = commandArgument(source, "\\caption");
   const captionText = caption ? decodeLatexText(caption) : "";
   const altComment = source.match(/% Sentence alt: ([^\r\n]*)/);
@@ -3460,16 +3507,25 @@ function figureImageNode(source: string): DocumentNode {
   // on the image node means the next export still writes it after the caption.
   const label = source.match(/\\label\{([^{}]*)\}/)?.[1];
   const wrap = parsedWrapFigure(source);
+  const begin = source.match(/\\begin\{(figure\*?)\}(?:\[([^\]]*)\])?/);
+  const env = begin?.[1] === "figure*" ? "figure*" : undefined;
+  // [H] is float's pinned placement, which the model calls "in line with text".
+  // A starred figure always floats, so an [H] there is not a placement choice.
+  const inLine =
+    env !== "figure*" &&
+    (begin?.[2] ?? "").split(",").some((option) => option.trim() === "H");
+  const widthFraction = imageWidthFraction(graphic?.[1] ?? "");
   return {
     type: "image",
     attrs: {
-      src: decodeLatexVerbatim(graphic?.[1] ?? ""),
+      src: decodeLatexVerbatim(graphic?.[2] ?? ""),
       alt: altText || captionText,
       caption: captionText,
       ...(label ? { label: latexReferenceTarget(label) } : {}),
-      ...(wrap
-        ? { wrap: wrap.side, wrapWidth: wrap.width }
-        : source.includes("\\begin{figure*}") ? { env: "figure*" } : {}),
+      ...(wrap ? { wrap: wrap.side, wrapWidth: wrap.width } : {}),
+      ...(env ? { env } : {}),
+      ...(inLine ? { placement: "inline" } : {}),
+      ...(widthFraction !== null ? { widthFraction } : {}),
     },
   };
 }

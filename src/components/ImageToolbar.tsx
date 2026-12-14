@@ -11,6 +11,28 @@ interface ImageToolbarProps {
 // the caption is shown under the figure and written as \caption in LaTeX, the
 // label is the \label a cross-reference points at, and the wrap controls pick
 // the side and width of the wrapfigure that sets the picture in the text.
+// Width choices as fractions of the text block, which is exactly what the
+// exporter writes into \includegraphics.
+const FIGURE_WIDTHS = [
+  { value: "", label: "Natural" },
+  { value: "0.25", label: "25%" },
+  { value: "0.5", label: "50%" },
+  { value: "0.75", label: "75%" },
+  { value: "1", label: "100%" },
+];
+
+// The stored fraction is a number the exporter reads; a source import or an
+// HTML paste can hand the editor a string, so both are understood.
+function widthFractionValue(value: unknown): string {
+  const fraction =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(fraction) && fraction > 0 && fraction <= 1 ? String(fraction) : "";
+}
+
+// A figure's placement, width and caption are edited here while the image is
+// selected; the same choices become the float option, the width fraction and
+// \caption in LaTeX. The caption is shown under the figure and written as
+// \caption, and the label is the \label a cross-reference points at.
 export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
   if (!editor || !editor.isEditable || !editor.isActive("image")) return null;
 
@@ -28,10 +50,74 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
   // emitting markup the engine drops or mislays.
   const inColumns = columns === "two";
   const nested = editor.state.selection.$from.depth > 0;
+  // A starred figure spans both columns and stays a float; multicols drops
+  // floats, so every other figure in a two-column document is pinned in place.
+  // A picture in a table cell is not a float at all, so neither choice applies.
+  const inCell = editor.isActive("table");
+  const fullWidth = attributes.env === "figure*";
+  const pinnedByColumns = columns === "two" && !fullWidth;
+  const placement = pinnedByColumns || attributes.placement === "inline" ? "inline" : "float";
+  const placementHint = inCell
+    ? "Pictures in a table cell are sized to the cell"
+    : fullWidth
+      ? "A full-width figure stays a float"
+      : pinnedByColumns
+        ? "Two-column figures stay in place"
+        : undefined;
+  const width = widthFractionValue(attributes.widthFraction);
+  // A hand-written source can carry a fraction the presets do not cover; show
+  // it as its own option instead of leaving the select blank.
+  const widthChoices =
+    width !== "" && !FIGURE_WIDTHS.some((choice) => choice.value === width)
+      ? [
+          FIGURE_WIDTHS[0],
+          { value: width, label: `${Math.round(Number(width) * 100)}%` },
+          ...FIGURE_WIDTHS.slice(1),
+        ]
+      : FIGURE_WIDTHS;
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Image tools">
       <span className="table-toolbar-title" aria-hidden="true">Image</span>
+      <div className="table-toolbar-group" role="group" aria-label="Figure layout">
+        <label className="table-toolbar-caption">
+          Placement
+          <select
+            className="ribbon-select size-select"
+            aria-label="Figure placement"
+            title={placementHint}
+            value={placement}
+            disabled={inCell || fullWidth || pinnedByColumns}
+            onChange={(event) =>
+              editor.commands.updateAttributes("image", {
+                placement: event.target.value === "inline" ? "inline" : null,
+              })
+            }
+          >
+            <option value="float">Float</option>
+            <option value="inline">In line</option>
+          </select>
+        </label>
+        <label className="table-toolbar-caption">
+          Width
+          <select
+            className="ribbon-select size-select"
+            aria-label="Figure width"
+            title={inCell ? "Pictures in a table cell are sized to the cell" : "Width as a fraction of the text block"}
+            value={width}
+            disabled={inCell}
+            onChange={(event) =>
+              editor.commands.updateAttributes("image", {
+                widthFraction: event.target.value ? Number(event.target.value) : null,
+              })
+            }
+          >
+            {widthChoices.map((choice) => (
+              <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+          </select>
+        </label>
+      </div>
       <div className="table-toolbar-group" role="group" aria-label="Image options">
         <label className="table-toolbar-caption">
           Caption

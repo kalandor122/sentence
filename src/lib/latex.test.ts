@@ -4951,6 +4951,78 @@ describe("LaTeX generation", () => {
     expect(oneColumn).toContain("\\begin{table}[htbp]");
   });
 
+  it("pins a figure placed in line with text and scales it to the chosen width", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Anchor." }] },
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/plot.png",
+            alt: "plot",
+            caption: "Measured plot",
+            placement: "inline",
+            widthFraction: 0.5,
+            // The measured size would print the picture at 375bp; the chosen
+            // fraction has to win over it.
+            naturalWidth: 500,
+            naturalHeight: 300,
+          },
+        },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    // "In line with text" is float's [H], and the chosen width is the fraction
+    // of the text block the graphic measures to in the PDF.
+    expect(latex).toContain("\\usepackage{float}");
+    expect(latex).toContain("\\begin{figure}[H]");
+    expect(latex).toContain("\\includegraphics[width=0.5\\textwidth]{assets/images/plot.png}");
+    expect(latex).not.toContain("375.00bp");
+    // A 100% choice is the text block itself, not a fraction of it.
+    const fullWidth = documentToLatex(
+      {
+        type: "doc",
+        content: [{ type: "image", attrs: { path: "assets/images/plot.png", widthFraction: 1 } }],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(fullWidth).toContain("width=\\textwidth");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS).document;
+    const image = parsed.content?.[1];
+    expect(image?.type).toBe("image");
+    expect(image?.attrs?.placement).toBe("inline");
+    expect(image?.attrs?.widthFraction).toBe(0.5);
+    expect(image?.attrs?.caption).toBe("Measured plot");
+    // The parsed source exports the same float option and fraction again.
+    expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toBe(latex);
+  });
+
+  it("reads a hand-written [H] figure and width fraction back into the model", () => {
+    const source = [
+      "\\documentclass[a4paper]{article}",
+      "\\usepackage{graphicx}",
+      "\\usepackage{float}",
+      "\\begin{document}",
+      "Anchor.",
+      "\\begin{figure}[H]",
+      "\\centering",
+      "\\includegraphics[width=0.25\\textwidth]{assets/images/plot.png}",
+      "\\caption{Quarter plot}",
+      "\\end{figure}",
+      "After.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    const image = parsed.document.content?.find((node) => node.type === "image");
+    expect(image?.attrs?.placement).toBe("inline");
+    expect(image?.attrs?.widthFraction).toBe(0.25);
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported).toContain("\\begin{figure}[H]");
+    expect(exported).toContain("width=0.25\\textwidth");
+  });
+
   it("writes a full-width figure between the column environments", () => {
     const document: SentenceDocument = {
       type: "doc",
@@ -6106,6 +6178,21 @@ describe("LaTeX generation", () => {
     expect(second.content[1].content?.[1].attrs?.src).toBe(
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==",
     );
+  });
+
+  it("keeps the committed PAR-18 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-18");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    // PAR-18 assertion: the float placement option and the width fraction are
+    // both present in the source.
+    expect(tex).toContain("\\begin{figure}[H]");
+    expect(tex).toContain("width=0.5\\textwidth");
   });
 });
 

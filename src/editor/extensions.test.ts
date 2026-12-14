@@ -9,6 +9,7 @@ import {
   MathBlock,
   MathInline,
   ParagraphStyle,
+  ProjectImage,
   ViewModeShortcuts,
 } from "./extensions";
 import {
@@ -336,5 +337,39 @@ describe("CommentMark", () => {
     editor.commands.undo();
     expect(editor.getText()).toBe("A sentence");
     editor.destroy();
+  });
+});
+
+describe("ProjectImage", () => {
+  it("keeps an in-line figure's width fraction through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, ProjectImage],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "image",
+            attrs: {
+              src: "assets/plot.png",
+              caption: "Plot",
+              placement: "inline",
+              widthFraction: 0.5,
+            },
+          },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-figure-placement="inline"');
+    expect(html).toContain('data-figure-width="0.5"');
+    // The page draws the picture at the same fraction of the text block.
+    expect(html).toContain("width: 50%");
+
+    const reloaded = new Editor({ extensions: [StarterKit, ProjectImage], content: html });
+    const image = reloaded.getJSON().content?.[0];
+    expect(image?.attrs?.placement).toBe("inline");
+    expect(image?.attrs?.widthFraction).toBe(0.5);
+    editor.destroy();
+    reloaded.destroy();
   });
 });
