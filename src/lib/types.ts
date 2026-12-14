@@ -214,6 +214,13 @@ export type TableBorders = "lines" | "booktabs" | "none";
 export type TableAlignment = "left" | "center" | "right";
 
 /**
+ * Vertical alignment inside a table cell, matching Word's Top, Middle and
+ * Bottom cell alignment. Top is the default and stays a plain l/c/r column;
+ * the other two become array's m{…} / b{…} column types.
+ */
+export type TableCellVerticalAlign = "top" | "center" | "bottom";
+
+/**
  * Page background colour, picked from the design tokens in docs/DESIGN.md.
  * "default" is the uncoloured white paper; every other token is written as
  * `\pagecolor{token}` and defined in the preamble from its token value.

@@ -14690,3 +14690,151 @@ describe("table of contents depth and title (PAR-30)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+describe("cell vertical alignment (PAR-53)", () => {
+  const cell = (
+    text: string,
+    attrs?: Record<string, string | number>,
+    header = false,
+  ): DocumentNode => ({
+    type: header ? "tableHeader" : "tableCell",
+    ...(attrs ? { attrs } : {}),
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const tableDocument = (
+    attrs: Record<string, string | number[]> | undefined,
+    rows: DocumentNode[][],
+  ): SentenceDocument => ({
+    type: "doc",
+    content: [
+      {
+        type: "table",
+        ...(attrs ? { attrs } : {}),
+        content: rows.map((row) => ({ type: "tableRow", content: row })),
+      },
+    ],
+  });
+  const tabularSpec = (latex: string): string =>
+    latex.match(/\\begin\{tabular\}\{(.+)\}\n/)?.[1] ?? "";
+
+  it("writes m/b column types for centred and bottom cells and leaves top l/c/r", () => {
+    const document = tableDocument(undefined, [
+      [cell("CENTER", { verticalAlign: "center" }, true), cell("BOTTOM", { verticalAlign: "bottom" }, true)],
+      [cell("MID", { verticalAlign: "center" }), cell("LOW", { verticalAlign: "bottom" })],
+    ]);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const spec = tabularSpec(latex);
+    expect(spec.match(/m\{/g)).toHaveLength(1);
+    expect(spec.match(/b\{/g)).toHaveLength(1);
+    expect(latex).toContain("\\usepackage{array}");
+
+    const withTop = tableDocument(undefined, [
+      [cell("CENTER", { verticalAlign: "center" }, true), cell("TOP", undefined, true)],
+      [cell("MID", { verticalAlign: "center" }), cell("LEAVE")],
+    ]);
+    const mixed = documentToLatex(withTop, DEFAULT_SETTINGS);
+    const mixedSpec = tabularSpec(mixed);
+    expect(mixedSpec.match(/m\{/g)).toHaveLength(1);
+    expect(mixedSpec.endsWith("l")).toBe(true);
+    expect(mixedSpec).not.toContain("b{");
+
+    const plain = tableDocument(undefined, [
+      [cell("H1", undefined, true), cell("H2", undefined, true)],
+      [cell("A"), cell("B")],
+    ]);
+    const plainLatex = documentToLatex(plain, DEFAULT_SETTINGS);
+    expect(plainLatex).toContain("\\begin{tabular}{ll}");
+    expect(plainLatex).not.toContain("\\usepackage{array}");
+    // Top cells never change the source a document with no vertical alignment
+    // already had.
+    const topMarked = tableDocument(undefined, [
+      [cell("H1", { verticalAlign: "top" }, true), cell("H2", undefined, true)],
+      [cell("A"), cell("B")],
+    ]);
+    expect(documentToLatex(topMarked, DEFAULT_SETTINGS)).toBe(plainLatex);
+  });
+
+  it("round-trips centred and bottom cells, including column widths", () => {
+    const document = tableDocument({ columnWidths: [40, 60] }, [
+      [cell("CENTER", { verticalAlign: "center" }, true), cell("BOTTOM", { verticalAlign: "bottom" }, true)],
+      [cell("MID", { verticalAlign: "center" }), cell("LOW", { verticalAlign: "bottom" })],
+    ]);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const spec = tabularSpec(latex);
+    expect(spec).toContain("0.4\\linewidth");
+    expect(spec).toContain("0.6\\linewidth");
+    expect(latex).not.toContain("tabularx");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps a top column on p{…} when a width table also has an aligned column", () => {
+    const document = tableDocument({ columnWidths: [40, 60] }, [
+      [cell("CENTER", { verticalAlign: "center" }, true), cell("TOP", undefined, true)],
+      [cell("MID", { verticalAlign: "center" }), cell("LEAVE")],
+    ]);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const spec = tabularSpec(latex);
+    expect(spec.match(/m\{/g)).toHaveLength(1);
+    expect(spec.match(/p\{/g)).toHaveLength(1);
+    expect(latex).not.toContain("tabularx");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("carries a spanning cell's vertical alignment on \\multirow and reads it back", () => {
+    const document = tableDocument(undefined, [
+      [cell("SPAN", { rowspan: 2, verticalAlign: "bottom" }, true), cell("TOP", undefined, true)],
+      [cell("UNDER")],
+    ]);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\multirow[b]{2}{*}{SPAN}");
+    expect(latex).toContain("\\usepackage{multirow}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("imports a hand-written m/b column spec and reports the width it drops", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{m{4cm}b{4cm}}",
+      "\\hline",
+      "ZXMID & ZXBOT \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const cells = parsed.content[0]?.content?.[0]?.content;
+    expect(cells?.[0]?.attrs?.verticalAlign).toBe("center");
+    expect(cells?.[1]?.attrs?.verticalAlign).toBe("bottom");
+    expect(unrepresentableLatexFeatures(source)).toContain(
+      "the hand-written table column specification",
+    );
+  });
+
+  it("keeps the committed PAR-53 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-53");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    const spec = tabularSpec(tex);
+    // Both columns of the fixture are centred, so both carry array's m type.
+    expect(spec.match(/m\{/g)).toHaveLength(2);
+    expect(tex).toContain("\\usepackage{array}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, { ...saved.settings, preamble: "" });
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

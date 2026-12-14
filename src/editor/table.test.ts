@@ -2,11 +2,14 @@
 import { Editor } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import TableToolbar from "../components/TableToolbar";
 import { DEFAULT_SETTINGS } from "../lib/defaults";
 import { documentToLatex, latexToDocument } from "../lib/latex";
 import type { SentenceDocument } from "../lib/types";
-import { CaptionTable } from "./table";
+import { CaptionTable, CaptionTableCell, CaptionTableHeader } from "./table";
 
 function cellType(header: boolean): "tableHeader" | "tableCell" {
   return header ? "tableHeader" : "tableCell";
@@ -805,5 +808,46 @@ describe("CaptionTable", () => {
     expect(editor.view.dom.querySelector(".table-notes")).toBeNull();
     editor.destroy();
     reloaded.destroy();
+  });
+
+  it("offers and stores vertical cell alignment in the editor and toolbar", () => {
+    const editor = new Editor({
+      extensions: [
+        StarterKit,
+        TableKit.configure({ table: false, tableCell: false, tableHeader: false }),
+        CaptionTable,
+        CaptionTableCell,
+        CaptionTableHeader,
+      ],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "table",
+            content: [
+              { type: "tableRow", content: [cell(true), cell(true)] },
+              { type: "tableRow", content: [cell(false), cell(false)] },
+            ],
+          },
+        ],
+      },
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    const before = renderToStaticMarkup(createElement(TableToolbar, { editor }));
+    expect(before).toContain('aria-label="Align cell top"');
+    expect(before).toContain('aria-label="Align cell middle"');
+    expect(before).toContain('aria-label="Align cell bottom"');
+    expect(editor.commands.setCellAttribute("verticalAlign", "center")).toBe(true);
+    const after = renderToStaticMarkup(createElement(TableToolbar, { editor }));
+    const middle = after.match(/<button[^>]*aria-label="Align cell middle"[^>]*>/)?.[0] ?? "";
+    expect(middle).toContain('aria-pressed="true"');
+    const document = editor.getJSON() as SentenceDocument;
+    const table = document.content.find((node) => node.type === "table");
+    expect(table?.content?.[0]?.content?.[0]?.attrs?.verticalAlign).toBe("center");
+    expect(editor.view.dom.querySelector("th")?.style.verticalAlign).toBe("middle");
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{array}");
+    expect(latex).toMatch(/\\begin\{tabular\}\{[^\n]*m\{/);
+    editor.destroy();
   });
 });

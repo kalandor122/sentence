@@ -5,6 +5,9 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignVerticalJustifyStart,
   Columns3,
   Merge,
   PaintBucket,
@@ -15,7 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { TableAlignment, TableBorders } from "../lib/types";
+import type { TableAlignment, TableBorders, TableCellVerticalAlign } from "../lib/types";
 import IconButton from "./IconButton";
 
 interface TableToolbarProps {
@@ -151,6 +154,12 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   const cellAttributes = editor.getAttributes(editor.isActive("tableHeader") ? "tableHeader" : "tableCell");
   const align: CellAlign =
     cellAttributes.align === "center" || cellAttributes.align === "right" ? cellAttributes.align : "left";
+  const verticalAlign: TableCellVerticalAlign =
+    cellAttributes.verticalAlign === "center" ||
+    cellAttributes.verticalAlign === "bottom" ||
+    cellAttributes.verticalAlign === "top"
+      ? cellAttributes.verticalAlign
+      : "top";
   const currentCaption = editor.getAttributes("table").caption;
   const caption = typeof currentCaption === "string" ? currentCaption : "";
   const currentLabel = editor.getAttributes("table").label;
@@ -332,6 +341,17 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         </IconButton>
         <IconButton label="Align cell right" compact active={align === "right"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("align", "right").run()}>
           <AlignRight size={15} />
+        </IconButton>
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Cell vertical alignment">
+        <IconButton label="Align cell top" compact active={verticalAlign === "top"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("verticalAlign", "top").run()}>
+          <AlignVerticalJustifyStart size={15} />
+        </IconButton>
+        <IconButton label="Align cell middle" compact active={verticalAlign === "center"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("verticalAlign", "center").run()}>
+          <AlignVerticalJustifyCenter size={15} />
+        </IconButton>
+        <IconButton label="Align cell bottom" compact active={verticalAlign === "bottom"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("verticalAlign", "bottom").run()}>
+          <AlignVerticalJustifyEnd size={15} />
         </IconButton>
       </div>
       {columnCount > 1 ? (

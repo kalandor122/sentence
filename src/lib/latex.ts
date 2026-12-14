@@ -29,6 +29,7 @@ import type {
   SentenceDocument,
   TableAlignment,
   TableBorders,
+  TableCellVerticalAlign,
   TabStop,
   TabStopAlignment,
   TabStopLeader,
@@ -896,14 +897,27 @@ function wrapWidthFraction(node: DocumentNode): number {
 
 // A table with preferred column widths is written as a tabularx, which needs
 // its package in the preamble. A table that repeats its header row uses
-// longtable instead, so only tables without that flag count. The widths
-// themselves are validated by tableColumnWidths, so a malformed attribute does
-// not load a package the export will not use.
-function nodesContainColumnWidths(nodes: DocumentNode[] | undefined): boolean {
+// longtable instead, and a table carrying vertical alignment spells the same
+// widths on p/m/b columns, so only tables that stay tabularx load tabularx.
+// The widths themselves are validated by tableColumnWidths, so a malformed
+// attribute does not load a package the export will not use.
+function nodesUseTabularx(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some((node) =>
     node.type === "table"
-      ? !tableRepeatsHeader(node) && tableColumnWidths(node) !== null
-      : nodesContainColumnWidths(node.content),
+      ? !tableRepeatsHeader(node) &&
+        tableColumnWidths(node) !== null &&
+        !tableHasVerticalAlignment(node)
+      : nodesUseTabularx(node.content),
+  );
+}
+
+// array supplies the m{…} and b{…} column types that carry cell vertical
+// alignment; a document whose cells are all top-aligned keeps its old source.
+function nodesContainVerticalAlignment(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) =>
+    node.type === "table"
+      ? tableHasVerticalAlignment(node)
+      : nodesContainVerticalAlignment(node.content),
   );
 }
 
@@ -2232,10 +2246,22 @@ function imageInCellToLatex(
 }
 
 type LatexColumnAlign = "l" | "c" | "r";
+type LatexVerticalAlign = TableCellVerticalAlign;
 
 function cellAlign(cell: DocumentNode): LatexColumnAlign {
   const align = attribute(cell, "align");
   return align === "center" ? "c" : align === "right" ? "r" : "l";
+}
+
+function cellVerticalAlign(cell: DocumentNode): LatexVerticalAlign {
+  const value = attribute(cell, "verticalAlign");
+  return value === "center" || value === "bottom" ? value : "top";
+}
+
+function tableHasVerticalAlignment(node: DocumentNode): boolean {
+  return tableRows(node).some((row) =>
+    row.some((cell) => cellVerticalAlign(cell) !== "top"),
+  );
 }
 
 // The rules a table draws are a model choice, not a fixed frame: plain \hline
@@ -2424,28 +2450,94 @@ function cellBlockToLatex(
   return containsHardBreak(child) ? `\\shortstack[${align}]{${inline}}` : inline;
 }
 
+interface TableCellColumnContext {
+  aligns: LatexColumnAlign[];
+  verticals: LatexVerticalAlign[];
+  shares: number[];
+  count: number;
+  widthsLocked: boolean;
+}
+
+// array's m/b column types need a width, unlike l/c/r. A table with preferred
+// widths reuses its percentage shares; any other aligned table gives each
+// column an equal share of the line. The two spellings differ so the importer
+// can recover explicit percentages without inventing them for equal columns.
+function columnWidthExpression(
+  share: number,
+  span: number,
+  context: TableCellColumnContext,
+): string {
+  if (context.widthsLocked) {
+    return `\\dimexpr${formatHsize(share)}\\linewidth-2\\tabcolsep\\relax`;
+  }
+  if (span === 1) {
+    return `\\dimexpr\\linewidth/${context.count}-2\\tabcolsep\\relax`;
+  }
+  return `\\dimexpr${span}\\linewidth/${context.count}-2\\tabcolsep\\relax`;
+}
+
+function columnJustifyModifier(align: LatexColumnAlign): string {
+  return align === "c" ? "\\centering" : align === "r" ? "\\raggedleft" : "\\raggedright";
+}
+
+function columnTypeSpec(
+  align: LatexColumnAlign,
+  vertical: LatexVerticalAlign,
+  width: string,
+): string {
+  const letter = vertical === "center" ? "m" : vertical === "bottom" ? "b" : "p";
+  return `>{${columnJustifyModifier(align)}\\arraybackslash}${letter}{${width}}`;
+}
+
+function widthForSpan(context: TableCellColumnContext, column: number, span: number): string {
+  const share = context.shares
+    .slice(column, column + span)
+    .reduce((sum, value) => sum + value, 0);
+  return columnWidthExpression(share, span, context);
+}
+
 function tableCellToLatex(
   cell: DocumentNode,
-  columnAlign: LatexColumnAlign,
+  column: number,
+  context: TableCellColumnContext,
   settings: ProjectSettings,
-  columns: number,
 ): string {
   const children = cell.content ?? [];
   const align = cellAlign(cell);
+  const vertical = cellVerticalAlign(cell);
   // `\\` ends the tabular row, so a Shift+Enter line break cannot be written
   // inside a cell that way. A \shortstack stacks the lines within the cell and
   // is valid in an l, c or r column, so the break stays where the page shows it.
   const body = children
-    .map((child) => cellBlockToLatex(child, settings, columns, align))
+    .map((child) => cellBlockToLatex(child, settings, context.count, align))
     .filter(Boolean)
     .join("\\par ");
   const span = tableCellSpan(cell);
   const rowspan = tableCellRowspan(cell);
   // \multirow's star width keeps the box as wide as the text, which is what a
   // visual merge means; a real width argument has no setting to come back to.
-  const merged = rowspan > 1 ? `\\multirow{${rowspan}}{*}{${body}}` : body;
-  if (span > 1) return `\\multicolumn{${span}}{${align}}{${merged}}`;
-  return align === columnAlign ? merged : `\\multicolumn{1}{${align}}{${merged}}`;
+  // Its optional position letter carries the vertical alignment of a spanning
+  // cell; an untouched cell keeps the package's own default without an option.
+  const verticalAttr = attribute(cell, "verticalAlign");
+  const vpos =
+    verticalAttr === "center"
+      ? "[c]"
+      : verticalAttr === "bottom"
+        ? "[b]"
+        : verticalAttr === "top"
+          ? "[t]"
+          : "";
+  const merged = rowspan > 1 ? `\\multirow${vpos}{${rowspan}}{*}{${body}}` : body;
+  const columnAlign = context.aligns[column] ?? "l";
+  const columnVertical = context.verticals[column] ?? "top";
+  if (span === 1 && align === columnAlign && vertical === columnVertical) return merged;
+  // Top cells in a top column keep the old plain letter form, so a centered or
+  // right-aligned cell and its untouched neighbours stay byte-identical.
+  if (!context.widthsLocked && vertical === "top" && columnVertical === "top") {
+    return `\\multicolumn{${span}}{${align}}{${merged}}`;
+  }
+  const spec = columnTypeSpec(align, vertical, widthForSpan(context, column, span));
+  return `\\multicolumn{${span}}{${spec}}{${merged}}`;
 }
 
 function tableRows(node: DocumentNode): DocumentNode[][] {
@@ -2500,14 +2592,30 @@ function tabularxSpec(widths: number[], aligns: Array<LatexColumnAlign | undefin
 function longtableSpec(
   widths: number[] | null,
   aligns: Array<LatexColumnAlign | undefined>,
+  verticals: Array<LatexVerticalAlign | undefined>,
 ): string {
-  if (!widths) return aligns.map((align) => align ?? "l").join("");
+  if (!widths) {
+    if (!verticals.some((vertical) => (vertical ?? "top") !== "top")) {
+      return aligns.map((align) => align ?? "l").join("");
+    }
+    return aligns
+      .map((align, index) =>
+        columnTypeSpec(
+          align ?? "l",
+          verticals[index] ?? "top",
+          `\\dimexpr\\linewidth/${aligns.length}-2\\tabcolsep\\relax`,
+        ),
+      )
+      .join("");
+  }
   return widths
     .map((width, index) => {
       const align = aligns[index] ?? "l";
+      const vertical = verticals[index] ?? "top";
       const alignment =
         align === "c" ? "\\centering" : align === "r" ? "\\raggedleft" : "\\raggedright";
-      return `>{${alignment}\\arraybackslash}p{\\dimexpr ${formatHsize(width / 100)}\\linewidth-2\\tabcolsep\\relax}`;
+      const letter = vertical === "center" ? "m" : vertical === "bottom" ? "b" : "p";
+      return `>{${alignment}\\arraybackslash}${letter}{\\dimexpr ${formatHsize(width / 100)}\\linewidth-2\\tabcolsep\\relax}`;
     })
     .join("");
 }
@@ -2522,6 +2630,7 @@ function longtableToLatex(
   headerRow: boolean,
   borders: TableBorders,
   columnAligns: Array<LatexColumnAlign | undefined>,
+  columnVerticals: Array<LatexVerticalAlign | undefined>,
   widths: number[] | null,
   captionLines: string[],
   captionBelow: boolean,
@@ -2541,7 +2650,7 @@ function longtableToLatex(
   // the column spec; its default is centred, so the default writes nothing.
   const position = align === "left" ? "[l]" : align === "right" ? "[r]" : "";
   return [
-    `\\begin{longtable}${position}{${longtableSpec(widths, columnAligns)}}${headerRow ? "" : "% Sentence table header: none"}`,
+    `\\begin{longtable}${position}{${longtableSpec(widths, columnAligns, columnVerticals)}}${headerRow ? "" : "% Sentence table header: none"}`,
     ...(captionBelow || !captionRow ? [] : [captionRow]),
     ...headerLines,
     "\\endfirsthead",
@@ -2580,11 +2689,50 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     }
   }
   for (let index = 0; index < columnCount; index += 1) columnAligns[index] ??= "l";
+  // Vertical alignment is a column type in LaTeX, so like the horizontal
+  // alignment it takes the first centered or bottom cell in each column. Cells
+  // that ask for the other choice carry a per-cell \multicolumn override.
+  const columnVerticals: LatexVerticalAlign[] = [];
+  for (const row of placedRows) {
+    for (const { cell, column } of row) {
+      if (columnVerticals[column] !== undefined || tableCellSpan(cell) !== 1) continue;
+      const vertical = cellVerticalAlign(cell);
+      if (vertical !== "top") columnVerticals[column] = vertical;
+    }
+  }
+  for (let index = 0; index < columnCount; index += 1) columnVerticals[index] ??= "top";
   // A header row changes the first row's cell type, which LaTeX itself cannot
   // express. Mark the header-less case so a source round trip keeps it off.
   const headerRow = rows[0]?.[0]?.type === "tableHeader";
   const borders = tableBorders(node);
   const shaded = tableHeaderShaded(node);
+  const widths = tableColumnWidths(node);
+  const verticalsUsed = tableHasVerticalAlignment(node);
+  // A tabularx column is X-based and cannot take array's vertical alignment,
+  // so a width table with aligned cells writes a plain tabular whose columns
+  // carry the same percentage widths on p/m/b. Tables without vertical
+  // alignment keep their tabularx form unchanged.
+  const widthsLocked = widths !== null && verticalsUsed;
+  const columnShares = widthsLocked
+    ? widths.map((width) => width / 100)
+    : Array.from({ length: columnCount }, () => 1 / columnCount);
+  const columnContext: TableCellColumnContext = {
+    aligns: columnAligns.map((align) => align ?? "l"),
+    verticals: columnVerticals,
+    shares: columnShares,
+    count: columnCount,
+    widthsLocked,
+  };
+  const columnSpec = Array.from({ length: columnCount }, (_, index) => {
+    const align = columnContext.aligns[index];
+    const vertical = columnVerticals[index];
+    if (!widthsLocked && vertical === "top") return align;
+    return columnTypeSpec(
+      align,
+      vertical,
+      columnWidthExpression(columnShares[index], 1, columnContext),
+    );
+  }).join("");
   // \rowcolor belongs to the row it opens, so it goes before the first cell.
   // The model only shades the header row, which is always row 1.
   const renderedRows = placedRows.map((placed, rowIndex) => {
@@ -2597,9 +2745,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
         cells.push("");
         column += 1;
       }
-      cells.push(
-        tableCellToLatex(cell, columnAligns[cellColumn] ?? "l", settings, columnCount),
-      );
+      cells.push(tableCellToLatex(cell, cellColumn, columnContext, settings));
       column += tableCellSpan(cell);
     }
     return `${rowIndex === 0 && shaded ? `\\rowcolor{${TABLE_HEADER_SHADE}} ` : ""}${cells.join(" & ")} \\\\`;
@@ -2642,7 +2788,6 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   const sourceNote = sourceNoteToLatex(attribute(node, "source") ?? "");
   const notesLines = tableNotesToLatex(tableNotes(node));
   const captionBelow = (settings.tableCaptionPosition ?? "top") === "bottom";
-  const widths = tableColumnWidths(node);
   // Both commands scope to the table float's group, so a custom padding or
   // row height never leaks into the next table or the surrounding text.
   const padding = tableCellPadding(node);
@@ -2654,6 +2799,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
       headerRow,
       borders,
       columnAligns,
+      columnVerticals,
       widths,
       captionLines,
       captionBelow,
@@ -2664,13 +2810,14 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     // wrapping it; wrapping would also stop the header repeating per page.
     return notesLines.length > 0 ? `${longtable}\n${notesLines.join("\n")}` : longtable;
   }
+  const tabularxWidths = widths !== null && !verticalsUsed ? widths : null;
   const tabularLines = [
     headerRow ? "" : "% Sentence table header: none",
-    widths
-      ? `\\begin{tabularx}{\\textwidth}{${tabularxSpec(widths, columnAligns)}}`
-      : `\\begin{tabular}{${columnAligns.join("")}}`,
+    tabularxWidths
+      ? `\\begin{tabularx}{\\textwidth}{${tabularxSpec(tabularxWidths, columnAligns)}}`
+      : `\\begin{tabular}{${columnSpec}}`,
     ...rowLines,
-    widths ? "\\end{tabularx}" : "\\end{tabular}",
+    tabularxWidths ? "\\end{tabularx}" : "\\end{tabular}",
   ].filter(Boolean);
   return [
     `\\begin{table}[${placement}]`,
@@ -4686,13 +4833,15 @@ function buildDocumentToLatex(
   const usesRowSpan = nodesContainRowSpan(content);
   // A table with preferred column widths is a tabularx, and that environment
   // has to be loaded before the body. A repeat-header table is a longtable
-  // instead and loads its own package only when the flag is on.
-  const usesTabularx = nodesContainColumnWidths(content);
+  // instead and loads its own package only when the flag is on. A cell with
+  // vertical alignment uses array's m/b column types instead.
+  const usesTabularx = nodesUseTabularx(content);
   const usesLongtable = nodesContainRepeatedHeader(content);
   const usesLongtableWidths = nodesContainLongtableWidths(content);
   const usesThreeparttable = nodesContainTableNotes(content);
   const threeparttableFromPreamble =
     usesThreeparttable && preambleLoadsPackage(preamble, "threeparttable");
+  const usesArray = nodesContainVerticalAlignment(content);
   const usesAdjustwidth = nodesContainAdjustwidth(content);
   const shadedHeader = nodesContainHeaderShade(content);
   // A chosen bullet or number format is an enumitem label=, so the package is
@@ -4757,7 +4906,7 @@ function buildDocumentToLatex(
 ${restoreToday ? "\\let\\sentenceToday\\today\n" : ""}${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
-${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesLongtableWidths ? "\\usepackage{array}\n" : ""}${usesLongtable ? "\\usepackage{longtable}\n" : ""}${usesThreeparttable && !threeparttableFromPreamble ? "\\usepackage{threeparttable}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
+${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesLongtableWidths || usesArray ? "\\usepackage{array}\n" : ""}${usesLongtable ? "\\usepackage{longtable}\n" : ""}${usesThreeparttable && !threeparttableFromPreamble ? "\\usepackage{threeparttable}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
@@ -7802,37 +7951,123 @@ function columnSpecGroup(source: string, start: number): { content: string; end:
   return { content: source.slice(index + 1, close), end: close + 1 };
 }
 
+interface ParsedColumnSpec {
+  align: LatexColumnAlign;
+  vertical: LatexVerticalAlign;
+  // The percentage share encoded in the exporter's \dimexpr width spelling;
+  // null for a default equal-width column or any non-canonical width.
+  widthShare: number | null;
+  canonical: boolean;
+}
+
+const EXPLICIT_COLUMN_WIDTH = /^\\dimexpr([0-9]*\.?[0-9]+)\\linewidth-2\\tabcolsep\\relax$/;
+const EQUAL_COLUMN_WIDTH =
+  /^\\dimexpr(?:(\d+)\\linewidth|\\linewidth)\/(\d+)-2\\tabcolsep\\relax$/;
+
 // Column letters live at the top level of the spec; an l or c inside a braced
 // width or modifier argument (p{4cm}, >{\centering}) does not describe a column.
-function columnSpecAligns(spec: string): LatexColumnAlign[] {
-  const aligns: LatexColumnAlign[] = [];
+// The vertical alignment comes from array's p/m/b letters, the horizontal one
+// from the letter or the >{...} modifier the exporter writes ahead of them.
+function parseColumnSpec(spec: string): { columns: ParsedColumnSpec[]; canonical: boolean } {
+  const columns: ParsedColumnSpec[] = [];
+  let canonical = true;
   let index = 0;
+  let modifier: string | null = null;
   while (index < spec.length) {
     const character = spec[index];
+    if (/\s/.test(character)) {
+      index += 1;
+      continue;
+    }
+    if (character === ">") {
+      const group = columnSpecGroup(spec, index + 1);
+      if (group) {
+        modifier = group.content.replace(/\s+/g, "");
+        index = group.end;
+      } else {
+        canonical = false;
+        index += 1;
+      }
+      continue;
+    }
+    if (character === "<" || character === "@" || character === "!") {
+      canonical = false;
+      const group = columnSpecGroup(spec, index + 1);
+      index = group ? group.end : index + 1;
+      continue;
+    }
+    if (character === "|") {
+      canonical = false;
+      index += 1;
+      continue;
+    }
     if (character === "\\") {
-      index += 2;
+      canonical = false;
+      if (/[a-zA-Z]/.test(spec[index + 1] ?? "")) {
+        let cursor = index + 1;
+        while (cursor < spec.length && /[a-zA-Z]/.test(spec[cursor])) cursor += 1;
+        index = cursor;
+      } else {
+        index += 2;
+      }
       continue;
     }
     if (character === "{") {
+      canonical = false;
       const group = columnSpecGroup(spec, index);
       index = group ? group.end : spec.length;
       continue;
     }
     if (character === "l" || character === "c" || character === "r") {
-      aligns.push(character);
+      if (modifier !== null) canonical = false;
+      columns.push({ align: character, vertical: "top", widthShare: null, canonical: modifier === null });
+      modifier = null;
       index += 1;
       continue;
     }
-    // p, m and b take a width and align to the left edge of that box.
+    // p, m and b take a width; the letter names the vertical alignment and a
+    // >{...} modifier names the horizontal one. A bare p/m/b (as in a hand-
+    // written p{4cm}) keeps the default left alignment and is not canonical.
     if (character === "p" || character === "m" || character === "b") {
-      aligns.push("l");
+      const vertical: LatexVerticalAlign =
+        character === "m" ? "center" : character === "b" ? "bottom" : "top";
+      let align: LatexColumnAlign = "l";
+      if (modifier !== null) {
+        if (modifier.includes("\\centering")) align = "c";
+        else if (modifier.includes("\\raggedleft")) align = "r";
+      }
       index += 1;
       const width = columnSpecGroup(spec, index);
-      if (width) index = width.end;
+      let widthShare: number | null = null;
+      let columnCanonical = false;
+      if (width) {
+        index = width.end;
+        const content = width.content.replace(/\s+/g, "");
+        const explicit = content.match(EXPLICIT_COLUMN_WIDTH);
+        if (explicit) {
+          const share = Number(explicit[1]);
+          if (Number.isFinite(share) && share > 0) widthShare = share;
+        }
+        const expectedModifier =
+          align === "c"
+            ? "\\centering\\arraybackslash"
+            : align === "r"
+              ? "\\raggedleft\\arraybackslash"
+              : "\\raggedright\\arraybackslash";
+        columnCanonical =
+          modifier === expectedModifier &&
+          (explicit !== null || EQUAL_COLUMN_WIDTH.test(content));
+      } else {
+        canonical = false;
+      }
+      columns.push({ align, vertical, widthShare, canonical: columnCanonical });
+      if (!columnCanonical) canonical = false;
+      modifier = null;
       continue;
     }
     // *{n}{spec} repeats a column spec n times.
     if (character === "*") {
+      canonical = false;
       index += 1;
       const count = columnSpecGroup(spec, index);
       if (!count) continue;
@@ -7842,17 +8077,22 @@ function columnSpecAligns(spec: string): LatexColumnAlign[] {
       index = repeated.end;
       const repeats = Math.min(64, Number.parseInt(count.content, 10) || 0);
       for (let repeat = 0; repeat < repeats; repeat += 1) {
-        aligns.push(...columnSpecAligns(repeated.content));
+        for (const column of parseColumnSpec(repeated.content).columns) {
+          columns.push({ ...column, canonical: false });
+        }
       }
       continue;
     }
+    canonical = false;
     index += 1;
   }
-  return aligns;
+  if (modifier !== null) canonical = false;
+  return { columns, canonical };
 }
 
 interface TabularxColumn {
   align: LatexColumnAlign;
+  vertical: LatexVerticalAlign;
   // The \hsize multiplier: 1 is the default equal share of the text width.
   multiplier: number;
   // Only X columns take a width ratio; a fixed l, c, r or p column does not.
@@ -7897,6 +8137,7 @@ function tabularxColumnLayout(spec: string): TabularxColumn[] {
           : modifier.includes("\\centering")
             ? "c"
             : "l",
+        vertical: "top",
         multiplier: Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1,
         x: true,
       });
@@ -7905,15 +8146,20 @@ function tabularxColumnLayout(spec: string): TabularxColumn[] {
       continue;
     }
     if (character === "l" || character === "c" || character === "r") {
-      columns.push({ align: character, multiplier: 1, x: false });
+      columns.push({ align: character, vertical: "top", multiplier: 1, x: false });
       modifier = "";
       index += 1;
       continue;
     }
-    // p, m and b are fixed columns: they take a width but no ratio, and they
-    // align to the left edge of that box.
+    // p, m and b are fixed columns: they take a width but no ratio, and the
+    // letter names their vertical alignment (p top, m centred, b bottom).
     if (character === "p" || character === "m" || character === "b") {
-      columns.push({ align: "l", multiplier: 1, x: false });
+      columns.push({
+        align: "l",
+        vertical: character === "m" ? "center" : character === "b" ? "bottom" : "top",
+        multiplier: 1,
+        x: false,
+      });
       index += 1;
       const width = columnSpecGroup(spec, index);
       if (width) index = width.end;
@@ -7942,6 +8188,7 @@ function tabularxColumnLayout(spec: string): TabularxColumn[] {
 
 interface LongtableColumn {
   align: LatexColumnAlign;
+  vertical: LatexVerticalAlign;
   // The share of \linewidth written into a p column, or null for a bare
   // l, c or r column that has no stored width.
   width: number | null;
@@ -7984,7 +8231,7 @@ function longtableColumnLayout(spec: string): LongtableColumn[] {
       continue;
     }
     if (character === "l" || character === "c" || character === "r") {
-      columns.push({ align: modifierAlign(character), width: null });
+      columns.push({ align: modifierAlign(character), vertical: "top", width: null });
       modifier = "";
       index += 1;
       continue;
@@ -7999,7 +8246,11 @@ function longtableColumnLayout(spec: string): LongtableColumn[] {
         const value = share ? Number(share[1]) : Number.NaN;
         if (Number.isFinite(value) && value > 0) width = value;
       }
-      columns.push({ align: modifierAlign("l"), width });
+      columns.push({
+        align: modifierAlign("l"),
+        vertical: character === "m" ? "center" : character === "b" ? "bottom" : "top",
+        width,
+      });
       modifier = "";
       index += 1;
       if (group) index = group.end;
@@ -8131,33 +8382,67 @@ interface TableCellSpec {
   colspan: number;
   rowspan: number;
   align: "left" | "center" | "right" | null;
+  vertical: LatexVerticalAlign | null;
 }
 
-const MULTI_COLUMN_CELL = /^\\multicolumn\{(\d+)\}\{([^}]*)\}\{([\s\S]*)\}$/;
+// \multicolumn{<span>}{<spec>}{<body>} needs balanced-brace parsing because
+// the spec itself can hold m{<width>} braces. The whole cell must be the one
+// command, like the exporter writes it.
+function parseMulticolumn(
+  raw: string,
+): { colspan: number; spec: string; content: string } | null {
+  if (!raw.startsWith("\\multicolumn")) return null;
+  let index = "\\multicolumn".length;
+  if (/[a-zA-Z]/.test(raw[index] ?? "")) return null;
+  const spanGroup = columnSpecGroup(raw, index);
+  if (!spanGroup) return null;
+  index = spanGroup.end;
+  const specGroup = columnSpecGroup(raw, index);
+  if (!specGroup) return null;
+  index = specGroup.end;
+  const bodyGroup = columnSpecGroup(raw, index);
+  if (!bodyGroup) return null;
+  if (raw.slice(bodyGroup.end).trim() !== "") return null;
+  const colspan = Math.max(1, Math.floor(Number(spanGroup.content.trim())));
+  if (!Number.isFinite(colspan)) return null;
+  return { colspan, spec: specGroup.content, content: bodyGroup.content.trim() };
+}
+
 // \multirow[<vpos>]{<rows>}[<bigstruts>]{<width>}[<vmove>]{<text>}. The width is
 // `*` for the natural width and may be a dimension; the model has no width
 // setting, so a hand-written dimension is read and written back as `*`.
 const MULTI_ROW_CELL =
-  /^\\multirow(?:\[[^\]]*\])?\{(\d+)\}(?:\[[^\]]*\])?\{([^{}]*)\}(?:\[[^\]]*\])?\{([\s\S]*)\}$/;
+  /^\\multirow(?:\[([^\]]*)\])?\{(\d+)\}(?:\[[^\]]*\])?\{([^{}]*)\}(?:\[[^\]]*\])?\{([\s\S]*)\}$/;
 
 function parseTableCellSpec(raw: string): TableCellSpec {
   let content = raw.trim();
   let colspan = 1;
   let align: TableCellSpec["align"] = null;
-  const multiColumn = content.match(MULTI_COLUMN_CELL);
+  let vertical: TableCellSpec["vertical"] = null;
+  const multiColumn = parseMulticolumn(content);
   if (multiColumn) {
-    colspan = Math.max(1, Number(multiColumn[1]));
-    const spec = multiColumn[2].replace(/\|/g, "").trim();
-    align = spec === "c" ? "center" : spec === "r" ? "right" : "left";
-    content = multiColumn[3].trim();
+    colspan = multiColumn.colspan;
+    const specSource = multiColumn.spec.replace(/\|/g, "").trim();
+    const column = parseColumnSpec(specSource).columns[0];
+    if (column) {
+      align = column.align === "c" ? "center" : column.align === "r" ? "right" : "left";
+      vertical = column.vertical;
+    } else {
+      align = specSource === "c" ? "center" : specSource === "r" ? "right" : "left";
+    }
+    content = multiColumn.content;
   }
   let rowspan = 1;
   const multiRow = content.match(MULTI_ROW_CELL);
   if (multiRow) {
-    rowspan = Math.max(1, Number(multiRow[1]));
-    content = multiRow[3].trim();
+    rowspan = Math.max(1, Number(multiRow[2]));
+    const vpos = multiRow[1]?.trim();
+    if (vpos === "t") vertical = "top";
+    else if (vpos === "c") vertical = "center";
+    else if (vpos === "b") vertical = "bottom";
+    content = multiRow[4].trim();
   }
-  return { content, colspan, rowspan, align };
+  return { content, colspan, rowspan, align, vertical };
 }
 
 function precedingBackslashes(source: string, index: number): number {
@@ -8679,7 +8964,7 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
     // A list inside a table cell is exported as this one-column tabular, so it
     // is the visual model's own form rather than a hand-written specification.
     if (spec === "@{}l@{}") continue;
-    if (spec !== columnSpecAligns(spec).join("")) {
+    if (!parseColumnSpec(spec).canonical) {
       features.push("the hand-written table column specification");
       break;
     }
@@ -10184,17 +10469,19 @@ export function latexToDocument(
       ].some((match) => firstRowBreak < 0 || (match.index ?? 0) < firstRowBreak);
       // tabularx keeps each column's alignment and width share in the modifier
       // ahead of its X, and longtable keeps them on its p columns, so read the
-      // layout from the spec instead of a bare column letter.
+      // layout from the spec instead of a bare column letter. A plain tabular
+      // can also carry vertical alignment in array's p/m/b letters, so the
+      // same parse yields both columns' type.
       const layout = tabular?.environment === "tabularx" ? tabularxColumnLayout(tabular.spec) : null;
       const longtableLayout =
         tabular?.environment === "longtable" ? longtableColumnLayout(tabular.spec) : null;
-      const columnAligns = (longtableLayout
-        ? longtableLayout.map((column) => column.align)
-        : layout
-          ? layout.map((column) => column.align)
-          : columnSpecAligns(tabular?.spec ?? "")).map(
-        (align) => (align === "c" ? "center" : align === "r" ? "right" : "left"),
+      const specColumns = parseColumnSpec(tabular?.spec ?? "");
+      const parsedColumns: Array<{ align: LatexColumnAlign; vertical: LatexVerticalAlign }> =
+        longtableLayout ?? layout ?? specColumns.columns;
+      const columnAligns = parsedColumns.map((column) =>
+        column.align === "c" ? "center" : column.align === "r" ? "right" : "left",
       );
+      const columnVerticals = parsedColumns.map((column) => column.vertical);
       // A caption may hold escaped braces such as \{x\}, so a plain [^}]* match
       // would stop before the real closing brace and keep its backslash.
       // The frame around the tabular is where the table's own \caption and
@@ -10318,6 +10605,17 @@ export function latexToDocument(
               : "center"
           : parseTableAlign(tableFrame);
         if (parsedAlign !== "center") attrs.tableAlign = parsedAlign;
+        // A vertical-alignment table writes its percentages on p/m/b widths
+        // instead of X columns; recover them from the canonical \dimexpr form.
+        if (!layout && !longtableLayout && specColumns.columns.length > 0) {
+          const shares = specColumns.columns.map((column) => column.widthShare);
+          if (shares.every((share): share is number => share !== null)) {
+            const total = shares.reduce((sum, share) => sum + share, 0);
+            if (Math.abs(total - 1) <= 0.01) {
+              attrs.columnWidths = shares.map((share) => Math.round(share * 100));
+            }
+          }
+        }
         // Plain \hline is the exporter's default, so it stays an absent
         // attribute; the other styles ride on the table node.
         if (sourceBorders !== "lines") attrs.borders = sourceBorders;
@@ -10376,8 +10674,10 @@ export function latexToDocument(
                 }
               }
               const align = cell.align ?? columnAligns[column];
+              const vertical = cell.vertical ?? columnVerticals[column] ?? "top";
               const cellAttrs: Record<string, string | number> = {};
               if (align && align !== "left") cellAttrs.align = align;
+              if (vertical !== "top") cellAttrs.verticalAlign = vertical;
               if (cell.colspan > 1) cellAttrs.colspan = cell.colspan;
               if (rowspan > 1) cellAttrs.rowspan = rowspan;
               return [

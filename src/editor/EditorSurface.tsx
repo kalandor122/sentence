@@ -83,7 +83,7 @@ import {
   LetterSpacingMark,
   SmallCapsMark,
 } from "./textStyleMarks";
-import { CaptionTable } from "./table";
+import { CaptionTable, CaptionTableCell, CaptionTableHeader } from "./table";
 import { setGeneratedToc, setTocDocumentClass, setTocTitle } from "./TocBlock";
 import { commentAnchors } from "../lib/comments";
 import { titleHeadingIndex } from "../lib/latex";
@@ -928,8 +928,10 @@ export default function EditorSurface({
       }),
       Subscript,
       Superscript,
-      TableKit.configure({ table: false }),
+      TableKit.configure({ table: false, tableCell: false, tableHeader: false }),
       CaptionTable.configure({ resizable: true }),
+      CaptionTableCell,
+      CaptionTableHeader,
       TextAlign.configure({
         types: ["heading", "paragraph", "mathBlock"],
       }),

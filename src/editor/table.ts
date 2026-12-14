@@ -1,5 +1,5 @@
 import { mergeAttributes, type Editor } from "@tiptap/core";
-import { Table, TableView, createTable } from "@tiptap/extension-table";
+import { Table, TableCell, TableHeader, TableView, createTable } from "@tiptap/extension-table";
 import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Transaction } from "@tiptap/pm/state";
@@ -26,6 +26,48 @@ function notesText(node: { attrs?: Record<string, unknown> }): string[] {
     .filter((entry) => entry !== "");
 }
 
+// Cell vertical alignment is a cell attribute in the model and CSS on the
+// page, the same way the stock align attribute carries text-align. Both table
+// node types get it so a header cell can be centered or bottom-aligned too.
+function parseVerticalAlign(element: HTMLElement): "top" | "center" | "bottom" | null {
+  const style = (element.style.verticalAlign || "").trim().toLowerCase();
+  const attribute = (element.getAttribute("data-vertical-align") || "").trim().toLowerCase();
+  const value = style || attribute;
+  if (value === "middle" || value === "center") return "center";
+  if (value === "bottom") return "bottom";
+  if (value === "top") return "top";
+  return null;
+}
+
+const verticalAlignAttribute = {
+  default: null,
+  parseHTML: (element: HTMLElement) => parseVerticalAlign(element),
+  renderHTML: (attributes: Record<string, unknown>) => {
+    const vertical = attributes.verticalAlign;
+    if (vertical === "center") return { style: "vertical-align: middle" };
+    if (vertical === "bottom") return { style: "vertical-align: bottom" };
+    if (vertical === "top") return { style: "vertical-align: top" };
+    return {};
+  },
+};
+
+export const CaptionTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      verticalAlign: verticalAlignAttribute,
+    };
+  },
+});
+
+export const CaptionTableHeader = TableHeader.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      verticalAlign: verticalAlignAttribute,
+    };
+  },
+});
 // Column widths are integer percentages set from the table toolbar. The LaTeX
 // export turns them into tabularx ratios; on the page they size the columns so
 // the control has a visible effect.

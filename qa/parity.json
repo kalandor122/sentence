@@ -885,7 +885,7 @@
       "n": 53,
       "title": "Cell vertical alignment",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "array's m{\u2026}/b{\u2026} column types (with \\multirow where cells span)",
       "assertion": "the column spec carries m/b for centred/bottom cells; top stays p{\u2026} or l/c/r",
       "acceptance": "a tall row with a centred cell is vertically centred in the PDF bbox; round-trip keeps the alignment",
