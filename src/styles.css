@@ -1864,6 +1864,8 @@ button:disabled {
 .sentence-editor table th,
 .sentence-editor table td {
   min-width: 0;
+  /* the selection highlight is an absolutely positioned ::after, so the cell has to be its containing block */
+  position: relative;
   padding: 0 var(--paper-table-colsep, 8px);
   /* Editor-only grid lines: the compiled table keeps its own preset rules. */
   border: 1px solid var(--line);

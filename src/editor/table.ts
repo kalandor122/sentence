@@ -1,5 +1,5 @@
 import { mergeAttributes, type Editor } from "@tiptap/core";
-import { Table, TableView } from "@tiptap/extension-table";
+import { Table, TableView, createTable } from "@tiptap/extension-table";
 import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Transaction } from "@tiptap/pm/state";
@@ -253,6 +253,27 @@ export const CaptionTable = Table.extend({
   addCommands() {
     return {
       ...this.parent?.(),
+      // A new table is full width with equal columns, like Word's insert: the
+      // stock command leaves columnWidths empty, which the node view reads as
+      // "size to content" and renders as a 3x3 speck (25px columns) that grows
+      // whenever text is typed. An explicit equal split gives table-layout:
+      // fixed at 100% width and keeps the columns still while typing.
+      insertTable:
+        ({ rows = 3, cols = 3, withHeaderRow = true } = {}) =>
+        ({ tr, dispatch, editor }) => {
+          const base = Math.floor(100 / cols);
+          const widths = Array.from({ length: cols }, (_, index) =>
+            index === cols - 1 ? 100 - base * (cols - 1) : base,
+          );
+          const node = createTable(editor.schema, rows, cols, withHeaderRow);
+          const table = node.type.create({ ...node.attrs, columnWidths: widths }, node.content, node.marks);
+          if (dispatch) {
+            const offset = tr.selection.from + 1;
+            tr.replaceSelectionWith(table).scrollIntoView().setSelection(TextSelection.near(tr.doc.resolve(offset)));
+          }
+          return true;
+        },
+
       // A header row only counts in row 1: the LaTeX export and import keep the
       // header position there, and only there. That leaves nothing above the
       // header, so adding a row "above" it can only push the header down to row
