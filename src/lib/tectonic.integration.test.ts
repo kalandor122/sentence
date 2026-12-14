@@ -1538,6 +1538,83 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled || !hasPdftoppm)(
+    "tints every page of the PAR-45 fixture, clears to white and recolours by token",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-45");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      expect((source.match(/\\pagecolor(?![a-zA-Z])/g) ?? []).length).toBe(1);
+      expect(source).toContain("\\pagecolor{canvas}");
+      const bodyOf = (tex: string) => tex.slice(tex.indexOf("\\begin{document}"));
+
+      const parsePages = (name: string, pdf: string) => {
+        const output = resolve(testDirectory, name);
+        const raster = spawnSync(
+          "pdftoppm",
+          ["-r", "72", "-gray", "-aa", "no", pdf, output],
+          { encoding: "utf8" },
+        );
+        expect(raster.status, raster.stderr).toBe(0);
+        return [readGrayPgm(`${output}-1.pgm`), readGrayPgm(`${output}-2.pgm`)];
+      };
+      const cornerMean = (page: ReturnType<typeof readGrayPgm>) => {
+        let total = 0;
+        let count = 0;
+        for (let y = 5; y < 30; y += 1) {
+          for (let x = 5; x < 30; x += 1) {
+            total += page.pixel(x, y);
+            count += 1;
+          }
+        }
+        return total / count;
+      };
+
+      // The PAR-45 fixture spans two pages, and canvas (#e6e6e6) is grey 230:
+      // both pages carry the tint.
+      const tinted = compileFixture("PAR-45");
+      const [tintedFirst, tintedSecond] = parsePages("PAR-45-pages", tinted.pdf);
+      expect(cornerMean(tintedFirst)).toBeGreaterThan(225);
+      expect(cornerMean(tintedFirst)).toBeLessThan(235);
+      expect(cornerMean(tintedSecond)).toBeGreaterThan(225);
+      expect(cornerMean(tintedSecond)).toBeLessThan(235);
+
+      // Clearing returns white pages, and the body is untouched by the change.
+      const clearedSource = documentToLatex(fixture.document, {
+        ...fixture.settings,
+        pageColor: "default",
+      });
+      expect(clearedSource).not.toContain("\\pagecolor");
+      expect(clearedSource).not.toContain("xcolor");
+      expect(bodyOf(clearedSource)).toBe(bodyOf(source));
+      const cleared = compileSource("PAR-45-cleared", clearedSource);
+      const [clearedFirst, clearedSecond] = parsePages("PAR-45-cleared-pages", cleared.pdf);
+      expect(cornerMean(clearedFirst)).toBeGreaterThan(250);
+      expect(cornerMean(clearedSecond)).toBeGreaterThan(250);
+
+      // Changing the token recolours the pages without touching the body.
+      const recolouredSource = documentToLatex(fixture.document, {
+        ...fixture.settings,
+        pageColor: "accent",
+      });
+      expect(recolouredSource).toContain("\\pagecolor{accent}");
+      expect(recolouredSource).not.toContain("\\pagecolor{canvas}");
+      expect(bodyOf(recolouredSource)).toBe(bodyOf(source));
+      const recoloured = compileSource("PAR-45-recoloured", recolouredSource);
+      const [recolouredFirst, recolouredSecond] = parsePages(
+        "PAR-45-recoloured-pages",
+        recoloured.pdf,
+      );
+      expect(cornerMean(recolouredFirst)).toBeLessThan(150);
+      expect(cornerMean(recolouredSecond)).toBeLessThan(150);
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled)(
     "compiles the PAR-16 merged-cells fixture with multirow",
     () => {

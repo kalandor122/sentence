@@ -7312,6 +7312,130 @@ describe("paragraph borders and shading", () => {
     expect(parsed.document).toEqual(saved.document);
     expect(parsed.settings.preamble).toBe("");
   });
+
+  it("writes one pagecolor token when a page colour is set and none when unset", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Body." }] }],
+    };
+    const tinted = documentToLatex(document, { ...DEFAULT_SETTINGS, pageColor: "canvas" });
+    expect((tinted.match(/\\pagecolor(?![a-zA-Z])/g) ?? []).length).toBe(1);
+    expect(tinted).toContain("\\pagecolor{canvas}");
+    expect(tinted).toContain("\\providecolor{canvas}{HTML}{E6E6E6}");
+    expect(tinted).toContain("\\usepackage{xcolor}");
+    // Changing the token rewrites only the preamble: the body is untouched.
+    const recoloured = documentToLatex(document, { ...DEFAULT_SETTINGS, pageColor: "accent" });
+    const bodyOf = (source: string) => source.slice(source.indexOf("\\begin{document}"));
+    expect(bodyOf(recoloured)).toBe(bodyOf(tinted));
+    expect(recoloured).toContain("\\pagecolor{accent}");
+    expect(recoloured).not.toContain("\\pagecolor{canvas}");
+    expect(recoloured).toContain("\\providecolor{accent}{HTML}{2B579A}");
+    // Unset means white paper with no colour command at all, not even xcolor.
+    const plain = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(plain).not.toContain("pagecolor");
+    expect(plain).not.toContain("providecolor");
+    expect(plain).not.toContain("xcolor");
+    for (const token of [
+      "chrome",
+      "chrome-strong",
+      "canvas",
+      "line",
+      "line-strong",
+      "accent-soft",
+      "accent",
+      "accent-hover",
+      "muted",
+      "faint",
+      "ink",
+      "danger",
+    ] as const) {
+      const source = documentToLatex(document, { ...DEFAULT_SETTINGS, pageColor: token });
+      expect(source).toContain(`\\pagecolor{${token}}`);
+      expect((source.match(/\\pagecolor(?![a-zA-Z])/g) ?? []).length).toBe(1);
+    }
+  });
+
+  it("round-trips the page colour and clears it with nopagecolor", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Body." }] }],
+    };
+    const source = documentToLatex(document, { ...DEFAULT_SETTINGS, pageColor: "accent-soft" });
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.pageColor).toBe("accent-soft");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(source);
+
+    const cleared = source.replace("\\pagecolor{accent-soft}", "\\nopagecolor");
+    const clearedParsed = latexToDocument(cleared, { ...DEFAULT_SETTINGS, pageColor: "canvas" });
+    expect(clearedParsed.settings.pageColor).toBe("default");
+    const clearedLatex = documentToLatex(clearedParsed.document, clearedParsed.settings);
+    expect(clearedLatex).not.toContain("\\pagecolor");
+    expect(clearedLatex).not.toContain("\\providecolor");
+  });
+
+  it("lets a project recolor the page token and keeps that definition", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Body." }] }],
+    };
+    const latex = documentToLatex(
+      document,
+      { ...DEFAULT_SETTINGS, pageColor: "canvas", preamble: "\\definecolor{canvas}{HTML}{112233}" },
+    );
+    // \providecolor yields to the project's own definition, and \pagecolor
+    // runs after the project preamble so the override is already in force.
+    expect(latex.indexOf("\\definecolor{canvas}")).toBeGreaterThan(
+      latex.indexOf("\\providecolor{canvas}"),
+    );
+    expect(latex.indexOf("\\pagecolor{canvas}")).toBeGreaterThan(
+      latex.indexOf("\\definecolor{canvas}"),
+    );
+    const back = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(back.settings.pageColor).toBe("canvas");
+    expect(back.settings.preamble).toContain("\\definecolor{canvas}{HTML}{112233}");
+    expect(documentToLatex(back.document, back.settings)).toBe(latex);
+    // A project's own colour tokens survive the page-colour preamble too.
+    const withOwnToken = documentToLatex(
+      document,
+      {
+        ...DEFAULT_SETTINGS,
+        pageColor: "canvas",
+        preamble: "\\providecolor{ownToken}{HTML}{123456}",
+      },
+    );
+    expect(
+      latexToDocument(withOwnToken, DEFAULT_SETTINGS).settings.preamble,
+    ).toContain("\\providecolor{ownToken}{HTML}{123456}");
+  });
+
+  it("reports a hand-written page colour outside the design tokens", () => {
+    const wrap = (preamble: string) =>
+      `\\documentclass{article}\n${preamble}\n\\begin{document}\nX.\n\\end{document}\n`;
+    expect(unrepresentableLatexFeatures(wrap("\\pagecolor{red}"))).toContain(
+      "a hand-written page colour",
+    );
+    expect(unrepresentableLatexFeatures(wrap("\\pagecolor{canvas}"))).toEqual([]);
+    expect(unrepresentableLatexFeatures(wrap("\\nopagecolor"))).toEqual([]);
+  });
+
+  it("keeps the committed PAR-45 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-45");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(saved.settings.pageColor).toBe("canvas");
+    expect((tex.match(/\\pagecolor(?![a-zA-Z])/g) ?? []).length).toBe(1);
+    expect(tex).toContain("\\pagecolor{canvas}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.pageColor).toBe("canvas");
+    expect(parsed.settings.preamble).toBe("");
+  });
 });
 
 describe("hand-written LaTeX the visual model cannot represent", () => {

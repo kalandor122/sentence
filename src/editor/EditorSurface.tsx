@@ -88,6 +88,7 @@ import { CaptionTable } from "./table";
 import { setGeneratedToc, setTocDocumentClass, setTocTitle } from "./TocBlock";
 import { commentAnchors } from "../lib/comments";
 import { titleHeadingIndex } from "../lib/latex";
+import { pageColorCss } from "../lib/pageColor";
 import type {
   CommentThread,
   ProjectSettings,
@@ -1871,6 +1872,9 @@ export default function EditorSurface({
   // also updating the scrollable range it has to be clamped against.
   const paperStyle = {
     "--editor-zoom": zoom / 100,
+    // Every page is tinted because the sheet paints one background behind all
+    // page heights; the default token is the white --paper itself.
+    "--paper-background": pageColorCss(settings.pageColor),
     "--paper-font": PAGE_FONTS[settings.fontFamily],
     "--paper-mono": PAGE_MONO,
     "--paper-line-height": `${typeset.baseline}px`,

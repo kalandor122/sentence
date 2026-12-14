@@ -749,7 +749,7 @@
       "n": 45,
       "title": "Page background colour",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "\\pagecolor{token} with \\nopagecolor to clear, colour from the design tokens",
       "assertion": "one \\pagecolor with a token name when set; no colour command at all when unset",
       "acceptance": "every page renders tinted; clearing returns white pages; changing the token recolours without touching the body",

@@ -171,6 +171,26 @@ export type BreakType = "page" | "column" | "continuous";
 export type TableBorders = "lines" | "booktabs" | "none";
 
 /**
+ * Page background colour, picked from the design tokens in docs/DESIGN.md.
+ * "default" is the uncoloured white paper; every other token is written as
+ * `\pagecolor{token}` and defined in the preamble from its token value.
+ */
+export type PageColorToken =
+  | "default"
+  | "chrome"
+  | "chrome-strong"
+  | "canvas"
+  | "line"
+  | "line-strong"
+  | "ink"
+  | "muted"
+  | "faint"
+  | "accent"
+  | "accent-hover"
+  | "accent-soft"
+  | "danger";
+
+/**
  * Word's Modify Style for one of the gallery headings. Every property is a
  * deviation from the class's own definition: an absent property keeps LaTeX's
  * default, so an empty definition means the style is not redefined at all and
@@ -247,6 +267,11 @@ export interface ProjectSettings {
   /** Space after a paragraph, in points (Word-style). */
   paragraphSpaceAfter: number;
   columns: "one" | "two";
+  /**
+   * Page background colour token. Absent or "default" is white paper and
+   * writes no colour command at all.
+   */
+  pageColor?: PageColorToken;
   /** Where a figure's caption prints relative to the picture. */
   figureCaptionPosition: CaptionPosition;
   /** Where a table's caption prints relative to the rows. */

@@ -1236,7 +1236,7 @@ button:disabled {
   margin: 0 auto;
   transform: scale(var(--editor-zoom));
   transform-origin: top center;
-  background-color: var(--paper);
+  background-color: var(--paper-background, var(--paper));
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,

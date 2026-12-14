@@ -18,6 +18,7 @@ import type {
   FootnoteNumberFormat,
   ListBulletStyle,
   ListNumberFormat,
+  PageColorToken,
   ParagraphStyleDefinition,
   ProjectSettings,
   SectionSetup,
@@ -38,6 +39,11 @@ import {
   type ParagraphStyleKey,
 } from "./textStyles";
 import { SPECIAL_TEXT_CHARACTERS } from "./specialCharacters";
+import {
+  PAGE_COLOR_OPTIONS,
+  pageColorOption,
+  pageColorTokenFromLatex,
+} from "./pageColor";
 
 // The counter command behind each Word footnote format. Arabic is LaTeX's
 // default and never needs a \renewcommand; the rest spell \thefootnote.
@@ -3614,8 +3620,18 @@ export function documentToLatex(
   const justificationPreamble =
     (settings.justification ?? "justify") === "left" ? "\\raggedright\n" : "";
   const usesParagraphBox = nodesContainParagraphBox(content);
+  // The page background is a design-token name. The preamble defines that one
+  // token and paints the pages with it; the unset default writes no colour
+  // command at all, not even xcolor.
+  const pageColor = pageColorOption(settings.pageColor);
+  const pageColorIsSet = pageColor.hex !== "";
+  const pageColorDefinition = pageColorIsSet
+    ? `\\providecolor{${pageColor.key}}{HTML}{${pageColor.hex}}\n`
+    : "";
+  const pageColorCommand = pageColorIsSet ? `\\pagecolor{${pageColor.key}}` : "";
   const usesColor =
     usesParagraphBox ||
+    pageColorIsSet ||
     containsMark(content, "color") ||
     containsMark(content, "highlight") ||
     nodesContainMathColor(content);
@@ -3723,7 +3739,7 @@ ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrap
 ${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
-${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
+${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
@@ -3733,7 +3749,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${restoreToday ? "\\let\\today\\sentenceToday\n" : ""}${dateFieldStylesPreamble ? `${dateFieldStylesPreamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
+${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${restoreToday ? "\\let\\today\\sentenceToday\n" : ""}${dateFieldStylesPreamble ? `${dateFieldStylesPreamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}${pageColorCommand ? `\n${pageColorCommand}` : ""}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -3800,11 +3816,16 @@ function extractCustomPreamble(
     // exact generated header-shade line is Sentence's, and other colour
     // definitions in the project preamble must survive regeneration. The same
     // holds for \let (the generated \today restore) and datetime2 commands.
+    // The same goes for a project's own \providecolor and \pagecolor lines:
+    // the page colour setting matches its exact generated lines above, so
+    // anything else is the project's.
     if (
       command &&
       command[1] !== "definecolor" &&
       command[1] !== "let" &&
-      !command[1].startsWith("DTM")
+      !command[1].startsWith("DTM") &&
+      command[1] !== "providecolor" &&
+      command[1] !== "pagecolor"
     ) {
       generatedCommands.add(command[1]);
     }
@@ -3848,6 +3869,7 @@ function extractCustomPreamble(
     }
     if (RETIRED_CITATION_LINES.has(text)) continue;
     const insideGroup = (maskedLines[index] ?? "").trim() === "";
+    if (!insideGroup && isGeneratedPageColorLine(text)) continue;
     const count = generatedLines.get(text) ?? 0;
     if (count > 0 && (!insideGroup || generatedGroupDepth > 0)) {
       generatedLines.set(text, count - 1);
@@ -6796,6 +6818,74 @@ function trailingDocumentText(latex: string): string | null {
   return null;
 }
 
+// The page-colour token and its generated definition are settings, not project
+// preamble: even after \nopagecolor clears the page or another token wins, the
+// old generated lines must not stay behind in the project preamble.
+function isGeneratedPageColorLine(text: string): boolean {
+  if (/^\\nopagecolor(?![a-zA-Z])$/.test(text)) return true;
+  const page = text.match(/^\\pagecolor(?![a-zA-Z])\s*\{([^{}]*)\}$/);
+  if (page) return pageColorTokenFromLatex(page[1].trim()) !== null;
+  const definition = text.match(
+    /^\\providecolor\s*\{([^{}]*)\}\s*\{HTML\}\s*\{([0-9a-fA-F]{6})\}$/,
+  );
+  if (!definition) return false;
+  const option = PAGE_COLOR_OPTIONS.find((candidate) => candidate.key === definition[1].trim());
+  return option !== undefined && option.hex.toUpperCase() === definition[2].toUpperCase();
+}
+
+// \pagecolor's argument is itself a brace group, so the brace-masking that
+// protects layout settings cannot see it. Walk the preamble at top level
+// instead: a \pagecolor written inside a macro body stays the macro's, and the
+// last command before \begin{document} wins, with \nopagecolor clearing it.
+function pageColorFromPreamble(latex: string): PageColorToken | null {
+  const preamble = stripBodyComments(preambleSource(latex));
+  let token: PageColorToken | null = null;
+  let depth = 0;
+  for (let index = 0; index < preamble.length; index += 1) {
+    const char = preamble[index];
+    if (char === "\\") {
+      if (depth === 0) {
+        if (
+          preamble.startsWith("\\nopagecolor", index) &&
+          !/[a-zA-Z]/.test(preamble[index + 12] ?? "")
+        ) {
+          token = "default";
+          index += 11;
+          continue;
+        }
+        if (
+          preamble.startsWith("\\pagecolor", index) &&
+          !/[a-zA-Z]/.test(preamble[index + 10] ?? "")
+        ) {
+          let cursor = index + 10;
+          while (cursor < preamble.length && /\s/.test(preamble[cursor])) cursor += 1;
+          if (preamble[cursor] === "{") {
+            const close = findMatchingBrace(preamble, cursor);
+            if (close > cursor) {
+              token =
+                pageColorTokenFromLatex(preamble.slice(cursor + 1, close).trim()) ?? "default";
+              index = close;
+              continue;
+            }
+          }
+        }
+      }
+      // Skip the rest of the control sequence: a word, or one escaped symbol.
+      if (/[a-zA-Z]/.test(preamble[index + 1] ?? "")) {
+        let cursor = index + 1;
+        while (cursor < preamble.length && /[a-zA-Z]/.test(preamble[cursor])) cursor += 1;
+        index = cursor - 1;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+    if (char === "{") depth += 1;
+    else if (char === "}") depth = Math.max(0, depth - 1);
+  }
+  return token;
+}
+
 // The visual table model keeps one alignment per column, a caption's visible
 // text and no free-standing comments, so hand-written constructs such as a
 // ruled p{} column spec, a caption's optional short form or an explanatory
@@ -6823,6 +6913,16 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
       features.push("the hand-written table column specification");
       break;
     }
+  }
+  // The visual model holds one page background from the design tokens,
+  // spelled as \pagecolor{token}. Any other colour name has no setting and
+  // would be dropped by the next export.
+  if (
+    [...stripBodyComments(maskVerbatim(latex)).matchAll(
+      /\\pagecolor(?![a-zA-Z])\s*\{([^{}]*)\}/g,
+    )].some((match) => pageColorTokenFromLatex(match[1].trim()) === null)
+  ) {
+    features.push("a hand-written page colour");
   }
   // The visual model holds one header shade, spelled with the exporter's named
   // token. A row colour written some other way has no setting, so an Apply
@@ -7559,6 +7659,9 @@ export function latexToDocument(
     if (parsedLanguage) language = parsedLanguage;
   }
   settings.language = language;
+  const sourcePageColor = pageColorFromPreamble(latex);
+  if (sourcePageColor !== null) settings.pageColor = sourcePageColor;
+  else if (settings.pageColor !== undefined) settings.pageColor = "default";
   // Only macros from the user's own preamble lines may be expanded; the
   // generated preamble is Sentence's, not the project's.
   const macros = preambleMacros(

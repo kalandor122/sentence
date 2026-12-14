@@ -58,6 +58,7 @@ import {
 } from "lucide-react";
 import IconButton from "./IconButton";
 import ImageToolbar from "./ImageToolbar";
+import { PAGE_COLOR_OPTIONS } from "../lib/pageColor";
 import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
 import PageSetupDialog from "./PageSetupDialog";
@@ -964,6 +965,25 @@ export default function Ribbon({
               <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
               <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
               <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
+            </RibbonGroup>
+            <RibbonGroup label="Background">
+              <label className="ribbon-field">
+                Colour
+                <select
+                  aria-label="Page colour"
+                  title="Tint every page with a design token; White leaves the paper uncoloured."
+                  value={settings.pageColor ?? "default"}
+                  onChange={(event) =>
+                    onSettingsChange({ pageColor: event.target.value as ProjectSettings["pageColor"] })
+                  }
+                >
+                  {PAGE_COLOR_OPTIONS.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </RibbonGroup>
             <RibbonGroup label="Hyphenation">
               <label className="ribbon-field">
