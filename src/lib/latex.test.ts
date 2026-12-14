@@ -8276,6 +8276,127 @@ describe("caption numbering per class (PAR-31)", () => {
   });
 });
 
+describe("page numbering across sections (PAR-39)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    sections: [
+      { margins: "normal" },
+      { margins: "normal", pageNumberStart: 1 },
+      { margins: "normal" },
+    ],
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Section one page one." }] },
+      { type: "pageBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Section one page two." }] },
+      { type: "sectionBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Section two." }] },
+      { type: "sectionBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Section three." }] },
+    ],
+  };
+  const wrap = (body: string) =>
+    `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+
+  it("writes the page counter only at a restarting section start", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect((latex.match(/\\setcounter\{page\}/g) ?? []).length).toBe(1);
+    expect(latex).toContain("\\setcounter{page}{1}");
+    const second = latex.indexOf("Section two.");
+    const third = latex.indexOf("Section three.");
+    // The counter belongs to the boundary that opens section 2, after section 1
+    // has shipped its second page.
+    const counter = latex.indexOf("\\setcounter{page}{1}");
+    expect(counter).toBeGreaterThan(latex.indexOf("Section one page two."));
+    expect(counter).toBeLessThan(second);
+    // The continuing section 3 emits no counter, so the count carries on.
+    expect(latex.slice(second, third)).not.toContain("\\setcounter{page}");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+  });
+
+  it("uses the configured restart value and keeps it apart from the document start", () => {
+    const configured: SentenceDocument = {
+      ...document,
+      sections: [{ margins: "normal" }, { margins: "normal", pageNumberStart: 5 }, { margins: "normal" }],
+    };
+    const latex = documentToLatex(configured, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\setcounter{page}{5}");
+    expect(latex).not.toContain("\\setcounter{page}{1}");
+    const started = documentToLatex(configured, { ...DEFAULT_SETTINGS, pageNumberStart: 4 });
+    expect(started).toContain("\\setcounter{page}{4}");
+    expect(started).toContain("\\setcounter{page}{5}");
+    const parsed = latexToDocument(started, DEFAULT_SETTINGS);
+    expect(parsed.settings.pageNumberStart).toBe(4);
+    expect(parsed.document).toEqual(configured);
+  });
+
+  it("round-trips section page numbering", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.pageNumberStart).toBe(1);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reads a hand-written restart after a section boundary", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[margin=1in]{geometry}",
+      "\\begin{document}",
+      "One.",
+      "",
+      "\\newgeometry{margin=1in}",
+      "",
+      "\\setcounter{page}{3}",
+      "",
+      "Two.",
+      "",
+      "\\restoregeometry",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.document.sections).toEqual([
+      { margins: "normal" },
+      { margins: "normal", pageNumberStart: 3 },
+    ]);
+    expect(parsed.settings.pageNumberStart).toBe(1);
+  });
+
+  it("reports a page number reset that is not a section restart", () => {
+    expect(
+      unrepresentableLatexFeatures(wrap("One.\n\n\\setcounter{page}{5}\n\nTwo.")),
+    ).toContain("a mid-document page numbering change");
+  });
+
+  it("keeps the committed PAR-39 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-39");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    const counters = [...tex.matchAll(/\\setcounter\{page\}\{(-?\d+)\}/g)].map((match) =>
+      Number(match[1]),
+    );
+    expect(counters).toEqual([1]);
+    const second = tex.indexOf("Section two restarts at one.");
+    const third = tex.indexOf("Section three continues.");
+    expect(second).toBeGreaterThan(-1);
+    expect(third).toBeGreaterThan(second);
+    expect(tex.indexOf("\\setcounter{page}{1}")).toBeGreaterThan(
+      tex.indexOf("Section one ends at two."),
+    );
+    expect(tex.indexOf("\\setcounter{page}{1}")).toBeLessThan(second);
+    expect(tex.slice(second, third)).not.toContain("\\setcounter{page}");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.pageNumberStart).toBe(1);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});
+
 describe("hyphenation and justification", () => {
   const document: SentenceDocument = {
     type: "doc",

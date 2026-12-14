@@ -40,6 +40,17 @@ function footerLine(page: string): string | null {
   return line ?? null;
 }
 
+// A default footer prints the page number alone on the last line of the page.
+function footerNumber(page: string): number | null {
+  const lines = page
+    .split(/\r?\n/)
+    .map((text) => text.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .reverse();
+  const line = lines.find((text) => /^\d+$/.test(text));
+  return line === undefined ? null : Number(line);
+}
+
 describe("page numbering in the compiled PDF", () => {
   afterAll(() => {
     if (enabled) rmSync(testDirectory, { recursive: true, force: true });
@@ -74,6 +85,47 @@ describe("page numbering in the compiled PDF", () => {
       expect(footerLine(pages[1])).toBe("ii of iii");
       // X of Y: the last page's number is the total on every page.
       expect(footerLine(pages[2])).toBe("iii of iii");
+    },
+    180_000,
+  );
+});
+
+describe("page numbering across sections in the compiled PDF", () => {
+  const fixture = resolve(workspace, "qa", "fixtures", "PAR-39", "document.tex");
+  const testDirectory = resolve(workspace, ".tools", "tectonic-par39");
+
+  afterAll(() => {
+    if (enabled) rmSync(testDirectory, { recursive: true, force: true });
+  });
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "restarts section 2 at 1 while section 1 ends at 2 and section 3 keeps counting",
+    () => {
+      mkdirSync(testDirectory, { recursive: true });
+      mkdirSync(cache, { recursive: true });
+      writeFileSync(resolve(testDirectory, "document.tex"), readFileSync(fixture, "utf8"));
+      const result = spawnSync(
+        engine,
+        ["document.tex", "--outdir", testDirectory, "--untrusted"],
+        {
+          cwd: testDirectory,
+          env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+          encoding: "utf8",
+          timeout: 180_000,
+        },
+      );
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+      const pdf = resolve(testDirectory, "document.pdf");
+      expect(existsSync(pdf)).toBe(true);
+      const pages = pageTexts(pdf);
+      expect(pages).toHaveLength(4);
+      expect(pages[0]).toContain("Section one page one.");
+      expect(pages[1]).toContain("Section one ends at two.");
+      expect(pages[2]).toContain("Section two restarts at one.");
+      expect(pages[3]).toContain("Section three continues.");
+      // Section 1 ends at 2; section 2 restarts at 1; the continuing section 3
+      // keeps counting from that reset.
+      expect(pages.map(footerNumber)).toEqual([1, 2, 1, 2]);
     },
     180_000,
   );

@@ -65,6 +65,8 @@ function ribbon(
   handlers: {
     onSettingsChange?: (patch: Partial<ProjectSettings>) => void;
     onSectionMarginsChange?: (margins: ProjectSettings["margins"]) => void;
+    onSectionPageNumberStartChange?: (start: number | null) => void;
+    sectionPageNumbering?: { index: number; start: number | null } | null;
   } = {},
 ): ReactNode {
   return (
@@ -74,6 +76,7 @@ function ribbon(
       mode="visual"
       settings={DEFAULT_SETTINGS}
       sectionMargins="normal"
+      sectionPageNumbering={handlers.sectionPageNumbering ?? null}
       tracking={false}
       editorVersion={1}
       inspectorOpen={false}
@@ -96,6 +99,7 @@ function ribbon(
       onInsertBreak={noop}
       onInsertSectionBreak={noop}
       onSectionMarginsChange={handlers.onSectionMarginsChange ?? noop}
+      onSectionPageNumberStartChange={handlers.onSectionPageNumberStartChange ?? noop}
       onToggleTracking={noop}
       onAddComment={noop}
       onOpenGit={noop}
@@ -210,6 +214,53 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(onSettingsChange).not.toHaveBeenCalled();
     expect(onSectionMarginsChange).not.toHaveBeenCalled();
+  });
+
+  it("sets a later section's page number restart from the Insert tab", async () => {
+    const onSectionPageNumberStartChange = vi.fn();
+    await mount(
+      ribbon(makeEditor(), "Insert", {
+        onSectionPageNumberStartChange,
+        sectionPageNumbering: { index: 1, start: null },
+      }),
+    );
+    const select = document.querySelector<HTMLSelectElement>(
+      '[aria-label="Page numbering in this section"]',
+    );
+    if (!select) throw new Error("no section numbering select");
+    expect(select.value).toBe("continue");
+    expect(
+      document.querySelector<HTMLInputElement>('[aria-label="Section page number start"]')
+        ?.disabled,
+    ).toBe(true);
+    await change(select, "restart");
+    expect(onSectionPageNumberStartChange).toHaveBeenLastCalledWith(1);
+
+    await mount(
+      ribbon(makeEditor(), "Insert", {
+        onSectionPageNumberStartChange,
+        sectionPageNumbering: { index: 1, start: 1 },
+      }),
+    );
+    const valueInput = document.querySelector<HTMLInputElement>(
+      '[aria-label="Section page number start"]',
+    );
+    if (!valueInput) throw new Error("no section page start input");
+    expect(valueInput.disabled).toBe(false);
+    await change(valueInput, "3");
+    expect(onSectionPageNumberStartChange).toHaveBeenLastCalledWith(3);
+
+    await mount(
+      ribbon(makeEditor(), "Insert", {
+        onSectionPageNumberStartChange,
+        sectionPageNumbering: { index: 0, start: null },
+      }),
+    );
+    expect(
+      document.querySelector<HTMLSelectElement>(
+        '[aria-label="Page numbering in this section"]',
+      )?.disabled,
+    ).toBe(true);
   });
 
   it("writes Space before from the Paragraph dialog exactly as the inline control does", async () => {

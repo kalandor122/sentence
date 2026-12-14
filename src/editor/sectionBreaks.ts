@@ -53,6 +53,13 @@ export function reconcileSectionSetups(
   const ensureCopy = () => {
     if (next === sections) next = [...sections];
   };
+  // A new or pasted boundary inherits the page setup of the section before it,
+  // but page numbering continues from the previous section rather than
+  // restarting again at the same value, and its header and footer link to
+  // previous, which is Word's default for a new section.
+  const inherited = (source: SectionSetup): SectionSetup => ({
+    margins: source.margins,
+  });
   // Remove in descending order so the earlier ordinals still index the array
   // they came from.
   for (let index = beforeBreaks.length - 1; index >= 0; index -= 1) {
@@ -69,11 +76,9 @@ export function reconcileSectionSetups(
     if (restored) removed.delete(node);
     ensureCopy();
     while (next.length <= ordinal) {
-      const previous = next[next.length - 1] ?? fallback;
-      next.push({ margins: previous.margins });
+      next.push(inherited(next[next.length - 1] ?? fallback));
     }
-    const template = next[ordinal] ?? fallback;
-    next.splice(ordinal + 1, 0, restored ?? { margins: template.margins });
+    next.splice(ordinal + 1, 0, restored ?? inherited(next[ordinal] ?? fallback));
   }
   return next;
 }

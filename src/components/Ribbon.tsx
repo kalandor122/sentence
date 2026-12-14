@@ -112,6 +112,9 @@ interface RibbonProps {
   // Margins of the section that holds the caret; the document-wide setting
   // when the document has no section breaks.
   sectionMargins: ProjectSettings["margins"];
+  // Page-number restart of the section that holds the caret; null when the
+  // document has no section breaks.
+  sectionPageNumbering: { index: number; start: number | null } | null;
   tracking: boolean;
   editorVersion: number;
   inspectorOpen: boolean;
@@ -134,6 +137,7 @@ interface RibbonProps {
   onInsertBreak: (breakType: BreakType) => void;
   onInsertSectionBreak: () => void;
   onSectionMarginsChange: (margins: ProjectSettings["margins"]) => void;
+  onSectionPageNumberStartChange: (start: number | null) => void;
   onToggleTracking: () => void;
   onAddComment: () => void;
   onOpenGit: () => void;
@@ -372,6 +376,7 @@ export default function Ribbon({
   mode,
   settings,
   sectionMargins,
+  sectionPageNumbering,
   tracking,
   editorVersion,
   inspectorOpen,
@@ -394,6 +399,7 @@ export default function Ribbon({
   onInsertBreak,
   onInsertSectionBreak,
   onSectionMarginsChange,
+  onSectionPageNumberStartChange,
   onToggleTracking,
   onAddComment,
   onOpenGit,
@@ -848,6 +854,52 @@ export default function Ribbon({
                   onChange={(event) => onSettingsChange({ pageNumberStart: Math.max(1, Math.min(9999, Number(event.target.value) || 1)) })}
                 />
               </label>
+              {sectionPageNumbering ? (
+                <>
+                  <label className="ribbon-field">
+                    Section
+                    <select
+                      aria-label="Page numbering in this section"
+                      title="Continue numbering from the previous section, or restart at a number here."
+                      disabled={disabled || sectionPageNumbering.index === 0}
+                      value={sectionPageNumbering.start === null ? "continue" : "restart"}
+                      onChange={(event) =>
+                        onSectionPageNumberStartChange(
+                          event.target.value === "restart" ? (sectionPageNumbering.start ?? 1) : null,
+                        )
+                      }
+                    >
+                      <option value="continue">
+                        {sectionPageNumbering.index === 0 ? "Starts document" : "Continue"}
+                      </option>
+                      <option value="restart">Restart at</option>
+                    </select>
+                  </label>
+                  <label className="ribbon-field">
+                    At
+                    <input
+                      type="number"
+                      className="ribbon-select size-select"
+                      aria-label="Section page number start"
+                      title="The page number the current section restarts at."
+                      min={1}
+                      max={9999}
+                      step={1}
+                      disabled={
+                        disabled ||
+                        sectionPageNumbering.index === 0 ||
+                        sectionPageNumbering.start === null
+                      }
+                      value={sectionPageNumbering.start ?? 1}
+                      onChange={(event) =>
+                        onSectionPageNumberStartChange(
+                          Math.max(1, Math.min(9999, Number(event.target.value) || 1)),
+                        )
+                      }
+                    />
+                  </label>
+                </>
+              ) : null}
               <IconButton
                 label="Show page numbers as X of Y"
                 active={settings.pageNumberXOfY ?? false}

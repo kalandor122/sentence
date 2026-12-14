@@ -3166,9 +3166,18 @@ export function documentToLatex(
     if (node.type === "sectionBreak") {
       hasSectionBreaks = true;
       sectionIndex += 1;
-      sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
       const section = document.sections?.[sectionIndex];
-      const boundary = [`\\newgeometry{${marginGeometry(sectionMargins)}}`];
+      sectionMargins = section?.margins ?? sectionMargins;
+      // A section that restarts numbering sets the counter after \newgeometry
+      // (which ships the previous page); a continuing section emits nothing,
+      // so the count carries on across the boundary.
+      const geometryLine = `\\newgeometry{${marginGeometry(sectionMargins)}}`;
+      const pageRestart = section?.pageNumberStart;
+      const boundary = [
+        typeof pageRestart === "number" && Number.isInteger(pageRestart)
+          ? `${geometryLine}\n\\setcounter{page}{${pageRestart}}`
+          : geometryLine,
+      ];
       // Linked sections inherit the header and footer already in force, so
       // only an unlinked section re-emits one at its boundary. Emitting even
       // an empty header keeps the unlinked flag visible to the importer.
@@ -6632,9 +6641,27 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   const numberingStartsBody =
     pageNumberings.length === 1 &&
     numberedBody.slice(0, pageNumberings[0].index ?? 0).trim() === "";
+  // A \setcounter{page} paired with a \newgeometry boundary is a section
+  // restart the model holds. One after the body has started, or a second one,
+  // is a mid-document reset with no field, so report it rather than flatten it.
+  const countersWithoutRestarts = numberedBody.replace(
+    /\\newgeometry\s*\{[^}]*\}\s*\\setcounter\s*\{page\}\s*\{-?\d+\}/g,
+    "",
+  );
+  const pageCounterChange = [
+    ...countersWithoutRestarts.matchAll(/\\setcounter\s*\{page\}\s*\{-?\d+\}/g),
+  ].some((match) => {
+    const before = countersWithoutRestarts.slice(0, match.index ?? 0);
+    return !/^(?:\s|\\(?:pagenumbering\s*\{[a-zA-Z]+\}|maketitle|thispagestyle\s*\{\s*first\s*\}))*$/.test(
+      before,
+    );
+  });
   if (pageNumberings.some((match) => match[1] !== "arabic" && match[1] !== "roman")) {
     features.push("a hand-written page numbering format");
-  } else if (pageNumberings.length > 0 && !numberingStartsBody) {
+  } else if (
+    (pageNumberings.length > 0 && !numberingStartsBody) ||
+    pageCounterChange
+  ) {
     features.push("a mid-document page numbering change");
   }
   // Line numbers are document-wide. The only per-region scope the model holds
@@ -7229,16 +7256,22 @@ export function latexToDocument(
   if (/\\begin\{multicols\}\{2\}/.test(stripBodyComments(maskVerbatim(body)))) {
     settings.columns = "two";
   }
-  // Page numbering is document-wide in the visual model: the first format and
-  // counter the body declares are what it holds. A command the model cannot
-  // spell (upper-case roman, letters) or a mid-document switch is left to
-  // unrepresentableLatexFeatures instead of being silently flattened here.
+  // Page numbering is document-wide in the visual model, apart from a section
+  // start that restarts it: the first format and leading counter the body
+  // declares are the document settings. A \setcounter{page} attached to a
+  // \newgeometry boundary belongs to that section instead. A command the model
+  // cannot spell (upper-case roman, letters) or a mid-document switch is left
+  // to unrepresentableLatexFeatures instead of being silently flattened here.
   const numberingBody = stripBodyComments(body);
   const pageNumberingMatch = numberingBody.match(/\\pagenumbering\s*\{([a-zA-Z]+)\}/);
   if (pageNumberingMatch?.[1] === "arabic" || pageNumberingMatch?.[1] === "roman") {
     settings.pageNumberFormat = pageNumberingMatch[1];
   }
-  const pageCounterMatch = numberingBody.match(/\\setcounter\s*\{page\}\s*\{(-?\d+)\}/);
+  const sectionCounterPattern =
+    /\\newgeometry\s*\{[^}]*\}\s*\\setcounter\s*\{page\}\s*\{-?\d+\}/g;
+  const pageCounterMatch = numberingBody
+    .replace(sectionCounterPattern, "")
+    .match(/\\setcounter\s*\{page\}\s*\{(-?\d+)\}/);
   if (pageCounterMatch) settings.pageNumberStart = Number(pageCounterMatch[1]);
   assertBalancedEnvironments(body, startLine);
   assertBalancedBraces(body, startLine);
@@ -7260,7 +7293,12 @@ export function latexToDocument(
     .replace(/\\begin\{abstract\}[\s\S]*?\\end\{abstract\}/g, "")
     .replace(/\\maketitle/g, "")
     .replace(/\\pagenumbering\s*\{[a-zA-Z]+\}\s*/g, "")
-    .replace(/\\setcounter\s*\{page\}\s*\{-?\d+\}\s*/g, "")
+    // The document-start counter is page setup; a counter paired with a
+    // \newgeometry boundary is kept for that section's setup below.
+    .replace(
+      /\\newgeometry\s*\{[^}]*\}\s*\\setcounter\s*\{page\}\s*\{-?\d+\}|\\setcounter\s*\{page\}\s*\{-?\d+\}\s*/g,
+      (match) => (match.startsWith("\\newgeometry") ? match : ""),
+    )
     // The first-page switch is page setup, not text; the model holds it as
     // the differentFirstPage setting.
     .replace(/\\thispagestyle\s*\{\s*first\s*\}\s*/g, "")
@@ -7627,12 +7665,16 @@ export function latexToDocument(
       content.push({ type: BREAK_NODE_TYPE[breakType] });
       continue;
     }
-    const newGeometry = block.match(/^\\newgeometry\s*\{([^}]*)\}$/);
+    const newGeometry = block.match(
+      /^\\newgeometry\s*\{([^}]*)\}(?:\s*\\setcounter\s*\{page\}\s*\{(-?\d+)\})?$/,
+    );
     if (newGeometry) {
       const margins = marginsFromGeometry(newGeometry[1]);
       // A size outside the presets still marks a boundary; the loss is reported
       // by unrepresentableLatexFeatures instead of dropping the break here.
-      sectionSetups.push({ margins: margins ?? currentMargins });
+      const setup: SectionSetup = { margins: margins ?? currentMargins };
+      if (newGeometry[2] !== undefined) setup.pageNumberStart = Number(newGeometry[2]);
+      sectionSetups.push(setup);
       if (margins) currentMargins = margins;
       content.push({ type: "sectionBreak" });
       continue;
@@ -7666,6 +7708,17 @@ export function latexToDocument(
         else delete target.footer;
       } else if (text) {
         settings.footer = text;
+      }
+      continue;
+    }
+    // A \setcounter{page}{n} written on its own line after the boundary's
+    // \newgeometry block is the same section restart.
+    const sectionCounter = block.match(/^\\setcounter\s*\{page\}\s*\{(-?\d+)\}$/);
+    if (sectionCounter) {
+      const previous = content[content.length - 1];
+      const setup = sectionSetups[sectionSetups.length - 1];
+      if (previous?.type === "sectionBreak" && setup) {
+        setup.pageNumberStart = Number(sectionCounter[1]);
       }
       continue;
     }

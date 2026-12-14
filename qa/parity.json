@@ -647,7 +647,7 @@
       "n": 39,
       "title": "Page numbering across sections",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\setcounter{page}{n} at a section start only when that section restarts numbering",
       "assertion": "\\setcounter{page} only on restarting sections, with the configured value",
       "acceptance": "section 2 restarts at 1 while section 1 ends at 2; a continuing section keeps counting; round-trip stable",

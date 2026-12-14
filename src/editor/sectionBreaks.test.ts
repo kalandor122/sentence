@@ -146,4 +146,26 @@ describe("section page setup reconciliation", () => {
     expect(next[3]).toEqual({ margins: "wide" });
     editor.destroy();
   });
+
+  it("lets a newly inserted break continue page numbering instead of restarting again", () => {
+    const editor = editorWith(twoSectionContent());
+    const sections: SectionSetup[] = [
+      { margins: "normal" },
+      { margins: "narrow" },
+      { margins: "wide", pageNumberStart: 1 },
+    ];
+    const before = editor.state.doc;
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: "sectionBreak" });
+
+    const next = reconcileSectionSetups(
+      sections,
+      before,
+      editor.state.doc,
+      new Map(),
+      { margins: "normal" },
+    );
+    expect(next[3]).toEqual({ margins: "wide" });
+    expect(next[2].pageNumberStart).toBe(1);
+    editor.destroy();
+  });
 });

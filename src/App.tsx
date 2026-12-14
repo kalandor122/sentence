@@ -588,6 +588,20 @@ function currentSectionMargins(
   return sections[index]?.margins ?? settings.margins;
 }
 
+function currentSectionPageNumbering(
+  editor: Editor | null,
+  document: SentenceDocument,
+): { index: number; start: number | null } | null {
+  const sections = document.sections;
+  if (!sections?.length) return null;
+  const index =
+    sectionBreakCount(editor) === 0
+      ? 0
+      : Math.min(sectionIndexAt(editor), sections.length - 1);
+  const start = sections[index]?.pageNumberStart;
+  return { index, start: typeof start === "number" ? start : null };
+}
+
 function nodePosition(editor: Editor | null, type: string): number | null {
   if (!editor) return null;
   let position: number | null = null;
@@ -2094,7 +2108,9 @@ export default function App() {
     if (sections?.length) {
       const index = currentSectionIndex(editor, current.document);
       updateSections(
-        sections.map((section, position) => (position === index ? { margins } : section)),
+        sections.map((section, position) =>
+          position === index ? { ...section, margins } : section,
+        ),
       );
       return;
     }
@@ -2125,6 +2141,27 @@ export default function App() {
           if (next.footer) cleaned.footer = next.footer;
         }
         return cleaned;
+      }),
+    );
+  };
+
+  // Editing a later section's page numbering sets that section's restart value
+  // (null continues from the previous section); the first section's count is
+  // the document-wide Start at setting.
+  const handleSectionPageNumberStartChange = (pageNumberStart: number | null) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const sections = current.document.sections;
+    const active = currentSectionPageNumbering(editor, current.document);
+    if (!sections?.length || !active || active.index === 0) return;
+    const index = active.index;
+    updateSections(
+      sections.map((section, position) => {
+        if (position !== index) return section;
+        const next = { ...section };
+        if (pageNumberStart === null) delete next.pageNumberStart;
+        else next.pageNumberStart = pageNumberStart;
+        return next;
       }),
     );
   };
@@ -3168,6 +3205,7 @@ export default function App() {
         mode={mode}
         settings={workspace.settings}
         sectionMargins={currentSectionMargins(editor, workspace.document, workspace.settings)}
+        sectionPageNumbering={currentSectionPageNumbering(editor, workspace.document)}
         tracking={tracking}
         editorVersion={editorVersion}
         inspectorOpen={inspectorOpen}
@@ -3192,6 +3230,7 @@ export default function App() {
         onInsertBreak={(breakType) => insertPageFurniture(editor, breakNodeType(breakType))}
         onInsertSectionBreak={insertSectionBreak}
         onSectionMarginsChange={handleSectionMarginsChange}
+        onSectionPageNumberStartChange={handleSectionPageNumberStartChange}
         onToggleTracking={() => {
           const next = !tracking;
           if (!next) commitTrackedRevision();

@@ -48,6 +48,12 @@ export interface SectionSetup {
   headerLinkedToPrevious?: boolean;
   /** Word's "Link to Previous" for the footer; independent of the header flag. */
   footerLinkedToPrevious?: boolean;
+  /**
+   * Word's "Page numbering: Start at" for this section. Absent continues the
+   * count from the previous section; the exporter writes
+   * \setcounter{page}{n} at this section's start only when a value is set.
+   */
+  pageNumberStart?: number;
 }
 
 /**
