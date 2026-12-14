@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   Citation,
   CommentMark,
+  CrossReference,
   HeadingLabel,
   MathBlock,
   MathInline,
@@ -262,6 +263,44 @@ describe("MathBlock", () => {
 
     const reloaded = new Editor({ extensions: [StarterKit, MathBlock], content: html });
     expect(reloaded.getJSON().content?.[0]?.attrs?.environment).toBe("align");
+    editor.destroy();
+    reloaded.destroy();
+  });
+
+  it("keeps an equation label and its \\eqref command through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, MathBlock, CrossReference],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "mathBlock",
+            attrs: { latex: "E = mc^2", numbered: true, label: "eq:energy" },
+          },
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "See " },
+              { type: "crossReference", attrs: { label: "eq:energy", command: "eqref" } },
+            ],
+          },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-label="eq:energy"');
+    expect(html).toContain('data-command="eqref"');
+    const reloaded = new Editor({ extensions: [StarterKit, MathBlock, CrossReference], content: html });
+    expect(reloaded.getJSON().content?.[0]?.attrs).toMatchObject({
+      numbered: true,
+      label: "eq:energy",
+    });
+    const paragraph = reloaded.getJSON().content?.[1];
+    const reference = Array.isArray(paragraph?.content) ? paragraph.content[1] : undefined;
+    expect(reference && "attrs" in reference ? reference.attrs : undefined).toEqual({
+      label: "eq:energy",
+      command: "eqref",
+    });
     editor.destroy();
     reloaded.destroy();
   });

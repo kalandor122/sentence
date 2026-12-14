@@ -10,6 +10,7 @@ import {
   completeLinkAddress,
   countWords,
   displayMathSourceAttributes,
+  documentEquationLabels,
   documentLabels,
   documentPlainText,
   documentToLatex,
@@ -2441,6 +2442,89 @@ describe("LaTeX generation", () => {
     const exported = documentToLatex(parsed, settings);
     expect(exported).toContain("\\begin{equation}\na^2+b^2=c^2\n\\end{equation}");
     expect(exported).not.toContain("\\textbackslash{}begin");
+  });
+
+  it("emits numbered equations with a label and references them with \\eqref", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "mathBlock", attrs: { latex: "E = mc^2", numbered: true, label: "eq:energy" } },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            { type: "crossReference", attrs: { label: "eq:energy", command: "eqref" } },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    expect(documentEquationLabels(document)).toEqual(["eq:energy"]);
+    expect(documentLabels(document)).toContain("eq:energy");
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\begin{equation}\nE = mc^2\n\\label{eq:energy}\n\\end{equation}",
+    );
+    expect(latex).toContain("See \\eqref{eq:energy}.");
+    expect(latex).not.toContain("\\begin{equation*}");
+    expect(latex).not.toContain("\\ref{eq:energy}");
+    // PAR-35 assertion: the \eqref names a label the document really defines.
+    expect(documentLabels(document)).toContain("eq:energy");
+    expect(latexToDocument(latex, settings).document).toEqual(document);
+  });
+
+  it("keeps equation labels and \\eqref through a source round trip", () => {
+    const source = [
+      "\\begin{document}",
+      "",
+      "\\begin{equation}",
+      "E = mc^2",
+      "\\label{eq:energy}",
+      "\\end{equation}",
+      "",
+      "See \\eqref{eq:energy} and \\ref{eq:energy}.",
+      "",
+      "\\begin{equation*}",
+      "F = ma",
+      "\\end{equation*}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]).toEqual({
+      type: "mathBlock",
+      attrs: { latex: "E = mc^2", numbered: true, label: "eq:energy" },
+    });
+    expect(parsed.content[1]?.content?.[1]).toEqual({
+      type: "crossReference",
+      attrs: { label: "eq:energy", command: "eqref" },
+    });
+    expect(parsed.content[1]?.content?.[3]).toEqual({
+      type: "crossReference",
+      attrs: { label: "eq:energy" },
+    });
+    expect(parsed.content[2]?.attrs).toEqual({ latex: "F = ma", numbered: false });
+    expect(documentEquationLabels(parsed)).toEqual(["eq:energy"]);
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain(
+      "\\begin{equation}\nE = mc^2\n\\label{eq:energy}\n\\end{equation}",
+    );
+    expect(exported).toContain("See \\eqref{eq:energy} and \\ref{eq:energy}.");
+    expect(exported).toContain("\\begin{equation*}\nF = ma\n\\end{equation*}");
+    expect(exported.match(/\\label\{eq:energy\}/g)).toHaveLength(1);
+    expect(latexToDocument(exported, settings).document).toEqual(parsed);
+  });
+
+  it("reads a labelled equation typed into the dialog without leaving the label in the body", () => {
+    expect(
+      displayMathSourceAttributes(
+        "\\begin{equation}\nE = mc^2\n\\label{eq:energy}\n\\end{equation}",
+      ),
+    ).toEqual({
+      latex: "E = mc^2",
+      environment: "",
+      numbered: true,
+      label: "eq:energy",
+    });
   });
 
   it("stores a complete environment typed into the equation dialog without nesting it", () => {

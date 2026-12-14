@@ -68,6 +68,7 @@ import {
   completeLinkAddress,
   countWords,
   displayMathSourceAttributes,
+  documentEquationLabels,
   documentHasToc,
   documentLabels,
   documentPlainText,
@@ -191,6 +192,8 @@ interface MathEditorState {
   display: boolean;
   environment: string;
   latex: string;
+  numbered: boolean;
+  label: string;
   editing: boolean;
 }
 
@@ -2329,13 +2332,21 @@ export default function App() {
     }
   };
 
-  const handleMathSubmit = (latex: string) => {
+  const handleMathSubmit = (latex: string, options: { numbered: boolean; label: string }) => {
     if (!mathEditor || !editor) return;
     mathSubmitted.current = true;
     // A complete environment typed into the equation dialog is stored with its
-    // own environment and numbering; a bare body keeps the block it is editing.
-    const attrs =
-      (mathEditor.display ? displayMathSourceAttributes(latex) : null) ?? { latex };
+    // own environment and numbering; a bare body takes the dialog's numbered
+    // checkbox and label (an align/gather block keeps its own attributes).
+    const parsed = mathEditor.display ? displayMathSourceAttributes(latex) : null;
+    const label = mathEditor.display && options.numbered ? latexReferenceTarget(options.label) : "";
+    const attrs = parsed
+      ? { ...parsed, label: parsed.label ?? null }
+      : mathEditor.display
+        ? mathEditor.environment
+          ? { latex }
+          : { latex, numbered: options.numbered, label: label || null }
+        : { latex };
     const selection = editor.state.selection;
     const selectedNode = selection instanceof NodeSelection ? selection.node : null;
     if (
@@ -2549,14 +2560,22 @@ export default function App() {
         updateInlineAtom("endnote", position, { text: value });
         break;
       }
-      case "cross-reference":
+      case "cross-reference": {
+        const target = latexReferenceTarget(value);
+        const equationTarget =
+          workspaceRef.current !== null &&
+          documentEquationLabels(workspaceRef.current.document).includes(target);
         if (dialog.position === undefined) {
-          insertInlineAtom("crossReference", { label: value });
+          insertInlineAtom("crossReference", {
+            label: value,
+            ...(equationTarget ? { command: "eqref" } : {}),
+          });
         } else {
           updateInlineAtom("crossReference", dialog.position, { label: value });
         }
         warnMissingReference(value);
         break;
+      }
       case "link": {
         linkSubmitted.current = true;
         if (!editor) break;
@@ -3094,7 +3113,9 @@ export default function App() {
         onModeChange={handleModeChange}
         onSettingsChange={handleSettingsChange}
         onInsertImage={() => imageInput.current?.click()}
-        onInsertMath={(display) => setMathEditor({ display, environment: "", latex: "", editing: false })}
+        onInsertMath={(display) =>
+          setMathEditor({ display, environment: "", latex: "", numbered: false, label: "", editing: false })
+        }
         onInsertCitation={openReferences}
         onInsertFootnote={() => setDialog({ kind: "footnote" })}
         onInsertEndnote={() => setDialog({ kind: "endnote" })}
@@ -3295,8 +3316,8 @@ export default function App() {
                       setSidebarOpen(true);
                       setSidebarPanel("comments");
                     }}
-                    onEditMath={(latex, display, environment) =>
-                      setMathEditor({ display, environment, latex, editing: true })
+                    onEditMath={(latex, display, environment, numbered, label) =>
+                      setMathEditor({ display, environment, latex, numbered, label, editing: true })
                     }
                     onEditFootnote={(text, position) => setDialog({ kind: "footnote", initialValue: text, position })}
                     onEditEndnote={(text, position) => setDialog({ kind: "endnote", initialValue: text, position })}
@@ -3545,6 +3566,8 @@ export default function App() {
         display={mathEditor?.display ?? false}
         environment={mathEditor?.environment ?? ""}
         initialLatex={mathEditor?.latex ?? ""}
+        initialNumbered={mathEditor?.numbered ?? false}
+        initialLabel={mathEditor?.label ?? ""}
         onClose={closeMathEditor}
         onSubmit={handleMathSubmit}
       />

@@ -120,7 +120,13 @@ interface EditorSurfaceProps {
   onReady: (editor: Editor | null) => void;
   onStateChange: () => void;
   onCommentSelected: (markId: string) => void;
-  onEditMath: (latex: string, display: boolean, environment: string) => void;
+  onEditMath: (
+    latex: string,
+    display: boolean,
+    environment: string,
+    numbered: boolean,
+    label: string,
+  ) => void;
   onEditFootnote: (text: string, position: number) => void;
   onEditEndnote: (text: string, position: number) => void;
   onEditCitation: (key: string, position: number) => void;
@@ -992,7 +998,13 @@ export default function EditorSurface({
         const math = target.closest<HTMLElement>("[data-math-inline],[data-math-block]");
         if (math) {
           const display = Boolean(math.dataset.mathBlock !== undefined);
-          onEditMath(math.dataset.latex ?? "", display, math.dataset.mathEnvironment ?? "");
+          onEditMath(
+            math.dataset.latex ?? "",
+            display,
+            math.dataset.mathEnvironment ?? "",
+            math.dataset.numbered === "true",
+            math.dataset.label ?? "",
+          );
           return false;
         }
         const mark = target.closest<HTMLElement>("[data-comment-id]");
@@ -1171,6 +1183,8 @@ export default function EditorSurface({
             typeof latex === "string" ? latex : "",
             name === "mathBlock",
             typeof environment === "string" ? environment : "",
+            attrs.numbered === true,
+            typeof attrs.label === "string" ? attrs.label : "",
           );
           return true;
         }

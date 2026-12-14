@@ -579,7 +579,7 @@
       "n": 35,
       "title": "Numbered equations and equation cross-references",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\begin{equation}\u2026\\label{eq:key}\\end{equation} and \\eqref{eq:key}",
       "assertion": "numbered math uses the equation env with a label; references emit \\eqref against an existing label",
       "acceptance": "inserting an equation before a reference renumbers on recompile; the maths still renders; round-trip keeps labels",

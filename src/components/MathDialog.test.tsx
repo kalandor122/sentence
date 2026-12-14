@@ -2,12 +2,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import MathDialog from "./MathDialog";
 
-function render(latex: string, display = false) {
+function render(
+  latex: string,
+  display = false,
+  options: { numbered?: boolean; label?: string } = {},
+) {
   return renderToStaticMarkup(
     <MathDialog
       open
       display={display}
       initialLatex={latex}
+      initialNumbered={options.numbered}
+      initialLabel={options.label}
       onClose={() => {}}
       onSubmit={() => {}}
     />,
@@ -37,5 +43,20 @@ describe("MathDialog", () => {
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain("This LaTeX could not be rendered");
     expect(primaryButton(html)).toContain("disabled");
+  });
+
+  it("offers numbering and a label for a display equation only", () => {
+    const unnumbered = render("E = mc^2", true);
+    expect(unnumbered).toContain("Number this equation");
+    expect(unnumbered).not.toContain("eq:energy");
+
+    const numbered = render("E = mc^2", true, { numbered: true, label: "eq:energy" });
+    expect(numbered).toContain("Number this equation");
+    expect(numbered).toContain("eq:energy");
+    expect(numbered).toMatch(/type="checkbox" checked=""/);
+    expect(primaryButton(numbered)).not.toContain("disabled");
+
+    const inline = render("E = mc^2", false);
+    expect(inline).not.toContain("Number this equation");
   });
 });

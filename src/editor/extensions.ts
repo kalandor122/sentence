@@ -560,7 +560,14 @@ export const CrossReference = Node.create({
     return {
       label: { default: "" },
       // ref / eqref / cref / autoref: kept so the export matches the source.
-      command: { default: "ref" },
+      command: {
+        default: "ref",
+        parseHTML: (element) => element.getAttribute("data-command") ?? "ref",
+        renderHTML: (attributes) =>
+          attributes.command && attributes.command !== "ref"
+            ? { "data-command": attributes.command }
+            : {},
+      },
     };
   },
 
@@ -570,6 +577,7 @@ export const CrossReference = Node.create({
         tag: "span[data-cross-reference]",
         getAttrs: (element) => ({
           label: element.getAttribute("data-label") ?? "",
+          command: element.getAttribute("data-command") ?? "ref",
         }),
       },
     ];

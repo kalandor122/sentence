@@ -73,6 +73,7 @@ function KatexNodeView({ node }: NodeViewProps) {
   const displayMode = node.type.name === "mathBlock";
   const numbered = node.attrs.numbered === true;
   const environment = typeof node.attrs.environment === "string" ? node.attrs.environment : "";
+  const label = typeof node.attrs.label === "string" ? node.attrs.label : "";
   const textAlign =
     displayMode && typeof node.attrs.textAlign === "string" ? node.attrs.textAlign : "";
   const html = useMemo(
@@ -87,6 +88,7 @@ function KatexNodeView({ node }: NodeViewProps) {
       data-math-inline={displayMode ? undefined : ""}
       data-latex={latex}
       data-numbered={displayMode ? (numbered ? "true" : "false") : undefined}
+      data-label={displayMode && label ? label : undefined}
       data-math-environment={environment || undefined}
       data-math-align={textAlign || undefined}
       title={latex}

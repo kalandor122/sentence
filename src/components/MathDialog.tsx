@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "./Modal";
 import { latexHasBlankLine, latexHasError, latexHasUnclosedComment, renderLatex } from "../editor/KatexMath";
+import { isLatexReferenceTarget } from "../lib/latex";
+
+export interface MathSubmitOptions {
+  numbered: boolean;
+  label: string;
+}
 
 interface MathDialogProps {
   open: boolean;
   display: boolean;
   environment?: string;
   initialLatex?: string;
+  initialNumbered?: boolean;
+  initialLabel?: string;
   onClose: () => void;
-  onSubmit: (latex: string) => void;
+  onSubmit: (latex: string, options: MathSubmitOptions) => void;
 }
 
 const TEMPLATES: Array<{ label: string; snippet: string }> = [
@@ -35,16 +43,27 @@ export default function MathDialog({
   display,
   environment = "",
   initialLatex = "",
+  initialNumbered = false,
+  initialLabel = "",
   onClose,
   onSubmit,
 }: MathDialogProps) {
   const [latex, setLatex] = useState(initialLatex);
+  const [numbered, setNumbered] = useState(initialNumbered);
+  const [label, setLabel] = useState(initialLabel);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    if (open) setLatex(initialLatex);
-  }, [initialLatex, open]);
+    if (open) {
+      setLatex(initialLatex);
+      setNumbered(initialNumbered);
+      setLabel(initialLabel);
+    }
+  }, [initialLabel, initialLatex, initialNumbered, open]);
 
+  // Only an equation environment has a number to show; align/gather blocks
+  // carry their own starred or unstarred environment instead.
+  const equationOptions = display && environment === "";
   const html = useMemo(() => renderLatex(latex, display, environment), [display, environment, latex]);
   const invalid = useMemo(
     () => latex.trim().length > 0 && latexHasError(latex, display, environment),
@@ -56,6 +75,10 @@ export default function MathDialog({
     () => !display && latexHasUnclosedComment(latex),
     [display, latex],
   );
+  const labelError =
+    equationOptions && numbered && label.trim() && !isLatexReferenceTarget(label.trim())
+      ? "A label cannot contain spaces, braces, parentheses or LaTeX special characters."
+      : null;
   const error = invalid
     ? unclosedComment
       ? "A percent sign starts a LaTeX comment and would hide the closing delimiter. Write \\% for a literal percent sign."
@@ -82,8 +105,11 @@ export default function MathDialog({
   };
 
   const submit = () => {
-    if (!latex.trim() || invalid) return;
-    onSubmit(latex.trim());
+    if (!latex.trim() || invalid || labelError) return;
+    onSubmit(latex.trim(), {
+      numbered: equationOptions ? numbered : false,
+      label: equationOptions && numbered ? label.trim() : "",
+    });
     onClose();
   };
 
@@ -104,7 +130,7 @@ export default function MathDialog({
       footer={
         <>
           <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
-          <button className="primary-button" type="button" disabled={!latex.trim() || invalid} onClick={submit}>
+          <button className="primary-button" type="button" disabled={!latex.trim() || invalid || Boolean(labelError)} onClick={submit}>
             {editing ? "Update" : "Insert"}
           </button>
         </>
@@ -140,6 +166,31 @@ export default function MathDialog({
         />
         {error ? <span className="dialog-field-error" id="math-dialog-error" role="alert">{error}</span> : null}
       </label>
+      {equationOptions ? (
+        <label className="property-toggle">
+          <input
+            type="checkbox"
+            checked={numbered}
+            onChange={(event) => setNumbered(event.target.checked)}
+          />
+          <span>Number this equation</span>
+        </label>
+      ) : null}
+      {equationOptions && numbered ? (
+        <label className="dialog-field">
+          <span>Label</span>
+          <input
+            value={label}
+            placeholder="eq:energy"
+            aria-invalid={labelError ? true : undefined}
+            aria-describedby={labelError ? "math-dialog-label-error" : undefined}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+          {labelError ? (
+            <span className="dialog-field-error" id="math-dialog-label-error" role="alert">{labelError}</span>
+          ) : null}
+        </label>
+      ) : null}
       <div className="math-preview">
         {html ? (
           <span className={invalid ? "math-preview-invalid" : ""} dangerouslySetInnerHTML={{ __html: html }} />

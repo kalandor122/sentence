@@ -391,6 +391,24 @@ export function documentLabels(document: SentenceDocument): string[] {
   return [...labels];
 }
 
+// The labels that point at a display equation, which the cross-reference
+// dialog spells \eqref instead of \ref.
+export function documentEquationLabels(document: SentenceDocument): string[] {
+  const labels = new Set<string>();
+  const visit = (nodes: DocumentNode[] | undefined, inTable: boolean) => {
+    for (const node of nodes ?? []) {
+      const table = inTable || node.type === "table";
+      if (!table && node.type === "mathBlock") {
+        const label = latexReferenceTarget(attribute(node, "label") ?? "");
+        if (label) labels.add(label);
+      }
+      visit(node.content, table);
+    }
+  };
+  visit(document.content, false);
+  return [...labels];
+}
+
 // The comma is the separator between keys in a multi-key citation, so it has to
 // survive the cleaning that each individual key gets.
 export function latexCitationKeys(value: string): string {
@@ -2414,7 +2432,15 @@ function blockToLatex(
       // newlines around a non-empty body would otherwise leave a blank line,
       // which ends the paragraph and makes the environment uncompilable.
       const label = latexReferenceTarget(attribute(node, "label") ?? "");
-      const tagged = label ? `${rows}${rows ? "\n" : ""}\\label{${label}}` : rows;
+      // A document imported before labels were stored on the node may still
+      // carry the \label inside the body; drop it so the target is written
+      // once instead of multiplying the label.
+      const labelledRows = label
+        ? rows.replace(/\\label\s*\{[^{}]*\}/g, "").replace(/[ \t]+\n/g, "\n").trim()
+        : rows;
+      const tagged = label
+        ? `${labelledRows}${labelledRows ? "\n" : ""}\\label{${label}}`
+        : labelledRows;
       const content = tagged
         ? `\\begin{${environment}}${argument}\n${tagged}\n\\end{${environment}}`
         : `\\begin{${environment}}${argument}\\end{${environment}}`;
@@ -4284,6 +4310,19 @@ function normaliseMathBody(body: string): string {
   return body.replace(/\r?\n(?:[ \t]*\r?\n)+/g, "\n").trim();
 }
 
+// A \label inside a display equation is a cross-reference target, not part of
+// the formula, so the model keeps it on the node and the preview/body stays
+// free of it.
+function splitMathLabel(body: string): { latex: string; label?: string } {
+  const match = body.match(/\\label\s*\{([^{}]*)\}/);
+  if (!match) return { latex: body };
+  const label = latexReferenceTarget(match[1].trim());
+  const latex = normaliseMathBody(
+    body.replace(/\\label\s*\{[^{}]*\}/g, "").replace(/[ \t]+\n/g, "\n"),
+  );
+  return label ? { latex, label } : { latex };
+}
+
 function parseMathEnvironmentBlock(block: string): { environment: string; body: string } | null {
   const match = block.match(/^\\begin\{([a-zA-Z]+\*?)\}\s*([\s\S]*?)\s*\\end\{\1\}$/);
   if (!match || !MATH_BLOCK_ENVIRONMENTS.includes(match[1])) return null;
@@ -4336,11 +4375,13 @@ function mathBlockFromSource(source: string, textAlign?: string): DocumentNode |
     /^\\begin\{equation(\*?)\}\s*([\s\S]*?)\s*\\end\{equation\1\}$/,
   );
   if (equation) {
+    const split = splitMathLabel(normaliseMathBody(equation[2]));
     return {
       type: "mathBlock",
       attrs: {
-        latex: normaliseMathBody(equation[2]),
+        latex: split.latex,
         numbered: equation[1] !== "*",
+        ...(split.label ? { label: split.label } : {}),
         ...alignment,
       },
     };
@@ -4354,14 +4395,16 @@ function mathBlockFromSource(source: string, textAlign?: string): DocumentNode |
 // second equation environment that amsmath rejects.
 export function displayMathSourceAttributes(
   source: string,
-): { latex: string; environment: string; numbered: boolean } | null {
+): { latex: string; environment: string; numbered: boolean; label?: string } | null {
   const node = mathBlockFromSource(source);
   if (!node) return null;
   const attrs = node.attrs ?? {};
+  const label = typeof attrs.label === "string" && attrs.label ? attrs.label : null;
   return {
     latex: typeof attrs.latex === "string" ? attrs.latex : source,
     environment: typeof attrs.environment === "string" ? attrs.environment : "",
     numbered: attrs.numbered === true,
+    ...(label ? { label } : {}),
   };
 }
 
@@ -4505,14 +4548,16 @@ function nextBodyBlock(
     };
   }
   if (!math) return null;
+  const split = splitMathLabel(normaliseMathBody(math[2] ?? math[3] ?? math[4]));
   return {
     index: mathIndex,
     length: math[0].length,
     node: {
       type: "mathBlock",
       attrs: {
-        latex: normaliseMathBody(math[2] ?? math[3] ?? math[4]),
+        latex: split.latex,
         numbered: math[1] === "",
+        ...(split.label ? { label: split.label } : {}),
       },
     },
   };
