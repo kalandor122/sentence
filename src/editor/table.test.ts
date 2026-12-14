@@ -263,6 +263,24 @@ describe("CaptionTable", () => {
     editor.destroy();
   });
 
+  it("shows the table label beside the caption and on its own when there is no caption", () => {
+    const editor = createSizedEditor(2, 2);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    editor.commands.updateAttributes("table", { label: "tab:results" });
+    const caption = editor.view.dom.querySelector("table > caption");
+    expect(caption?.querySelector(".table-caption-label")?.textContent).toBe("#tab:results");
+    editor.commands.updateAttributes("table", { caption: "Data" });
+    const both = editor.view.dom.querySelector("table > caption");
+    expect(both?.querySelector(".table-caption-text")?.textContent).toBe("Data");
+    expect(both?.querySelector(".table-caption-label")?.textContent).toBe("#tab:results");
+    editor.commands.updateAttributes("table", { label: "" });
+    expect(editor.view.dom.querySelector("table > caption .table-caption-label")).toBeNull();
+    expect(editor.view.dom.querySelector("table > caption")?.textContent).toBe("Data");
+    editor.commands.updateAttributes("table", { caption: "" });
+    expect(editor.view.dom.querySelector("table > caption")).toBeNull();
+    editor.destroy();
+  });
+
   it("keeps the colgroup first so a caption cannot break column resizing", () => {
     const editor = createSizedEditor(2, 2);
     editor.commands.setTextSelection(cellPositions(editor)[0]);

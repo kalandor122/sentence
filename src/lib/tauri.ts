@@ -140,6 +140,14 @@ export async function importImage(
   });
 }
 
+export async function resolveImageAsset(
+  projectPath: string,
+  candidate: string,
+): Promise<string | null> {
+  if (!isDesktop) return null;
+  return invoke<string | null>("resolve_image_asset", { projectPath, candidate });
+}
+
 export async function authorizeAsset(path: string): Promise<void> {
   if (!isDesktop) return;
   await invoke("authorize_asset", { path });

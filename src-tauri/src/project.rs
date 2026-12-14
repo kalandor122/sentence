@@ -258,6 +258,31 @@ pub fn import_image(
     Ok(format!("assets/images/{target_name}"))
 }
 
+// An image node can point at a file that is not there: the path came from a
+// browser-mode insert before the project was saved, or a project was cloned
+// without its assets. If an asset with the same file name (possibly under the
+// 8-hex import prefix `import_image` adds) exists, hand back its real path.
+#[tauri::command]
+pub fn resolve_image_asset(project_path: String, candidate: String) -> Option<String> {
+    let root = normalize_project_path(&project_path).ok()?;
+    let candidate_rel = candidate.replace('\\', "/");
+    if !candidate_rel.is_empty() && root.join(&candidate_rel).is_file() {
+        return Some(candidate_rel);
+    }
+    let base = Path::new(&candidate_rel).file_name()?.to_str()?.to_string();
+    let images = root.join("assets").join("images");
+    let entries = fs::read_dir(&images).ok()?;
+    let mut matches: Vec<String> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if entry.path().is_file() && (name == base || name.ends_with(&format!("-{base}"))) {
+            matches.push(format!("assets/images/{name}"));
+        }
+    }
+    matches.sort();
+    matches.into_iter().next()
+}
+
 #[tauri::command]
 pub fn authorize_asset(app: AppHandle, path: String) -> Result<(), String> {
     let canonical = PathBuf::from(&path)

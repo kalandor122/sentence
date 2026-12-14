@@ -1916,6 +1916,16 @@ button:disabled {
   caption-side: top;
 }
 
+/* The \label target sits beside the printed caption: LaTeX prints only the
+   caption, so the anchor needs a visible handle in the editor. */
+.sentence-editor .table-caption-label {
+  margin-left: 0.5em;
+  color: var(--muted);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.78em;
+  white-space: nowrap;
+}
+
 .sentence-editor .selectedCell::after {
   position: absolute;
   inset: 0;

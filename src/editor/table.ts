@@ -12,6 +12,11 @@ function captionText(node: { attrs?: Record<string, unknown> }): string {
   return typeof value === "string" ? value : "";
 }
 
+function labelText(node: { attrs?: Record<string, unknown> }): string {
+  const value = node.attrs?.label;
+  return typeof value === "string" ? value.trim() : "";
+}
+
 // Column widths are integer percentages set from the table toolbar. The LaTeX
 // export turns them into tabularx ratios; on the page they size the columns so
 // the control has a visible effect.
@@ -28,6 +33,7 @@ class CaptionTableView extends TableView {
   // A ratio layout replaces the pixel widths the table view computes, so the
   // view has to take it back off when the widths are cleared.
   private ratioLayout = false;
+  private captionEl: HTMLTableCaptionElement | null = null;
 
   constructor(
     node: ProseMirrorNode,
@@ -36,24 +42,53 @@ class CaptionTableView extends TableView {
     HTMLAttributes?: Record<string, unknown>,
   ) {
     super(node, cellMinWidth, view, HTMLAttributes);
-    const text = captionText(node);
-    if (text) {
-      const caption = document.createElement("caption");
-      caption.className = "table-caption";
-      caption.contentEditable = "false";
-      caption.textContent = text;
-      // Column resizing reads the table's first child as the colgroup, so the
-      // caption goes after it. caption-side: top still paints it above the rows,
-      // and the exported HTML keeps the caption first.
-      this.table.insertBefore(caption, this.colgroup.nextSibling);
-    }
+    this.syncCaption(node);
     this.applyColumnRatios(node);
   }
 
   update(node: ProseMirrorNode): boolean {
     if (!super.update(node)) return false;
+    this.syncCaption(node);
     this.applyColumnRatios(node);
     return true;
+  }
+
+  // The caption line carries both halves of the table's identity: the printed
+  // text and the \label target a cross-reference points at. The label is
+  // invisible in the PDF like any LaTeX label, so without this badge it would
+  // exist only in the toolbar field and the source pane.
+  private syncCaption(node: ProseMirrorNode): void {
+    const text = captionText(node);
+    const label = labelText(node);
+    if (!text && !label) {
+      this.captionEl?.remove();
+      this.captionEl = null;
+      return;
+    }
+    if (!this.captionEl) {
+      const caption = document.createElement("caption");
+      caption.className = "table-caption";
+      caption.contentEditable = "false";
+      // Column resizing reads the table's first child as the colgroup, so the
+      // caption goes after it. caption-side: top still paints it above the rows,
+      // and the exported HTML keeps the caption first.
+      this.table.insertBefore(caption, this.colgroup.nextSibling);
+      this.captionEl = caption;
+    }
+    this.captionEl.textContent = "";
+    if (text) {
+      const span = document.createElement("span");
+      span.className = "table-caption-text";
+      span.textContent = text;
+      this.captionEl.append(span);
+    }
+    if (label) {
+      const badge = document.createElement("span");
+      badge.className = "table-caption-label";
+      badge.textContent = `#${label}`;
+      badge.title = `\\label{${label}}`;
+      this.captionEl.append(badge);
+    }
   }
 
   private applyColumnRatios(node: ProseMirrorNode): void {

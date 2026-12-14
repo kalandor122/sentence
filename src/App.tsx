@@ -125,6 +125,7 @@ import {
   pullRemote,
   pushRemote,
   readCompareSources,
+  resolveImageAsset,
   saveProject,
   setRemote,
 } from "./lib/tauri";
@@ -366,7 +367,74 @@ function demoWorkspace(): Workspace {
 }
 
 function joinProjectPath(root: string, relative: string): string {
-  return `${root.replace(/[\\/]$/, "")}\\${relative.replace(/\//g, "\\")}`;
+  // The path goes to a Rust command that canonicalizes it, so it has to use the
+  // host separator: Windows builds got backslash paths here and Linux builds
+  // were handed `folder\assets\...` that no such file matched, which made the
+  // asset authorization fail even though the import itself had succeeded.
+  const separator = /^[A-Za-z]:[\\/]/.test(root) || root.includes("\\") ? "\\" : "/";
+  const base = root.replace(/[\\/]$/, "");
+  return `${base}${separator}${relative.replace(/[\\/]/g, separator)}`;
+}
+
+// An image node carries two things: a path LaTeX can find and a src the
+// webview can paint. Documents saved from the browser draft hold a data URL
+// plus a path that was never written to disk, and a project cloned without its
+// assets holds a path with nothing behind it. Reconcile each node against the
+// project's real files before the editor shows the document.
+async function repairImageAssets(
+  document: SentenceDocument,
+  projectPath: string,
+): Promise<SentenceDocument> {
+  if (!isDesktop || !projectPath) return document;
+  let changed = false;
+
+  const fix = async (node: DocumentNode): Promise<DocumentNode> => {
+    if (node.type !== "image" && node.type !== "inlineImage") return node;
+    const attrs = { ...(node.attrs ?? {}) };
+    const rawSrc = typeof attrs.src === "string" ? attrs.src : "";
+    const rawPath = typeof attrs.path === "string" ? attrs.path : "";
+    const isData = rawSrc.startsWith("data:");
+    const isUrl = /^(?:asset:|https?:|blob:|file:)/i.test(rawSrc);
+    const candidate = rawPath || (!isData && !isUrl ? rawSrc : "");
+    let resolved: string | null = candidate
+      ? await resolveImageAsset(projectPath, candidate).catch(() => null)
+      : null;
+    if (!resolved && isData) {
+      // The bytes only exist inside the data URL — write the asset now.
+      const base64 = rawSrc.split(",")[1] ?? "";
+      const name = typeof attrs.alt === "string" && attrs.alt ? attrs.alt : "image.png";
+      resolved = await importImage(projectPath, name, base64).catch(() => null);
+    }
+    if (!resolved) return node;
+    const display = assetUrl(projectPath, resolved);
+    if (rawPath === resolved && rawSrc === display) return node;
+    try {
+      await authorizeAsset(joinProjectPath(projectPath, resolved));
+    } catch {
+      // the asset scope may already cover the file
+    }
+    changed = true;
+    return { ...node, attrs: { ...attrs, path: resolved, src: display } };
+  };
+
+  const walk = async (nodes: DocumentNode[] | undefined): Promise<DocumentNode[] | undefined> => {
+    if (!nodes) return nodes;
+    const out: DocumentNode[] = [];
+    for (const node of nodes) {
+      const fixed = await fix(node);
+      out.push(fixed.content ? { ...fixed, content: (await walk(fixed.content)) ?? [] } : fixed);
+    }
+    return out;
+  };
+
+  const content = await walk(document.content);
+  return changed ? { ...document, content: content ?? [] } : document;
+}
+
+async function prepareWorkspace(project: Workspace): Promise<Workspace> {
+  if (!isDesktop || !project.path) return project;
+  const document = await repairImageAssets(project.document, project.path);
+  return document === project.document ? project : { ...project, document };
 }
 
 function documentSource(document: SentenceDocument, settings: ProjectSettings): string {
@@ -1556,7 +1624,12 @@ export default function App() {
     }
     try {
       const snapshot = await openProject(path);
-      adoptWorkspace(hydrate(snapshot));
+      const loaded = hydrate(snapshot);
+      const prepared = await prepareWorkspace(loaded);
+      adoptWorkspace(prepared);
+      // A repaired image path only lives in this document so far: mark dirty
+      // so the autosave rewrites the .tex with the path that matches the file.
+      if (prepared !== loaded) markDirty();
     } catch (error) {
       setToast(error instanceof Error ? error.message : String(error));
     }
@@ -2917,8 +2990,18 @@ export default function App() {
         markDirty();
         return;
       } catch (error) {
+        // Never fall through to the browser branch here: it would insert a
+        // data URL with a path that was never written to disk, and the export
+        // would then reference an asset that does not exist.
         setToast(error instanceof Error ? error.message : String(error));
+        return;
       }
+    }
+    if (isDesktop) {
+      // A desktop document with no project folder yet cannot own assets; ask
+      // for the save instead of writing an unreachable path into the model.
+      setToast("Save the project before inserting images.");
+      return;
     }
     insertImage(editor, {
       src: dataUrl,
@@ -3283,7 +3366,7 @@ export default function App() {
           open={cloneOpen}
           token={githubToken}
           onClose={() => { setCloneOpen(false); setPendingClone(false); }}
-          onCloned={(project) => adoptWorkspace(hydrate(project))}
+          onCloned={(project) => void prepareWorkspace(hydrate(project)).then(adoptWorkspace)}
         />
         {toast ? <div className="toast" role="alert">{toast}</div> : null}
       </>
@@ -3758,7 +3841,7 @@ export default function App() {
         open={cloneOpen}
         token={githubToken}
         onClose={() => setCloneOpen(false)}
-        onCloned={(project) => adoptWorkspace(hydrate(project))}
+        onCloned={(project) => void prepareWorkspace(hydrate(project)).then(adoptWorkspace)}
       />
       <BibliographyDialog
         open={bibliographyEntry !== undefined}
