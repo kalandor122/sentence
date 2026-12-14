@@ -420,7 +420,7 @@
       "n": 26,
       "title": "Group dialog launchers (corner arrow)",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "no LaTeX idiom of its own — the dialogs edit settings that already map to LaTeX",
       "assertion": "opening a launcher dialog and cancelling changes nothing in the emitted .tex",
       "acceptance": "Paragraph and Layout groups expose a launcher; it opens role=dialog with focus trapped and Esc to close; 'space before' set there yields the same .tex as the inline control; cancel is a no-op",
@@ -428,7 +428,9 @@
       "areas": [
         "src/components/Ribbon.tsx",
         "src/components/Modal.tsx",
-        "src/styles.css"
+        "src/styles.css",
+        "src/components/ParagraphDialog.tsx",
+        "src/components/PageSetupDialog.tsx"
       ],
       "blocked_by": []
     },

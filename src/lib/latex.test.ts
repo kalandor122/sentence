@@ -5381,6 +5381,36 @@ describe("per-paragraph spacing", () => {
   });
 });
 
+describe("group dialog launchers (PAR-26)", () => {
+  // Space before is the value the Paragraph dialog and the inline control
+  // share; the dialog writes it through the same per-paragraph attribute.
+  const doc: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        attrs: { spaceBefore: 18 },
+        content: [{ type: "text", text: "Space before." }],
+      },
+      { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+    ],
+  };
+
+  it("writes the dialog's Space before as the inline control's \\vspace*", () => {
+    const latex = documentToLatex(doc, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\vspace*{18.0pt}");
+    expect((latex.match(/\\vspace\*\{18\.0pt\}/g) ?? []).length).toBe(1);
+  });
+
+  it("round-trips Space before, so cancelling leaves the .tex byte-identical", () => {
+    const latex = documentToLatex(doc, DEFAULT_SETTINGS);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(doc);
+    // A cancelled dialog never touches the model, so the exporter sees the
+    // same input and writes the same bytes.
+    expect(documentToLatex(doc, DEFAULT_SETTINGS)).toBe(latex);
+  });
+});
+
 describe("hand-written LaTeX the visual model cannot represent", () => {
   it("names the column specification, short caption and comment a regeneration drops", () => {
     const source = [

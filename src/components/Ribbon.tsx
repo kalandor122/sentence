@@ -5,6 +5,7 @@ import {
   AlignJustify,
   AlignLeft,
   AlignRight,
+  ArrowDownRight,
   Baseline,
   Bold,
   BookMarked,
@@ -53,6 +54,8 @@ import IconButton from "./IconButton";
 import ImageToolbar from "./ImageToolbar";
 import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
+import PageSetupDialog from "./PageSetupDialog";
+import ParagraphDialog from "./ParagraphDialog";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
 import { changeIndent } from "../editor/indent";
@@ -117,11 +120,21 @@ interface RibbonProps {
   onExportMarkdown: () => void;
 }
 
-function RibbonGroup({ label, children }: { label: string; children: React.ReactNode }) {
+function RibbonGroup({
+  label,
+  children,
+  launcher,
+}: {
+  label: string;
+  children: React.ReactNode;
+  // Word's dialog launcher: the small corner arrow that opens the group's dialog.
+  launcher?: React.ReactNode;
+}) {
   return (
     <div className="ribbon-group">
       <div className="ribbon-group-actions">{children}</div>
       <span>{label}</span>
+      {launcher ? <div className="ribbon-group-launcher">{launcher}</div> : null}
     </div>
   );
 }
@@ -357,6 +370,8 @@ export default function Ribbon({
   void editorVersion;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [breakType, setBreakType] = useState<BreakType>("page");
+  const [paragraphDialogOpen, setParagraphDialogOpen] = useState(false);
+  const [pageSetupDialogOpen, setPageSetupDialogOpen] = useState(false);
   const disabled = !editor;
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
@@ -579,7 +594,21 @@ export default function Ribbon({
                 <Code2 size={18} />
               </IconButton>
             </RibbonGroup>
-            <RibbonGroup label="Paragraph">
+            <RibbonGroup
+              label="Paragraph"
+              launcher={
+                <button
+                  type="button"
+                  aria-label="Paragraph settings"
+                  aria-haspopup="dialog"
+                  title="Paragraph settings"
+                  disabled={disabled}
+                  onClick={() => setParagraphDialogOpen(true)}
+                >
+                  <ArrowDownRight size={12} />
+                </button>
+              }
+            >
               <IconButton label="Align left" active={textAlign === "left"} disabled={disabled} onClick={() => editor?.chain().focus().setTextAlign("left").run()}>
                 <AlignLeft size={18} />
               </IconButton>
@@ -725,7 +754,20 @@ export default function Ribbon({
 
         {activeTab === "Layout" ? (
           <>
-            <RibbonGroup label="Page setup">
+            <RibbonGroup
+              label="Page setup"
+              launcher={
+                <button
+                  type="button"
+                  aria-label="Page setup settings"
+                  aria-haspopup="dialog"
+                  title="Page setup settings"
+                  onClick={() => setPageSetupDialogOpen(true)}
+                >
+                  <ArrowDownRight size={12} />
+                </button>
+              }
+            >
               <label className="ribbon-field">Size<select aria-label="Paper size" value={settings.paperSize} onChange={(event) => onSettingsChange({ paperSize: event.target.value as ProjectSettings["paperSize"] })}><option value="a4paper">A4</option><option value="letterpaper">Letter</option></select></label>
               <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
               <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
@@ -1052,6 +1094,19 @@ export default function Ribbon({
           </button>
         </RibbonGroup>
       </div>
+      <ParagraphDialog
+        open={paragraphDialogOpen}
+        editor={editor}
+        onClose={() => setParagraphDialogOpen(false)}
+      />
+      <PageSetupDialog
+        open={pageSetupDialogOpen}
+        settings={settings}
+        sectionMargins={sectionMargins}
+        onSettingsChange={onSettingsChange}
+        onSectionMarginsChange={onSectionMarginsChange}
+        onClose={() => setPageSetupDialogOpen(false)}
+      />
     </section>
   );
 }

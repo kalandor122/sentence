@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ParagraphSpacing, setParagraphSpacing } from "../editor/paragraphSpacing";
+import { DEFAULT_SETTINGS } from "../lib/defaults";
+import { documentToLatex } from "../lib/latex";
+import type { ProjectSettings, RibbonTab, SentenceDocument } from "../lib/types";
+import Ribbon from "./Ribbon";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const content = {
+  type: "doc",
+  content: [
+    { type: "paragraph", content: [{ type: "text", text: "First." }] },
+    { type: "paragraph", content: [{ type: "text", text: "Second." }] },
+  ],
+};
+
+const originalGetClientRects = Element.prototype.getClientRects;
+
+beforeAll(() => {
+  // jsdom has no layout, so every element reports zero client rects. Modal uses
+  // that to skip hidden controls, which would leave the focus trap empty.
+  Element.prototype.getClientRects = function () {
+    return [new DOMRect()] as unknown as DOMRectList;
+  };
+});
+
+afterAll(() => {
+  Element.prototype.getClientRects = originalGetClientRects;
+});
+
+let container: HTMLDivElement;
+let root: Root;
+let editors: Editor[];
+
+beforeEach(() => {
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  editors = [];
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  for (const editor of editors) editor.destroy();
+});
+
+function makeEditor(): Editor {
+  const editor = new Editor({ extensions: [StarterKit, ParagraphSpacing], content });
+  editors.push(editor);
+  return editor;
+}
+
+const noop = () => {};
+
+function ribbon(
+  editor: Editor | null,
+  activeTab: RibbonTab,
+  handlers: {
+    onSettingsChange?: (patch: Partial<ProjectSettings>) => void;
+    onSectionMarginsChange?: (margins: ProjectSettings["margins"]) => void;
+  } = {},
+): ReactNode {
+  return (
+    <Ribbon
+      editor={editor}
+      activeTab={activeTab}
+      mode="visual"
+      settings={DEFAULT_SETTINGS}
+      sectionMargins="normal"
+      tracking={false}
+      editorVersion={1}
+      inspectorOpen={false}
+      gitOpen={false}
+      onTabChange={noop}
+      onModeChange={noop}
+      onSettingsChange={handlers.onSettingsChange ?? noop}
+      onInsertImage={noop}
+      onInsertMath={noop}
+      onInsertCitation={noop}
+      onInsertFootnote={noop}
+      onInsertEndnote={noop}
+      onInsertCrossReference={noop}
+      onInsertLink={noop}
+      onInsertToc={noop}
+      onInsertPageBreak={noop}
+      onInsertBreak={noop}
+      onInsertSectionBreak={noop}
+      onSectionMarginsChange={handlers.onSectionMarginsChange ?? noop}
+      onToggleTracking={noop}
+      onAddComment={noop}
+      onOpenGit={noop}
+      onToggleInspector={noop}
+      onCompile={noop}
+      onCompare={noop}
+      onExportArxiv={noop}
+      onExportLatex={noop}
+      onExportHtml={noop}
+      onExportMarkdown={noop}
+    />
+  );
+}
+
+async function mount(ui: ReactNode) {
+  await act(async () => root.render(ui));
+}
+
+function launcher(label: string): HTMLButtonElement {
+  const button = document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+  if (!button) throw new Error(`no launcher labelled ${label}`);
+  return button;
+}
+
+function dialog(): HTMLElement {
+  const element = document.querySelector<HTMLElement>('[role="dialog"]');
+  if (!element) throw new Error("no dialog");
+  return element;
+}
+
+function field(dialogElement: HTMLElement, label: string): HTMLInputElement | HTMLSelectElement {
+  const wrapper = [...dialogElement.querySelectorAll("label")].find(
+    (element) => element.querySelector("span")?.textContent === label,
+  );
+  const control = wrapper?.querySelector<HTMLInputElement | HTMLSelectElement>("input, select");
+  if (!control) throw new Error(`no field labelled ${label}`);
+  return control;
+}
+
+async function click(element: HTMLElement | null) {
+  if (!element) throw new Error("nothing to click");
+  await act(async () => element.click());
+}
+
+async function change(control: HTMLInputElement | HTMLSelectElement, value: string) {
+  const prototype =
+    control instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+  await act(async () => {
+    setter?.call(control, value);
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+async function press(key: string, init: KeyboardEventInit = {}) {
+  await act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  });
+}
+
+function button(dialogElement: HTMLElement, label: string): HTMLButtonElement {
+  const match = [...dialogElement.querySelectorAll("button")].find(
+    (element) => element.textContent === label,
+  );
+  if (!match) throw new Error(`no button labelled ${label}`);
+  return match;
+}
+
+describe("ribbon group dialog launchers (PAR-26)", () => {
+  it("opens the Paragraph dialog, traps focus and closes with Esc", async () => {
+    await mount(ribbon(makeEditor(), "Home"));
+    const trigger = launcher("Paragraph settings");
+    trigger.focus();
+    await click(trigger);
+
+    const panel = dialog();
+    expect(panel.querySelector("h2")?.textContent).toBe("Paragraph");
+    expect(panel.contains(document.activeElement)).toBe(true);
+
+    // Tab is trapped: the last control wraps to the first, Shift+Tab back.
+    const focusable = [...panel.querySelectorAll<HTMLElement>("button, input, select")].filter(
+      (element) => !element.hasAttribute("disabled"),
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    last.focus();
+    await press("Tab");
+    expect(document.activeElement).toBe(first);
+    first.focus();
+    await press("Tab", { shiftKey: true });
+    expect(document.activeElement).toBe(last);
+
+    await press("Escape");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("opens the Page Setup dialog from the Layout group and cancels without writing settings", async () => {
+    const onSettingsChange = vi.fn();
+    const onSectionMarginsChange = vi.fn();
+    await mount(ribbon(null, "Layout", { onSettingsChange, onSectionMarginsChange }));
+
+    await click(launcher("Page setup settings"));
+    const panel = dialog();
+    expect(panel.querySelector("h2")?.textContent).toBe("Page Setup");
+
+    await change(field(panel, "Paper size"), "letterpaper");
+    await change(field(panel, "Margins"), "wide");
+    await click(button(panel, "Cancel"));
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(onSettingsChange).not.toHaveBeenCalled();
+    expect(onSectionMarginsChange).not.toHaveBeenCalled();
+  });
+
+  it("writes Space before from the Paragraph dialog exactly as the inline control does", async () => {
+    const dialogEditor = makeEditor();
+    const inlineEditor = makeEditor();
+    dialogEditor.commands.selectAll();
+    inlineEditor.commands.selectAll();
+
+    await mount(ribbon(dialogEditor, "Home"));
+    await click(launcher("Paragraph settings"));
+    const panel = dialog();
+    await change(field(panel, "Space before (pt)"), "18");
+    await click(button(panel, "OK"));
+
+    // The inline control and the dialog both call setParagraphSpacing.
+    setParagraphSpacing(inlineEditor, { spaceBefore: 18 });
+
+    const fromDialog = documentToLatex(dialogEditor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    const fromInline = documentToLatex(inlineEditor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(fromDialog).toBe(fromInline);
+    expect(fromDialog).toContain("\\vspace*{18.0pt}");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("leaves the .tex byte-identical when the Paragraph dialog is cancelled", async () => {
+    const editor = makeEditor();
+    editor.commands.selectAll();
+    const before = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+
+    await mount(ribbon(editor, "Home"));
+    await click(launcher("Paragraph settings"));
+    const panel = dialog();
+    await change(field(panel, "Space before (pt)"), "24");
+    await click(button(panel, "Cancel"));
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS)).toBe(before);
+  });
+});

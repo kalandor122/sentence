@@ -268,6 +268,24 @@ describe("bundled Tectonic PDF pipeline", () => {
   );
 
   it.skipIf(!enabled)(
+    "compiles the PAR-26 launcher fixture with the dialog's space before",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-26");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, and Space
+      // before written by the Paragraph dialog is the inline control's \vspace*.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      expect(source.match(/\\vspace\*\{18\.0pt\}/g) ?? []).toHaveLength(1);
+      compileFixture("PAR-26");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
     "compiles the PAR-12 caption-position fixture with one captionsetup per class",
     () => {
       const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-12");

@@ -808,6 +808,7 @@ button:disabled {
 }
 
 .ribbon-group {
+  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr) 13px;
   min-width: max-content;
@@ -826,6 +827,32 @@ button:disabled {
   color: #8b8e86;
   font-size: 9px;
   text-align: center;
+}
+
+/* Word's dialog launcher: the corner arrow in the group's label row. */
+.ribbon-group-launcher {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  display: flex;
+}
+
+.ribbon-group-launcher button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 13px;
+  padding: 0;
+  color: var(--faint);
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.ribbon-group-launcher button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--chrome-strong);
 }
 
 .icon-button {
