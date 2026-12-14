@@ -2504,6 +2504,151 @@ describe("LaTeX generation", () => {
     expect(() => latexToDocument(source, DEFAULT_SETTINGS)).not.toThrow();
   });
 
+  it("imports a hand-written \\multirow span instead of rejecting the table", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "\\multirow{2}{*}{ZXMERGED} & ZXTOP \\\\",
+      " & ZXBOTTOM \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    // A vertical merge is table structure the visual model holds now, so a
+    // hand-written one is imported instead of reported as a loss.
+    expect(unrepresentableLatexFeatures(source)).toEqual([]);
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const table = parsed.content[0];
+    expect(table?.type).toBe("table");
+    expect(table?.content).toHaveLength(2);
+    expect(table?.content?.[0]?.content).toHaveLength(2);
+    expect(table?.content?.[0]?.content?.[0]?.attrs).toEqual({ rowspan: 2 });
+    // The empty cell below is the span's placeholder, not a cell of its own.
+    const belowRow = table?.content?.[1];
+    expect(belowRow?.content).toHaveLength(1);
+    expect(belowRow?.content?.[0]?.content?.[0]?.content?.[0]?.text).toBe("ZXBOTTOM");
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\usepackage{multirow}");
+    expect(exported).toContain("\\multirow{2}{*}{ZXMERGED} & ZXTOP \\\\");
+    expect(exported).toContain(" & ZXBOTTOM \\\\");
+    expect(latexToDocument(exported, DEFAULT_SETTINGS).document).toEqual(parsed);
+  });
+
+  it("keeps \\multicolumn and \\multirow on the same cell", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{lll}",
+      "\\hline",
+      "\\multicolumn{2}{c}{\\multirow{2}{*}{ZXCOMBO}} & ZXRIGHT \\\\",
+      " & & ZXBELOW \\\\",
+      "ZXA & ZXB & ZXC \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.content?.[0]?.content?.[0]?.attrs).toEqual({
+      align: "center",
+      colspan: 2,
+      rowspan: 2,
+    });
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\multicolumn{2}{c}{\\multirow{2}{*}{ZXCOMBO}} & ZXRIGHT \\\\");
+    // Both covered columns keep their place in the row below.
+    expect(exported).toContain(" &  & ZXBELOW \\\\");
+    expect(latexToDocument(exported, DEFAULT_SETTINGS).document).toEqual(parsed);
+  });
+
+  it("writes one span command per merged cell in the visual model", () => {
+    const cell = (
+      text: string,
+      attrs?: Record<string, string | number>,
+      header = false,
+    ): DocumentNode => ({
+      type: header ? "tableHeader" : "tableCell",
+      ...(attrs ? { attrs } : {}),
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [cell("VERTICAL", { rowspan: 2 }, true), cell("WIDE", { colspan: 2 }, true)],
+            },
+            {
+              type: "tableRow",
+              content: [cell("BOTH", { colspan: 2, rowspan: 2 })],
+            },
+            {
+              type: "tableRow",
+              content: [cell("TAIL")],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, title: "" });
+    const spans = (command: string) => latex.match(new RegExp(command, "g")) ?? [];
+    expect(spans("\\\\multirow")).toHaveLength(2);
+    expect(spans("\\\\multicolumn")).toHaveLength(2);
+    expect(latex).toContain("\\multicolumn{2}{l}{\\multirow{2}{*}{BOTH}}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("keeps the text printed under a \\multirow instead of swallowing it", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "\\multirow{2}{*}{ZXTOP} & ZXA \\\\",
+      "ZXUNDER & ZXB \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const head = parsed.content[0]?.content?.[0]?.content?.[0];
+    // The cell below prints in its own row, so the merge stops above it and
+    // its text is not folded into the span.
+    expect(head?.attrs).toBeUndefined();
+    expect(parsed.content[0]?.content?.[1]?.content?.[0]?.content?.[0]?.content?.[0]?.text).toBe(
+      "ZXUNDER",
+    );
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain("ZXTOP & ZXA \\\\\nZXUNDER & ZXB \\\\");
+    expect(exported).not.toContain("\\multirow");
+    expect(exported).not.toContain("\\usepackage{multirow}");
+  });
+
+  it("keeps the committed PAR-16 merged-cells fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-16");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    // Both idioms this row names are in the fixture, one merged cell each.
+    expect(tex.match(/\\multirow\{2\}\{\*\}/g)).toHaveLength(1);
+    expect(tex.match(/\\multicolumn\{2\}/g)).toHaveLength(1);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+  });
+
   it("keeps the header row when importing table LaTeX", () => {
     const cells = [
       ["H1", "H2", "H3", "H4"],

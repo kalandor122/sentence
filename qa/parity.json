@@ -263,7 +263,7 @@
       "n": 16,
       "title": "Merged cells",
       "batch": "R2",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\multicolumn, \\multirow",
       "assertion": "count matches the visual model",
       "acceptance": "Spanning cell renders; unrepresentableLatexFeatures no longer flags hand-written specs",

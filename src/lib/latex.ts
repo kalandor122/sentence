@@ -704,6 +704,14 @@ function nodesContainTableFootnote(nodes: DocumentNode[] | undefined): boolean {
   });
 }
 
+// A vertical merge is \multirow, which the multirow package supplies. Only a
+// table that actually spans rows makes the export load it.
+function nodesContainRowSpan(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) => tableCellRowspan(node) > 1 || nodesContainRowSpan(node.content),
+  );
+}
+
 // \captionof comes from the caption package, so only a picture captioned
 // inside a table cell makes the export load it.
 function hasCaptionedImageInCell(nodes: DocumentNode[] | undefined): boolean {
@@ -1146,13 +1154,53 @@ function mathBlockInCellToLatex(node: DocumentNode): string {
   return `\\(\\displaystyle ${unicodeMathToLatex(normaliseMathBody(attribute(node, "latex") ?? ""))}\\)`;
 }
 
-// A \multicolumn span is a real table-cell attribute, not text: the cell covers
-// several of the tabular's columns, so the export has to write the command back
-// or the valid spanning header would come back as escaped literal text.
-function tableCellSpan(cell: DocumentNode): number {
-  const value = cell.attrs?.colspan;
+// A span is a real table-cell attribute, not text: the cell covers several of
+// the tabular's columns (\multicolumn) or rows (\multirow), so the export has
+// to write the command back or the valid spanning cell would come back as
+// escaped literal text.
+function cellSpanValue(value: unknown): number {
   const span = typeof value === "number" ? value : typeof value === "string" ? Number(value) : 1;
   return Number.isFinite(span) && span > 1 ? Math.floor(span) : 1;
+}
+
+function tableCellSpan(cell: DocumentNode): number {
+  return cellSpanValue(cell.attrs?.colspan);
+}
+
+function tableCellRowspan(cell: DocumentNode): number {
+  return cellSpanValue(cell.attrs?.rowspan);
+}
+
+// A \multirow cell covers the same columns in the rows below, and the visual
+// model leaves those cells out. LaTeX still reads one cell per column in every
+// row, so lay each row back onto the tabular's columns: columns covered by a
+// span above are stepped over, and the next real cell starts after them.
+interface PlacedTableCell {
+  cell: DocumentNode;
+  column: number;
+}
+
+function placeTableCells(rows: DocumentNode[][]): PlacedTableCell[][] {
+  const placements: PlacedTableCell[][] = [];
+  const coveredUntilRow: number[] = [];
+  rows.forEach((row, rowIndex) => {
+    const placed: PlacedTableCell[] = [];
+    let column = 0;
+    for (const cell of row) {
+      while ((coveredUntilRow[column] ?? -1) >= rowIndex) column += 1;
+      placed.push({ cell, column });
+      const span = tableCellSpan(cell);
+      const rowspan = tableCellRowspan(cell);
+      if (rowspan > 1) {
+        for (let index = column; index < column + span; index += 1) {
+          coveredUntilRow[index] = rowIndex + rowspan - 1;
+        }
+      }
+      column += span;
+    }
+    placements.push(placed);
+  });
+  return placements;
 }
 
 function containsHardBreak(node: DocumentNode): boolean {
@@ -1222,44 +1270,55 @@ function tableCellToLatex(
     .filter(Boolean)
     .join("\\par ");
   const span = tableCellSpan(cell);
-  if (span > 1) return `\\multicolumn{${span}}{${align}}{${body}}`;
-  return align === columnAlign ? body : `\\multicolumn{1}{${align}}{${body}}`;
+  const rowspan = tableCellRowspan(cell);
+  // \multirow's star width keeps the box as wide as the text, which is what a
+  // visual merge means; a real width argument has no setting to come back to.
+  const merged = rowspan > 1 ? `\\multirow{${rowspan}}{*}{${body}}` : body;
+  if (span > 1) return `\\multicolumn{${span}}{${align}}{${merged}}`;
+  return align === columnAlign ? merged : `\\multicolumn{1}{${align}}{${merged}}`;
 }
 
 function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   const rows = (node.content ?? [])
     .filter((row) => row.type === "tableRow")
     .map((row) => (row.content ?? []).filter((cell) => cell.type === "tableCell" || cell.type === "tableHeader"));
+  const placedRows = placeTableCells(rows);
   const columnCount = Math.max(
     1,
-    ...rows.map((row) => row.reduce((count, cell) => count + tableCellSpan(cell), 0)),
+    ...placedRows.map((placed) =>
+      placed.reduce((count, { cell, column }) => Math.max(count, column + tableCellSpan(cell)), 0),
+    ),
   );
   const columnAligns: Array<LatexColumnAlign | undefined> = [];
   // A spanning cell's alignment is row-local, so it cannot describe the whole
   // column. Take each column's alignment from the first cell that covers just
   // that column, which keeps a centered \multicolumn header from recentring the
   // body and adding a \multicolumn{1} to every cell below it.
-  for (const row of rows) {
-    let column = 0;
-    for (const cell of row) {
-      const span = tableCellSpan(cell);
-      if (span === 1 && columnAligns[column] === undefined) {
+  for (const row of placedRows) {
+    for (const { cell, column } of row) {
+      if (tableCellSpan(cell) === 1 && columnAligns[column] === undefined) {
         columnAligns[column] = cellAlign(cell);
       }
-      column += span;
     }
   }
   for (let index = 0; index < columnCount; index += 1) columnAligns[index] ??= "l";
-  const body = rows
-    .map((row) => {
+  const body = placedRows
+    .map((placed) => {
       let column = 0;
-      return `${row
-        .map((cell) => {
-          const latex = tableCellToLatex(cell, columnAligns[column] ?? "l", settings, columnCount);
-          column += tableCellSpan(cell);
-          return latex;
-        })
-        .join(" & ")} \\\\`;
+      const cells: string[] = [];
+      for (const { cell, column: cellColumn } of placed) {
+        // Columns a \multirow above covers keep their place in this row with an
+        // empty cell, so the cells that follow stay under their own columns.
+        while (column < cellColumn) {
+          cells.push("");
+          column += 1;
+        }
+        cells.push(
+          tableCellToLatex(cell, columnAligns[cellColumn] ?? "l", settings, columnCount),
+        );
+        column += tableCellSpan(cell);
+      }
+      return `${cells.join(" & ")} \\\\`;
     })
     .join("\n");
   const caption = attribute(node, "caption");
@@ -2185,6 +2244,7 @@ export function documentToLatex(
   // \needspace is the only package the line-and-page-break recipe needs; a
   // document without keep-with-next must not gain it.
   const usesNeedspace = nodesUseKeepWithNext(content);
+  const usesRowSpan = nodesContainRowSpan(content);
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
@@ -2205,7 +2265,7 @@ ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
-${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
+${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
@@ -4044,6 +4104,43 @@ function splitTableRow(row: string): string[] {
   return cells;
 }
 
+// The wrappers a merged cell is written with carry its spans: \multicolumn a
+// horizontal one, \multirow a vertical one. Both are table structure, not cell
+// text, so the importer unwraps them before reading the cell's paragraphs.
+interface TableCellSpec {
+  content: string;
+  colspan: number;
+  rowspan: number;
+  align: "left" | "center" | "right" | null;
+}
+
+const MULTI_COLUMN_CELL = /^\\multicolumn\{(\d+)\}\{([^}]*)\}\{([\s\S]*)\}$/;
+// \multirow[<vpos>]{<rows>}[<bigstruts>]{<width>}[<vmove>]{<text>}. The width is
+// `*` for the natural width and may be a dimension; the model has no width
+// setting, so a hand-written dimension is read and written back as `*`.
+const MULTI_ROW_CELL =
+  /^\\multirow(?:\[[^\]]*\])?\{(\d+)\}(?:\[[^\]]*\])?\{([^{}]*)\}(?:\[[^\]]*\])?\{([\s\S]*)\}$/;
+
+function parseTableCellSpec(raw: string): TableCellSpec {
+  let content = raw.trim();
+  let colspan = 1;
+  let align: TableCellSpec["align"] = null;
+  const multiColumn = content.match(MULTI_COLUMN_CELL);
+  if (multiColumn) {
+    colspan = Math.max(1, Number(multiColumn[1]));
+    const spec = multiColumn[2].replace(/\|/g, "").trim();
+    align = spec === "c" ? "center" : spec === "r" ? "right" : "left";
+    content = multiColumn[3].trim();
+  }
+  let rowspan = 1;
+  const multiRow = content.match(MULTI_ROW_CELL);
+  if (multiRow) {
+    rowspan = Math.max(1, Number(multiRow[1]));
+    content = multiRow[3].trim();
+  }
+  return { content, colspan, rowspan, align };
+}
+
 function precedingBackslashes(source: string, index: number): number {
   let count = 0;
   for (let cursor = index - 1; cursor >= 0 && source[cursor] === "\\"; cursor -= 1) {
@@ -5400,19 +5497,14 @@ export function latexToDocument(
       if (parts.length > 0 && parts[parts.length - 1].trim() === "") parts.pop();
       const rows = tabular ? parts.map((row) => row.trim()) : [];
       if (rows.length > 0) {
-        const rowCells = rows.map((row) => splitTableRow(row));
+        const rowCells = rows.map((row) => splitTableRow(row).map(parseTableCellSpec));
         // LaTeX rejects a row that reaches past the tabular's declared columns
         // with "Extra alignment tab has been changed to \cr". Accepting it here
         // would widen the column spec on the next Refresh from visual, so the
         // draft stays in place and the error points at the offending row.
         if (tabular && columnAligns.length > 0) {
           rowCells.forEach((cells, rowIndex) => {
-            const columns = cells.reduce((total, rawCell) => {
-              const multiColumn = rawCell
-                .trim()
-                .match(/^\\multicolumn\{(\d+)\}\{([^}]*)\}\{([\s\S]*)\}$/);
-              return total + (multiColumn ? Math.max(1, Number(multiColumn[1])) : 1);
-            }, 0);
+            const columns = cells.reduce((total, cell) => total + cell.colspan, 0);
             if (columns > columnAligns.length) {
               throw new Error(
                 `Invalid LaTeX: table row ${rowIndex + 1} has ${columns} cells but the column spec declares ${columnAligns.length}.`,
@@ -5420,44 +5512,91 @@ export function latexToDocument(
             }
           });
         }
+        // Lay the raw cells out on the tabular's columns. A placeholder cell
+        // left in the row below a \multirow still occupies one column, so this
+        // grid is what a spanning cell has to line up with.
+        const rowLayouts = rowCells.map((cells) => {
+          let column = 0;
+          return cells.map((cell) => {
+            const start = column;
+            column += cell.colspan;
+            return start;
+          });
+        });
+        const rawGrid = rowCells.map((cells, rowIndex) => {
+          const grid: Array<TableCellSpec | undefined> = [];
+          cells.forEach((cell, cellIndex) => {
+            for (let offset = 0; offset < cell.colspan; offset += 1) {
+              grid[rowLayouts[rowIndex][cellIndex] + offset] = cell;
+            }
+          });
+          return grid;
+        });
+        const coveredRows: boolean[][] = rowCells.map(() => []);
         const attrs: Record<string, string> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
         content.push({
           type: "table",
           ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
-          content: rowCells.map((cells, rowIndex) => {
-            let columnOffset = 0;
-            return {
-              type: "tableRow",
-              content: cells.map((rawCell) => {
-                const multiColumn = rawCell
-                  .trim()
-                  .match(/^\\multicolumn\{(\d+)\}\{([^}]*)\}\{([\s\S]*)\}$/);
-                const span = multiColumn ? Math.max(1, Number(multiColumn[1])) : 1;
-                const spec = multiColumn ? multiColumn[2].replace(/\|/g, "").trim() : "";
-                const align = multiColumn
-                  ? spec === "c"
-                    ? "center"
-                    : spec === "r"
-                      ? "right"
-                      : "left"
-                  : columnAligns[columnOffset];
-                const cell = (multiColumn ? multiColumn[3] : rawCell).trim();
-                const attrs: Record<string, string | number> = {};
-                if (align && align !== "left") attrs.align = align;
-                if (span > 1) attrs.colspan = span;
-                columnOffset += span;
-                return {
+          content: rowCells.map((cells, rowIndex) => ({
+            type: "tableRow",
+            content: cells.flatMap((cell, cellIndex): DocumentNode[] => {
+              const column = rowLayouts[rowIndex][cellIndex];
+              // The rows below a \multirow repeat its columns with empty
+              // placeholder cells; those cells are the span, not cells of
+              // their own, so the model leaves them out.
+              if (coveredRows[rowIndex].slice(column, column + cell.colspan).some(Boolean)) {
+                return [];
+              }
+              let rowspan = cell.rowspan;
+              if (rowspan > 1) {
+                // Only empty cells below can be absorbed into the span: text
+                // there prints in its own row, so the merge stops above it.
+                let span = 1;
+                while (span < rowspan && rowIndex + span < rowCells.length) {
+                  const below = rawGrid[rowIndex + span];
+                  let empty = true;
+                  for (let offset = 0; offset < cell.colspan; offset += 1) {
+                    const placeholder = below[column + offset];
+                    // A row that ends before this column leaves the remaining
+                    // cells empty, which is exactly the placeholder a span owns.
+                    if (!placeholder) continue;
+                    if (
+                      placeholder.content !== "" ||
+                      placeholder.colspan !== 1 ||
+                      placeholder.rowspan !== 1
+                    ) {
+                      empty = false;
+                      break;
+                    }
+                  }
+                  if (!empty) break;
+                  span += 1;
+                }
+                rowspan = span;
+                for (let row = rowIndex + 1; row < rowIndex + rowspan; row += 1) {
+                  for (let offset = 0; offset < cell.colspan; offset += 1) {
+                    coveredRows[row][column + offset] = true;
+                  }
+                }
+              }
+              const align = cell.align ?? columnAligns[column];
+              const cellAttrs: Record<string, string | number> = {};
+              if (align && align !== "left") cellAttrs.align = align;
+              if (cell.colspan > 1) cellAttrs.colspan = cell.colspan;
+              if (rowspan > 1) cellAttrs.rowspan = rowspan;
+              return [
+                {
                   type: rowIndex === 0 && !headerless ? "tableHeader" : "tableCell",
-                  ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
-                  content: splitParagraphs(cell).map((paragraph) =>
+                  ...(Object.keys(cellAttrs).length > 0 ? { attrs: cellAttrs } : {}),
+                  content: splitParagraphs(cell.content).map((paragraph) =>
                     tableCellParagraphToNode(paragraph.trim()),
                   ),
-                };
-              }),
-            };
-          }),
+                },
+              ];
+            }),
+          })),
         });
         continue;
       }

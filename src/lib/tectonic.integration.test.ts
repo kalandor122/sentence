@@ -1054,6 +1054,28 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-16 merged-cells fixture with multirow",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-16");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-16 assertion: one span command per merged cell in the visual model.
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      expect(body.match(/\\multirow\{2\}\{\*\}/g)).toHaveLength(1);
+      expect(body.match(/\\multicolumn\{2\}/g)).toHaveLength(1);
+      expect(source).toContain("\\usepackage{multirow}");
+      compileFixture("PAR-16");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "prints the quote and the caption of the PAR-06 fixture",
     () => {
@@ -1323,6 +1345,44 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(normal).toBeGreaterThan(0);
       expect(shaded - normal).toBeGreaterThan(2);
       expect(shaded - normal).toBeLessThan(6);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "centres the PAR-16 merged cell across the rows it covers",
+    () => {
+      const { pdf } = compileFixture("PAR-16");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const words = [
+        ...bbox.matchAll(
+          /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g,
+        ),
+      ].map((match) => ({
+        text: match[5],
+        xMin: Number(match[1]),
+        xMax: Number(match[3]),
+        yMin: Number(match[2]),
+        yMax: Number(match[4]),
+      }));
+      const word = (text: string) => words.find((entry) => entry.text === text);
+      const merged = word("ZXMERGED");
+      const top = word("ZXTOP");
+      const bottom = word("ZXBOTTOM");
+      const wide = word("ZXWIDE");
+      expect(merged && top && bottom && wide).toBeTruthy();
+      if (!merged || !top || !bottom || !wide) return;
+      // The spanning label prints once, centred between the two rows it covers.
+      expect(words.filter((entry) => entry.text === "ZXMERGED")).toHaveLength(1);
+      expect(merged.yMin).toBeGreaterThan(top.yMin);
+      expect(merged.yMax).toBeLessThan(bottom.yMax);
+      // The covered row's own cell sits in the second column, right of the span.
+      expect(top.xMin).toBeGreaterThan(merged.xMax);
+      expect(bottom.xMin).toBeGreaterThan(merged.xMax);
+      // The horizontal span owns the full table width on its row.
+      expect(wide.xMin).toBeLessThan(top.xMin);
     },
     120_000,
   );

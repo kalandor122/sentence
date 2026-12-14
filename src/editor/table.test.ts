@@ -76,6 +76,17 @@ function cellPositions(editor: Editor): number[] {
   return positions;
 }
 
+// CellSelection positions point at the cell node, not inside its paragraph.
+function cellStarts(editor: Editor): number[] {
+  const positions: number[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "tableHeader" || node.type.name === "tableCell") {
+      positions.push(pos);
+    }
+  });
+  return positions;
+}
+
 describe("CaptionTable", () => {
   it("reports adding a row above the header row as unavailable", () => {
     const editor = createEditor(true);
@@ -343,6 +354,58 @@ describe("CaptionTable", () => {
     const exported = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
     expect(exported).toContain("\\multicolumn{2}{c}{edited ZXMULTI HEADER} \\\\");
     expect(exported).not.toContain("textbackslash");
+    editor.destroy();
+  });
+
+  it("keeps a hand-written \\multirow cell through a visual edit", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "\\multirow{2}{*}{ZXMERGED} & ZXTOP \\\\",
+      " & ZXBOTTOM \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const editor = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: parsed,
+    });
+    const table = (editor.getJSON() as SentenceDocument).content.find(
+      (node) => node.type === "table",
+    );
+    expect(table?.content?.[0]?.content).toHaveLength(2);
+    expect(table?.content?.[0]?.content?.[0]?.attrs?.rowspan).toBe(2);
+    expect(table?.content?.[1]?.content).toHaveLength(1);
+    // The browser's own table has to paint the span, not just store it.
+    expect(editor.view.dom.querySelector("th")?.getAttribute("rowspan")).toBe("2");
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    editor.commands.insertContent("edited ");
+    const exported = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\multirow{2}{*}{edited ZXMERGED} & ZXTOP \\\\");
+    expect(exported).toContain(" & ZXBOTTOM \\\\");
+    expect(exported).not.toContain("textbackslash");
+    editor.destroy();
+  });
+
+  it("merges a two-row cell selection into one \\multirow cell", () => {
+    const editor = createSizedEditor(2, 2);
+    const starts = cellStarts(editor);
+    editor.commands.setCellSelection({ anchorCell: starts[0], headCell: starts[2] });
+    expect(editor.can().mergeCells()).toBe(true);
+    expect(editor.commands.mergeCells()).toBe(true);
+    const table = (editor.getJSON() as SentenceDocument).content.find(
+      (node) => node.type === "table",
+    );
+    expect(table?.content?.[0]?.content?.[0]?.attrs).toMatchObject({ rowspan: 2 });
+    expect(table?.content?.[1]?.content).toHaveLength(1);
+    const exported = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\multirow{2}{*}{} &  \\\\");
     editor.destroy();
   });
 
