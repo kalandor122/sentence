@@ -58,6 +58,7 @@ import {
 } from "lucide-react";
 import IconButton from "./IconButton";
 import ImageToolbar from "./ImageToolbar";
+import { DEFAULT_FOOTER_DISTANCE, DEFAULT_HEADER_DISTANCE } from "../lib/defaults";
 import { PAGE_COLOR_OPTIONS } from "../lib/pageColor";
 import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
@@ -1101,6 +1102,44 @@ export default function Ribbon({
               <IconButton label="Document properties" active={inspectorOpen} onClick={onToggleInspector}>
                 <PanelRight size={18} />
               </IconButton>
+            </RibbonGroup>
+            <RibbonGroup label="Header & footer">
+              <label className="ribbon-field">
+                Header
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Header distance"
+                  title="Distance from the text body edge up to the header (geometry headsep); 25 pt is the LaTeX default."
+                  min={0}
+                  max={200}
+                  step={1}
+                  value={settings.headerDistance ?? DEFAULT_HEADER_DISTANCE}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      headerDistance: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
+                    })
+                  }
+                />
+              </label>
+              <label className="ribbon-field">
+                Footer
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Footer distance"
+                  title="Distance from the text body edge down to the footer (geometry footskip); 30 pt is the LaTeX default."
+                  min={0}
+                  max={200}
+                  step={1}
+                  value={settings.footerDistance ?? DEFAULT_FOOTER_DISTANCE}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      footerDistance: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
+                    })
+                  }
+                />
+              </label>
             </RibbonGroup>
             <RibbonGroup label="Watermark">
               <label className="ribbon-field">

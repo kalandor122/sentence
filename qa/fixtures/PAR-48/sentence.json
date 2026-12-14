@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-48 header and footer distance",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "language": "english",
+    "hyphenation": "auto",
+    "justification": "justify",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 10,
+    "columns": "one",
+    "figureCaptionPosition": "bottom",
+    "tableCaptionPosition": "top",
+    "figureNumberFormat": "arabic",
+    "figureNumberStart": 1,
+    "tableNumberFormat": "arabic",
+    "tableNumberStart": 1,
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "footnoteNumberFormat": "arabic",
+    "footnoteNumberRestart": "continuous",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "PAR48HEAD",
+    "footer": "PAR48FOOT",
+    "headerDistance": 40,
+    "footerDistance": 45,
+    "differentFirstPage": false,
+    "mirrorMargins": false,
+    "lineNumbers": false,
+    "lineNumberRestart": "continuous",
+    "watermark": "",
+    "watermarkScale": 1,
+    "watermarkColor": "gray",
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "PAR48BODY stays put."
+          }
+        ]
+      }
+    ]
+  },
+  "sourceHash": "",
+  "updatedAt": "2026-12-14T00:00:00Z"
+}

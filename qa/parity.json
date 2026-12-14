@@ -800,7 +800,7 @@
       "n": 48,
       "title": "Header and footer distance from the edge",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "geometry headheight, headsep and footskip derived from the two distances",
       "assertion": "headsep/footskip emitted only when changed from the default, with values matching the settings",
       "acceptance": "raising the header distance moves the header up by the delta while the body stays put; round-trip stable",

@@ -305,6 +305,17 @@ export interface ProjectSettings {
   pageNumberXOfY: boolean;
   header: string;
   footer: string;
+  /**
+   * Distance from the top edge of the text body up to the header, in points
+   * (geometry's `headsep`). Absent means geometry's 25 pt default; raising it
+   * moves the header up while the body stays put.
+   */
+  headerDistance?: number;
+  /**
+   * Distance from the bottom edge of the text body down to the footer, in
+   * points (geometry's `footskip`). Absent means geometry's 30 pt default.
+   */
+  footerDistance?: number;
   /** Word's "Different first page": page 1 prints the blank first-page header and footer. */
   differentFirstPage: boolean;
   /**

@@ -11360,3 +11360,162 @@ describe("watermark (PAR-46)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+
+describe("header and footer distance (PAR-48)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Body." }] }],
+  };
+  const bodyOf = (source: string) => source.slice(source.indexOf("\\begin{document}"));
+  const paragraph = (text: string): DocumentNode => ({
+    type: "paragraph",
+    content: [{ type: "text", text }],
+  });
+
+  it("emits headheight/headsep/footskip only when a distance changes", () => {
+    const plain = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(plain).toContain("\\usepackage[margin=1in]{geometry}");
+    expect(plain).not.toContain("headheight");
+    expect(plain).not.toContain("headsep");
+    expect(plain).not.toContain("footskip");
+    // The default distances are geometry's 25 pt and 30 pt: writing them
+    // explicitly still leaves the geometry line exactly as it always was.
+    expect(
+      documentToLatex(document, {
+        ...DEFAULT_SETTINGS,
+        headerDistance: 25,
+        footerDistance: 30,
+      }),
+    ).toBe(plain);
+
+    const header = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      headerDistance: 40,
+    });
+    expect(header).toContain(
+      "\\usepackage[margin=1in,headheight=12pt,headsep=40pt]{geometry}",
+    );
+    expect(header).not.toContain("footskip");
+    expect(bodyOf(header)).toBe(bodyOf(plain));
+
+    const footer = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      footerDistance: 45,
+    });
+    expect(footer).toContain(
+      "\\usepackage[margin=1in,headheight=12pt,footskip=45pt]{geometry}",
+    );
+    expect(footer).not.toContain("headsep");
+    expect(bodyOf(footer)).toBe(bodyOf(plain));
+
+    const both = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      headerDistance: 40.5,
+      footerDistance: 45,
+    });
+    expect(both).toContain(
+      "\\usepackage[margin=1in,headheight=12pt,headsep=40.5pt,footskip=45pt]{geometry}",
+    );
+    // A negative or non-finite distance cannot be typeset; it falls back to
+    // the default and leaves the geometry line untouched.
+    expect(
+      documentToLatex(document, {
+        ...DEFAULT_SETTINGS,
+        headerDistance: -5,
+        footerDistance: Number.NaN,
+      }),
+    ).toBe(plain);
+    expect(
+      documentToLatex(document, {
+        ...DEFAULT_SETTINGS,
+        margins: "narrow",
+        headerDistance: 40,
+      }),
+    ).toContain("\\usepackage[margin=0.75in,headheight=12pt,headsep=40pt]{geometry}");
+  });
+
+  it("round-trips the two distances through the geometry line", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      header: "HEAD",
+      footer: "FOOT",
+      headerDistance: 40,
+      footerDistance: 45,
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.header).toBe("HEAD");
+    expect(parsed.settings.footer).toBe("FOOT");
+    expect(parsed.settings.headerDistance).toBe(40);
+    expect(parsed.settings.footerDistance).toBe(45);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+
+    // Applying a source with the default geometry clears stale fallback
+    // distances instead of re-emitting them.
+    const plain = documentToLatex(document, DEFAULT_SETTINGS);
+    const cleared = latexToDocument(plain, {
+      ...DEFAULT_SETTINGS,
+      headerDistance: 40,
+      footerDistance: 45,
+    });
+    expect(cleared.settings.headerDistance).toBeUndefined();
+    expect(cleared.settings.footerDistance).toBeUndefined();
+    expect(documentToLatex(cleared.document, cleared.settings)).toBe(plain);
+
+    // Recognized point options round-trip; a hand-written option outside the
+    // vocabulary is reported rather than silently rewritten.
+    const wrap = (options: string) =>
+      `\\documentclass{article}\n\\usepackage[${options}]{geometry}\n\\begin{document}\nX.\n\\end{document}\n`;
+    expect(unrepresentableLatexFeatures(wrap("margin=1in,headsep=40pt"))).toEqual([]);
+    expect(unrepresentableLatexFeatures(wrap("margin=1in,headsep=1cm"))).toContain(
+      "a hand-written page geometry",
+    );
+  });
+
+  it("keeps the distances on every section boundary", () => {
+    const sectioned: SentenceDocument = {
+      type: "doc",
+      sections: [{ margins: "normal" }, { margins: "wide" }],
+      content: [
+        paragraph("One."),
+        { type: "sectionBreak" },
+        paragraph("Two."),
+      ],
+    };
+    const latex = documentToLatex(sectioned, {
+      ...DEFAULT_SETTINGS,
+      headerDistance: 40,
+      footerDistance: 45,
+    });
+    expect(latex).toContain(
+      "\\usepackage[margin=1in,headheight=12pt,headsep=40pt,footskip=45pt]{geometry}",
+    );
+    expect(latex).toContain(
+      "\\newgeometry{margin=1.5in,headheight=12pt,headsep=40pt,footskip=45pt}",
+    );
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(sectioned);
+    expect(parsed.settings.headerDistance).toBe(40);
+    expect(parsed.settings.footerDistance).toBe(45);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-48 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-48");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\usepackage[margin=1in,headheight=12pt,headsep=40pt,footskip=45pt]{geometry}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, { ...saved.settings, preamble: "" });
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings).toEqual(saved.settings);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

@@ -4,6 +4,11 @@ import type {
   SentenceDocument,
 } from "./types";
 
+// geometry's own defaults for headsep and footskip. A project that leaves the
+// distances unset (or at these values) writes the geometry line it always had.
+export const DEFAULT_HEADER_DISTANCE = 25;
+export const DEFAULT_FOOTER_DISTANCE = 30;
+
 export const DEFAULT_SETTINGS: ProjectSettings = {
   title: "Untitled document",
   author: "",

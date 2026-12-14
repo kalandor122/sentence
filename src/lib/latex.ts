@@ -1,5 +1,6 @@
 import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
+import { DEFAULT_FOOTER_DISTANCE, DEFAULT_HEADER_DISTANCE } from "./defaults";
 import {
   dateFieldStyleName,
   dateFormatToLatex,
@@ -3100,19 +3101,110 @@ const MARGIN_GEOMETRY: Record<ProjectSettings["margins"], string> = {
   wide: "margin=1.5in",
 };
 
+// geometry's own header-box height. It is restated beside a changed headsep or
+// footskip so the derived geometry line spells all three header/footer keys.
+const GEOMETRY_HEADHEIGHT = "12pt";
+
 function marginGeometry(margins: ProjectSettings["margins"]): string {
   return MARGIN_GEOMETRY[margins];
 }
 
-// Read back the one geometry form Sentence writes. A hand-written size such as
-// margin=2cm has no preset to land on, so it is reported as unrepresentable
-// instead of being rounded to a preset that prints something else.
-function marginsFromGeometry(options: string): ProjectSettings["margins"] | null {
-  const compact = options.replace(/\s+/g, "");
-  for (const [margins, geometry] of Object.entries(MARGIN_GEOMETRY)) {
-    if (compact === geometry) return margins as ProjectSettings["margins"];
+function headerDistanceOf(settings: ProjectSettings): number {
+  const value = Number(settings.headerDistance);
+  return Number.isFinite(value) && value >= 0
+    ? value
+    : DEFAULT_HEADER_DISTANCE;
+}
+
+function footerDistanceOf(settings: ProjectSettings): number {
+  const value = Number(settings.footerDistance);
+  return Number.isFinite(value) && value >= 0
+    ? value
+    : DEFAULT_FOOTER_DISTANCE;
+}
+
+function formatPt(value: number): string {
+  const rounded = Number(value.toFixed(4));
+  return `${rounded}pt`;
+}
+
+// The geometry option list: the margin preset, then headheight/headsep/footskip
+// only when a distance differs from geometry's default. Leaving both distances
+// alone keeps the one-option line every existing project exports.
+function geometryOptionsFor(
+  margins: ProjectSettings["margins"],
+  headerDistance: number,
+  footerDistance: number,
+): string {
+  const options = [marginGeometry(margins)];
+  const headerChanged = headerDistance !== DEFAULT_HEADER_DISTANCE;
+  const footerChanged = footerDistance !== DEFAULT_FOOTER_DISTANCE;
+  if (headerChanged || footerChanged) {
+    options.push(`headheight=${GEOMETRY_HEADHEIGHT}`);
   }
-  return null;
+  if (headerChanged) options.push(`headsep=${formatPt(headerDistance)}`);
+  if (footerChanged) options.push(`footskip=${formatPt(footerDistance)}`);
+  return options.join(",");
+}
+
+interface ParsedGeometryOptions {
+  margins: ProjectSettings["margins"];
+  headerDistance: number | null;
+  footerDistance: number | null;
+}
+
+function parsePtOption(value: string): number | null {
+  const match = value.match(/^(?:\d+(?:\.\d+)?|\.\d+)pt$/);
+  if (!match) return null;
+  const number = Number(value.slice(0, -2));
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+// Read back the geometry forms Sentence writes: a margin preset plus optional
+// headheight=12pt, headsep and footskip. A hand-written option outside that
+// vocabulary (margin=2cm, a different headheight, includehead, ...) has no field
+// to land on, so it is reported as unrepresentable instead of being rounded to
+// a preset that prints something else.
+function parseGeometryOptions(options: string): ParsedGeometryOptions | null {
+  const entries = options
+    .split(",")
+    .map((entry) => entry.replace(/\s+/g, ""))
+    .filter(Boolean);
+  let margins: ProjectSettings["margins"] | null = null;
+  let headerDistance: number | null = null;
+  let footerDistance: number | null = null;
+  for (const entry of entries) {
+    if (entry.startsWith("margin=")) {
+      if (margins !== null) return null;
+      const preset = (
+        Object.entries(MARGIN_GEOMETRY) as [
+          ProjectSettings["margins"],
+          string,
+        ][]
+      ).find(([, geometry]) => geometry === entry);
+      if (!preset) return null;
+      margins = preset[0];
+    } else if (entry === `headheight=${GEOMETRY_HEADHEIGHT}`) {
+      // The explicit height written beside a changed headsep or footskip.
+    } else if (entry.startsWith("headsep=")) {
+      if (headerDistance !== null) return null;
+      headerDistance = parsePtOption(entry.slice("headsep=".length));
+      if (headerDistance === null) return null;
+    } else if (entry.startsWith("footskip=")) {
+      if (footerDistance !== null) return null;
+      footerDistance = parsePtOption(entry.slice("footskip=".length));
+      if (footerDistance === null) return null;
+    } else {
+      return null;
+    }
+  }
+  return margins === null ? null : { margins, headerDistance, footerDistance };
+}
+
+function marginsFromGeometry(
+  options: string,
+): ProjectSettings["margins"] | null {
+  return parseGeometryOptions(options)?.margins ?? null;
 }
 
 // A document-level \tableofcontents prints one contents page. Projects keep
@@ -3367,6 +3459,8 @@ export function documentToLatex(
   // full margin option for the section it opens, so one \newgeometry per
   // boundary is enough for geometry to change the text block.
   const firstSectionMargins = document.sections?.[0]?.margins ?? settings.margins;
+  const headerDistance = headerDistanceOf(settings);
+  const footerDistance = footerDistanceOf(settings);
   let sectionMargins = firstSectionMargins;
   let sectionIndex = 0;
   let hasSectionBreaks = false;
@@ -3422,7 +3516,7 @@ export function documentToLatex(
       // A section that restarts numbering sets the counter after \newgeometry
       // (which ships the previous page); a continuing section emits nothing,
       // so the count carries on across the boundary.
-      const geometryLine = `\\newgeometry{${marginGeometry(sectionMargins)}}`;
+      const geometryLine = `\\newgeometry{${geometryOptionsFor(sectionMargins, headerDistance, footerDistance)}}`;
       const pageRestart = section?.pageNumberStart;
       const boundary = [
         typeof pageRestart === "number" && Number.isInteger(pageRestart)
@@ -3768,7 +3862,7 @@ ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettr
 ${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor || watermarkOn ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
-${watermarkPreamble}${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
+${watermarkPreamble}${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${geometryOptionsFor(firstSectionMargins, headerDistance, footerDistance)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
 \\pagestyle{fancy}
@@ -7394,12 +7488,24 @@ export function latexToDocument(
   // Margins come from the geometry package line rather than the fallback
   // setting: a sectioned document may start narrower or wider than the
   // project's single-section default, and a single-section document still has
-  // to keep whatever margins its source declares.
+  // to keep whatever margins its source declares. The same line carries the
+  // header and footer distances when they differ from geometry's defaults.
   const geometryMatch = latex.match(/\\usepackage\s*\[([^\]]*)\]\s*\{geometry\}/);
-  const geometryMargins = geometryMatch
-    ? marginsFromGeometry(geometryMatch[1])
+  const parsedGeometry = geometryMatch
+    ? parseGeometryOptions(geometryMatch[1])
     : null;
+  const geometryMargins = parsedGeometry?.margins ?? null;
   if (geometryMargins) settings.margins = geometryMargins;
+  if (parsedGeometry?.headerDistance != null) {
+    settings.headerDistance = parsedGeometry.headerDistance;
+  } else {
+    delete settings.headerDistance;
+  }
+  if (parsedGeometry?.footerDistance != null) {
+    settings.footerDistance = parsedGeometry.footerDistance;
+  } else {
+    delete settings.footerDistance;
+  }
   const firstSectionMargins = geometryMargins ?? fallbackSettings.margins;
   // Two columns come from the class option, or from a conference style file
   // (NeurIPS, ICML, AISTATS) whose body is always two-column — which is how
