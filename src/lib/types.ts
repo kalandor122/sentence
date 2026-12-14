@@ -39,6 +39,13 @@ export interface SectionSetup {
 export type PageNumberFormat = "arabic" | "roman";
 
 /**
+ * Which side of a float its caption prints on. LaTeX's usual order is the
+ * figure caption below the picture and the table caption above the rows; the
+ * exporter writes a class's setting only when it moves away from that order.
+ */
+export type CaptionPosition = "top" | "bottom";
+
+/**
  * The break a pageBreak-family node asks for: a new page, the next column of a
  * two-column layout, or a new page after flushing pending floats. The document
  * stores each as its own node type (`pageBreak`, `columnBreak`,
@@ -91,6 +98,10 @@ export interface ProjectSettings {
   /** Space after a paragraph, in points (Word-style). */
   paragraphSpaceAfter: number;
   columns: "one" | "two";
+  /** Where a figure's caption prints relative to the picture. */
+  figureCaptionPosition: CaptionPosition;
+  /** Where a table's caption prints relative to the rows. */
+  tableCaptionPosition: CaptionPosition;
   /** How citations and the bibliography are set: numeric [1], APA (Author, 2020) or Harvard. */
   citationStyle: "numeric" | "apa" | "harvard";
   includeToc: boolean;

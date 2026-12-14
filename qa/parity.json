@@ -201,7 +201,7 @@
       "n": 12,
       "title": "Caption position and label wording",
       "batch": "R2",
-      "status": "partial",
+      "status": "done",
       "idiom": "\\captionsetup[figure]{position=top} / [table]{position=bottom}",
       "assertion": "one \\captionsetup per moved class",
       "acceptance": "Figure caption above, table caption below in the compiled PDF",

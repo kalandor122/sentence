@@ -2,6 +2,7 @@ import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
 import type {
   BreakType,
+  CaptionPosition,
   DocumentMark,
   DocumentNode,
   ProjectSettings,
@@ -610,6 +611,30 @@ function hasCaptionParagraph(nodes: DocumentNode[] | undefined): boolean {
   );
 }
 
+// Whether the project's own preamble already loads a package. Comments are
+// stripped first so a commented-out \usepackage does not count.
+function preambleLoadsPackage(preamble: string, name: string): boolean {
+  return [
+    ...stripBodyComments(preamble).matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g),
+  ].some((match) => match[1].split(",").some((entry) => entry.trim() === name));
+}
+
+// The caption package's position option only tells it which side of the float
+// the caption is on; it does not move the caption itself. The exporter orders
+// \caption in the float to match, and writes one \captionsetup line per class
+// that moved away from LaTeX's usual order (figures below, tables above), so a
+// document that never moved a caption keeps the source it always had.
+function captionSetupLines(settings: ProjectSettings): string[] {
+  const lines: string[] = [];
+  if ((settings.figureCaptionPosition ?? "bottom") === "top") {
+    lines.push("\\captionsetup[figure]{position=top}");
+  }
+  if ((settings.tableCaptionPosition ?? "top") === "bottom") {
+    lines.push("\\captionsetup[table]{position=bottom}");
+  }
+  return lines;
+}
+
 export function hasCitations(document: SentenceDocument): boolean {
   return nodesContainCitations(document.content);
 }
@@ -957,13 +982,20 @@ function imageInCellToLatex(
   if (!caption.trim()) return graphic;
   const options = imageOptions(node, settings, false, columns) ?? "";
   const width = options.match(/(?:^|,)width=([^,]+)/)?.[1] ?? "\\linewidth";
+  // A captionof typesets where it is written, so the figure position setting
+  // moves it across the graphic here the same way imageToLatex moves \caption.
+  const captionLine = `\\captionof{figure}{${escapeLatex(caption)}}`;
+  const captionAbove = (settings.figureCaptionPosition ?? "bottom") === "top";
   return [
     `\\begin{minipage}{${width}}`,
     "\\centering",
+    captionAbove ? captionLine : "",
     graphic.trimEnd(),
-    `\\captionof{figure}{${escapeLatex(caption)}}`,
+    captionAbove ? "" : captionLine,
     "\\end{minipage}",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 type LatexColumnAlign = "l" | "c" | "r";
@@ -1107,17 +1139,25 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // multicols drops floats with "Floats and marginpars not allowed inside
   // multicols", so a two-column table is pinned where it sits with float's [H].
   const placement = settings.columns === "two" ? "H" : "htbp";
+  // The caption package cannot move a caption, so the \caption sits after the
+  // rows when the setting puts it below them. The label follows the caption so
+  // it keeps pointing at the table's own number.
+  const captionLines = [
+    caption ? `\\caption{${escapeLatex(caption)}}` : "",
+    label ? `\\label{${label}}` : "",
+  ].filter(Boolean);
+  const captionBelow = (settings.tableCaptionPosition ?? "top") === "bottom";
   return [
     `\\begin{table}[${placement}]`,
     "\\centering",
-    caption ? `\\caption{${escapeLatex(caption)}}` : "",
-    label ? `\\label{${label}}` : "",
+    ...(captionBelow ? [] : captionLines),
     headerRow ? "" : "% Sentence table header: none",
     `\\begin{tabular}{${columnAligns.join("")}}`,
     "\\hline",
     body,
     "\\hline",
     "\\end{tabular}",
+    ...(captionBelow ? captionLines : []),
     "\\end{table}",
   ].filter(Boolean).join("\n");
 }
@@ -1410,12 +1450,20 @@ function imageToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // document pins the figure in place with float's [H]. One column keeps the
   // ordinary float placement.
   const placement = settings.columns === "two" && env === "figure" ? "H" : "htbp";
+  // The caption package's position option does not move the caption, so a
+  // caption set above the picture is written before the graphic. The label
+  // travels with the caption that numbers the float.
+  const captionLines = [
+    caption ? `\\caption{${escapeLatex(caption)}}` : "",
+    label ? `\\label{${label}}` : "",
+  ].filter(Boolean);
+  const captionAbove = (settings.figureCaptionPosition ?? "bottom") === "top";
   return [
     `\\begin{${env}}[${placement}]`,
     "\\centering",
+    ...(captionAbove ? captionLines : []),
     alt ? `${graphics}% Sentence alt: ${metadataComment(alt)}` : graphics,
-    caption ? `\\caption{${escapeLatex(caption)}}` : "",
-    label ? `\\label{${label}}` : "",
+    ...(captionAbove ? [] : captionLines),
     `\\end{${env}}`,
   ]
     .filter(Boolean)
@@ -1812,8 +1860,16 @@ export function documentToLatex(
     containsMark(content, "color") ||
     containsMark(content, "highlight") ||
     nodesContainMathColor(content);
+  const preamble = settings.preamble.trim();
   const usesCaptionOf =
     hasCaptionedImageInCell(content) || hasCaptionParagraph(content);
+  const captionSetups = captionSetupLines(settings);
+  const usesCaption = usesCaptionOf || captionSetups.length > 0;
+  // A project preamble may load caption itself with options the model cannot
+  // hold (font=, labelfont=). Loading it again with no options after that
+  // raises an option clash, so leave the load to the preamble and write the
+  // generated \captionsetup lines after it.
+  const captionFromPreamble = usesCaption && preambleLoadsPackage(preamble, "caption");
   const usesTableFootnotes = nodesContainTableFootnote(content);
   const usesDropCap = nodesContainDropCap(content);
   // [H] is float's placement and is only written for two columns, where
@@ -1831,12 +1887,11 @@ export function documentToLatex(
       ? "\\def\\columnbreak{\\newpage}\n"
       : "";
   const mathPreamble = mathPackages(content);
-  const preamble = settings.preamble.trim();
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${mirrorMargins ? ",twoside" : ""}]{${settings.documentClass}}
 ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
-${usesCaptionOf ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
+${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
@@ -1850,7 +1905,7 @@ ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${columnBreakPreamble}${title}
+${preamble ? `${preamble}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${columnBreakPreamble}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -1955,11 +2010,27 @@ function extractCustomPreamble(
     // command, and keeping the old definition would override it and turn every
     // column break into a page break, so the former generated line is dropped.
     if (settings.columns === "two" && text === "\\def\\columnbreak{\\newpage}") continue;
+    // A hand-written caption setup may carry options the model cannot hold
+    // (font=, name=). Keep it as project preamble: the generated line for a
+    // moved class was already matched above by exact text, and the generic
+    // command filter must not swallow a line the model does not own.
+    if (/^\\captionsetup\b/.test(text)) {
+      custom.push(line.trimEnd());
+      continue;
+    }
     const packages = text.match(/^\\usepackage(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (packages) {
       const names = packages[2].split(",").map((name) => name.trim()).filter(Boolean);
       const kept = names.filter((name) => !generatedPackages.has(name));
-      if (kept.length === 0) continue;
+      if (kept.length === 0) {
+        // The caption package carries options (font=, labelfont=) the model
+        // cannot hold. Keep the project's own line: the exporter leaves the
+        // load to the preamble and writes only its \captionsetup lines.
+        if (names.length === 1 && names[0] === "caption" && packages[1] !== undefined) {
+          custom.push(line.trimEnd());
+        }
+        continue;
+      }
       custom.push(
         kept.length === names.length
           ? line.trimEnd()
@@ -4427,6 +4498,23 @@ export function latexToDocument(
     else settings.lineSpacing = "single";
   } else {
     settings.lineSpacing = "single";
+  }
+  // Caption position is a document-wide setting per float class, and the
+  // exporter writes one \captionsetup line per class it moves away from
+  // LaTeX's usual order (figures below, tables above). A source without a line
+  // for a class keeps that usual order.
+  settings.figureCaptionPosition = "bottom";
+  settings.tableCaptionPosition = "top";
+  for (const setup of stripBodyComments(preambleSource(latex)).matchAll(
+    /\\captionsetup\s*\[(figure|table)\]\s*\{([^}]*)\}/g,
+  )) {
+    const position = setup[2].match(/\bposition\s*=\s*(top|bottom)\b/);
+    if (!position) continue;
+    if (setup[1] === "figure") {
+      settings.figureCaptionPosition = position[1] as CaptionPosition;
+    } else {
+      settings.tableCaptionPosition = position[1] as CaptionPosition;
+    }
   }
   settings.paragraphSpacing = packages.includes("parskip") ? "gap" : "indent";
   const parskip = latex.match(/\\setlength\{\\parskip\}\{([\d.]+)pt/);

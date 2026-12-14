@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
@@ -33,13 +41,19 @@ function compileFixture(
   keepIntermediates = false,
 ): { directory: string; pdf: string } {
   const directory = resolve(testDirectory, fixtureId);
+  const fixtureDirectory = resolve(workspace, "qa", "fixtures", fixtureId);
   mkdirSync(directory, { recursive: true });
   mkdirSync(cache, { recursive: true });
-  const source = readFileSync(
-    resolve(workspace, "qa", "fixtures", fixtureId, "document.tex"),
-    "utf8",
-  );
+  const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
   writeFileSync(resolve(directory, "document.tex"), source);
+  // A fixture may ship the graphic its document includes; copy it beside the
+  // source so Tectonic resolves the same relative path the project would.
+  for (const entry of readdirSync(fixtureDirectory, { withFileTypes: true })) {
+    if (!entry.isFile() || entry.name === "sentence.json" || entry.name === "document.tex") {
+      continue;
+    }
+    copyFileSync(resolve(fixtureDirectory, entry.name), resolve(directory, entry.name));
+  }
   const result = spawnSync(
     engine,
     [
@@ -248,6 +262,37 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-12 caption-position fixture with one captionsetup per class",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-12");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      const parsed = latexToDocument(source, fixture.settings);
+      expect(parsed.document).toEqual(fixture.document);
+      expect(parsed.settings.figureCaptionPosition).toBe("top");
+      expect(parsed.settings.tableCaptionPosition).toBe("bottom");
+      // The exporter's own \captionsetup lines never look hand-written.
+      expect(parsed.settings.preamble).toBe("");
+      // PAR-12 assertion: one captionsetup per moved class, and the caption
+      // itself sits above the graphic and after the rows.
+      expect(source.match(/\\captionsetup/g)).toHaveLength(2);
+      expect(source).toContain("\\captionsetup[figure]{position=top}");
+      expect(source).toContain("\\captionsetup[table]{position=bottom}");
+      const figure = source.slice(source.indexOf("\\begin{figure}"), source.indexOf("\\end{figure}"));
+      expect(figure.indexOf("\\caption{")).toBeLessThan(figure.indexOf("\\includegraphics"));
+      const table = source.slice(source.indexOf("\\begin{table}"), source.indexOf("\\end{table}"));
+      expect(table.indexOf("\\caption{")).toBeGreaterThan(table.indexOf("\\end{tabular}"));
+      compileFixture("PAR-12");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "numbers a continued list 3 and 4 after an intervening paragraph",
     () => {
@@ -263,6 +308,45 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(layout).toMatch(/^\s*3\.\s+Gamma/m);
       expect(layout).toMatch(/^\s*4\.\s+Delta/m);
       expect(layout).not.toMatch(/^\s*1\.\s+Gamma/m);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints the PAR-12 figure caption above the picture and the table caption below the rows",
+    () => {
+      const { pdf } = compileFixture("PAR-12");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // Words on the same page share a coordinate space, so compare the
+      // caption with its own float body rather than across pages.
+      const pages = bbox.split(/<page /).slice(1).map((page) =>
+        [
+          ...page.matchAll(
+            /<word xMin="[\d.]+" yMin="([\d.]+)" xMax="[\d.]+" yMax="[\d.]+">([^<]*)<\/word>/g,
+          ),
+        ].map((match) => ({ text: match[2], y: Number(match[1]) })),
+      );
+      const locate = (text: string) => {
+        for (const [index, words] of pages.entries()) {
+          const word = words.find((candidate) => candidate.text === text);
+          if (word) return { page: index, y: word.y };
+        }
+        return null;
+      };
+      const figureBody = locate("FIGUREBODY");
+      const figureCaption = locate("CAPTIONTOP");
+      expect(figureBody, "the included picture prints its body text").not.toBeNull();
+      expect(figureCaption).not.toBeNull();
+      expect(figureCaption?.page).toBe(figureBody?.page);
+      expect(figureCaption?.y).toBeLessThan(figureBody?.y ?? 0);
+      const rows = locate("BODYTABLE");
+      const tableCaption = locate("CAPTIONBOTTOM");
+      expect(rows).not.toBeNull();
+      expect(tableCaption).not.toBeNull();
+      expect(tableCaption?.page).toBe(rows?.page);
+      expect(tableCaption?.y).toBeGreaterThan(rows?.y ?? 0);
     },
     120_000,
   );

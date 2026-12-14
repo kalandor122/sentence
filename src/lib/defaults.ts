@@ -28,6 +28,8 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   paragraphSpaceBefore: 0,
   paragraphSpaceAfter: 10,
   columns: "one",
+  figureCaptionPosition: "bottom",
+  tableCaptionPosition: "top",
   citationStyle: "numeric",
   includeToc: false,
   pageNumberFormat: "arabic",

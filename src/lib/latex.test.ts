@@ -3528,6 +3528,50 @@ describe("LaTeX generation", () => {
     );
   });
 
+  it("moves a captioned cell image's caption above it with the figure setting", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "image",
+                      attrs: {
+                        path: "assets/images/cell.png",
+                        alt: "cell image",
+                        caption: "CELL CAPTION",
+                        naturalWidth: 120,
+                        naturalHeight: 60,
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const top: ProjectSettings = { ...settings, figureCaptionPosition: "top" };
+    const latex = documentToLatex(document, top);
+    expect(latex).toContain("\\captionsetup[figure]{position=top}");
+    const minipage = latex.slice(
+      latex.indexOf("\\begin{minipage}"),
+      latex.indexOf("\\end{minipage}"),
+    );
+    expect(minipage.indexOf("\\captionof{figure}")).toBeLessThan(
+      minipage.indexOf("\\includegraphics"),
+    );
+    expect(latexToDocument(latex, top).settings.figureCaptionPosition).toBe("top");
+  });
+
   it("round-trips a caption on an image inside a table cell", () => {
     const document: SentenceDocument = {
       type: "doc",
@@ -3763,6 +3807,129 @@ describe("LaTeX generation", () => {
     const parsed = latexToDocument(`${latex}\n% check\n`, settings).document;
     expect(parsed.content[0]?.attrs?.caption).toBe("R&D 50% {x}");
     expect(documentToLatex(parsed, settings)).toContain("\\caption{R\\&D 50\\% \\{x\\}}");
+  });
+
+  it("writes one captionsetup per class whose caption moved", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: { src: "figure.pdf", alt: "Figure body", caption: "Above the picture" },
+        },
+        {
+          type: "table",
+          attrs: { caption: "Below the rows" },
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "H" }] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const moved: ProjectSettings = {
+      ...settings,
+      figureCaptionPosition: "top",
+      tableCaptionPosition: "bottom",
+    };
+    const latex = documentToLatex(document, moved);
+    expect(latex).toContain("\\usepackage{caption}");
+    expect(latex.match(/\\captionsetup/g)).toHaveLength(2);
+    expect(latex).toContain("\\captionsetup[figure]{position=top}");
+    expect(latex).toContain("\\captionsetup[table]{position=bottom}");
+    // The position option does not move the caption; the \caption itself goes
+    // above the graphic and after the rows.
+    const figure = latex.slice(latex.indexOf("\\begin{figure}"), latex.indexOf("\\end{figure}"));
+    expect(figure.indexOf("\\caption{Above the picture}")).toBeLessThan(
+      figure.indexOf("\\includegraphics"),
+    );
+    const table = latex.slice(latex.indexOf("\\begin{table}"), latex.indexOf("\\end{table}"));
+    expect(table.indexOf("\\caption{Below the rows}")).toBeGreaterThan(
+      table.indexOf("\\end{tabular}"),
+    );
+    const parsed = latexToDocument(latex, moved);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.figureCaptionPosition).toBe("top");
+    expect(parsed.settings.tableCaptionPosition).toBe("bottom");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    // Only a moved class writes a line, and an unmoved document keeps the
+    // source it had before caption position existed.
+    const figureOnly = documentToLatex(document, { ...settings, figureCaptionPosition: "top" });
+    expect(figureOnly.match(/\\captionsetup/g)).toHaveLength(1);
+    expect(figureOnly).toContain("\\captionsetup[figure]{position=top}");
+    expect(documentToLatex(document, settings)).not.toContain("\\captionsetup");
+  });
+
+  it("keeps a hand-written caption setup the model cannot hold", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage{caption}",
+      "\\captionsetup[figure]{position=top}",
+      "\\captionsetup{font=small}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings);
+    expect(parsed.settings.figureCaptionPosition).toBe("top");
+    // The generated line is matched by its exact text; the hand-written line
+    // with an option the model cannot hold stays in the project preamble.
+    expect(parsed.settings.preamble).toBe("\\captionsetup{font=small}");
+    const latex = documentToLatex(parsed.document, parsed.settings);
+    expect(latex).toContain("\\captionsetup[figure]{position=top}");
+    expect(latex).toContain("\\captionsetup{font=small}");
+  });
+
+  it("ignores a commented-out caption setup", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\captionsetup[figure]{position=bottom}",
+      "% \\captionsetup[figure]{position=top}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings);
+    expect(parsed.settings.figureCaptionPosition).toBe("bottom");
+    const latex = documentToLatex(parsed.document, parsed.settings);
+    const activeSetups = latex
+      .split("\n")
+      .filter((line) => line.startsWith("\\captionsetup"));
+    expect(activeSetups).toEqual(["\\captionsetup[figure]{position=bottom}"]);
+    expect(latex).toContain("% \\captionsetup[figure]{position=top}");
+  });
+
+  it("keeps caption package options when a moved caption needs the package", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[font=small]{caption}",
+      "\\captionsetup[figure]{position=top}",
+      "\\begin{document}",
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\caption{Cap}",
+      "\\includegraphics{figure.pdf}",
+      "\\end{figure}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings);
+    expect(parsed.settings.figureCaptionPosition).toBe("top");
+    expect(parsed.settings.preamble).toBe("\\usepackage[font=small]{caption}");
+    const latex = documentToLatex(parsed.document, parsed.settings);
+    expect(latex.match(/\\usepackage(?:\[[^\]]*\])?\{caption\}/g)).toHaveLength(1);
+    expect(latex).toContain("\\usepackage[font=small]{caption}");
+    expect(latex).toContain("\\captionsetup[figure]{position=top}");
+    // The kept package line survives a second source round trip.
+    const again = latexToDocument(latex, parsed.settings);
+    expect(again.settings.preamble).toBe("\\usepackage[font=small]{caption}");
+    expect(documentToLatex(again.document, again.settings)).toBe(latex);
   });
 
   it("round-trips cell alignment through LaTeX column specs", () => {

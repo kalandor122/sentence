@@ -59,6 +59,7 @@ import { isListActive, toggleList } from "../editor/listToggle";
 import { selectionHasText } from "../editor/selection";
 import type {
   BreakType,
+  CaptionPosition,
   EditorMode,
   ProjectSettings,
   RibbonTab,
@@ -842,6 +843,40 @@ export default function Ribbon({
                     editor?.commands.updateAttributes(labelTarget, { label: event.target.value });
                   }}
                 />
+              </label>
+            </RibbonGroup>
+            <RibbonGroup label="Captions">
+              <label className="ribbon-field">
+                Figure
+                <select
+                  className="ribbon-select"
+                  aria-label="Figure caption position"
+                  title="Where the figure caption prints relative to the picture."
+                  value={settings.figureCaptionPosition ?? "bottom"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({ figureCaptionPosition: event.target.value as CaptionPosition })
+                  }
+                >
+                  <option value="top">Above</option>
+                  <option value="bottom">Below</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Table
+                <select
+                  className="ribbon-select"
+                  aria-label="Table caption position"
+                  title="Where the table caption prints relative to the rows."
+                  value={settings.tableCaptionPosition ?? "top"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({ tableCaptionPosition: event.target.value as CaptionPosition })
+                  }
+                >
+                  <option value="top">Above</option>
+                  <option value="bottom">Below</option>
+                </select>
               </label>
             </RibbonGroup>
             <RibbonGroup label="Contents">
