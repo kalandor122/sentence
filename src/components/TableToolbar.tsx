@@ -23,6 +23,13 @@ interface TableToolbarProps {
 
 type CellAlign = "left" | "center" | "right";
 
+// LaTeX's defaults: 6pt \tabcolsep per side and 1x \arraystretch. The fields
+// show them when the table carries no override.
+const DEFAULT_CELL_PADDING = 6;
+const DEFAULT_ROW_HEIGHT = 1;
+const PADDING_BOUNDS = { min: 0, max: 36 };
+const ROW_HEIGHT_BOUNDS = { min: 0.5, max: 3 };
+
 function tableNode(editor: Editor): ProseMirrorNode | null {
   const { $from } = editor.state.selection;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
@@ -103,12 +110,30 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
       ? (rawWidths as number[])
       : null;
   const currentWidth = columnWidths?.[column];
+  const rawCellPadding = table?.attrs.cellPadding;
+  const cellPadding =
+    typeof rawCellPadding === "number" && Number.isFinite(rawCellPadding) && rawCellPadding >= 0
+      ? rawCellPadding
+      : null;
+  const rawRowHeight = table?.attrs.rowHeight;
+  const rowHeight =
+    typeof rawRowHeight === "number" && Number.isFinite(rawRowHeight) && rawRowHeight > 0
+      ? rawRowHeight
+      : null;
   // The width field is a draft until blur or Enter: committing on each
   // keystroke would clamp the "4" of "40" to the minimum before the "0" lands.
   const [widthDraft, setWidthDraft] = useState<string | null>(null);
   useEffect(() => {
     setWidthDraft(null);
   }, [column, currentWidth]);
+  const [paddingDraft, setPaddingDraft] = useState<string | null>(null);
+  useEffect(() => {
+    setPaddingDraft(null);
+  }, [cellPadding]);
+  const [rowHeightDraft, setRowHeightDraft] = useState<string | null>(null);
+  useEffect(() => {
+    setRowHeightDraft(null);
+  }, [rowHeight]);
 
   if (!editor || !active || !table) return null;
 
@@ -178,6 +203,76 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
             editor.chain().focus().updateAttributes("table", { headerShade: !headerShade }).run()
           }
         />
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Cell spacing">
+        <label className="table-toolbar-caption table-toolbar-compact">
+          Padding (pt)
+          <input
+            type="number"
+            aria-label="Cell padding in points"
+            title="Space on each side of every cell, in points (tabcolsep)"
+            min={PADDING_BOUNDS.min}
+            max={PADDING_BOUNDS.max}
+            step={1}
+            value={paddingDraft ?? String(cellPadding ?? DEFAULT_CELL_PADDING)}
+            onChange={(event) => setPaddingDraft(event.target.value)}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (value === "") {
+                editor.commands.updateAttributes("table", { cellPadding: null });
+              } else {
+                const parsed = Number(value);
+                const points = Number.isFinite(parsed)
+                  ? Math.min(PADDING_BOUNDS.max, Math.max(PADDING_BOUNDS.min, parsed))
+                  : DEFAULT_CELL_PADDING;
+                const rounded = Number(points.toFixed(2));
+                editor.commands.updateAttributes("table", {
+                  cellPadding: rounded === DEFAULT_CELL_PADDING ? null : rounded,
+                });
+              }
+              setPaddingDraft(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              event.currentTarget.blur();
+            }}
+          />
+        </label>
+        <label className="table-toolbar-caption table-toolbar-compact">
+          Row height
+          <input
+            type="number"
+            aria-label="Row height factor"
+            title="Multiplier for row height (arraystretch)"
+            min={ROW_HEIGHT_BOUNDS.min}
+            max={ROW_HEIGHT_BOUNDS.max}
+            step={0.1}
+            value={rowHeightDraft ?? String(rowHeight ?? DEFAULT_ROW_HEIGHT)}
+            onChange={(event) => setRowHeightDraft(event.target.value)}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (value === "") {
+                editor.commands.updateAttributes("table", { rowHeight: null });
+              } else {
+                const parsed = Number(value);
+                const factor = Number.isFinite(parsed)
+                  ? Math.min(ROW_HEIGHT_BOUNDS.max, Math.max(ROW_HEIGHT_BOUNDS.min, parsed))
+                  : DEFAULT_ROW_HEIGHT;
+                const rounded = Number(factor.toFixed(2));
+                editor.commands.updateAttributes("table", {
+                  rowHeight: rounded === DEFAULT_ROW_HEIGHT ? null : rounded,
+                });
+              }
+              setRowHeightDraft(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              event.currentTarget.blur();
+            }}
+          />
+        </label>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Cell alignment">
         <IconButton label="Align cell left" compact active={align === "left"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("align", "left").run()}>

@@ -829,7 +829,8 @@ button:disabled {
 
 /* The width field holds a percentage, not a caption: a caption-sized field
    would push the label and caption fields out of the toolbar. */
-.table-toolbar-width input {
+.table-toolbar-width input,
+.table-toolbar-compact input {
   width: 56px;
 }
 
@@ -1866,7 +1867,11 @@ button:disabled {
   min-width: 0;
   /* the selection highlight is an absolutely positioned ::after, so the cell has to be its containing block */
   position: relative;
-  padding: 0 var(--paper-table-colsep, 8px);
+  /* A table's own \tabcolsep and \arraystretch preview through these
+     variables; the defaults keep the editor's existing 8px pad and no
+     extra row height. */
+  padding: calc((var(--sentence-table-row-stretch, 1) - 1) * 0.6em)
+    var(--sentence-table-colsep, var(--paper-table-colsep, 8px));
   /* Editor-only grid lines: the compiled table keeps its own preset rules. */
   border: 1px solid var(--line);
   vertical-align: baseline;

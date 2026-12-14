@@ -64,7 +64,7 @@ function tableCellText(type: "tableHeader" | "tableCell", text: string): Documen
 }
 
 function tableWithRows(
-  attrs: Record<string, string | boolean>,
+  attrs: Record<string, string | boolean | number>,
   rows: string[][],
 ): DocumentNode {
   return {
@@ -3641,6 +3641,148 @@ describe("LaTeX generation", () => {
     expect(unrepresentableLatexFeatures(documentToLatex(document, settings))).not.toContain(
       "a hand-written row colour",
     );
+  });
+
+  it("emits cell padding and row height inside the table's group only", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { cellPadding: 12, rowHeight: 1.5 },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+        tableWithRows(
+          {},
+          [
+            ["Plain", "Table"],
+            ["beta", "2"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex.match(/\\setlength\{\\tabcolsep\}/g)).toHaveLength(1);
+    expect(latex.match(/\\renewcommand\{\\arraystretch\}/g)).toHaveLength(1);
+    expect(latex).toContain(
+      "\\begin{table}[htbp]\n\\centering\n\\setlength{\\tabcolsep}{12pt}\n\\renewcommand{\\arraystretch}{1.5}\n\\begin{tabular}{ll}",
+    );
+    // Both commands stay inside the first table's float, never in the
+    // preamble or leaking into the second table.
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    const firstTableStart = body.indexOf("\\begin{table}");
+    const firstTableEnd = body.indexOf("\\end{table}", firstTableStart);
+    const paddingAt = body.indexOf("\\setlength{\\tabcolsep}");
+    expect(paddingAt).toBeGreaterThan(firstTableStart);
+    expect(paddingAt).toBeLessThan(firstTableEnd);
+    const secondTable = body.slice(firstTableEnd);
+    expect(secondTable).not.toContain("\\tabcolsep");
+    expect(secondTable).not.toContain("\\arraystretch");
+    expect(latex.slice(0, latex.indexOf("\\begin{document}"))).not.toContain(
+      "\\setlength{\\tabcolsep}",
+    );
+  });
+
+  it("keeps the default padding and row height out of the source", () => {
+    const rows = [
+      ["Name", "Value"],
+      ["alpha", "1"],
+    ];
+    const without = documentToLatex(
+      { type: "doc", content: [tableWithRows({}, rows)] },
+      settings,
+    );
+    const explicitDefaults = documentToLatex(
+      { type: "doc", content: [tableWithRows({ cellPadding: 6, rowHeight: 1 }, rows)] },
+      settings,
+    );
+    // Defaults are absent from the model and emit nothing, so a default table
+    // is byte-identical to the source written before the setting existed.
+    expect(without).toBe(explicitDefaults);
+    expect(without).not.toContain("\\tabcolsep");
+    expect(without).not.toContain("\\arraystretch");
+    expect(without).toContain(
+      "\\begin{table}[htbp]\n\\centering\n\\begin{tabular}{ll}\n\\hline\nName & Value \\\\\nalpha & 1 \\\\\n\\hline\n\\end{tabular}\n\\end{table}",
+    );
+  });
+
+  it("round-trips cell padding and row height through the source", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { cellPadding: 10.5, rowHeight: 1.25 },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\setlength{\\tabcolsep}{10.5pt}");
+    expect(latex).toContain("\\renewcommand{\\arraystretch}{1.25}");
+    expect(latexToDocument(latex, settings).document).toEqual(document);
+    expect(latexToDocument(latex, settings).settings.preamble).toBe("");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    // Explicit defaults import as no attribute, matching the omission rule.
+    const explicitDefaults = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\setlength{\\tabcolsep}{6pt}",
+      "\\renewcommand{\\arraystretch}{1}",
+      "\\begin{tabular}{l}",
+      "\\hline",
+      "A \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(
+      latexToDocument(explicitDefaults, DEFAULT_SETTINGS).document.content[0]?.attrs,
+    ).toBeUndefined();
+  });
+
+  it("reports a table padding or row height the model cannot hold", () => {
+    const tableSource = (padding: string, stretch: string) =>
+      [
+        "\\begin{document}",
+        "\\begin{table}[htbp]",
+        "\\centering",
+        `\\setlength{\\tabcolsep}{${padding}}`,
+        `\\renewcommand{\\arraystretch}{${stretch}}`,
+        "\\begin{tabular}{l}",
+        "A \\\\",
+        "\\end{tabular}",
+        "\\end{table}",
+        "\\end{document}",
+      ].join("\n");
+    expect(unrepresentableLatexFeatures(tableSource("1cm", "1.5"))).toContain(
+      "a hand-written table cell padding",
+    );
+    expect(unrepresentableLatexFeatures(tableSource("6pt", "0"))).toContain(
+      "a hand-written table row height",
+    );
+    expect(unrepresentableLatexFeatures(tableSource("6pt", "1.5"))).toEqual([]);
+  });
+
+  it("keeps the committed PAR-54 padding fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-54");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    // Both idioms this row names are in the fixture, inside its one table.
+    expect(tex).toContain("\\setlength{\\tabcolsep}{12pt}");
+    expect(tex).toContain("\\renewcommand{\\arraystretch}{1.5}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
   });
 
   it("imports a single-row tabular that has no row break at all", () => {

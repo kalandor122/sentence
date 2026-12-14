@@ -902,7 +902,7 @@
       "n": 54,
       "title": "Cell padding and row height",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "\\setlength{\\tabcolsep}{<len>} and \\renewcommand{\\arraystretch}{<f>} inside the table's group",
       "assertion": "padding/stretch emitted inside the group only, absent at their defaults",
       "acceptance": "a padding change widens the table by twice the padding in the PDF; row height scales; defaults are byte-identical",

@@ -328,6 +328,58 @@ describe("CaptionTable", () => {
     editor.destroy();
   });
 
+  it("renders cell padding and row height on the table", () => {
+    const editor = createSizedEditor(2, 2);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    const table = () => editor.view.dom.querySelector<HTMLTableElement>("table");
+    // LaTeX's 6pt padding and 1x stretch write no attribute until changed.
+    expect(table()?.hasAttribute("data-cell-padding")).toBe(false);
+    expect(table()?.hasAttribute("data-row-height")).toBe(false);
+    editor.commands.updateAttributes("table", { cellPadding: 12, rowHeight: 1.5 });
+    expect(table()?.getAttribute("data-cell-padding")).toBe("12");
+    expect(table()?.getAttribute("data-row-height")).toBe("1.5");
+    expect(table()?.style.getPropertyValue("--sentence-table-colsep")).toBe("12pt");
+    expect(table()?.style.getPropertyValue("--sentence-table-row-stretch")).toBe("1.5");
+    editor.commands.updateAttributes("table", { cellPadding: 6, rowHeight: 1 });
+    expect(table()?.hasAttribute("data-cell-padding")).toBe(false);
+    expect(table()?.hasAttribute("data-row-height")).toBe(false);
+    editor.destroy();
+  });
+
+  it("keeps table cell padding and row height through a visual edit", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\setlength{\\tabcolsep}{12pt}",
+      "\\renewcommand{\\arraystretch}{1.5}",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "Name & Value \\\\",
+      "alpha & 1 \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const editor = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: parsed,
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[2]);
+    editor.commands.insertContent("edited ");
+    const document = editor.getJSON() as SentenceDocument;
+    const table = document.content.find((node) => node.type === "table");
+    expect(table?.attrs?.cellPadding).toBe(12);
+    expect(table?.attrs?.rowHeight).toBe(1.5);
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\setlength{\\tabcolsep}{12pt}");
+    expect(exported).toContain("\\renewcommand{\\arraystretch}{1.5}");
+    expect(exported).toContain("edited alpha & 1 \\\\");
+    editor.destroy();
+  });
+
   it("keeps table borders and header shading through a visual edit", () => {
     const source = [
       "\\begin{document}",

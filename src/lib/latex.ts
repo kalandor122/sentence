@@ -1936,6 +1936,36 @@ function tableBorders(node: DocumentNode): TableBorders {
   return value === "booktabs" || value === "none" ? value : "lines";
 }
 
+// LaTeX's own defaults for the two table spacing parameters the model holds.
+// A table at either default writes no command, so its source stays byte for
+// byte what it was before this setting existed.
+const TABLE_DEFAULT_CELL_PADDING = 6;
+const TABLE_DEFAULT_ROW_HEIGHT = 1;
+
+// A tabular cell pads its content with \tabcolsep on both sides; the model
+// keeps that padding per side in points. Absent or equal to the class default
+// is no setting at all.
+function tableCellPadding(node: DocumentNode): number | null {
+  const value = node.attrs?.cellPadding;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  const normalized = Number(value.toFixed(2));
+  return normalized === TABLE_DEFAULT_CELL_PADDING ? null : normalized;
+}
+
+// \arraystretch multiplies the height and depth of every row; the model keeps
+// the multiplier. Absent or 1 is LaTeX's default and writes no command.
+function tableRowHeight(node: DocumentNode): number | null {
+  const value = node.attrs?.rowHeight;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  const normalized = Number(value.toFixed(2));
+  if (!(normalized > 0)) return null;
+  return normalized === TABLE_DEFAULT_ROW_HEIGHT ? null : normalized;
+}
+
+function formatTableSpacing(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
 // LaTeX has no display-math environment that a tabular cell can hold: both
 // \[...\] and equation fail there with "Missing $ inserted". A block equation
 // in a cell is written as inline math in display style instead, and the
@@ -2200,9 +2230,15 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   ].filter(Boolean);
   const captionBelow = (settings.tableCaptionPosition ?? "top") === "bottom";
   const widths = tableColumnWidths(node);
+  // Both commands scope to the table float's group, so a custom padding or
+  // row height never leaks into the next table or the surrounding text.
+  const padding = tableCellPadding(node);
+  const rowHeight = tableRowHeight(node);
   return [
     `\\begin{table}[${placement}]`,
     "\\centering",
+    padding === null ? "" : `\\setlength{\\tabcolsep}{${formatTableSpacing(padding)}pt}`,
+    rowHeight === null ? "" : `\\renewcommand{\\arraystretch}{${formatTableSpacing(rowHeight)}}`,
     ...(captionBelow ? [] : captionLines),
     headerRow ? "" : "% Sentence table header: none",
     widths
@@ -6276,6 +6312,24 @@ function matchingTabularEnd(block: string, from: number): number {
   return -1;
 }
 
+// \tabcolsep is a TeX length; the model holds points, the unit the exporter
+// writes. A value in another unit has no landing spot and is reported as
+// unrepresentable instead of being rounded to a different padding.
+function parseTableCellPadding(raw: string): number | null {
+  const match = raw.trim().match(/^(\d+(?:\.\d+)?)\s*pt$/);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return Number.isFinite(value) && value >= 0 ? Number(value.toFixed(2)) : null;
+}
+
+// \arraystretch is a bare multiplier; only a positive number is meaningful.
+function parseTableRowHeight(raw: string): number | null {
+  const match = raw.trim().match(/^(\d+(?:\.\d+)?)$/);
+  if (!match) return null;
+  const value = Number(Number(match[1]).toFixed(2));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 // A column spec keeps its braces: p{4cm}, @{} and >{...} all wrap arguments,
 // so stopping at the first } would leave part of the spec in the first cell.
 // tabularx puts its target width in a brace group ahead of the column spec.
@@ -7070,6 +7124,23 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
     )
   ) {
     features.push("a hand-written row colour");
+  }
+  // The table padding is held in points and the row height as a positive
+  // multiplier. A length in another unit or a zero stretch has no setting, so
+  // an Apply would quietly change the spacing.
+  if (
+    [...masked.matchAll(/\\setlength\s*\{\s*\\tabcolsep\s*\}\s*\{([^{}]*)\}/g)].some(
+      (match) => parseTableCellPadding(match[1]) === null,
+    )
+  ) {
+    features.push("a hand-written table cell padding");
+  }
+  if (
+    [...masked.matchAll(/\\renewcommand\s*\{\s*\\arraystretch\s*\}\s*\{([^{}]*)\}/g)].some(
+      (match) => parseTableRowHeight(match[1]) === null,
+    )
+  ) {
+    features.push("a hand-written table row height");
   }
   if (/\\caption\s*\[/.test(stripBodyComments(masked))) {
     features.push("the optional short caption");
@@ -8413,6 +8484,15 @@ export function latexToDocument(
       const tableFrame = tabular
         ? block.slice(0, tabular.start) + block.slice(tabular.end)
         : block;
+      // Padding and row height sit inside the table float's group, outside the
+      // tabular body, so a nested tabular's own settings cannot be mistaken
+      // for the outer table's.
+      const paddingMatch = tableFrame.match(
+        /\\setlength\s*\{\s*\\tabcolsep\s*\}\s*\{([^{}]*)\}/,
+      );
+      const rowHeightMatch = tableFrame.match(
+        /\\renewcommand\s*\{\s*\\arraystretch\s*\}\s*\{([^{}]*)\}/,
+      );
       const caption = commandArgument(tableFrame, "\\caption");
       // A table's \label names the target of a \ref. It is metadata on the
       // table node, not cell text, so the next Refresh from visual keeps it.
@@ -8467,7 +8547,7 @@ export function latexToDocument(
           return grid;
         });
         const coveredRows: boolean[][] = rowCells.map(() => []);
-        const attrs: Record<string, string | boolean | number[]> = {};
+        const attrs: Record<string, string | boolean | number | number[]> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
         if (printedLabel) attrs.captionLabel = decodeLatexText(printedLabel);
@@ -8480,6 +8560,14 @@ export function latexToDocument(
         // attribute; the other styles ride on the table node.
         if (sourceBorders !== "lines") attrs.borders = sourceBorders;
         if (headerShade) attrs.headerShade = true;
+        // LaTeX's default padding and stretch are absent from the model too,
+        // matching the exporter's omission rule.
+        const padding = paddingMatch ? parseTableCellPadding(paddingMatch[1]) : null;
+        if (padding !== null && padding !== TABLE_DEFAULT_CELL_PADDING) attrs.cellPadding = padding;
+        const rowHeight = rowHeightMatch ? parseTableRowHeight(rowHeightMatch[1]) : null;
+        if (rowHeight !== null && rowHeight !== TABLE_DEFAULT_ROW_HEIGHT) {
+          attrs.rowHeight = rowHeight;
+        }
         content.push({
           type: "table",
           ...(Object.keys(attrs).length > 0 ? { attrs } : {}),

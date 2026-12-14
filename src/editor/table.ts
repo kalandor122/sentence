@@ -26,6 +26,33 @@ function columnWidthRatios(node: { attrs?: Record<string, unknown> }): number[] 
   return value.every((entry) => typeof entry === "number" && entry > 0) ? (value as number[]) : null;
 }
 
+// LaTeX's own defaults. A table at either default carries no attribute, so
+// the DOM and the exported source stay identical to a table without the
+// setting.
+const DEFAULT_CELL_PADDING = 6;
+const DEFAULT_ROW_HEIGHT = 1;
+
+// Cell padding is \tabcolsep in points per side; row height is the
+// \arraystretch multiplier. Both are normalized here so the DOM attribute, the
+// model and the exported source agree on the same two-decimal value.
+function normalizedCellPadding(value: unknown): number | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (value === "") return null;
+  const padding = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(padding) || padding < 0) return null;
+  const normalized = Number(padding.toFixed(2));
+  return normalized === DEFAULT_CELL_PADDING ? null : normalized;
+}
+
+function normalizedRowHeight(value: unknown): number | null {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (value === "") return null;
+  const height = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(height) || height <= 0) return null;
+  const normalized = Number(height.toFixed(2));
+  return normalized > 0 && normalized !== DEFAULT_ROW_HEIGHT ? normalized : null;
+}
+
 // The resizable table's node view builds its own <table>, so the visible
 // caption has to be added there. It is not editor content: the toolbar field is
 // the only place to change it, which keeps it out of the table's rows.
@@ -259,6 +286,36 @@ export const CaptionTable = Table.extend({
         parseHTML: (element) => element.hasAttribute("data-header-shade"),
         renderHTML: (attributes) =>
           attributes.headerShade ? { "data-header-shade": "" } : {},
+      },
+      // Cell padding (\tabcolsep per side, in points) and row height
+      // (\arraystretch, a multiplier) are table design held on the table node
+      // so the source export and the page preview agree. The style variables
+      // size the preview, while the data attributes keep the value in the DOM.
+      cellPadding: {
+        default: null,
+        parseHTML: (element) => normalizedCellPadding(element.getAttribute("data-cell-padding")),
+        renderHTML: (attributes) => {
+          const value = normalizedCellPadding(attributes.cellPadding);
+          return value === null
+            ? {}
+            : {
+                "data-cell-padding": String(value),
+                style: `--sentence-table-colsep: ${value}pt`,
+              };
+        },
+      },
+      rowHeight: {
+        default: null,
+        parseHTML: (element) => normalizedRowHeight(element.getAttribute("data-row-height")),
+        renderHTML: (attributes) => {
+          const value = normalizedRowHeight(attributes.rowHeight);
+          return value === null
+            ? {}
+            : {
+                "data-row-height": String(value),
+                style: `--sentence-table-row-stretch: ${value}`,
+              };
+        },
       },
     };
   },
