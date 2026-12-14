@@ -178,6 +178,18 @@ export const ProjectImage = Image.extend({
         renderHTML: (attributes) =>
           attributes.captionLabel ? { "data-caption-label": attributes.captionLabel } : {},
       },
+      // A source or credit line printed in small type under the float
+      // ("Source: own research"). It is separate from the caption: Word has no
+      // field for it, journals expect it, and it must survive the round trip.
+      source: {
+        default: "",
+        parseHTML: (element) =>
+          element.getAttribute("data-source") ??
+          element.closest("figure")?.querySelector(".figure-source")?.textContent ??
+          "",
+        renderHTML: (attributes) =>
+          attributes.source ? { "data-source": attributes.source } : {},
+      },
       // The file's own pixel size, measured when it is inserted. The LaTeX
       // export prints the image at that size instead of guessing a width.
       naturalWidth: {
@@ -252,9 +264,11 @@ export const ProjectImage = Image.extend({
         ? { ...HTMLAttributes, style: `width: ${fraction * 100}%` }
         : HTMLAttributes;
     const image: DOMOutputSpec = ["img", sized];
-    return caption
-      ? ["figure", { class: "figure-block" }, image, ["figcaption", {}, caption]]
-      : ["figure", { class: "figure-block" }, image];
+    const source = stringAttribute(node, "source");
+    const children: DOMOutputSpec[] = [image];
+    if (caption) children.push(["figcaption", {}, caption]);
+    if (source) children.push(["div", { class: "figure-source" }, source]);
+    return ["figure", { class: "figure-block" }, ...children];
   },
 
   parseHTML() {

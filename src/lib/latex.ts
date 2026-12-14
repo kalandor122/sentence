@@ -1093,6 +1093,18 @@ function preambleLoadsPackage(preamble: string, name: string): boolean {
 // \caption in the float to match, and writes one \captionsetup line per class
 // that moved away from LaTeX's usual order (figures below, tables above), so a
 // document that never moved a caption keeps the source it always had.
+// A source or credit line printed in small type under a float ("Source: own
+// research"). Journals expect it under figures and tables; LaTeX has no float
+// option for it, so it is a small paragraph inside the float with a marker
+// comment the parser reads back.
+function sourceNoteToLatex(raw: string): string {
+  const text = raw.trim();
+  if (!text) return "";
+  return `\\par\\smallskip{\\footnotesize ${escapeLatex(text)}\\par}% Sentence source`;
+}
+
+const SOURCE_NOTE_PATTERN = /\{\\footnotesize ([\s\S]*?)\\par\}% Sentence source/;
+
 function captionSetupLines(settings: ProjectSettings): string[] {
   const lines: string[] = [];
   if ((settings.figureCaptionPosition ?? "bottom") === "top") {
@@ -2228,6 +2240,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
     label ? `\\label{${label}}` : "",
   ].filter(Boolean);
+  const sourceNote = sourceNoteToLatex(attribute(node, "source") ?? "");
   const captionBelow = (settings.tableCaptionPosition ?? "top") === "bottom";
   const widths = tableColumnWidths(node);
   // Both commands scope to the table float's group, so a custom padding or
@@ -2247,6 +2260,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     ...rowLines,
     widths ? "\\end{tabularx}" : "\\end{tabular}",
     ...(captionBelow ? captionLines : []),
+    ...(sourceNote ? [sourceNote] : []),
     "\\end{table}",
   ].filter(Boolean).join("\n");
 }
@@ -3006,12 +3020,14 @@ function imageToLatex(
     label ? `\\label{${label}}` : "",
   ].filter(Boolean);
   const captionAbove = (settings.figureCaptionPosition ?? "bottom") === "top";
+  const sourceLine = sourceNoteToLatex(attribute(node, "source") ?? "");
   return [
     `\\begin{${env}}[${placement}]`,
     "\\centering",
     ...(captionAbove ? captionLines : []),
     alt ? `${graphics}% Sentence alt: ${metadataComment(alt)}` : graphics,
     ...(captionAbove ? [] : captionLines),
+    ...(sourceLine ? [sourceLine] : []),
     `\\end{${env}}`,
   ]
     .filter(Boolean)
@@ -5438,6 +5454,7 @@ function figureImageNode(source: string): DocumentNode {
   // on the image node means the next export still writes it after the caption.
   const label = source.match(/\\label\{([^{}]*)\}/)?.[1];
   const printedLabel = source.match(/\\captionsetup\{name=\{([^{}]*)\}\}/)?.[1];
+  const sourceNote = source.match(SOURCE_NOTE_PATTERN)?.[1];
   const wrap = parsedWrapFigure(source);
   const begin = source.match(/\\begin\{(figure\*?)\}(?:\[([^\]]*)\])?/);
   const env = begin?.[1] === "figure*" ? "figure*" : undefined;
@@ -5455,6 +5472,7 @@ function figureImageNode(source: string): DocumentNode {
       caption: captionText,
       ...(label ? { label: latexReferenceTarget(label) } : {}),
       ...(printedLabel ? { captionLabel: decodeLatexText(printedLabel) } : {}),
+      ...(sourceNote ? { source: decodeLatexText(sourceNote) } : {}),
       ...(wrap ? { wrap: wrap.side, wrapWidth: wrap.width } : {}),
       ...(env ? { env } : {}),
       ...(inLine ? { placement: "inline" } : {}),
@@ -6623,7 +6641,8 @@ function isSentenceMarkerComment(comment: string): boolean {
     comment.startsWith("% Sentence alt:") ||
     comment.startsWith("% Sentence table header:") ||
     comment.startsWith("% Sentence list bullet:") ||
-    comment.startsWith("% Sentence list number:")
+    comment.startsWith("% Sentence list number:") ||
+    comment.startsWith("% Sentence source")
   );
 }
 
@@ -8498,6 +8517,7 @@ export function latexToDocument(
       // table node, not cell text, so the next Refresh from visual keeps it.
       const label = tableFrame.match(/\\label\{([^{}]*)\}/)?.[1];
       const printedLabel = tableFrame.match(/\\captionsetup\{name=\{([^{}]*)\}\}/)?.[1];
+      const sourceNote = tableFrame.match(SOURCE_NOTE_PATTERN)?.[1];
       const headerless = /% Sentence table header:\s*(?:none|off|false)/i.test(block);
       // A row break may carry an optional vertical-space argument such as
       // \\[4pt]; it is row spacing, not cell text, so it ends the row too.
@@ -8551,6 +8571,7 @@ export function latexToDocument(
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
         if (printedLabel) attrs.captionLabel = decodeLatexText(printedLabel);
+        if (sourceNote) attrs.source = decodeLatexText(sourceNote);
         // A ratio spec only describes the model when every column is an X: a
         // fixed l, c, r or p column has a width the percentages cannot express.
         if (layout && layout.length > 0 && layout.every((column) => column.x)) {

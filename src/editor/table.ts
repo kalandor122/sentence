@@ -267,6 +267,12 @@ export const CaptionTable = Table.extend({
         renderHTML: (attributes) =>
           attributes.captionLabel ? { "data-caption-label": attributes.captionLabel } : {},
       },
+      // A source or credit line printed in small type under the table.
+      source: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-source") ?? "",
+        renderHTML: (attributes) => (attributes.source ? { "data-source": attributes.source } : {}),
+      },
       // The border preset and the header shade are table design, held on the
       // table node so the LaTeX export and the page preview agree. "lines" is
       // the default the exporter writes, so it needs no DOM attribute.

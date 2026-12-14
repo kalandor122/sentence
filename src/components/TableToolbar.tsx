@@ -148,6 +148,8 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   const label = typeof currentLabel === "string" ? currentLabel : "";
   const currentCaptionLabel = editor.getAttributes("table").captionLabel;
   const captionLabel = typeof currentCaptionLabel === "string" ? currentCaptionLabel : "";
+  const currentSource = editor.getAttributes("table").source;
+  const sourceNote = typeof currentSource === "string" ? currentSource : "";
   // Keep every column positive, so the field cannot ask for a ratio the
   // exporter would reject.
   const widthBounds = { min: 5, max: Math.max(5, 100 - 5 * (columnCount - 1)) };
@@ -352,6 +354,16 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
             value={label}
             placeholder="tab:results"
             onChange={(event) => editor.commands.updateAttributes("table", { label: event.target.value })}
+          />
+        </label>
+        <label className="table-toolbar-caption">
+          Source
+          <input
+            aria-label="Table source"
+            title="Small print printed under the table, e.g. Source: own research."
+            value={sourceNote}
+            placeholder="Source: own research"
+            onChange={(event) => editor.commands.updateAttributes("table", { source: event.target.value })}
           />
         </label>
         <label className="table-toolbar-caption">

@@ -43,6 +43,8 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
   const label = typeof currentLabel === "string" ? currentLabel : "";
   const currentCaptionLabel = attributes.captionLabel;
   const captionLabel = typeof currentCaptionLabel === "string" ? currentCaptionLabel : "";
+  const currentSource = attributes.source;
+  const sourceNote = typeof currentSource === "string" ? currentSource : "";
   const currentWrap = attributes.wrap;
   const wrap = currentWrap === "left" || currentWrap === "right" ? currentWrap : "";
   const currentWidth = Number(attributes.wrapWidth);
@@ -148,6 +150,16 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
             value={label}
             placeholder="fig:architecture"
             onChange={(event) => editor.commands.updateAttributes("image", { label: event.target.value })}
+          />
+        </label>
+        <label className="table-toolbar-caption">
+          Source
+          <input
+            aria-label="Figure source"
+            title="Small print printed under the figure, e.g. Source: own research."
+            value={sourceNote}
+            placeholder="Source: own research"
+            onChange={(event) => editor.commands.updateAttributes("image", { source: event.target.value })}
           />
         </label>
       </div>

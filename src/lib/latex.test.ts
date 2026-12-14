@@ -1502,6 +1502,34 @@ describe("LaTeX generation", () => {
     ]);
   });
 
+  it("writes a figure caption label and a source note and reads both back", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            src: "assets/images/models.png",
+            alt: "models",
+            caption: "Distribution of models",
+            captionLabel: "Figure",
+            label: "fig:models",
+            source: "Source: own research",
+          },
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\captionsetup{name={Figure}}");
+    expect(latex).toContain("\\caption{Distribution of models}");
+    expect(latex).toContain("{\\footnotesize Source: own research\\par}% Sentence source");
+    const parsed = latexToDocument(latex, settings).document;
+    const image = parsed.content[0];
+    expect(image?.attrs?.captionLabel).toBe("Figure");
+    expect(image?.attrs?.source).toBe("Source: own research");
+    expect(image?.attrs?.caption).toBe("Distribution of models");
+  });
+
   it("writes a figure label after its caption and reads it back", () => {
     const document: SentenceDocument = {
       type: "doc",

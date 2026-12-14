@@ -1923,6 +1923,14 @@ button:disabled {
 
 /* The \label target sits beside the printed caption: LaTeX prints only the
    caption, so the anchor needs a visible handle in the editor. */
+.sentence-editor .figure-source {
+  margin-top: 0.35em;
+  color: #4e5f53;
+  font-size: 0.78em;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .sentence-editor .table-caption-label {
   margin-left: 0.5em;
   color: var(--muted);
