@@ -9778,3 +9778,102 @@ A & B \\
     }
   });
 });
+
+describe("special characters (PAR-42)", () => {
+  const documentOf = (text: string): SentenceDocument => ({
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+
+  it("maps each special character to its documented LaTeX sequence", () => {
+    expect(escapeLatex("\u2014")).toBe("---");
+    expect(escapeLatex("\u2013")).toBe("--");
+    expect(escapeLatex("\u00a0")).toBe("~");
+    expect(escapeLatex("\u2011")).toBe("\\mbox{-}");
+    expect(escapeLatex("\u00ad")).toBe("\\-");
+    // PAR-42 assertion: a real en dash is the ligature sequence, while a
+    // literal hyphen pair is guarded so it cannot turn into a dash.
+    expect(escapeLatex("a\u2013b")).toBe("a--b");
+    expect(escapeLatex("a--b")).toBe("a-{}-b");
+    expect(escapeLatex("a---b")).toBe("a-{}-{}-b");
+    expect(escapeLatex("\u2013\u2013")).toBe("--{}--");
+    expect(escapeLatex("-\u2013")).toBe("-{}--");
+  });
+
+  it("round-trips all special characters through the LaTeX source", () => {
+    const text =
+      "PAR42 em\u2014dash en\u2013dash nb\u00a0space hard\u2011hyphen soft\u00adhyphen and a--b, a---b, \u2013\u2013, -\u2013.";
+    const document = documentOf(text);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain(
+      "PAR42 em---dash en--dash nb~space hard\\mbox{-}hyphen soft\\-hyphen",
+    );
+    expect(latex).toContain("a-{}-b, a-{}-{}-b, --{}--, -{}--.");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps special characters in settings, headings and footnotes", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "H\u2014em\u2013en" }],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Note" },
+            { type: "footnote", attrs: { text: "F\u2014\u2013\u00a0\u2011\u00ad" } },
+          ],
+        },
+      ],
+    };
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      title: "T\u2014\u2013\u00a0\u2011\u00ad",
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\section{H---em--en}");
+    expect(latex).toContain("\\title{T---{}--~\\mbox{-}\\-}");
+    const parsed = latexToDocument(latex, settings);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.title).toBe(settings.title);
+  });
+
+  it("keeps hyphen guards through footnotes and raw alt comments", () => {
+    const footnoteDocument: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Ref" },
+            { type: "footnote", attrs: { text: "a--b \u2013\u2013 -\u2013" } },
+          ],
+        },
+      ],
+    };
+    const footnoteLatex = documentToLatex(footnoteDocument, DEFAULT_SETTINGS);
+    expect(footnoteLatex).toContain("\\footnote{a-{}-b --{}-- -{}--}");
+    const parsedFootnote = latexToDocument(footnoteLatex, DEFAULT_SETTINGS);
+    expect(parsedFootnote.document).toEqual(footnoteDocument);
+    expect(documentToLatex(parsedFootnote.document, parsedFootnote.settings)).toBe(
+      footnoteLatex,
+    );
+
+    const alt = "a--b \u2014\u2013 \u2011\u00ad";
+    const imageDocument: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "image", attrs: { path: "assets/images/probe.png", alt } },
+      ],
+    };
+    const imageLatex = documentToLatex(imageDocument, DEFAULT_SETTINGS);
+    const parsedImage = latexToDocument(imageLatex, DEFAULT_SETTINGS).document;
+    expect(parsedImage.content?.[0]?.attrs?.alt).toBe(alt);
+  });
+});

@@ -550,6 +550,42 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-42 special-character fixture with the documented sequences",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-42");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-42 assertion: each special character maps to its documented
+      // sequence, and a literal hyphen pair is guarded instead of becoming an
+      // en dash ligature.
+      expect(source).toContain(
+        "PAR42 em---dash en--dash nb~gap hard\\mbox{-}hyphen soft\\-hyphen end.",
+      );
+      expect(source).toContain("em---dash");
+      expect(source).toContain("en--dash");
+      expect(source).toContain("nb~gap");
+      expect(source).toContain("hard\\mbox{-}hyphen");
+      expect(source).toContain("soft\\-hyphen");
+      const { pdf } = compileFixture("PAR-42");
+      if (hasPdftotext) {
+        const text = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" }).stdout;
+        expect(text).toContain(
+          "PAR42 em—dash en–dash nb gap hard-hyphen softhyphen end.",
+        );
+        // The real en dash compiles to one en-dash glyph, never two hyphens.
+        expect(text).not.toContain("--");
+      }
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "numbers a continued list 3 and 4 after an intervening paragraph",
     () => {

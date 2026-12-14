@@ -27,6 +27,7 @@ import {
   STYLE_LATEX,
   type ParagraphStyleKey,
 } from "./textStyles";
+import { SPECIAL_TEXT_CHARACTERS } from "./specialCharacters";
 
 // The counter command behind each Word footnote format. Arabic is LaTeX's
 // default and never needs a \renewcommand; the rest spell \thefootnote.
@@ -65,13 +66,58 @@ const SPECIAL_CHARACTERS: Record<string, string> = {
   "^": "\\textasciicircum{}",
 };
 
+// Running text spells the special characters with TeX's own idioms: em dash
+// ---, en dash --, non-breaking space ~, non-breaking hyphen \mbox{-} and
+// optional hyphen \-. A single hyphen stays literal, while two or more typed
+// hyphens are separated by an empty group so TeX does not turn them into a
+// dash; the same separator keeps an exported dash from merging with a
+// neighbouring hyphen or dash.
+const SPECIAL_TEXT_LATEX: Record<string, string> = Object.fromEntries(
+  SPECIAL_TEXT_CHARACTERS.map(({ char, latex }) => [char, latex]),
+);
+const SPECIAL_ESCAPE_TOKEN = /-{2,}|[\\&%$#_{}~^\u00a0\u2014\u2013\u2011\u00ad]/g;
+
+// The literal-character escaper: paths and file names are read back verbatim,
+// so they must not gain the dash idioms or the ligature guard.
+function escapeLatexLiteral(value: string): string {
+  return value
+    .replace(/[\\&%$#_{}~^]/g, (character) => SPECIAL_CHARACTERS[character])
+    .replace(/\u00a0/g, "~");
+}
+
 // A non-breaking space is a typed `~` in LaTeX; a visible tilde stays the
 // escaped `\textasciitilde{}`. The escape pass runs first so the `~` it inserts
 // for a non-breaking space is not escaped again.
 export function escapeLatex(value: string): string {
-  return value
-    .replace(/[\\&%$#_{}~^]/g, (character) => SPECIAL_CHARACTERS[character])
-    .replace(/\u00a0/g, "~");
+  let rendered = "";
+  let previousEndsHyphen = false;
+  const append = (text: string, startsHyphen: boolean, endsHyphen: boolean) => {
+    if (previousEndsHyphen && startsHyphen) rendered += "{}";
+    rendered += text;
+    previousEndsHyphen = endsHyphen;
+  };
+  let lastIndex = 0;
+  for (const match of value.matchAll(SPECIAL_ESCAPE_TOKEN)) {
+    const start = match.index ?? 0;
+    if (start > lastIndex) {
+      const plain = value.slice(lastIndex, start);
+      append(plain, plain.startsWith("-"), plain.endsWith("-"));
+    }
+    const token = match[0];
+    if (token.length > 1 && token[0] === "-") {
+      append("-{}".repeat(token.length - 1) + "-", true, true);
+    } else if (token === "\u2013" || token === "\u2014") {
+      append(SPECIAL_TEXT_LATEX[token], true, true);
+    } else {
+      append(SPECIAL_TEXT_LATEX[token] ?? SPECIAL_CHARACTERS[token], false, false);
+    }
+    lastIndex = start + token.length;
+  }
+  if (lastIndex < value.length) {
+    const plain = value.slice(lastIndex);
+    append(plain, plain.startsWith("-"), plain.endsWith("-"));
+  }
+  return rendered;
 }
 
 // An address goes into \href's first argument, which hyperref reads as a URL,
@@ -1556,8 +1602,8 @@ function inlineImageToLatex(
   const filename = imageSourcePath(src, alt);
   const options = imageOptions(node, settings, inline, columns) ?? (inline ? "height=1.5em" : null);
   const image = options
-    ? `\\includegraphics[${options}]{${escapeLatex(filename)}}`
-    : `\\includegraphics{${escapeLatex(filename)}}`;
+    ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
+    : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
   // The alt text is a comment so it survives source round trips without
   // adding a caption or a paragraph break to the surrounding text.
   return alt ? `${image}% Sentence alt: ${metadataComment(alt)}\n` : image;
@@ -2582,8 +2628,8 @@ function imageToLatex(
     // pinned to \linewidth there instead of running over the text beside it.
     const options = imageOptions(node, settings, false, 0, textWidth * fraction);
     const graphics = options
-      ? `\\includegraphics[${options}]{${escapeLatex(filename)}}`
-      : `\\includegraphics{${escapeLatex(filename)}}`;
+      ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
+      : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
     return [
       `\\begin{wrapfigure}{${wrap === "left" ? "l" : "r"}}{${fraction}\\textwidth}`,
       "\\centering",
@@ -2596,8 +2642,8 @@ function imageToLatex(
   }
   const options = imageOptions(node, settings, false);
   const graphics = options
-    ? `\\includegraphics[${options}]{${escapeLatex(filename)}}`
-    : `\\includegraphics{${escapeLatex(filename)}}`;
+    ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
+    : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
   // A figure's \label makes it a \ref target, so it follows the caption that
   // numbers the float. An uncaptioned figure has no number of its own, and the
   // label resolves to the enclosing section just as it would in a hand-written
@@ -3668,13 +3714,65 @@ function decodeLatexVerbatim(value: string): string {
     .replace(/\\([&%$#_{}])/g, "$1");
 }
 
+// The inverse of escapeLatex's special-character idioms and hyphen guard. Raw
+// `---` and `--` are TeX's em and en dash ligatures; an empty group between
+// hyphens breaks the ligature, so the exporter guards literal hyphen runs and
+// adjacent dashes with `{}` and those braces are dropped here.
+function decodeLatexPunctuation(value: string): string {
+  let decoded = "";
+  let endsWithHyphen = false;
+  for (let index = 0; index < value.length; index += 1) {
+    const remainder = value.slice(index);
+    const nonBreakingHyphen = remainder.match(/^\\mbox\{\s*-\s*\}/);
+    if (nonBreakingHyphen) {
+      decoded += "\u2011";
+      endsWithHyphen = false;
+      index += nonBreakingHyphen[0].length - 1;
+      continue;
+    }
+    if (remainder.startsWith("\\-")) {
+      decoded += "\u00ad";
+      endsWithHyphen = false;
+      index += 1;
+      continue;
+    }
+    if (value[index] === "-") {
+      let end = index;
+      while (end < value.length && value[end] === "-") end += 1;
+      const count = end - index;
+      if (count >= 3) {
+        decoded += "\u2014";
+        index += 2;
+      } else if (count === 2) {
+        decoded += "\u2013";
+        index += 1;
+      } else {
+        decoded += "-";
+      }
+      endsWithHyphen = true;
+      continue;
+    }
+    if (value.startsWith("{}", index) && endsWithHyphen && value[index + 2] === "-") {
+      index += 1;
+      continue;
+    }
+    decoded += value[index];
+    endsWithHyphen = false;
+  }
+  return decoded;
+}
+
 // Running text keeps LaTeX's `~`, which is a non-breaking space and must not be
 // shown as a tilde. URLs and file names are different: a `~` there is part of
-// the address, so those arguments are decoded verbatim instead.
-function decodeLatexText(value: string): string {
+// the address, so those arguments are decoded verbatim instead. The inline
+// parser has already read dash ligatures and hyphen guards, so it turns the
+// punctuation pass off to keep a guarded literal `--` literal.
+function decodeLatexText(value: string, punctuation = true): string {
   // `{[}` is the export's guard against \item taking a leading bracket as its
   // optional label; it prints a plain bracket, so it reads back as one.
-  return decodeLatexVerbatim(value.replace(/\{\[\}/g, "[").replace(/~/g, "\u00a0"));
+  const unguarded = value.replace(/\{\[\}/g, "[");
+  const decoded = punctuation ? decodeLatexPunctuation(unguarded) : unguarded;
+  return decodeLatexVerbatim(decoded.replace(/~/g, "\u00a0"));
 }
 
 // A source footnote is TeX: the braces of a group are grouping and never print,
@@ -3709,7 +3807,14 @@ function footnoteSourceText(source: string): string {
         // is markup the note keeps; any other group is grouping.
         const argument =
           /\\[a-zA-Z]+(?:\[[^\]]*\])?$/.test(text) || parseStyleGroup(inner) !== null;
-        text += argument ? `{${inner}}` : inner;
+        // An empty group between hyphens is the exporter's ligature guard:
+        // keep it so the punctuation decoder can still tell "-{}-" from "--".
+        const hyphenGuard =
+          inner === "" &&
+          text.endsWith("-") &&
+          !text.endsWith("\\-") &&
+          source[close + 1] === "-";
+        text += argument ? `{${inner}}` : hyphenGuard ? "{}" : inner;
         index = close + 1;
         continue;
       }
@@ -3913,7 +4018,7 @@ function parseInline(
       type: "text",
       // A note is plain text: `~` there is the tilde the user typed, not a
       // non-breaking space, and a line break is not TeX spacing either.
-      text: literalCommands ? decodeLatexVerbatim(buffer) : decodeLatexText(buffer),
+      text: literalCommands ? decodeLatexVerbatim(buffer) : decodeLatexText(buffer, false),
       ...(marks?.length ? { marks } : {}),
     });
     buffer = "";
@@ -4171,7 +4276,8 @@ function parseInline(
       let alt = "";
       const altComment = source.slice(cursor).match(/^[ \t]*% Sentence alt: ([^\r\n]*)\r?\n?/);
       if (altComment) {
-        alt = decodeLatexText(altComment[1].trim());
+        // The alt comment is raw text, so it carries no escapes or guards.
+        alt = decodeLatexText(altComment[1].trim(), false);
         cursor += altComment[0].length;
       }
       content.push({
@@ -4187,6 +4293,20 @@ function parseInline(
       content.push({ type: "hardBreak" });
       index += 2;
       continue;
+    }
+
+    if (!literalCommands) {
+      const nonBreakingHyphen = remainder.match(/^\\mbox\{\s*-\s*\}/);
+      if (nonBreakingHyphen) {
+        buffer += "\u2011";
+        index += nonBreakingHyphen[0].length;
+        continue;
+      }
+      if (remainder.startsWith("\\-")) {
+        buffer += "\u00ad";
+        index += 2;
+        continue;
+      }
     }
 
     if (source[index] === "\\") {
@@ -4228,6 +4348,19 @@ function parseInline(
           continue;
         }
         throw new Error(`Invalid LaTeX: unsupported command "\\${commandMatch[1]}".`);
+      }
+    }
+
+    if (!literalCommands) {
+      if (source.startsWith("---", index)) {
+        buffer += "\u2014";
+        index += 3;
+        continue;
+      }
+      if (source.startsWith("--", index)) {
+        buffer += "\u2013";
+        index += 2;
+        continue;
       }
     }
 
@@ -4489,7 +4622,8 @@ function figureImageNode(source: string): DocumentNode {
   const caption = commandArgument(source, "\\caption");
   const captionText = caption ? decodeLatexText(caption) : "";
   const altComment = source.match(/% Sentence alt: ([^\r\n]*)/);
-  const altText = altComment ? decodeLatexText(altComment[1].trim()) : "";
+  // The alt comment is raw text, so it carries no escapes or guards.
+  const altText = altComment ? decodeLatexText(altComment[1].trim(), false) : "";
   // A \label inside the float is the figure's own reference target; keeping it
   // on the image node means the next export still writes it after the caption.
   const label = source.match(/\\label\{([^{}]*)\}/)?.[1];
@@ -5306,7 +5440,8 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
   if (minipage && graphics && caption !== null) {
     const captionText = decodeLatexText(caption);
     const altComment = minipage[1].match(/% Sentence alt: ([^\r\n]*)/);
-    const altText = altComment ? decodeLatexText(altComment[1].trim()) : "";
+    // The alt comment is raw text, so it carries no escapes or guards.
+    const altText = altComment ? decodeLatexText(altComment[1].trim(), false) : "";
     return {
       type: "image",
       attrs: {

@@ -64,6 +64,7 @@ import StyleDialog from "./StyleDialog";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
 import ListFormatControl from "./ListFormatControl";
+import SpecialCharacterControl from "./SpecialCharacterControl";
 import { changeIndent } from "../editor/indent";
 import { isListActive, toggleList } from "../editor/listToggle";
 import { selectionHasText } from "../editor/selection";
@@ -757,6 +758,9 @@ export default function Ribbon({
                 <Braces size={18} />
                 <span>Equation block</span>
               </button>
+            </RibbonGroup>
+            <RibbonGroup label="Special characters">
+              <SpecialCharacterControl editor={editor} disabled={disabled} />
             </RibbonGroup>
             <RibbonGroup label="References">
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCitation}>

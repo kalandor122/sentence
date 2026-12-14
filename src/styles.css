@@ -4411,6 +4411,45 @@ button:disabled {
   width: 210px;
 }
 
+/* Special characters popover: one row per character and its LaTeX sequence. */
+.special-character-control {
+  position: relative;
+  display: inline-flex;
+}
+
+.special-character-panel {
+  width: 220px;
+}
+
+.special-character-choices {
+  display: grid;
+  gap: 4px;
+}
+
+.special-character-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.special-character-choice:hover {
+  background: var(--chrome-strong);
+}
+
+.special-character-latex {
+  color: var(--muted);
+  font-family: monospace;
+}
+
 .list-format-choices {
   display: flex;
   flex-wrap: wrap;

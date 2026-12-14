@@ -698,7 +698,7 @@
       "n": 42,
       "title": "Special characters",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "em dash ---, en dash --, non-breaking space ~, non-breaking hyphen \\mbox{-}, optional hyphen \\-",
       "assertion": "each special character maps to its documented sequence; a real en dash never exports as two hyphens",
       "acceptance": "a paragraph carrying all four compiles; pdftotext shows the dash characters; round-trip restores the same characters",
