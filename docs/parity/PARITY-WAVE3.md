@@ -9,7 +9,7 @@ which is why PAR-01/02/39/40/49/50 all reach into margins and page numbering fro
 
 So this sheet has two halves:
 
-- **Part A — features** (`PAR-71…PAR-90`): Word behaviour we do not have at all, in the same row format
+- **Part A — features** (`PAR-71…PAR-89`): Word behaviour we do not have at all, in the same row format
   as the shipped sheet.
 - **Part B — better implementations** (`BI-01…BI-12`): shipped items whose current implementation is a
   local answer to a global question. Each row names what Word actually does, what we do now, what to
@@ -36,7 +36,7 @@ description of behaviour — behaviour comes from ECMA-376 element semantics.
 
 ---
 
-# Part A — features (PAR-71…PAR-90)
+# Part A — features (PAR-71…PAR-89)
 
 | ID | Word feature (ribbon path) | LaTeX idiom | `.tex` assertion | Acceptance test |
 |---|---|---|---|---|
@@ -53,13 +53,12 @@ description of behaviour — behaviour comes from ECMA-376 element semantics.
 | PAR-81 | Legal-style numbering (`1.1.1`) | dotted level labels via `enumitem`'s `label*=` prefix chain | the label chain contains one dotted prefix per level above the current one | a three-level legal list renders `1`, `1.1`, `1.1.1`; restarting a level resets its children |
 | PAR-82 | TOC: right-aligned page numbers, tab leaders, level count | `tocloft`: `\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}`, `\cftsetrmarg`, `\setcounter{tocdepth}{n}` | `tocloft` loaded only when leaders or margins are customised; `tocdepth` matches the level count | dot leaders reach the right margin in the PDF; depth 2 hides Heading 3; both survive a round trip |
 | PAR-83 | TOC entry formatting per level ("Modify" in the TOC dialog) | `\renewcommand{\cftsecfont}`, `\cftsecpagefont`, `\cftsecaftersnum` per level | one `\cft<level>font` per customised level, absent otherwise | a bold TOC level renders bold in the PDF while the heading itself is unchanged |
-| PAR-84 | Themes: colour scheme + font pair (Design ▸ Themes/Colors/Fonts) | design-token palette as `\definecolor{token}{HTML}{…}` + the PAR-23 font packages | theme colours appear once as `\definecolor` lines with token names; no raw hex in the body | switching the theme rewrites only the token block; the body is byte-identical; every coloured element follows |
-| PAR-85 | Character styles (Styles gallery ▸ character styles) | one `\newcommand` per style in the preamble (e.g. `\newcommand{\stronword}[1]{\textbf{#1}}`) | applying a character style emits its macro, never direct formatting | editing the style changes every application on the next compile; the document text is unchanged |
-| PAR-86 | Style inheritance (Modify Style ▸ "Style based on") | `\titleformat` for the child emitted as parent + overrides, or a macro that calls the parent's | the child emits only its overrides; the parent block is untouched | changing Heading 1 also changes Heading 2 (based on 1) unless 2 overrides that property |
-| PAR-87 | Index subentries and cross-references (`\index` with `!` and `|see`) | `\index{main!sub}` and `\index{term|see{other}}` | the chosen form is emitted verbatim; `see` entries carry no page number | the printed index nests subentries and prints "see" lines without numbers |
-| PAR-88 | Bibliography source manager (References ▸ Manage Sources) | `\addbibresource{refs.bib}` plus a real `.bib` file, never `\bibitem` | the `.bib` file exists and is referenced once; no `\bibitem` in the body | adding an entry writes it to `.bib` and it renders after a recompile; deleting the entry removes it from the PDF |
-| PAR-89 | Multi-line equations (`align`, `gather`, `cases`) | `amsmath` environments, aligned at `&` | the chosen environment name appears; `align` carries exactly one `&` per line | a three-line aligned system keeps its `=` column aligned in the PDF; row numbers match |
-| PAR-90 | Numbered headings (multilevel list linked to Heading 1) | `\titleformat{\section}{\thesection\quad}{…}` with `\counterwithin` on subsections | the numbering is in the heading format, not typed into the title text | inserting a new section renumbers headings and the TOC together; no digit appears in the stored title |
+| PAR-84 | Character styles (Styles gallery ▸ character styles) | one `\newcommand` per style in the preamble (e.g. `\newcommand{\stronword}[1]{\textbf{#1}}`) | applying a character style emits its macro, never direct formatting | editing the style changes every application on the next compile; the document text is unchanged |
+| PAR-85 | Style inheritance (Modify Style ▸ "Style based on") | `\titleformat` for the child emitted as parent + overrides, or a macro that calls the parent's | the child emits only its overrides; the parent block is untouched | changing Heading 1 also changes Heading 2 (based on 1) unless 2 overrides that property |
+| PAR-86 | Index subentries and cross-references (`\index` with `!` and `|see`) | `\index{main!sub}` and `\index{term|see{other}}` | the chosen form is emitted verbatim; `see` entries carry no page number | the printed index nests subentries and prints "see" lines without numbers |
+| PAR-87 | Bibliography source manager (References ▸ Manage Sources) | `\addbibresource{refs.bib}` plus a real `.bib` file, never `\bibitem` | the `.bib` file exists and is referenced once; no `\bibitem` in the body | adding an entry writes it to `.bib` and it renders after a recompile; deleting the entry removes it from the PDF |
+| PAR-88 | Multi-line equations (`align`, `gather`, `cases`) | `amsmath` environments, aligned at `&` | the chosen environment name appears; `align` carries exactly one `&` per line | a three-line aligned system keeps its `=` column aligned in the PDF; row numbers match |
+| PAR-89 | Numbered headings (multilevel list linked to Heading 1) | `\titleformat{\section}{\thesection\quad}{…}` with `\counterwithin` on subsections | the numbering is in the heading format, not typed into the title text | inserting a new section renumbers headings and the TOC together; no digit appears in the stored title |
 
 **Why these and not others.** Each row above has a string a test can assert and a PDF fact a machine
 can measure. Rows that only describe a dialog (font pickers, colour swatches) are folded into the row
@@ -229,7 +228,9 @@ whether spellcheck is toggled on or off when no dictionary is installed".
 |---|---|---|
 | Hyphenation zone (a distance) | TeX has no zone; it has penalties and tolerance. A "zone in cm" would be a number that does nothing | the hyphenation options of PAR-77/78, plus `\emergencystretch` exposed as "emergency stretch" |
 | Manual hyphenation pass (word-by-word Yes/No) | needs an interactive per-word loop over the whole document; `.tex` has no manual hyphenation state that survives a round trip | optional hyphens (PAR-42), which are persisted |
-| Vertical page alignment (top/center/bottom/justified) | centring a *section's* content vertically has no counterpart that survives content growth; any implementation is `\vspace*{\fill}` guessing | page-level solutions belong to the class (title pages, PAR-90-era templates) |
+| The whole **Design** tab — themes, watermark, page colour, page borders | out of scope by decision: the app is a document editor, not a page decorator. Themes are dropped with the tab; the two wave-2 Design rows (PAR-45 page colour, PAR-46 watermark) were already in the running wave-2 pool when the decision landed and may still ship | none needed |
+| **Mailings** and **Help** tabs (mail merge, envelopes, labels, support surface) | out of scope by decision — not document features | none needed |
+| Vertical page alignment (top/center/bottom/justified) | centring a *section's* content vertically has no counterpart that survives content growth; any implementation is `\vspace*{\fill}` guessing | page-level solutions belong to the class (title pages, PAR-89-era templates) |
 | "Apply to: selected text" in Page Setup | Word can page-break a selection into its own section; the document model has no selection-scoped page properties, and inventing one breaks `sectPr` fidelity | "from this point forward" = insert a section break first (PAR-01) |
 | Text boxes, shapes, WordArt, SmartArt, charts | unchanged from wave 1: no LaTeX canvas that keeps the source readable | figure images |
 | Mail merge, forms, VBA, co-authoring, ink | unchanged from wave 1 | git, `.tex` |
@@ -262,7 +263,7 @@ whether spellcheck is toggled on or off when no dictionary is installed".
    features.
 3. **BI-02 (numbering)** then **PAR-79…81**.
 4. **BI-05/06 (captions, TOC)** then **PAR-74/75/82/83**.
-5. **PAR-76…78, 84…90** are independent and can run in the normal swarm.
+5. **PAR-76…78, 84…89** are independent and can run in the normal swarm.
 6. **BI-09…BI-12** last: they are maintenance, and each one is small enough to do when its area is next
    touched.
 

@@ -15,6 +15,11 @@ ribbon tabs" table on that page.
 · `w3 PAR-nn` wave 3 feature · `BI-nn` wave 3 model change · `-` no decision yet · `out`
 refused, with the reason.
 
+**Out of scope by decision.** The Design, Mailings and Help tabs are not part of the
+product: themes/watermarks/page colour, mail merge, envelopes and labels, and the support
+surface are all dropped rather than refused one by one. Developer stays listed because every
+row in it is an explicit refusal (macros, forms, XML mapping).
+
 ## Coverage
 
 | Tab | Commands | Shipped | Wave 2 | Wave 3 | Open | Out |
@@ -22,18 +27,15 @@ refused, with the reason.
 | File | 10 | 4 | 0 | 1 | 0 | 5 |
 | Home | 33 | 22 | 0 | 2 | 6 | 3 |
 | Insert | 38 | 11 | 7 | 5 | 3 | 12 |
-| Design | 8 | 2 | 2 | 2 | 0 | 2 |
 | Layout | 11 | 8 | 1 | 0 | 0 | 2 |
 | References | 15 | 10 | 2 | 1 | 1 | 1 |
-| Mailings | 4 | 0 | 0 | 0 | 0 | 4 |
 | Review | 16 | 4 | 0 | 3 | 2 | 7 |
 | View | 12 | 0 | 0 | 5 | 4 | 3 |
 | Table Design | 5 | 3 | 1 | 0 | 1 | 0 |
 | Table Layout | 9 | 4 | 4 | 0 | 0 | 1 |
 | Picture Format | 7 | 2 | 0 | 2 | 1 | 2 |
-| Help | 1 | 0 | 0 | 0 | 0 | 1 |
 | Developer | 3 | 0 | 0 | 0 | 0 | 3 |
-| **Total** | **172** | **70** | **17** | **21** | **18** | **46** |
+| **Total** | **159** | **68** | **15** | **19** | **18** | **39** |
 
 ## File
 
@@ -86,7 +88,7 @@ Common formatting, styles, and editing.
 | Paragraph | Paragraph dialog launcher (Indents and Spacing) | done PAR-26 | also the group dialog launcher pattern |
 | Paragraph | Line and Page Breaks tab (keep with next, widow/orphan, page break before) | done PAR-07 | keep lines together is w3 PAR-76; don't-hyphenate is w3 PAR-77 |
 | Styles | Style gallery (Normal, Heading 1-3, Quote, Caption) | done PAR-06 |  |
-| Styles | Modify Style / New Style / Style pane | done PAR-27 | inheritance + character styles are w3 PAR-85/86, BI-03 |
+| Styles | Modify Style / New Style / Style pane | done PAR-27 | inheritance + character styles are w3 PAR-84/86, BI-03 |
 | Editing | Find | done | FindBar |
 | Editing | Advanced Find / Replace with options | w3 PAR-66 |  |
 | Editing | Go To (page, section, comment, field) | - |  |
@@ -133,24 +135,9 @@ Tables, pictures, headers, fields, symbols.
 | Text | Date & Time | w3 PAR-43 |  |
 | Text | Object (embed / link OLE) | out | no OLE; \input is PAR-44 |
 | Text | Text from File | w2 PAR-44 | \input of another project file |
-| Symbols | Equation | done | KaTeX math nodes; numbering + multi-line are w2 PAR-35, w3 PAR-89 |
+| Symbols | Equation | done | KaTeX math nodes; numbering + multi-line are w2 PAR-35, w3 PAR-88 |
 | Symbols | Symbol palette | w2 PAR-41 |  |
 | Symbols | Special Characters (dashes, nbsp, optional hyphen, ellipsis) | w2 PAR-42 |  |
-
-## Design
-
-Themes, page background.
-
-| Group | Command | Status | Note |
-|---|---|---|---|
-| Document Formatting | Themes (colour + font pair) | w3 PAR-84 |  |
-| Document Formatting | Colors (theme colour scheme) | w3 PAR-84 |  |
-| Document Formatting | Fonts (theme font pair) | done PAR-23 | theme pairing is w3 PAR-84 |
-| Document Formatting | Paragraph Spacing (theme spacing presets) | done | paragraph dialog spacing fields |
-| Document Formatting | Effects (shape effects) | out | no LaTeX counterpart |
-| Page Background | Watermark | w2 PAR-46 | draftwatermark |
-| Page Background | Page Color | w2 PAR-45 | \pagecolor with tokens |
-| Page Background | Page Borders | out | per-page TikZ overlay, against D2 |
 
 ## Layout
 
@@ -183,25 +170,14 @@ Contents, notes, citations, captions, index.
 | Footnotes | Show Notes | - |  |
 | Endnotes | Insert Endnote / Convert | done PAR-11 | conversion w2 PAR-34 |
 | Citations & Bibliography | Insert Citation | done |  |
-| Citations & Bibliography | Manage Sources | w3 PAR-88 | .bib-backed source manager |
+| Citations & Bibliography | Manage Sources | w3 PAR-87 | .bib-backed source manager |
 | Citations & Bibliography | Style (APA, MLA, Chicago, IEEE, ...) | done | three styles; the rest are w2 PAR-37 |
 | Citations & Bibliography | Bibliography (insert reference list) | done |  |
 | Captions | Insert Caption (label, position, exclude label) | done PAR-12 | per-class format w2 PAR-31; chapter numbers + new label w3 PAR-74/75 |
 | Captions | Insert Table of Figures / Update Table | done PAR-14 |  |
-| Index | Mark Entry / Insert Index (subentries, cross-refs) | w2 PAR-29 | subentries + see are w3 PAR-87 |
+| Index | Mark Entry / Insert Index (subentries, cross-refs) | w2 PAR-29 | subentries + see are w3 PAR-86 |
 | Index | Update Index | done | compile |
 | Table of Authorities | Mark Citation / Insert Table of Authorities | out | legal-specific markup with no LaTeX idiom worth owning |
-
-## Mailings
-
-Mail merge, envelopes, labels.
-
-| Group | Command | Status | Note |
-|---|---|---|---|
-| Start Mail Merge / Select Recipients / Edit Recipient List | Mail merge | out | no data-merge model in LaTeX |
-| Insert Merge Field / Rules / Match Fields | Merge fields | out | same as above |
-| Preview Results / Finish & Merge | Merge output | out | same as above |
-| Envelopes and Labels | Envelopes and Labels | out | letter class + labels env is a separate template problem |
 
 ## Review
 
@@ -287,14 +263,6 @@ Contextual tab for a selected picture: adjust, styles, arrange, size.
 | Arrange | Crop / Rotate / Wrap Text | w3 PAR-60/61 | wrap done PAR-28 |
 | Size | Height / Width / Scale lock | done PAR-18 | width as fraction of \textwidth |
 
-## Help
-
-Support surface.
-
-| Group | Command | Status | Note |
-|---|---|---|---|
-| Help | Help / Tell Me search / Feedback | out | support surface, not document behaviour |
-
 ## Developer
 
 Macros, controls, XML mapping.
@@ -307,7 +275,7 @@ Macros, controls, XML mapping.
 
 ## What the audit says
 
-- **The ribbon is mostly refusal-shaped.** Of the commands listed, the largest single bucket after
+- **The ribbon is mostly refusal-shaped.** Of the commands still in scope, the largest bucket after
   shipped is `out` — and the reasons cluster: no TeX canvas (shapes, text boxes, SmartArt), no
   image processing (corrections, artistic effects), no service features (translate, thesaurus,
   online pictures), no Word object model (VBA, forms, XML mapping). Those are decisions D2 already
