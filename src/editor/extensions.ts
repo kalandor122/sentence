@@ -4,7 +4,7 @@ import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { ProjectSettings } from "../lib/types";
-import { footnoteNodeView } from "./Footnote";
+import { endnoteNodeView, footnoteNodeView } from "./Footnote";
 import { katexNodeView } from "./KatexMath";
 import {
   TOC_COMPILE_NOTE,
@@ -433,6 +433,55 @@ export const Footnote = Node.create({
         "data-text": text,
         ...(number ? { "data-number": number } : {}),
         class: "footnote",
+        title: text,
+      }),
+      number || "1",
+    ];
+  },
+});
+
+export const Endnote = Node.create({
+  name: "endnote",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      text: { default: "" },
+      // `\endnote[2]{...}` pins the mark to an explicit number without stepping
+      // the counter, the same way the footnote's optional argument does.
+      number: { default: null },
+    };
+  },
+
+  addNodeView() {
+    return endnoteNodeView();
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: "sup[data-endnote]",
+        getAttrs: (element) => ({
+          text: element.getAttribute("data-text") ?? "",
+          number: element.getAttribute("data-number"),
+        }),
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const text = stringAttribute({ attrs: HTMLAttributes }, "text");
+    const number = stringAttribute({ attrs: HTMLAttributes }, "number");
+    return [
+      "sup",
+      mergeAttributes(HTMLAttributes, {
+        "data-endnote": "",
+        "data-text": text,
+        ...(number ? { "data-number": number } : {}),
+        class: "endnote",
         title: text,
       }),
       number || "1",

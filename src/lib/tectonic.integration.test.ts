@@ -327,6 +327,35 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-11 endnotes fixture with one notes block at the end",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-11");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-11 assertion: \endnote at each anchor, one \theendnotes before
+      // \end{document}, and no note ever written as a \footnote.
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      expect(body.match(/\\endnote\{/g)).toHaveLength(2);
+      expect(body.match(/\\theendnotes/g)).toHaveLength(1);
+      expect(body.indexOf("\\theendnotes")).toBeGreaterThan(
+        body.indexOf("\\endnote{ENDNOTE-SECOND"),
+      );
+      expect(body.indexOf("\\theendnotes")).toBeLessThan(
+        body.indexOf("\\end{document}"),
+      );
+      expect(body).not.toContain("\\footnote");
+      compileFixture("PAR-11");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "keeps the hyphenation-off fixture's long word whole",
     () => {
@@ -336,6 +365,28 @@ describe("bundled Tectonic PDF pipeline", () => {
       // only way it could fit; with the penalty set, the whole token survives.
       const longWord = "electroencephalographically".repeat(4);
       expect(text).toContain(longWord);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints the PAR-11 note text after the body, not as a footnote",
+    () => {
+      const { pdf } = compileFixture("PAR-11");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const bodyEnd = layout.indexOf("ENDBODY the second claim.");
+      const firstNote = layout.indexOf("ENDNOTE-FIRST the first note.");
+      const secondNote = layout.indexOf("ENDNOTE-SECOND the second note.");
+      expect(bodyEnd).toBeGreaterThanOrEqual(0);
+      // The notes are printed at the document end, after the last body line and
+      // in the order of their anchors.
+      expect(firstNote).toBeGreaterThan(bodyEnd);
+      expect(secondNote).toBeGreaterThan(firstNote);
+      expect(layout.match(/ENDNOTE-FIRST the first note\./g)).toHaveLength(1);
+      expect(layout.match(/ENDNOTE-SECOND the second note\./g)).toHaveLength(1);
+      expect(layout).toContain("Notes");
     },
     120_000,
   );

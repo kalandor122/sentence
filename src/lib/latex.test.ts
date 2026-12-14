@@ -3145,6 +3145,17 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}");
   });
 
+  it("keeps a short title that repeats the heading text", () => {
+    const source = [
+      "\\begin{document}",
+      "\\section[ZXSAME]{ZXSAME}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.attrs).toEqual({ level: 1, shortTitle: "ZXSAME" });
+    expect(documentToLatex(parsed, settings)).toContain("\\section[ZXSAME]{ZXSAME}");
+  });
+
   it("imports a list followed by text without a blank line", () => {
     const source = [
       "\\begin{document}",
@@ -6296,5 +6307,162 @@ describe("drop caps", () => {
     const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
     expect(parsed.document).toEqual(saved.document);
     expect(parsed.settings.preamble).toBe("");
+  });
+});
+
+describe("endnotes", () => {
+  const wrap = (body: string) =>
+    `\\documentclass{article}\n\\begin{document}\n${body}\n\\end{document}\n`;
+
+  const documentWithEndnotes: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "The result needs a citation." },
+          { type: "endnote", attrs: { text: "First note." } },
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "A second claim." },
+          { type: "endnote", attrs: { text: "Second note." } },
+        ],
+      },
+    ],
+  };
+
+  it("writes one endnotes block before the end of the document", () => {
+    const latex = documentToLatex(documentWithEndnotes, settings);
+    expect(latex).toContain("\\usepackage{endnotes}");
+    expect(latex).toContain("\\endnote{First note.}");
+    expect(latex).toContain("\\endnote{Second note.}");
+    // PAR-11 assertion: the anchor is \endnote, the text is printed by exactly
+    // one \theendnotes, and no note ever becomes a \footnote.
+    expect(latex.match(/\\theendnotes/g)).toHaveLength(1);
+    const block = latex.indexOf("\\theendnotes");
+    expect(block).toBeGreaterThan(latex.indexOf("\\endnote{Second note.}"));
+    expect(block).toBeLessThan(latex.indexOf("\\end{document}"));
+    expect(latex).not.toContain("\\footnote");
+  });
+
+  it("round-trips endnote anchors and their text", () => {
+    const latex = documentToLatex(documentWithEndnotes, settings);
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(documentWithEndnotes);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("reads a hand-written endnote and the generated notes block", () => {
+    const parsed = latexToDocument(
+      wrap("Body text \\endnote{Note at the end.} continues.\n\n\\theendnotes"),
+      DEFAULT_SETTINGS,
+    ).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "endnote");
+    expect(note?.attrs?.text).toBe("Note at the end.");
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\endnote{Note at the end.}");
+    expect(exported.match(/\\theendnotes/g)).toHaveLength(1);
+    expect(exported).not.toContain("\\footnote");
+  });
+
+  it("keeps the optional number of an endnote", () => {
+    const parsed = latexToDocument(
+      wrap("Pinned \\endnote[2]{manual mark} end.\n\n\\theendnotes"),
+      DEFAULT_SETTINGS,
+    ).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "endnote");
+    expect(note?.attrs).toEqual({ text: "manual mark", number: "2" });
+    expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toContain(
+      "\\endnote[2]{manual mark}",
+    );
+  });
+
+  it("loads nothing for a document without endnotes", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Plain body." }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).not.toContain("\\usepackage{endnotes}");
+    expect(latex).not.toContain("\\theendnotes");
+  });
+
+  it("protects an endnote inside a heading and keeps it out of the contents entry", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [
+            { type: "text", text: "Heading endnote" },
+            { type: "endnote", attrs: { text: "Heading note" } },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\section[Heading endnote]{Heading endnote\\protect\\endnote{Heading note}}",
+    );
+    // The implicit short title is the exporter's own spelling, not a short
+    // title the document holds, so the heading round-trips without one.
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(document);
+  });
+
+  it("reads \\theendnotes directly after the paragraph that holds the anchor", () => {
+    const parsed = latexToDocument(
+      wrap("Body \\endnote{Note.}\n\\theendnotes"),
+      DEFAULT_SETTINGS,
+    ).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "endnote");
+    expect(note?.attrs?.text).toBe("Note.");
+  });
+
+  it("loads the bibliography for a citation that lives only in an endnote", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Claim." },
+            { type: "endnote", attrs: { text: "See \\citet{smith2020}." } },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\bibliography{references}");
+    expect(latex).toContain("\\endnote{See \\citet{smith2020}.}");
+  });
+
+  it("keeps the committed PAR-11 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-11");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\usepackage{endnotes}");
+    expect(tex).toContain("\\endnote{");
+    expect(tex.match(/\\theendnotes/g)).toHaveLength(1);
+    expect(tex.indexOf("\\theendnotes")).toBeGreaterThan(tex.indexOf("\\endnote{"));
+    expect(tex.indexOf("\\theendnotes")).toBeLessThan(tex.indexOf("\\end{document}"));
+    expect(tex).not.toContain("\\footnote");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
   });
 });

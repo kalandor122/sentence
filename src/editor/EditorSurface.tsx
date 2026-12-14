@@ -22,6 +22,7 @@ import {
   CommentMark,
   ContinuousBreak,
   CrossReference,
+  Endnote,
   Footnote,
   HeadingLabel,
   InlineProjectImage,
@@ -88,7 +89,7 @@ import type {
 // so typing must land beside it instead of replacing it. Math is edited in its
 // own dialog too, so a keystroke next to a selected equation continues the
 // sentence instead of silently deleting the formula.
-const PRESERVED_ON_TYPING = new Set(["footnote", "citation", "crossReference", "mathInline"]);
+const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "crossReference", "mathInline"]);
 
 interface EditorSurfaceProps {
   document: SentenceDocument;
@@ -113,6 +114,7 @@ interface EditorSurfaceProps {
   onCommentSelected: (markId: string) => void;
   onEditMath: (latex: string, display: boolean, environment: string) => void;
   onEditFootnote: (text: string, position: number) => void;
+  onEditEndnote: (text: string, position: number) => void;
   onEditCitation: (key: string, position: number) => void;
   onEditCrossReference: (label: string, position: number) => void;
   onPageCountChange: (pages: number) => void;
@@ -364,7 +366,7 @@ function lastBlockDocumentBox(
     const candidate = blocks[index];
     const hasText = (candidate.textContent ?? "").trim().length > 0;
     const hasAtom = candidate.querySelector(
-      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-citation], [data-cross-reference]",
+      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-cross-reference]",
     );
     if (!hasText && !hasAtom && index > 0) continue;
     const box = candidate.getBoundingClientRect();
@@ -477,6 +479,7 @@ export default function EditorSurface({
   onCommentSelected,
   onEditMath,
   onEditFootnote,
+  onEditEndnote,
   onEditCitation,
   onEditCrossReference,
   onPageCountChange,
@@ -485,6 +488,10 @@ export default function EditorSurface({
   useEffect(() => {
     editFootnoteRef.current = onEditFootnote;
   }, [onEditFootnote]);
+  const editEndnoteRef = useRef(onEditEndnote);
+  useEffect(() => {
+    editEndnoteRef.current = onEditEndnote;
+  }, [onEditEndnote]);
   const editCitationRef = useRef(onEditCitation);
   useEffect(() => {
     editCitationRef.current = onEditCitation;
@@ -502,6 +509,10 @@ export default function EditorSurface({
     const { attrs } = node;
     if (node.type.name === "footnote") {
       editFootnoteRef.current(typeof attrs.text === "string" ? attrs.text : "", position);
+      return true;
+    }
+    if (node.type.name === "endnote") {
+      editEndnoteRef.current(typeof attrs.text === "string" ? attrs.text : "", position);
       return true;
     }
     if (node.type.name === "citation") {
@@ -901,6 +912,7 @@ export default function EditorSurface({
       MathBlock,
       Citation,
       Footnote,
+      Endnote,
       CrossReference,
       HeadingLabel,
       ParagraphStyle,
@@ -964,7 +976,7 @@ export default function EditorSurface({
       // replace the reference with text.
       handleDoubleClick(view, _position, event) {
         const target = event.target as HTMLElement;
-        const marker = target.closest<HTMLElement>("[data-footnote],[data-citation],[data-cross-reference]");
+        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-cross-reference]");
         if (!marker) return false;
         return editAtom(view, marker);
       },
@@ -1106,7 +1118,14 @@ export default function EditorSurface({
           );
           return true;
         }
-        if (name !== "footnote" && name !== "citation" && name !== "crossReference") return false;
+        if (
+          name !== "footnote" &&
+          name !== "endnote" &&
+          name !== "citation" &&
+          name !== "crossReference"
+        ) {
+          return false;
+        }
         event.preventDefault();
         if (name === "citation") {
           const key = attrs.key;
@@ -1119,6 +1138,10 @@ export default function EditorSurface({
           return true;
         }
         const text = attrs.text;
+        if (name === "endnote") {
+          editEndnoteRef.current(typeof text === "string" ? text : "", selection.from);
+          return true;
+        }
         editFootnoteRef.current(typeof text === "string" ? text : "", selection.from);
         return true;
       },

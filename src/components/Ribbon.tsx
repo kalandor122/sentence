@@ -26,6 +26,7 @@ import {
   ListTree,
   MessageSquareText,
   Monitor,
+  NotebookText,
   PanelRight,
   Paperclip,
   Quote,
@@ -94,6 +95,7 @@ interface RibbonProps {
   onInsertMath: (display: boolean) => void;
   onInsertCitation: () => void;
   onInsertFootnote: () => void;
+  onInsertEndnote: () => void;
   onInsertCrossReference: () => void;
   onInsertLink: () => void;
   onInsertToc: () => void;
@@ -330,6 +332,7 @@ export default function Ribbon({
   onInsertMath,
   onInsertCitation,
   onInsertFootnote,
+  onInsertEndnote,
   onInsertCrossReference,
   onInsertLink,
   onInsertToc,
@@ -664,6 +667,10 @@ export default function Ribbon({
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertFootnote}>
                 <Paperclip size={18} />
                 <span>Footnote</span>
+              </button>
+              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertEndnote}>
+                <NotebookText size={18} />
+                <span>Endnote</span>
               </button>
             </RibbonGroup>
             <RibbonGroup label="Pages">

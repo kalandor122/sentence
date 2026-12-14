@@ -1907,7 +1907,8 @@ button:disabled {
   font-size: 0.82em;
 }
 
-.footnote {
+.footnote,
+.endnote {
   color: var(--ochre);
   cursor: help;
 }

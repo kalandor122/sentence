@@ -169,6 +169,7 @@ interface WorkspaceTab extends WorkspaceTabInfo {
 type DialogState =
   | { kind: "citation"; initialValue?: string; position?: number }
   | { kind: "footnote"; initialValue?: string; position?: number }
+  | { kind: "endnote"; initialValue?: string; position?: number }
   | { kind: "cross-reference"; initialValue?: string; position?: number }
   | {
       kind: "link";
@@ -1813,11 +1814,11 @@ export default function App() {
     setToast(`Label “${target}” is not defined in this document. Add a label to a heading, table, figure or equation so the reference can resolve.`);
   };
 
-  // insertContent replaces the selection. A citation, footnote or
+  // insertContent replaces the selection. A citation, footnote, endnote or
   // cross-reference is a marker added after the highlighted text, not a
   // replacement for it (a link, by contrast, marks the selected text itself).
   const insertInlineAtom = (
-    type: "citation" | "footnote" | "crossReference",
+    type: "citation" | "footnote" | "endnote" | "crossReference",
     attrs: Record<string, string>,
   ) => {
     if (!editor) return;
@@ -2239,7 +2240,10 @@ export default function App() {
     // dialog took the DOM selection with it, and handing focus back alone left
     // the editor reading a collapsed selection at the start of the document.
     const atomPosition =
-      dialog?.kind === "citation" || dialog?.kind === "footnote" || dialog?.kind === "cross-reference"
+      dialog?.kind === "citation" ||
+      dialog?.kind === "footnote" ||
+      dialog?.kind === "endnote" ||
+      dialog?.kind === "cross-reference"
         ? dialog.position
         : undefined;
     if (dialog?.kind === "link" && dialog.revertOnCancel && dialog.range && !linkSubmitted.current && editor) {
@@ -2316,6 +2320,10 @@ export default function App() {
     }
     if (name === "footnote") {
       setDialog({ kind: "footnote", initialValue: typeof attrs.text === "string" ? attrs.text : "", position });
+      return true;
+    }
+    if (name === "endnote") {
+      setDialog({ kind: "endnote", initialValue: typeof attrs.text === "string" ? attrs.text : "", position });
       return true;
     }
     return false;
@@ -2411,6 +2419,15 @@ export default function App() {
         updateInlineAtom("footnote", position, { text: value });
         break;
       }
+      case "endnote": {
+        const position = dialog.position;
+        if (position === undefined) {
+          insertInlineAtom("endnote", { text: value });
+          break;
+        }
+        updateInlineAtom("endnote", position, { text: value });
+        break;
+      }
       case "cross-reference":
         if (dialog.position === undefined) {
           insertInlineAtom("crossReference", { label: value });
@@ -2476,6 +2493,10 @@ export default function App() {
         return dialog.position === undefined
           ? { title: "Insert footnote", label: "Note", placeholder: "A useful note" }
           : { title: "Edit footnote", label: "Note", placeholder: "A useful note", confirmLabel: "Update" };
+      case "endnote":
+        return dialog.position === undefined
+          ? { title: "Insert endnote", label: "Note", placeholder: "A note for the end of the document" }
+          : { title: "Edit endnote", label: "Note", placeholder: "A note for the end of the document", confirmLabel: "Update" };
       case "cross-reference":
         return dialog.position === undefined
           ? { title: "Insert cross-reference", label: "Label", placeholder: "fig:architecture" }
@@ -2955,6 +2976,7 @@ export default function App() {
         onInsertMath={(display) => setMathEditor({ display, environment: "", latex: "", editing: false })}
         onInsertCitation={openReferences}
         onInsertFootnote={() => setDialog({ kind: "footnote" })}
+        onInsertEndnote={() => setDialog({ kind: "endnote" })}
         onInsertCrossReference={() => setDialog({ kind: "cross-reference" })}
         onInsertLink={openLinkDialog}
         onInsertToc={insertTableOfContents}
@@ -3153,6 +3175,7 @@ export default function App() {
                       setMathEditor({ display, environment, latex, editing: true })
                     }
                     onEditFootnote={(text, position) => setDialog({ kind: "footnote", initialValue: text, position })}
+                    onEditEndnote={(text, position) => setDialog({ kind: "endnote", initialValue: text, position })}
                     onEditCitation={(key, position) => setDialog({ kind: "citation", initialValue: key, position })}
                     onEditCrossReference={(label, position) => setDialog({ kind: "cross-reference", initialValue: label, position })}
                     onPageCountChange={setVisualPages}
@@ -3376,6 +3399,7 @@ export default function App() {
         initialValue={
           dialog?.kind === "link" ||
           dialog?.kind === "footnote" ||
+          dialog?.kind === "endnote" ||
           dialog?.kind === "citation" ||
           dialog?.kind === "cross-reference"
             ? dialog.initialValue

@@ -233,6 +233,14 @@ function serializeInline(
             ? `<span class="footnote"${marker} data-note="${escapeHtml(note)}">[note: ${escapeHtml(note)}]</span>`
             : `[note: ${escapeMarkdownText(note)}]`;
         }
+        case "endnote": {
+          const note = attribute(node, "text");
+          const number = attribute(node, "number");
+          const marker = number ? ` data-number="${escapeHtml(number)}"` : "";
+          return mode === "html"
+            ? `<span class="endnote"${marker} data-note="${escapeHtml(note)}">[endnote: ${escapeHtml(note)}]</span>`
+            : `[endnote: ${escapeMarkdownText(note)}]`;
+        }
         case "crossReference": {
           const label = attribute(node, "label");
           return mode === "html"
@@ -617,6 +625,8 @@ function normalizeInline(source: string): string {
       `<span class="citation" data-key="${escapeHtml(key)}"></span>`)
     .replace(/\[note: ([^\]]+)\]/g, (_, note: string) =>
       `<span class="footnote" data-note="${escapeHtml(note)}"></span>`)
+    .replace(/\[endnote: ([^\]]+)\]/g, (_, note: string) =>
+      `<span class="endnote" data-note="${escapeHtml(note)}"></span>`)
     .replace(/\[ref: ([^\]]+)\]/g, (_, label: string) =>
       `<a class="cross-reference" data-label="${escapeHtml(label)}"></a>`);
 }
@@ -679,6 +689,18 @@ function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
       const number = child.attrs["data-number"];
       nodes.push({
         type: "footnote",
+        attrs: {
+          text: child.attrs["data-note"] ?? "",
+          ...(number ? { number } : {}),
+        },
+      });
+      return;
+    }
+    if (child.attrs.class === "endnote") {
+      flush();
+      const number = child.attrs["data-number"];
+      nodes.push({
+        type: "endnote",
         attrs: {
           text: child.attrs["data-note"] ?? "",
           ...(number ? { number } : {}),

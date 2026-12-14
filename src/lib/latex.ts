@@ -395,15 +395,16 @@ function imageSourcePath(src: string, alt: string): string {
   return imageAssetPath(/\.[a-z0-9]+$/i.test(name) ? name : `${name}.${extension}`);
 }
 
-// A footnote note is one plain-text attribute, so a \cite inside it never
-// becomes a citation node. The note still exports as a citation, so the
+// A footnote or endnote is one plain-text attribute, so a \cite inside it
+// never becomes a citation node. The note still exports as a citation, so the
 // bibliography has to see it too or the PDF prints [?] with no reference list.
-const FOOTNOTE_CITATION = /(?<!\\)\\cite(?:\[[^\]]*\])?\{[^}]*\}/;
+// natbib's \citet and \citep in the note count as citations as well.
+const FOOTNOTE_CITATION = /(?<!\\)\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{[^}]*\}/;
 
 function nodesContainCitations(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some((node) => {
     if (node.type === "citation") return true;
-    if (node.type === "footnote") {
+    if (node.type === "footnote" || node.type === "endnote") {
       return FOOTNOTE_CITATION.test(attribute(node, "text") ?? "");
     }
     return nodesContainCitations(node.content);
@@ -563,6 +564,15 @@ function mathPackages(nodes: DocumentNode[] | undefined): string {
 function nodesContainFootnote(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some(
     (node) => node.type === "footnote" || nodesContainFootnote(node.content),
+  );
+}
+
+// An endnote is written to the .ent file and printed by \theendnotes, so the
+// export has to load the endnotes package and place the one block that reads
+// the file back only when the document actually holds a note.
+function nodesContainEndnote(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) => node.type === "endnote" || nodesContainEndnote(node.content),
   );
 }
 
@@ -812,7 +822,7 @@ function inlineContent(
   nodes: DocumentNode[] | undefined,
   settings: ProjectSettings,
   protectFragile = false,
-  skipFootnotes = false,
+  skipNotes = false,
 ): string {
   const list = nodes ?? [];
   let rendered = "";
@@ -824,7 +834,7 @@ function inlineContent(
     }
     const body = list
       .slice(index, end)
-      .map((node) => inlineNodeToLatex(node, settings, protectFragile, skipFootnotes))
+      .map((node) => inlineNodeToLatex(node, settings, protectFragile, skipNotes))
       .join("");
     // A link whose text is the address is what \url prints.
     rendered +=
@@ -842,7 +852,7 @@ function inlineNodeToLatex(
   node: DocumentNode,
   settings: ProjectSettings,
   protectFragile: boolean,
-  skipFootnotes: boolean,
+  skipNotes: boolean,
 ): string {
   if (node.type === "text") {
     const marks = node.marks?.filter((mark) => mark.type !== "link");
@@ -866,7 +876,7 @@ function inlineNodeToLatex(
     return `\\${resolved}${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
   }
   if (node.type === "footnote") {
-    if (skipFootnotes) return "";
+    if (skipNotes) return "";
     // The note is a plain-text attribute, so inline markup it held when the
     // source was imported (for example \textit inside \footnote) is still
     // written as characters. Reading them through the inline parser keeps
@@ -882,6 +892,18 @@ function inlineNodeToLatex(
     const marker = number === null ? "" : `[${number}]`;
     return `${protectFragile ? "\\protect" : ""}\\footnote${marker}{${note}}`;
   }
+  if (node.type === "endnote") {
+    if (skipNotes) return "";
+    // The note text is plain characters in one attribute, exactly like a
+    // footnote's, so it uses the same codec; only the command differs. The
+    // endnotes package collects \endnote bodies and prints them at
+    // \theendnotes, so the marker stays at the anchor and the text never
+    // becomes a \footnote.
+    const note = footnoteNoteToLatex(attribute(node, "text") ?? "", settings);
+    const number = attribute(node, "number");
+    const marker = number === null ? "" : `[${number}]`;
+    return `${protectFragile ? "\\protect" : ""}\\endnote${marker}{${note}}`;
+  }
   if (node.type === "crossReference") {
     const command = attribute(node, "command") ?? "ref";
     const name = /^(ref|eqref|cref|Cref|autoref)$/.test(command) ? command : "ref";
@@ -896,7 +918,7 @@ function inlineNodeToLatex(
   if (node.type === "inlineImage") {
     return inlineImageToLatex(node, settings, true);
   }
-  return inlineContent(node.content, settings, protectFragile, skipFootnotes);
+  return inlineContent(node.content, settings, protectFragile, skipNotes);
 }
 
 // Inline images have no caption and no float, so they also work inside a
@@ -1195,12 +1217,14 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       const star = node.attrs?.unnumbered === true ? "*" : "";
       const label = latexReferenceTarget(attribute(node, "label") ?? "");
       const short = attribute(node, "shortTitle");
-      // A footnote in the title also runs while LaTeX writes the entry to the
-      // .toc, which prints the note a second time and leaves its marker in the
-      // contents. An implicit short title keeps the note out of that moving
-      // argument; the heading itself still holds the marker and the note.
+      // A footnote or endnote in the title also runs while LaTeX writes the
+      // entry to the .toc, which prints the note a second time and leaves its
+      // marker in the contents. An implicit short title keeps the note out of
+      // that moving argument; the heading itself still holds the marker and
+      // the note.
       const contentsTitle =
-        short === null && nodesContainFootnote(node.content)
+        short === null &&
+        (nodesContainFootnote(node.content) || nodesContainEndnote(node.content))
           ? inlineContent(node.content, settings, true, true)
           : short;
       return wrapAlignment(
@@ -1575,6 +1599,9 @@ export function documentToLatex(
   settings: ProjectSettings,
 ): string {
   const bibliography = nodesContainCitations(document.content) ? bibliographyBlock(settings) : "";
+  // \theendnotes is the one block that prints the collected notes, so it is
+  // written once at the document end whenever an anchor exists.
+  const usesEndnotes = nodesContainEndnote(document.content);
   const content = document.content ?? [];
   const titleIndex = titleHeadingIndex(content, settings.title);
   const nodes = content.filter((_, index) => index !== titleIndex);
@@ -1589,10 +1616,10 @@ export function documentToLatex(
   // Page-shipping breaks left at the end ask for blank pages after the text,
   // which are the pages the editor draws. LaTeX drops a break that only another
   // page-shipping break or \end{document} follows, so those pages never reach
-  // the PDF. An empty box on each new page makes TeX ship it. A bibliography
-  // already fills the page after the first break. One column has no second
-  // column, so \columnbreak is a page break there and a blank page after it is
-  // as real as one after \newpage.
+  // the PDF. An empty box on each new page makes TeX ship it. A bibliography or
+  // the endnotes already fill the page after the first break. One column has
+  // no second column, so \columnbreak is a page break there and a blank page
+  // after it is as real as one after \newpage.
   const shipsPage = (node: DocumentNode) =>
     isPageShippingBreak(node) ||
     (settings.columns !== "two" && node.type === "columnBreak");
@@ -1626,7 +1653,7 @@ export function documentToLatex(
       // so the blank sheet the editor draws never reaches the PDF.
       const filler =
         shipsPage(node) &&
-        (!bibliography || index < firstTrailingBreak) &&
+        ((!bibliography && !usesEndnotes) || index < firstTrailingBreak) &&
         followedByPageBreak(bodyNodes, index, shipsPage)
           ? "\n\n\\mbox{}"
           : "";
@@ -1814,7 +1841,7 @@ ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
-${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
+${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
@@ -1834,7 +1861,7 @@ ${settings.includeToc && !documentHasToc(document) ? "\\tableofcontents\\newpage
 
 ${body}
 
-${settings.columns === "two" ? "" : bibliography}${hasSectionBreaks ? "\n\\restoregeometry" : ""}
+${settings.columns === "two" ? "" : bibliography}${usesEndnotes ? "\n\\theendnotes" : ""}${hasSectionBreaks ? "\n\\restoregeometry" : ""}
 
 \\end{document}
 `;
@@ -2527,6 +2554,24 @@ function parseInline(
       }
     }
 
+    const endnoteMatch = remainder.match(/^(?:\\protect\s*)?\\endnote(?:\[([^\]]*)\])?\{/);
+    if (endnoteMatch) {
+      const open = index + endnoteMatch[0].length - 1;
+      const close = findMatchingBrace(source, open);
+      if (close > 0) {
+        flush();
+        content.push({
+          type: "endnote",
+          attrs: {
+            text: footnoteTextFromLatex(source.slice(open + 1, close)),
+            ...(endnoteMatch[1] === undefined ? {} : { number: endnoteMatch[1] }),
+          },
+        });
+        index = close + 1;
+        continue;
+      }
+    }
+
     const refMatch = remainder.match(/^\\(ref|eqref|cref|Cref|autoref)\s*\{([^}]*)\}/);
     if (refMatch) {
       flush();
@@ -3059,11 +3104,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes)\b|includegraphics\b|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|tableofcontents\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes)\b|includegraphics\b|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -4151,6 +4196,23 @@ function documentBody(latex: string): { body: string; startLine: number } {
   };
 }
 
+// A heading that holds a footnote or endnote is exported with an implicit
+// short title so the note does not run while LaTeX writes the .toc entry. The
+// importer cannot tell that argument from one the author typed, but when it is
+// exactly the title with its notes removed it is the exporter's own spelling;
+// keeping it would pin the contents entry to text the heading no longer has.
+function noteFreeHeadingSource(source: string): string {
+  let text = source;
+  for (;;) {
+    const match = /(?:\\protect\s*)?\\(?:footnote|endnote)(?:\[[^\]]*\])?\{/.exec(text);
+    if (!match) return text;
+    const open = (match.index ?? 0) + match[0].length - 1;
+    const close = findMatchingBrace(text, open);
+    if (close < 0) return text;
+    text = text.slice(0, match.index) + text.slice(close + 1);
+  }
+}
+
 // `\section{Title}\label{sec:title}` puts a reference target on the same line
 // as its heading. The label is metadata, not part of the title, so it has to be
 // split off before the braces are matched or the last `}` becomes text.
@@ -4171,10 +4233,15 @@ function parseHeadingBlock(
     /^\\(section|subsection|subsubsection)(\*?)(?:\[([^\]]*)\])?\{([\s\S]*)\}$/,
   );
   if (!heading) return null;
+  const noteFreeTitle = noteFreeHeadingSource(heading[4]);
+  // Only a heading that actually carried a note can have the exporter's
+  // implicit short title; an author's own `\section[Same]{Same}` keeps it.
+  const implicitShort =
+    noteFreeTitle !== heading[4] && heading[3] === noteFreeTitle;
   return {
     level: heading[1] === "section" ? 1 : heading[1] === "subsection" ? 2 : 3,
     title: heading[4],
-    short: heading[3] ?? null,
+    short: heading[3] !== undefined && !implicitShort ? heading[3] : null,
     label: labelMatch ? labelMatch[1] : null,
     unnumbered: heading[2] === "*",
   };
@@ -4614,12 +4681,18 @@ export function latexToDocument(
       continue;
     }
     // The exporter closes the last section with \restoregeometry. It is a page
-    // setup command, not document content, so it never becomes a node.
-    if (/^\\restoregeometry$/.test(block)) continue;
+    // setup command, not document content, so it never becomes a node. The
+    // endnotes block sits just before it, so the two share one block when the
+    // document also has notes.
+    if (/^(?:\\theendnotes\s*)?\\restoregeometry$/.test(block)) continue;
     if (/^\\tableofcontents$/.test(block)) {
       content.push({ type: "toc" });
       continue;
     }
+    // \theendnotes prints the notes collected from the \endnote anchors. It is
+    // generated from those anchors rather than being document content, so the
+    // importer reads the anchors and leaves the block out.
+    if (/^\\theendnotes$/.test(block)) continue;
     if (/^\\noindent\\rule/.test(block)) {
       content.push({ type: "horizontalRule" });
       continue;
@@ -4759,7 +4832,9 @@ export function documentPlainText(document: SentenceDocument): string {
   const visit = (node: DocumentNode): string => {
     if (node.text) return node.text;
     if (node.type === "hardBreak") return "\n";
-    if (node.type === "footnote") return attribute(node, "text") ?? "";
+    if (node.type === "footnote" || node.type === "endnote") {
+      return attribute(node, "text") ?? "";
+    }
     const inner = (node.content ?? []).map(visit).join("");
     return ["paragraph", "heading", "listItem", "blockquote"].includes(node.type)
       ? `${inner}\n\n`

@@ -74,6 +74,7 @@ const INLINE_NODE_TYPES = new Set([
   "citation",
   "crossReference",
   "footnote",
+  "endnote",
   "mathInline",
   "inlineImage",
 ]);
@@ -338,7 +339,7 @@ function plainNodeText(node: unknown): string {
   if (!isObject(node)) return "";
   if (typeof node.text === "string") return node.text;
   if (node.type === "hardBreak") return "\n";
-  if (node.type === "footnote") {
+  if (node.type === "footnote" || node.type === "endnote") {
     const text = node.attrs;
     const value = isObject(text) ? text.text : undefined;
     return typeof value === "string" ? value : "";
@@ -354,6 +355,7 @@ export const ATOM_NODE_TYPES = new Set([
   "citation",
   "crossReference",
   "footnote",
+  "endnote",
   "mathInline",
   "mathBlock",
   "image",
@@ -413,7 +415,7 @@ export function revisionText(document: SentenceDocument): string {
   const visit = (node: DocumentNode): string => {
     if (typeof node.text === "string") return node.text;
     if (node.type === "hardBreak") return "\n";
-    if (node.type === "footnote") {
+    if (node.type === "footnote" || node.type === "endnote") {
       const text = node.attrs?.text;
       return typeof text === "string" ? text : "";
     }

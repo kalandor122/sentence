@@ -185,7 +185,7 @@
       "n": 11,
       "title": "Endnotes",
       "batch": "R2",
-      "status": "gap",
+      "status": "done",
       "idiom": "endnotes package: \\endnote + \\theendnotes",
       "assertion": "\\endnote at the anchor, one \\theendnotes before \\end{document}",
       "acceptance": "Note text appears at document end, never as \\footnote",
