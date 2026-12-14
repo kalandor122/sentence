@@ -221,3 +221,39 @@ describe("Markdown export", () => {
     expect(String(formula?.attrs?.latex ?? "").trim()).toBe("");
   });
 });
+
+describe("date field exports", () => {
+  const paragraph = {
+    type: "doc" as const,
+    content: [
+      {
+        type: "paragraph" as const,
+        content: [
+          { type: "dateField" as const, attrs: { format: "" } },
+          { type: "text" as const, text: " / " },
+          { type: "dateField" as const, attrs: { format: "d MMMM yyyy" } },
+        ],
+      },
+    ],
+  };
+  const plain: ProjectSettings = {
+    ...DEFAULT_SETTINGS,
+    title: "",
+    author: "",
+    subtitle: "",
+    date: "",
+    abstract: "",
+    keywords: "",
+  };
+
+  it("keeps the date format through HTML and Markdown round trips", () => {
+    const markdown = documentToMarkdown(paragraph, plain);
+    expect(markdown).toContain("[date: default]");
+    expect(markdown).toContain("[date: d MMMM yyyy]");
+    expect(markdownToDocument(markdown, plain).document).toEqual(paragraph);
+
+    const html = documentToHtml(paragraph, plain);
+    expect(html).toContain('data-format="d MMMM yyyy"');
+    expect(htmlToDocument(html, plain).document).toEqual(paragraph);
+  });
+});

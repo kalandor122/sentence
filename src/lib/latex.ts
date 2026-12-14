@@ -3790,14 +3790,24 @@ function extractCustomPreamble(
     }
     const defined = text.match(definedName);
     if (defined) {
-      generatedCommands.add(defined[1]);
+      // datetime2 style definitions generated for date fields name commands
+      // the project preamble may also define; only exact generated lines match.
+      if (!defined[1].startsWith("DTM")) generatedCommands.add(defined[1]);
       continue;
     }
     const command = text.match(/^\\([a-zA-Z]+)/);
     // \definecolor names a colour rather than defining a command: only the
     // exact generated header-shade line is Sentence's, and other colour
-    // definitions in the project preamble must survive regeneration.
-    if (command && command[1] !== "definecolor") generatedCommands.add(command[1]);
+    // definitions in the project preamble must survive regeneration. The same
+    // holds for \let (the generated \today restore) and datetime2 commands.
+    if (
+      command &&
+      command[1] !== "definecolor" &&
+      command[1] !== "let" &&
+      !command[1].startsWith("DTM")
+    ) {
+      generatedCommands.add(command[1]);
+    }
   }
 
   const custom: string[] = [];

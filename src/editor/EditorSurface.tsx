@@ -1220,7 +1220,8 @@ export default function EditorSurface({
           name !== "endnote" &&
           name !== "citation" &&
           name !== "crossReference" &&
-          name !== "indexEntry"
+          name !== "indexEntry" &&
+          name !== "dateField"
         ) {
           return false;
         }
@@ -1238,6 +1239,11 @@ export default function EditorSurface({
         if (name === "indexEntry") {
           const term = attrs.term;
           editIndexEntryRef.current(typeof term === "string" ? term : "", selection.from);
+          return true;
+        }
+        if (name === "dateField") {
+          const format = attrs.format;
+          editDateFieldRef.current(typeof format === "string" ? format : "", selection.from);
           return true;
         }
         const text = attrs.text;

@@ -11046,6 +11046,20 @@ describe("date and time field (PAR-43)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
   });
 
+  it("keeps a project \\let and date style in the preamble beside generated styles", () => {
+    const document = dateDocument(["", "yyyy-MM-dd"]);
+    const preamble = [
+      "\\let\\projectAlias\\relax",
+      "\\DTMnewstyle{projectDate}{}{}{}{\\renewcommand*{\\DTMdisplay}[9]{\\number##1}}",
+    ].join("\n");
+    const maintained: ProjectSettings = { ...defaults, preamble };
+    const latex = documentToLatex(document, maintained);
+    const parsed = latexToDocument(latex, maintained);
+    expect(parsed.settings.preamble).toBe(preamble);
+    expect(documentToLatex(parsed.document, parsed.settings)).toContain("\\let\\projectAlias\\relax");
+    expect(parsed.document).toEqual(document);
+  });
+
   it("keeps the committed PAR-43 fixture in step with the exporter", () => {
     const root = resolve(process.cwd(), "qa", "fixtures", "PAR-43");
     const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {

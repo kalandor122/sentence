@@ -253,10 +253,13 @@ function serializeInline(
         }
         case "dateField": {
           const format = attribute(node, "format");
-          const text = formatDateField(format);
-          return mode === "html"
-            ? `<span class="date-field"${format ? ` data-format="${escapeHtml(format)}"` : ""}>${escapeHtml(text)}</span>`
-            : text;
+          if (mode === "html") {
+            const text = formatDateField(format);
+            return `<span class="date-field"${format ? ` data-format="${escapeHtml(format)}"` : ""}>${escapeHtml(text)}</span>`;
+          }
+          // Keep the format in Markdown so importing the export restores the
+          // live field instead of freezing today's date into literal text.
+          return format ? `[date: ${format}]` : "[date: default]";
         }
         case "inlineImage": {
           const src = escapeHtml(imageSource(node));
@@ -639,7 +642,11 @@ function normalizeInline(source: string): string {
     .replace(/\[endnote: ([^\]]+)\]/g, (_, note: string) =>
       `<span class="endnote" data-note="${escapeHtml(note)}"></span>`)
     .replace(/\[ref: ([^\]]+)\]/g, (_, label: string) =>
-      `<a class="cross-reference" data-label="${escapeHtml(label)}"></a>`);
+      `<a class="cross-reference" data-label="${escapeHtml(label)}"></a>`)
+    .replace(/\[date: ([^\]]+)\]/g, (_, raw: string) => {
+      const format = raw === "default" ? "" : raw;
+      return `<span class="date-field"${format ? ` data-format="${escapeHtml(format)}"` : ""}></span>`;
+    });
 }
 
 function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
