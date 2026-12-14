@@ -342,3 +342,26 @@ describe("footnote numbering controls (PAR-32)", () => {
     expect(onSettingsChange).toHaveBeenCalledWith({ footnoteNumberRestart: "eachPage" });
   });
 });
+
+describe("caption number controls (PAR-31)", () => {
+  it("reports figure and table format and start changes to settings", async () => {
+    const onSettingsChange = vi.fn();
+    await mount(ribbon(makeEditor(), "References", { onSettingsChange }));
+    const control = (label: string) => {
+      const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(
+        `[aria-label="${label}"]`,
+      );
+      if (!element) throw new Error(`no control labelled ${label}`);
+      return element;
+    };
+
+    await change(control("Figure caption number format"), "upper-roman");
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ figureNumberFormat: "upper-roman" });
+    await change(control("Table caption number format"), "lower-alpha");
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ tableNumberFormat: "lower-alpha" });
+    await change(control("Figure caption number start"), "4");
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ figureNumberStart: 4 });
+    await change(control("Table caption number start"), "2");
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ tableNumberStart: 2 });
+  });
+});

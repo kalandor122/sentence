@@ -8031,6 +8031,159 @@ describe("footnote numbering", () => {
   });
 });
 
+describe("caption numbering per class (PAR-31)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "image",
+        attrs: { src: "figure.pdf", alt: "Figure body", caption: "FIGCAP" },
+      },
+      {
+        type: "table",
+        attrs: { caption: "TABCAP" },
+        content: [
+          {
+            type: "tableRow",
+            content: [
+              {
+                type: "tableHeader",
+                content: [
+                  { type: "paragraph", content: [{ type: "text", text: "CELL" }] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it("writes no caption numbering commands for the defaults", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\renewcommand{\\thefigure}");
+    expect(latex).not.toContain("\\renewcommand{\\thetable}");
+    expect(latex).not.toContain("\\setcounter{figure}");
+    expect(latex).not.toContain("\\setcounter{table}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.figureNumberFormat).toBe("arabic");
+    expect(parsed.settings.figureNumberStart).toBe(1);
+    expect(parsed.settings.tableNumberFormat).toBe("arabic");
+    expect(parsed.settings.tableNumberStart).toBe(1);
+  });
+
+  it("writes one renewcommand per non-arabic class and round-trips roman numbering", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      figureNumberFormat: "upper-roman",
+      figureNumberStart: 4,
+    };
+    const latex = documentToLatex(document, configured);
+    expect(latex).toContain("\\renewcommand{\\thefigure}{\\Roman{figure}}");
+    expect(latex).not.toContain("\\renewcommand{\\thetable}");
+    expect(latex.match(/\\renewcommand\{\\the(?:figure|table)\}/g) ?? []).toHaveLength(1);
+    expect(latex).toContain("\\setcounter{figure}{3}");
+    expect(latex).not.toContain("\\setcounter{table}");
+    expect(latex.indexOf("\\renewcommand{\\thefigure}")).toBeLessThan(
+      latex.indexOf("\\begin{document}"),
+    );
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.figureNumberFormat).toBe("upper-roman");
+    expect(parsed.settings.figureNumberStart).toBe(4);
+    expect(parsed.settings.tableNumberFormat).toBe("arabic");
+    expect(parsed.settings.tableNumberStart).toBe(1);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps table numbering independent with its own format and start", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      figureNumberFormat: "upper-roman",
+      figureNumberStart: 4,
+      tableNumberFormat: "lower-alpha",
+      tableNumberStart: 2,
+    };
+    const latex = documentToLatex(document, configured);
+    expect(latex.match(/\\renewcommand\{\\the(?:figure|table)\}/g) ?? []).toHaveLength(2);
+    expect(latex).toContain("\\renewcommand{\\thefigure}{\\Roman{figure}}");
+    expect(latex).toContain("\\renewcommand{\\thetable}{\\alph{table}}");
+    expect(latex).toContain("\\setcounter{figure}{3}");
+    expect(latex).toContain("\\setcounter{table}{1}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.figureNumberFormat).toBe("upper-roman");
+    expect(parsed.settings.figureNumberStart).toBe(4);
+    expect(parsed.settings.tableNumberFormat).toBe("lower-alpha");
+    expect(parsed.settings.tableNumberStart).toBe(2);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps a hand-written caption format and other counters in the project preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\setcounter{secnumdepth}{2}",
+      "\\renewcommand{\\thefigure}{\\Roman{figure}}",
+      "\\setcounter{figure}{3}",
+      "\\renewcommand{\\thetable}{\\thesection.\\arabic{table}}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.figureNumberFormat).toBe("upper-roman");
+    expect(parsed.settings.figureNumberStart).toBe(4);
+    expect(parsed.settings.tableNumberFormat).toBe("arabic");
+    // The canonical figure lines belong to settings; the project's own counter
+    // setup and a format the model cannot hold stay in the preamble.
+    expect(parsed.settings.preamble).toBe(
+      [
+        "\\setcounter{secnumdepth}{2}",
+        "\\renewcommand{\\thetable}{\\thesection.\\arabic{table}}",
+      ].join("\n"),
+    );
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported.match(/\\renewcommand\{\\thefigure\}/g) ?? []).toHaveLength(1);
+    expect(exported.match(/\\setcounter\{figure\}/g) ?? []).toHaveLength(1);
+    expect(exported).toContain("\\setcounter{secnumdepth}{2}");
+    expect(exported).toContain(
+      "\\renewcommand{\\thetable}{\\thesection.\\arabic{table}}",
+    );
+    const again = latexToDocument(exported, DEFAULT_SETTINGS);
+    expect(documentToLatex(again.document, again.settings)).toBe(exported);
+  });
+
+  it("keeps the committed PAR-31 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-31");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-31 assertion: one \renewcommand per class whose format is not
+    // arabic, carrying the chosen format.
+    expect(tex.match(/\\renewcommand\{\\the(?:figure|table)\}/g)).toEqual([
+      "\\renewcommand{\\thefigure}",
+    ]);
+    expect(tex).toContain("\\renewcommand{\\thefigure}{\\Roman{figure}}");
+    expect(tex).toContain("\\setcounter{figure}{3}");
+    // Table numbering stays independent: arabic, starting at 1.
+    expect(tex).not.toContain("\\thetable");
+    expect(tex).not.toContain("\\setcounter{table}");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.figureNumberFormat).toBe("upper-roman");
+    expect(parsed.settings.figureNumberStart).toBe(4);
+    expect(parsed.settings.tableNumberFormat).toBe("arabic");
+    expect(parsed.settings.tableNumberStart).toBe(1);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});
+
 describe("hyphenation and justification", () => {
   const document: SentenceDocument = {
     type: "doc",

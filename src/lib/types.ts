@@ -99,6 +99,18 @@ export type DocumentLanguage =
   | "norsk";
 
 /**
+ * How a caption prints its number. LaTeX's default is arabic; the other
+ * formats are the standard \arabic-class counter representations, spelled for
+ * each float class as \renewcommand{\thefigure}{...}.
+ */
+export type CaptionNumberFormat =
+  | "arabic"
+  | "lower-roman"
+  | "upper-roman"
+  | "lower-alpha"
+  | "upper-alpha";
+
+/**
  * Word's line-numbering scope: numbers run straight through the document, or
  * restart at 1 at every section boundary. `lineno` spells the restart with
  * `\linenumbers*`, whose starred form resets the counter.
@@ -219,6 +231,14 @@ export interface ProjectSettings {
   figureCaptionPosition: CaptionPosition;
   /** Where a table's caption prints relative to the rows. */
   tableCaptionPosition: CaptionPosition;
+  /** How a figure's caption number prints; arabic is LaTeX's default. */
+  figureNumberFormat: CaptionNumberFormat;
+  /** The number the first figure prints. */
+  figureNumberStart: number;
+  /** How a table's caption number prints; arabic is LaTeX's default. */
+  tableNumberFormat: CaptionNumberFormat;
+  /** The number the first table prints. */
+  tableNumberStart: number;
   /** How citations and the bibliography are set: numeric [1], APA (Author, 2020) or Harvard. */
   citationStyle: "numeric" | "apa" | "harvard";
   includeToc: boolean;

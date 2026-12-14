@@ -508,6 +508,51 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-31 caption-number fixture with one renewcommand per class",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-31");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      const parsed = latexToDocument(source, fixture.settings);
+      expect(parsed.document).toEqual(fixture.document);
+      expect(parsed.settings.figureNumberFormat).toBe("upper-roman");
+      expect(parsed.settings.figureNumberStart).toBe(4);
+      expect(parsed.settings.tableNumberFormat).toBe("arabic");
+      expect(parsed.settings.tableNumberStart).toBe(1);
+      expect(parsed.settings.preamble).toBe("");
+      // PAR-31 assertion: one \renewcommand per class whose format is not
+      // arabic, carrying the chosen format.
+      expect(source.match(/\\renewcommand\{\\the(?:figure|table)\}/g)).toEqual([
+        "\\renewcommand{\\thefigure}",
+      ]);
+      expect(source).toContain("\\renewcommand{\\thefigure}{\\Roman{figure}}");
+      expect(source).toContain("\\setcounter{figure}{3}");
+      compileFixture("PAR-31");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints figure IV with roman numbering while table numbering stays independent",
+    () => {
+      const { pdf } = compileFixture("PAR-31");
+      const text = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      expect(text).toMatch(/\bFigure\s+IV\b/);
+      expect(text).toMatch(/\bTable\s+1\b/);
+      expect(text).not.toMatch(/\bFigure\s+(?:1|I|V|VI)\b/);
+      expect(text).not.toMatch(/\bTable\s+[IVX]+\b/);
+    },
+    120_000,
+  );
+
   function compileComparison(): { project: string; pdf: string; source: string } {
     const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-24");
     const clean = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");

@@ -1078,6 +1078,96 @@ export default function Ribbon({
                 </select>
               </label>
             </RibbonGroup>
+            <RibbonGroup label="Caption numbers">
+              <label className="ribbon-field">
+                Figure format
+                <select
+                  className="ribbon-select"
+                  aria-label="Figure caption number format"
+                  title="How figure captions are numbered."
+                  value={settings.figureNumberFormat ?? "arabic"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      figureNumberFormat: event.target
+                        .value as ProjectSettings["figureNumberFormat"],
+                    })
+                  }
+                >
+                  <option value="arabic">1, 2, 3</option>
+                  <option value="lower-roman">i, ii, iii</option>
+                  <option value="upper-roman">I, II, III</option>
+                  <option value="lower-alpha">a, b, c</option>
+                  <option value="upper-alpha">A, B, C</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Figure start
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Figure caption number start"
+                  title="The number the first figure prints."
+                  min={1}
+                  max={9999}
+                  step={1}
+                  value={settings.figureNumberStart ?? 1}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      figureNumberStart: Math.max(
+                        1,
+                        Math.min(9999, Number(event.target.value) || 1),
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <label className="ribbon-field">
+                Table format
+                <select
+                  className="ribbon-select"
+                  aria-label="Table caption number format"
+                  title="How table captions are numbered."
+                  value={settings.tableNumberFormat ?? "arabic"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      tableNumberFormat: event.target
+                        .value as ProjectSettings["tableNumberFormat"],
+                    })
+                  }
+                >
+                  <option value="arabic">1, 2, 3</option>
+                  <option value="lower-roman">i, ii, iii</option>
+                  <option value="upper-roman">I, II, III</option>
+                  <option value="lower-alpha">a, b, c</option>
+                  <option value="upper-alpha">A, B, C</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Table start
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Table caption number start"
+                  title="The number the first table prints."
+                  min={1}
+                  max={9999}
+                  step={1}
+                  value={settings.tableNumberStart ?? 1}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      tableNumberStart: Math.max(
+                        1,
+                        Math.min(9999, Number(event.target.value) || 1),
+                      ),
+                    })
+                  }
+                />
+              </label>
+            </RibbonGroup>
             <RibbonGroup label="Contents">
               <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertToc}>
                 <ListTree size={18} />

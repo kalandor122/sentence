@@ -2,6 +2,7 @@ import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
 import type {
   BreakType,
+  CaptionNumberFormat,
   CaptionPosition,
   DocumentLanguage,
   DocumentMark,
@@ -949,6 +950,63 @@ function captionSetupLines(settings: ProjectSettings): string[] {
   }
   if ((settings.tableCaptionPosition ?? "top") === "bottom") {
     lines.push("\\captionsetup[table]{position=bottom}");
+  }
+  return lines;
+}
+
+// LaTeX's counter-representation commands for each caption number format.
+const CAPTION_COUNTER_COMMAND: Record<CaptionNumberFormat, string> = {
+  arabic: "\\arabic",
+  "lower-roman": "\\roman",
+  "upper-roman": "\\Roman",
+  "lower-alpha": "\\alph",
+  "upper-alpha": "\\Alph",
+};
+
+const CAPTION_FORMAT_BY_COMMAND: Record<string, CaptionNumberFormat> = {
+  arabic: "arabic",
+  roman: "lower-roman",
+  Roman: "upper-roman",
+  alph: "lower-alpha",
+  Alph: "upper-alpha",
+};
+
+function captionNumberFormat(
+  settings: ProjectSettings,
+  counter: "figure" | "table",
+): CaptionNumberFormat {
+  const chosen =
+    counter === "figure" ? settings.figureNumberFormat : settings.tableNumberFormat;
+  return chosen && chosen in CAPTION_COUNTER_COMMAND ? chosen : "arabic";
+}
+
+function captionNumberStart(
+  settings: ProjectSettings,
+  counter: "figure" | "table",
+): number {
+  const start =
+    counter === "figure" ? settings.figureNumberStart : settings.tableNumberStart;
+  return typeof start === "number" && Number.isInteger(start) && start >= 1 ? start : 1;
+}
+
+// Caption numbering is per float class: one \renewcommand{\the...} for a
+// format other than LaTeX's arabic default, and a \setcounter for a start
+// value other than 1. Like the ordered-list exporter, the counter holds the
+// last number used, so the first caption prints start only after start - 1 is
+// set. A document that never changed either setting keeps its exact source.
+function captionNumberLines(settings: ProjectSettings): string[] {
+  const lines: string[] = [];
+  for (const counter of ["figure", "table"] as const) {
+    const format = captionNumberFormat(settings, counter);
+    if (format !== "arabic") {
+      lines.push(
+        `\\renewcommand{\\the${counter}}{${CAPTION_COUNTER_COMMAND[format]}{${counter}}}`,
+      );
+    }
+    const start = captionNumberStart(settings, counter);
+    if (start !== 1) {
+      lines.push(`\\setcounter{${counter}}{${start - 1}}`);
+    }
   }
   return lines;
 }
@@ -3311,6 +3369,7 @@ export function documentToLatex(
   const usesCaptionOf =
     hasCaptionedImageInCell(content) || hasCaptionParagraph(content);
   const captionSetups = captionSetupLines(settings);
+  const captionNumbers = captionNumberLines(settings);
   const usesCaption = usesCaptionOf || captionSetups.length > 0;
   // A project preamble may load caption itself with options the model cannot
   // hold (font=, labelfont=). Loading it again with no options after that
@@ -3399,7 +3458,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
+${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -3555,6 +3614,25 @@ function extractCustomPreamble(
       settings.footnoteNumberRestart === "eachPage" &&
       /^\\PassOptionsToPackage\s*\{\s*perpage\s*\}\s*\{\s*footmisc\s*\}$/.test(text)
     ) {
+      continue;
+    }
+    // A hand-written caption number format the model cannot adopt (a
+    // hierarchical prefix, say) is the project's. The exporter's canonical
+    // \renewcommand was already matched by exact text above, and the generic
+    // definition filter must not swallow the rest.
+    if (
+      /^\\(?:renewcommand|newcommand|providecommand|def)\b.*\\the(?:figure|table)\b/.test(
+        text,
+      )
+    ) {
+      custom.push(line.trimEnd());
+      continue;
+    }
+    // Only the exporter's exact \setcounter line (consumed above) belongs to
+    // caption numbering; any other counter setup in the project preamble is
+    // the project's own.
+    if (/^\\setcounter\b/.test(text)) {
+      custom.push(line.trimEnd());
       continue;
     }
     // lineno travels on the generated \usepackage line, so a switch typed on a
@@ -7018,6 +7096,31 @@ export function latexToDocument(
     } else {
       settings.tableCaptionPosition = position[1] as CaptionPosition;
     }
+  }
+  // Caption numbers are per float class: the exporter writes one canonical
+  // \renewcommand per non-arabic class and a \setcounter for a non-1 start.
+  // A source without them keeps LaTeX's defaults; a hand-written format the
+  // model cannot hold stays in the project preamble instead.
+  settings.figureNumberFormat = "arabic";
+  settings.tableNumberFormat = "arabic";
+  settings.figureNumberStart = 1;
+  settings.tableNumberStart = 1;
+  const captionNumberPreamble = stripBodyComments(preambleSource(latex));
+  for (const match of captionNumberPreamble.matchAll(
+    /\\renewcommand\s*\{\s*\\the(figure|table)\s*\}\s*\{\s*\\(arabic|roman|Roman|alph|Alph)\s*\{\s*(figure|table)\s*\}\s*\}/g,
+  )) {
+    if (match[1] !== match[3]) continue;
+    const format = CAPTION_FORMAT_BY_COMMAND[match[2]];
+    if (match[1] === "figure") settings.figureNumberFormat = format;
+    else settings.tableNumberFormat = format;
+  }
+  for (const match of captionNumberPreamble.matchAll(
+    /\\setcounter\s*\{(figure|table)\}\s*\{(-?\d+)\}/g,
+  )) {
+    const value = Number(match[2]);
+    if (!Number.isSafeInteger(value) || value + 1 < 1) continue;
+    if (match[1] === "figure") settings.figureNumberStart = value + 1;
+    else settings.tableNumberStart = value + 1;
   }
   // Modify Style definitions are preamble blocks. The exporter writes them
   // only for styles that differ from the class, so a source without a block
