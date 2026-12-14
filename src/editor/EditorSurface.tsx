@@ -45,6 +45,7 @@ import { paintActiveComment, revealCommentMark } from "./commentReveal";
 import { focusAfterEditor } from "./focus";
 import { changeIndent, nestListItem } from "./indent";
 import { liftEmptyNestedItem, splitListItemKeepingSublist, splitOrderedListOnEmptyItem, toggleList } from "./listToggle";
+import { ListStyle } from "./listStyle";
 import { LineSpacing, setLineSpacing } from "./lineSpacing";
 import { ListNumbering } from "./listNumbering";
 import { PageGaps, setPageGaps } from "./pageGaps";
@@ -928,6 +929,7 @@ export default function EditorSurface({
       CrossReference,
       HeadingLabel,
       ParagraphStyle,
+      ListStyle,
       PageBreak,
       ColumnBreak,
       ContinuousBreak,

@@ -413,6 +413,27 @@ describe("bundled Tectonic PDF pipeline", () => {
   );
 
   it.skipIf(!enabled)(
+    "compiles the PAR-20 list-label fixture with enumitem",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-20");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-20 assertion: the label= value matches the chosen format.
+      expect(source).toContain("\\begin{itemize}[label=$\\blacksquare$]");
+      expect(source).toContain("\\begin{enumerate}[label=\\alph*.]");
+      expect(source).toContain("\\usepackage{enumitem}");
+      compileFixture("PAR-20");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
     "compiles the PAR-12 caption-position fixture with one captionsetup per class",
     () => {
       const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-12");
@@ -739,6 +760,66 @@ describe("bundled Tectonic PDF pipeline", () => {
           Math.max(...line.map((word) => word.xMax)) > textRight - 5;
       });
       expect(released, "the paragraph never returns to the full measure").toBeDefined();
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "keeps a lettered list past z compilable",
+    () => {
+      const directory = resolve(testDirectory, "PAR-20-overflow");
+      mkdirSync(directory, { recursive: true });
+      mkdirSync(cache, { recursive: true });
+      const items: DocumentNode[] = Array.from({ length: 27 }, (_, index) => ({
+        type: "listItem",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: `item ${index + 1}` }] },
+        ],
+      }));
+      const document: SentenceDocument = {
+        type: "doc",
+        content: [
+          {
+            type: "orderedList",
+            attrs: { numberFormat: "lower-alpha" },
+            content: items,
+          },
+        ],
+      };
+      const latex = documentToLatex(document, DEFAULT_SETTINGS);
+      // The chosen label is still \alph*, so the safeguard has to carry the
+      // list past z instead of leaving "Counter too large".
+      expect(latex).toContain("\\begin{enumerate}[label=\\alph*.]");
+      expect(latex).toContain("\\renewcommand{\\@alph}");
+      writeFileSync(resolve(directory, "document.tex"), latex);
+      const result = spawnSync(
+        engine,
+        ["document.tex", "--outdir", directory, "--untrusted"],
+        {
+          cwd: directory,
+          env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+          encoding: "utf8",
+          timeout: 120_000,
+        },
+      );
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints the chosen number format in the PAR-20 fixture",
+    () => {
+      const { pdf } = compileFixture("PAR-20");
+      const text = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // The chosen glyph and format reach the page: a filled square bullet,
+      // a. and b. rather than the default disc and 1. and 2.
+      expect(text).toContain("■");
+      expect(text).toMatch(/\ba\.\s+Alpha number one\./);
+      expect(text).toMatch(/\bb\.\s+Alpha number two\./);
+      expect(text).not.toMatch(/\b1\.\s+Alpha number one\./);
     },
     120_000,
   );

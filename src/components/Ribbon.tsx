@@ -61,6 +61,7 @@ import PageSetupDialog from "./PageSetupDialog";
 import ParagraphDialog from "./ParagraphDialog";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
+import ListFormatControl from "./ListFormatControl";
 import { changeIndent } from "../editor/indent";
 import { isListActive, toggleList } from "../editor/listToggle";
 import { selectionHasText } from "../editor/selection";
@@ -667,6 +668,7 @@ export default function Ribbon({
               <IconButton label="Numbered list" active={editor ? isListActive(editor, "orderedList") : false} disabled={disabled} onClick={() => editor && toggleList(editor, "orderedList")}>
                 <ListOrdered size={18} />
               </IconButton>
+              <ListFormatControl editor={editor} editorVersion={editorVersion} />
               <IconButton label="Increase indent (Ctrl+])" aria-keyshortcuts="Control+]" disabled={disabled || editor?.isActive("table") || editor?.isActive("codeBlock")} onClick={() => editor && changeIndent(editor, false)}>
                 <IndentIncrease size={18} />
               </IconButton>

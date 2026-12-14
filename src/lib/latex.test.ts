@@ -1645,6 +1645,261 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain(nestedLatex);
   });
 
+  it("writes and reads the chosen bullet glyph and number format", () => {
+    const listItem = (text: string): DocumentNode => ({
+      type: "listItem",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          attrs: { bullet: "square" },
+          content: [listItem("hollow")],
+        },
+        {
+          type: "orderedList",
+          attrs: { numberFormat: "lower-alpha" },
+          content: [listItem("first"), listItem("second")],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    // PAR-20 assertion: the label= value matches the chosen format.
+    expect(latex).toContain("\\usepackage{enumitem}");
+    expect(latex).toContain("\\begin{itemize}[label=$\\blacksquare$]");
+    expect(latex).toContain("\\begin{enumerate}[label=\\alph*.]");
+
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(document);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("keeps an unformatted list free of enumitem and label options", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "plain" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).not.toContain("enumitem");
+    expect(latex).toContain("\\begin{itemize}\n\\item plain");
+  });
+
+  it("keeps a chosen number format together with a non-default start", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: { start: 4, numberFormat: "upper-roman" },
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "fourth" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\begin{enumerate}[label=\\Roman*.]\n\\setcounter{enumi}{3}",
+    );
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed.content[0]?.attrs).toEqual({ numberFormat: "upper-roman", start: 4 });
+  });
+
+  it("keeps a chosen default label so a nested list keeps its level's marker", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage{enumitem}",
+      "\\begin{document}",
+      "\\begin{enumerate}[label=\\arabic*.]",
+      "\\item one",
+      "\\begin{enumerate}[label=\\arabic*.]",
+      "\\item two",
+      "\\end{enumerate}",
+      "\\end{enumerate}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const outer = parsed.content[0];
+    expect(outer?.attrs?.numberFormat).toBe("arabic");
+    const nested = outer?.content?.[0]?.content?.[1];
+    expect(nested?.attrs?.numberFormat).toBe("arabic");
+    // Dropping the explicit default would print (a) at level two, not 1.
+    const latex = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(latex.match(/\[label=\\arabic\*\.\]/g)).toHaveLength(2);
+  });
+
+  it("reports a list option the visual model cannot hold", () => {
+    const source = (option: string) =>
+      [
+        "\\documentclass{article}",
+        "\\usepackage{enumitem}",
+        "\\begin{document}",
+        `\\begin{itemize}[${option}]`,
+        "\\item one",
+        "\\end{itemize}",
+        "\\end{document}",
+      ].join("\n");
+    expect(() => latexToDocument(source("label=$\\star$"), DEFAULT_SETTINGS)).toThrow(
+      /unsupported list label/,
+    );
+    expect(() => latexToDocument(source("leftmargin=*"), DEFAULT_SETTINGS)).toThrow(
+      /unsupported list option/,
+    );
+    // No period in the model, so a hand-written \alph* would be rewritten as
+    // \alph*. and print different labels; report it instead.
+    expect(() => latexToDocument(source("label=\\alph*"), DEFAULT_SETTINGS)).toThrow(
+      /unsupported list label/,
+    );
+  });
+
+  it("keeps a chosen marker on a list inside a table cell", () => {
+    const listItem = (text: string): DocumentNode => ({
+      type: "listItem",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "bulletList",
+                      attrs: { bullet: "circle" },
+                      content: [listItem("first"), listItem("second")],
+                    },
+                  ],
+                },
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "orderedList",
+                      attrs: { numberFormat: "lower-roman" },
+                      content: [listItem("one"), listItem("two")],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("$\\circ$~first\\tabularnewline\n$\\circ$~second");
+    expect(latex).toContain("i.~one\\tabularnewline\nii.~two");
+
+    const parsed = latexToDocument(latex, settings).document;
+    const row = parsed.content[0]?.content?.[0]?.content;
+    expect(row?.[0]?.content?.[0]?.attrs).toEqual({ bullet: "circle" });
+    expect(row?.[1]?.content?.[0]?.attrs).toEqual({ numberFormat: "lower-roman" });
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("keeps a lettered list past z compilable", () => {
+    const items = (count: number): DocumentNode[] =>
+      Array.from({ length: count }, (_, index) => ({
+        type: "listItem",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: `item ${index + 1}` }] },
+        ],
+      }));
+    const lettered = (count: number, start?: number): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: { numberFormat: "lower-alpha", ...(start === undefined ? {} : { start }) },
+          content: items(count),
+        },
+      ],
+    });
+    const latex = documentToLatex(lettered(27), settings);
+    // The label stays the idiomatic enumitem spelling; the safeguard keeps
+    // LaTeX's letter counter from stopping with "Counter too large".
+    expect(latex).toContain("\\begin{enumerate}[label=\\alph*.]");
+    expect(latex).toContain("\\let\\sentence@alph\\@alph");
+    expect(latex).toContain(
+      "\\renewcommand{\\@alph}[1]{\\ifnum#1>26 \\number#1\\else\\sentence@alph{#1}\\fi}",
+    );
+    expect(documentToLatex(lettered(27, 27), settings)).toContain("\\sentence@alph");
+
+    // Twenty-six items fit, so an ordinary list carries no safeguard at all.
+    expect(documentToLatex(lettered(26), settings)).not.toContain("sentence@alph");
+  });
+
+  it("writes a marker for a chosen format on a list inside a table cell", () => {
+    const tableWith = (list: DocumentNode): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            { type: "tableRow", content: [{ type: "tableCell", content: [list] }] },
+          ],
+        },
+      ],
+    });
+    const item = (text: string): DocumentNode => ({
+      type: "listItem",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+
+    // A single "i." is ambiguous between roman 1 and alpha 9, so the marker
+    // has to say which format was chosen.
+    const roman = tableWith({
+      type: "orderedList",
+      attrs: { numberFormat: "lower-roman" },
+      content: [item("only")],
+    });
+    const romanLatex = documentToLatex(roman, settings);
+    expect(romanLatex).toContain("% Sentence list number: lower-roman");
+    const parsedRoman = latexToDocument(romanLatex, settings).document;
+    expect(
+      parsedRoman.content[0]?.content?.[0]?.content?.[0]?.content?.[0]?.attrs,
+    ).toEqual({
+      numberFormat: "lower-roman",
+    });
+    expect(documentToLatex(parsedRoman, settings)).toBe(romanLatex);
+
+    // An explicitly chosen default is still a choice: at a nested level the
+    // class prints a different marker, so the attribute has to survive.
+    const disc = tableWith({
+      type: "bulletList",
+      attrs: { bullet: "disc" },
+      content: [item("one")],
+    });
+    const discLatex = documentToLatex(disc, settings);
+    expect(discLatex).toContain("% Sentence list bullet: disc");
+    expect(
+      latexToDocument(discLatex, settings).document.content[0]?.content?.[0]?.content?.[0]
+        ?.content?.[0]?.attrs,
+    ).toEqual({ bullet: "disc" });
+    expect(unrepresentableLatexFeatures(discLatex)).toEqual([]);
+  });
+
   it("keeps two paragraphs of one list item as two paragraphs", () => {
     const document: SentenceDocument = {
       type: "doc",
@@ -7155,6 +7410,23 @@ describe("page numbering", () => {
     );
     expect(parsed.settings.pageNumberFormat).toBe("roman");
     expect(documentPlainText(parsed.document)).toBe("Text.");
+  });
+
+  it("keeps the committed PAR-20 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-20");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-20 assertion: the label= value matches the chosen format.
+    expect(tex).toContain("\\begin{itemize}[label=$\\blacksquare$]");
+    expect(tex).toContain("\\begin{enumerate}[label=\\alph*.]");
+    expect(tex).toContain("\\usepackage{enumitem}");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(latexToDocument(tex, DEFAULT_SETTINGS).document).toEqual(saved.document);
   });
 
   it("keeps the committed PAR-03 fixture in step with the exporter", () => {

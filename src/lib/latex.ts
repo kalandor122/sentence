@@ -5,6 +5,8 @@ import type {
   CaptionPosition,
   DocumentMark,
   DocumentNode,
+  ListBulletStyle,
+  ListNumberFormat,
   ProjectSettings,
   SectionSetup,
   SentenceDocument,
@@ -1270,18 +1272,22 @@ function listInCellToLatex(
   align: LatexColumnAlign,
 ): string {
   const ordered = node.type === "orderedList";
+  const bullet = bulletLabelText(listBulletStyle(node));
+  const format = listNumberFormat(node);
   let number = orderedListStart(node) ?? 1;
   const items = (node.content ?? []).map((item) => {
     const body = (item.content ?? [])
       .map((child) => cellBlockToLatex(child, settings, columns, align))
       .filter(Boolean)
       .join("\\par ");
-    const label = ordered ? `${number}.~` : "\\textbullet~";
+    const label = ordered ? `${orderedLabelText(number, format)}~` : `${bullet}~`;
     if (ordered) number += 1;
     return `${label}${body}`;
   });
+  const marker = listCellMarker(node);
   return [
     "\\begin{tabular}[t]{@{}l@{}}",
+    ...(marker ? [marker] : []),
     items.join("\\tabularnewline\n"),
     "\\end{tabular}",
   ].join("\n");
@@ -1546,6 +1552,205 @@ function dropCapToLatex(
   };
 }
 
+// enumitem spells a chosen marker as `label=`. A list with no choice carries
+// no attribute and stays unlabelled, so an ordinary list keeps exactly the
+// source it had before formatting existed; a list whose marker was chosen out
+// loud keeps the option even when it is the class's default at level one,
+// because at a nested level the default marker is a different glyph.
+const BULLET_LABELS: Record<ListBulletStyle, string> = {
+  disc: "$\\bullet$",
+  circle: "$\\circ$",
+  square: "$\\blacksquare$",
+  dash: "--",
+};
+
+const NUMBER_LABELS: Record<ListNumberFormat, string> = {
+  arabic: "\\arabic*.",
+  "lower-alpha": "\\alph*.",
+  "upper-alpha": "\\Alph*.",
+  "lower-roman": "\\roman*.",
+  "upper-roman": "\\Roman*.",
+};
+
+// LaTeX's letter counters stop at z and its roman counters at 3999, printing
+// "Counter too large" and no PDF. Word keeps counting, so a list beyond the
+// limit gets a preamble safeguard that falls back to the number itself: the
+// same visible label the in-cell form prints for those items.
+const COUNTER_LIMITS: Record<Exclude<ListNumberFormat, "arabic">, number> = {
+  "lower-alpha": 26,
+  "upper-alpha": 26,
+  "lower-roman": 3999,
+  "upper-roman": 3999,
+};
+
+const COUNTER_SAFEGUARDS: Record<
+  Exclude<ListNumberFormat, "arabic">,
+  { saved: string; command: string; limit: number }
+> = {
+  "lower-alpha": { saved: "\\sentence@alph", command: "@alph", limit: 26 },
+  "upper-alpha": { saved: "\\sentence@Alph", command: "@Alph", limit: 26 },
+  "lower-roman": { saved: "\\sentence@roman", command: "@roman", limit: 3999 },
+  "upper-roman": { saved: "\\sentence@Roman", command: "@Roman", limit: 3999 },
+};
+
+function numberedListOverflows(node: DocumentNode): boolean {
+  if (node.type !== "orderedList" || attribute(node, "numberFormat") === null) return false;
+  const format = listNumberFormat(node);
+  if (format === "arabic") return false;
+  const start = orderedListStart(node) ?? 1;
+  return start + (node.content ?? []).length - 1 > COUNTER_LIMITS[format];
+}
+
+// Lists inside a table cell are exported as tabulars and print their labels as
+// text, so only the list environments need the counter safeguard.
+function counterSafeguards(nodes: DocumentNode[] | undefined, inTable = false): Set<Exclude<ListNumberFormat, "arabic">> {
+  const formats = new Set<Exclude<ListNumberFormat, "arabic">>();
+  const visit = (children: DocumentNode[] | undefined, insideTable: boolean) => {
+    for (const node of children ?? []) {
+      if (node.type === "table") {
+        visit(node.content, true);
+        continue;
+      }
+      if (!insideTable && numberedListOverflows(node)) {
+        formats.add(listNumberFormat(node) as Exclude<ListNumberFormat, "arabic">);
+      }
+      visit(node.content, insideTable);
+    }
+  };
+  visit(nodes, inTable);
+  return formats;
+}
+
+function counterSafeguardPreamble(formats: Set<Exclude<ListNumberFormat, "arabic">>): string {
+  if (formats.size === 0) return "";
+  const lines = ["\\makeatletter"];
+  for (const format of formats) {
+    const { saved, command, limit } = COUNTER_SAFEGUARDS[format];
+    lines.push(
+      `\\let${saved}\\${command}`,
+      `\\renewcommand{\\${command}}[1]{\\ifnum#1>${limit} \\number#1\\else${saved}{#1}\\fi}`,
+    );
+  }
+  lines.push("\\makeatother");
+  return `${lines.join("\n")}\n`;
+}
+
+function listBulletStyle(node: DocumentNode): ListBulletStyle {
+  const value = attribute(node, "bullet");
+  return value === "circle" || value === "square" || value === "dash" ? value : "disc";
+}
+
+function listNumberFormat(node: DocumentNode): ListNumberFormat {
+  const value = attribute(node, "numberFormat");
+  switch (value) {
+    case "lower-alpha":
+    case "upper-alpha":
+    case "lower-roman":
+    case "upper-roman":
+      return value;
+    default:
+      return "arabic";
+  }
+}
+
+function listLabelOption(label: string | null): string {
+  return label === null ? "" : `[label=${label}]`;
+}
+
+function bulletListLabel(node: DocumentNode): string | null {
+  return attribute(node, "bullet") === null ? null : BULLET_LABELS[listBulletStyle(node)];
+}
+
+function orderedListLabel(node: DocumentNode): string | null {
+  return attribute(node, "numberFormat") === null
+    ? null
+    : NUMBER_LABELS[listNumberFormat(node)];
+}
+
+// A list inside a table cell is exported as a tabular rather than a list
+// environment, so its marker is printed as text. These helpers spell the same
+// label= choice for that form.
+function bulletLabelText(style: ListBulletStyle): string {
+  return style === "disc" ? "\\textbullet" : BULLET_LABELS[style];
+}
+
+// The in-cell form prints a marker as text, so the label spelling alone cannot
+// say which format was chosen (a single `i.` could be roman 1 or alpha 9). A
+// comment names it for the importer, the way `% Sentence table header:` already
+// carries a fact the tabular itself cannot state.
+function listCellMarker(node: DocumentNode): string | null {
+  if (node.type === "bulletList") {
+    return attribute(node, "bullet") === null
+      ? null
+      : `% Sentence list bullet: ${listBulletStyle(node)}`;
+  }
+  return attribute(node, "numberFormat") === null
+    ? null
+    : `% Sentence list number: ${listNumberFormat(node)}`;
+}
+
+const ROMAN_DIGITS: Array<[number, string]> = [
+  [1000, "m"],
+  [900, "cm"],
+  [500, "d"],
+  [400, "cd"],
+  [100, "c"],
+  [90, "xc"],
+  [50, "l"],
+  [40, "xl"],
+  [10, "x"],
+  [9, "ix"],
+  [5, "v"],
+  [4, "iv"],
+  [1, "i"],
+];
+
+// enumitem's \roman* is the same numeral sequence, so the in-cell form can
+// print it by hand. A number the numeral system cannot express keeps its
+// digits instead of failing the compile.
+function romanLabel(value: number): string | null {
+  if (!Number.isSafeInteger(value) || value < 1 || value > 3999) return null;
+  let rest = value;
+  let label = "";
+  for (const [amount, digits] of ROMAN_DIGITS) {
+    while (rest >= amount) {
+      label += digits;
+      rest -= amount;
+    }
+  }
+  return label;
+}
+
+function alphaLabel(value: number): string | null {
+  return Number.isSafeInteger(value) && value >= 1 && value <= 26
+    ? String.fromCharCode(96 + value)
+    : null;
+}
+
+function orderedLabelText(number: number, format: ListNumberFormat): string {
+  let label: string | null = null;
+  if (format === "lower-alpha") label = alphaLabel(number);
+  else if (format === "upper-alpha") label = alphaLabel(number)?.toUpperCase() ?? null;
+  else if (format === "lower-roman") label = romanLabel(number);
+  else if (format === "upper-roman") label = romanLabel(number)?.toUpperCase() ?? null;
+  return `${label ?? String(number)}.`;
+}
+
+// enumitem is only in the preamble when a list environment actually carries a
+// label, so an unformatted document compiles with the same package set as
+// before. A list in a table cell prints its marker as text instead, so it does
+// not pull the package in.
+function containsListLabel(nodes: DocumentNode[] | undefined, inTable = false): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "table") return containsListLabel(node.content, true);
+    const labelled =
+      (node.type === "bulletList" && attribute(node, "bullet") !== null) ||
+      (node.type === "orderedList" && attribute(node, "numberFormat") !== null);
+    if (!inTable && labelled) return true;
+    return containsListLabel(node.content, inTable);
+  });
+}
+
 // `nested` marks a block inside a list, a quote or another container: a figure
 // there cannot become a wrapfigure, so the plain float is written instead.
 function blockToLatex(
@@ -1629,7 +1834,7 @@ function blockToLatex(
     }
     case "bulletList":
       return [
-        "\\begin{itemize}",
+        `\\begin{itemize}${listLabelOption(bulletListLabel(node))}`,
         ...(node.content ?? []).map((item) => listItemToLatex(item, settings, enumDepth)),
         "\\end{itemize}",
       ].join("\n");
@@ -1642,8 +1847,15 @@ function blockToLatex(
       // continuation in the PDF, so a resumed list never writes one.
       const resumed = node.attrs?.resume === true;
       const counter = ENUM_COUNTERS[Math.min(enumDepth, ENUM_COUNTERS.length - 1)];
+      // enumitem takes every option in one bracket, so a list that both
+      // continues a previous one and chose a marker spells both.
+      const label = orderedListLabel(node);
+      const options = [
+        ...(resumed ? ["resume"] : []),
+        ...(label === null ? [] : [`label=${label}`]),
+      ].join(",");
       return [
-        `\\begin{enumerate}${resumed ? "[resume]" : ""}`,
+        `\\begin{enumerate}${options ? `[${options}]` : ""}`,
         ...(resumed || start === null ? [] : [`\\setcounter{${counter}}{${start - 1}}`]),
         ...(node.content ?? []).map((item) => listItemToLatex(item, settings, enumDepth + 1)),
         "\\end{enumerate}",
@@ -2376,6 +2588,11 @@ export function documentToLatex(
   // has to be loaded before the body.
   const usesTabularx = nodesContainColumnWidths(content);
   const shadedHeader = nodesContainHeaderShade(content);
+  // A chosen bullet or number format is an enumitem label=, so the package is
+  // only written when a list actually carries one. A list that outgrows
+  // \alph or \roman also carries the counter safeguard that keeps it compiling.
+  const usesListLabels = containsListLabel(content);
+  const counterSafeguardsPreamble = counterSafeguardPreamble(counterSafeguards(content));
   // [H] is float's placement. Two columns need it because multicols would
   // otherwise drop a float instead of printing it; one column needs it when the
   // figure is placed in line with the text.
@@ -2398,7 +2615,7 @@ ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}\\usepackage{booktabs}
-${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
+${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
@@ -3967,21 +4184,78 @@ function attachHeadingLabels(blocks: string[]): string[] {
 // instead of storing a document that can never compile.
 const MAX_LIST_DEPTH = 4;
 
+// enumitem prints a chosen marker through `label=`. Read the option back so the
+// visual model keeps the format; any other option (a hand-written leftmargin,
+// an unknown glyph) has no setting and is reported rather than dropped, as an
+// Apply does for other LaTeX it cannot model.
+function parseListLabel(
+  type: "bulletList" | "orderedList",
+  options: string | undefined,
+): { bullet?: ListBulletStyle; numberFormat?: ListNumberFormat } {
+  if (options === undefined) return {};
+  const parts = options.split(",").map((part) => part.trim()).filter(Boolean);
+  const label = parts.length === 1 ? parts[0].match(/^label\s*=\s*([\s\S]+)$/) : null;
+  if (!label) {
+    throw new Error(`Invalid LaTeX: unsupported list option "${options.trim()}".`);
+  }
+  const value = label[1]
+    .trim()
+    .replace(/^\$([\s\S]*)\$$/, "$1")
+    .replace(/\s+/g, "");
+  if (type === "bulletList") {
+    const bullet: ListBulletStyle | null =
+      value === "\\circ"
+        ? "circle"
+        : value === "\\blacksquare"
+          ? "square"
+          : value === "--" || value === "\\textendash"
+            ? "dash"
+            : value === "\\textbullet" || value === "\\bullet"
+              ? "disc"
+              : null;
+    if (bullet === null) {
+      throw new Error(`Invalid LaTeX: unsupported list label "${label[1].trim()}".`);
+    }
+    return { bullet };
+  }
+  // Only the spelling the exporter writes is representable: the model holds no
+  // punctuation setting, so a hand-written `\alph*` (which prints "a" without
+  // the period) is reported instead of silently gaining one.
+  const numberFormat: ListNumberFormat | null =
+    value === "\\alph*."
+      ? "lower-alpha"
+      : value === "\\Alph*."
+        ? "upper-alpha"
+        : value === "\\roman*."
+          ? "lower-roman"
+          : value === "\\Roman*."
+            ? "upper-roman"
+            : value === "\\arabic*."
+              ? "arabic"
+              : null;
+  if (numberFormat === null) {
+    throw new Error(`Invalid LaTeX: unsupported list label "${label[1].trim()}".`);
+  }
+  return { numberFormat };
+}
+
 function parseList(source: string, type: "bulletList" | "orderedList", listDepth = 1): DocumentNode {
   if (listDepth > MAX_LIST_DEPTH) {
     throw new Error("Invalid LaTeX: lists can be nested at most four levels.");
   }
   const environment = type === "bulletList" ? "itemize" : "enumerate";
+  const beginPattern = new RegExp(
+    `^\\\\begin\\{${environment}\\}(?:\\[([^\\]]*)\\])?\\s*`,
+  );
+  const begin = source.match(beginPattern);
+  const options = begin?.[1];
   // enumitem's [resume] is the export spelling for a list that continues the
   // previous one at the same depth, so it is read back onto the list itself.
   const resumeOption =
-    type === "orderedList" && /^\\begin\{enumerate\}\[resume\]/.test(source);
-  const begin =
-    type === "orderedList"
-      ? /^\\begin\{enumerate\}(?:\[resume\])?\s*/
-      : /^\\begin\{itemize\}\s*/;
+    type === "orderedList" &&
+    (options ?? "").split(",").some((option) => option.trim() === "resume");
   let inner = source
-    .replace(begin, "")
+    .replace(beginPattern, "")
     .replace(new RegExp(`\\s*\\\\end\\{${environment}\\}$`), "");
   let start: number | null = null;
   if (type === "orderedList") {
@@ -4010,14 +4284,29 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
     }
   }
   if (starts.length === 0) starts.push({ start: 0, bodyStart: 0 });
+  // [resume] is read above as a continuation, not as a marker choice; the
+  // label parser sees only the remaining options.
+  const labelOptions =
+    options === undefined
+      ? undefined
+      : options
+          .split(",")
+          .map((option) => option.trim())
+          .filter((option) => option && !(type === "orderedList" && option === "resume"))
+          .join(",");
+  const attrs = {
+    ...parseListLabel(type, labelOptions === "" ? undefined : labelOptions),
+    ...(start !== null && start !== 1 ? { start } : {}),
+  };
   return {
     type,
-    // The two are exclusive: [resume] continues the counter and an explicit
-    // \setcounter replaces it.
+    // The two counter spellings are exclusive: [resume] continues the counter
+    // and an explicit \setcounter replaces it. A chosen marker rides along
+    // with either one.
     ...(resume
-      ? { attrs: { resume: true } }
-      : start !== null && start !== 1
-        ? { attrs: { start } }
+      ? { attrs: { ...attrs, resume: true } }
+      : Object.keys(attrs).length > 0
+        ? { attrs }
         : {}),
     content: starts.map((item, index) => ({
       type: "listItem",
@@ -4056,23 +4345,144 @@ function splitListRows(body: string): string[] {
   return rows.map((row) => row.trim()).filter(Boolean);
 }
 
+const IN_CELL_BULLETS: Array<{ prefix: string; style: ListBulletStyle }> = [
+  { prefix: "$\\blacksquare$~", style: "square" },
+  { prefix: "$\\circ$~", style: "circle" },
+  { prefix: "--~", style: "dash" },
+  { prefix: "\\textbullet~", style: "disc" },
+];
+
+function inCellBullet(row: string): { style: ListBulletStyle; body: string } | null {
+  for (const { prefix, style } of IN_CELL_BULLETS) {
+    if (row.startsWith(prefix)) return { style, body: row.slice(prefix.length) };
+  }
+  return null;
+}
+
+const ROMAN_VALUES: Record<string, number> = {
+  i: 1,
+  v: 5,
+  x: 10,
+  l: 50,
+  c: 100,
+  d: 500,
+  m: 1000,
+};
+
+function parseRomanDigits(value: string): number | null {
+  if (!/^[ivxlcdm]+$/.test(value)) return null;
+  let total = 0;
+  let previous = 0;
+  for (let index = value.length - 1; index >= 0; index -= 1) {
+    const digit = ROMAN_VALUES[value[index]];
+    if (digit < previous) total -= digit;
+    else {
+      total += digit;
+      previous = digit;
+    }
+  }
+  return total > 0 && total < 4000 ? total : null;
+}
+
+function inCellNumber(label: string, format: ListNumberFormat): number | null {
+  // Beyond the letter and roman ranges the export prints the number itself.
+  if (/^-?\d+$/.test(label)) return Number(label);
+  if (format === "arabic") return null;
+  if (format === "lower-alpha") return /^[a-z]$/.test(label) ? label.charCodeAt(0) - 96 : null;
+  if (format === "upper-alpha") return /^[A-Z]$/.test(label) ? label.charCodeAt(0) - 64 : null;
+  const isUpperCase = label !== label.toLowerCase();
+  if (isUpperCase !== (format === "upper-roman")) return null;
+  return parseRomanDigits(label.toLowerCase());
+}
+
+// Without a marker the rows themselves have to identify the format, and
+// consecutive labels decide between the letter and roman readings of a single
+// i/v/x. The exporter writes a marker whenever a format was chosen, so this
+// only reads hand-written nested tabulars.
+function inCellOrderedFormat(labels: string[]): ListNumberFormat | null {
+  const first = labels[0];
+  const candidates: ListNumberFormat[] = /^-?\d+$/.test(first)
+    ? ["arabic"]
+    : /^[a-z]$/.test(first)
+      ? ["lower-alpha", "lower-roman"]
+      : /^[A-Z]$/.test(first)
+        ? ["upper-alpha", "upper-roman"]
+        : /^[ivxlcdm]+$/.test(first)
+          ? ["lower-roman"]
+          : /^[IVXLCDM]+$/.test(first)
+            ? ["upper-roman"]
+            : [];
+  for (const format of candidates) {
+    const numbers = labels.map((label) => inCellNumber(label, format));
+    if (numbers.some((number) => number === null)) continue;
+    if (numbers.every((number, index) => index === 0 || number === (numbers[index - 1] as number) + 1)) {
+      return format;
+    }
+  }
+  return null;
+}
+
+function inCellMarker(source: string): {
+  bullet: ListBulletStyle | null;
+  numberFormat: ListNumberFormat | null;
+  rest: string;
+} {
+  const match = source.match(/^\s*% Sentence list (bullet|number): ([a-z-]+)[ \t]*(?:\r?\n|$)/);
+  if (!match) return { bullet: null, numberFormat: null, rest: source };
+  const value = match[2];
+  const bullet =
+    match[1] === "bullet" &&
+    (value === "disc" || value === "circle" || value === "square" || value === "dash")
+      ? value
+      : null;
+  const numberFormat =
+    match[1] === "number" &&
+    (value === "arabic" ||
+      value === "lower-alpha" ||
+      value === "upper-alpha" ||
+      value === "lower-roman" ||
+      value === "upper-roman")
+      ? value
+      : null;
+  return { bullet, numberFormat, rest: source.slice(match[0].length) };
+}
+
 function tableCellListToNode(source: string): DocumentNode | null {
   const match = source.trim().match(IN_CELL_LIST_TABULAR);
   if (!match) return null;
-  const rows = splitListRows(match[1]);
+  const marker = inCellMarker(match[1]);
+  const rows = splitListRows(marker.rest);
   if (rows.length === 0) return null;
-  const bullets = rows.every((row) => row.startsWith("\\textbullet~"));
-  const ordered = rows.map((row) => /^(-?\d+)\.~/.exec(row));
-  if (!bullets && !ordered.every(Boolean)) return null;
-  const start = bullets ? 1 : Number(ordered[0]?.[1] ?? 1);
+  const bulletRows = rows.map(inCellBullet);
+  const firstBullet = bulletRows[0];
+  if (firstBullet && bulletRows.every((row) => row?.style === firstBullet.style)) {
+    const style = marker.bullet ?? firstBullet.style;
+    return {
+      type: "bulletList",
+      ...(style !== "disc" || marker.bullet !== null ? { attrs: { bullet: style } } : {}),
+      content: rows.map((row, index) => ({
+        type: "listItem",
+        content: parseListItemContent(bulletRows[index]?.body ?? row),
+      })),
+    };
+  }
+  const markers = rows.map((row) => row.match(/^([A-Za-z]+|-?\d+)\.~/));
+  if (!markers.every(Boolean)) return null;
+  const labels = markers.map((marker) => marker?.[1] ?? "");
+  const format = marker.numberFormat ?? inCellOrderedFormat(labels);
+  if (format === null) return null;
+  const numbers = labels.map((label) => inCellNumber(label, format));
+  if (numbers.some((number) => number === null)) return null;
+  const start = numbers[0] as number;
+  const attrs: Record<string, string | number> = {};
+  if (format !== "arabic" || marker.numberFormat !== null) attrs.numberFormat = format;
+  if (start !== 1) attrs.start = start;
   return {
-    type: bullets ? "bulletList" : "orderedList",
-    ...(start !== 1 ? { attrs: { start } } : {}),
-    content: rows.map((row) => ({
+    type: "orderedList",
+    ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
+    content: rows.map((row, index) => ({
       type: "listItem",
-      content: parseListItemContent(
-        bullets ? row.slice("\\textbullet~".length) : row.replace(/^-?\d+\.~/, ""),
-      ),
+      content: parseListItemContent(row.slice(markers[index]?.[0].length ?? 0)),
     })),
   };
 }
@@ -4453,14 +4863,25 @@ function stripLatexComment(line: string): string {
   return line;
 }
 
+// `% Sentence ...` comments are structure the visual model writes and reads
+// back (an image's alt text, a table's header flag, a in-cell list's marker),
+// not the author's prose comments.
+function isSentenceMarkerComment(comment: string): boolean {
+  return (
+    comment.startsWith("% Sentence alt:") ||
+    comment.startsWith("% Sentence table header:") ||
+    comment.startsWith("% Sentence list bullet:") ||
+    comment.startsWith("% Sentence list number:")
+  );
+}
+
 // LaTeX drops everything from an unescaped % to the end of the line, so comments
-// must not become body text. The image alt and table header comments are
-// metadata read back while parsing, so they are the comments kept in the body.
+// must not become body text. The metadata markers above are read back while
+// parsing, so they are the comments kept in the body.
 function stripBodyComment(line: string): string {
   for (let index = 0; index < line.length; index += 1) {
     if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
-    const comment = line.slice(index);
-    if (comment.startsWith("% Sentence alt:") || comment.startsWith("% Sentence table header:")) return line;
+    if (isSentenceMarkerComment(line.slice(index))) return line;
     return line.slice(0, index).replace(/[ \t]+$/, "");
   }
   return line;
@@ -5042,8 +5463,7 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   const hasComment = masked.split(/\r?\n/).some((line) => {
     for (let index = 0; index < line.length; index += 1) {
       if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
-      const comment = line.slice(index);
-      return !comment.startsWith("% Sentence alt:") && !comment.startsWith("% Sentence table header:");
+      return !isSentenceMarkerComment(line.slice(index));
     }
     return false;
   });
@@ -5647,11 +6067,11 @@ export function latexToDocument(
       );
       continue;
     }
-    if (/^\\begin\{itemize\}[\s\S]*\\end\{itemize\}$/.test(block)) {
+    if (/^\\begin\{itemize\}(?:\[[^\]]*\])?[\s\S]*\\end\{itemize\}$/.test(block)) {
       content.push(parseList(block, "bulletList"));
       continue;
     }
-    if (/^\\begin\{enumerate\}(?:\[resume\])?[\s\S]*\\end\{enumerate\}$/.test(block)) {
+    if (/^\\begin\{enumerate\}(?:\[[^\]]*\])?[\s\S]*\\end\{enumerate\}$/.test(block)) {
       content.push(parseList(block, "orderedList"));
       continue;
     }

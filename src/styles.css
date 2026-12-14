@@ -1750,6 +1750,45 @@ button:disabled {
   content: "· ";
 }
 
+/* A list whose marker was chosen out loud keeps it at any level. The attribute
+   selectors above sit on the list itself, so they beat the per-level defaults
+   even when the chosen glyph happens to be that level's default. */
+.sentence-editor ul[data-bullet="disc"] > li::marker {
+  content: "• ";
+}
+
+.sentence-editor ul[data-bullet="circle"] > li::marker {
+  content: "◦ ";
+}
+
+.sentence-editor ul[data-bullet="square"] > li::marker {
+  content: "▪ ";
+}
+
+.sentence-editor ul[data-bullet="dash"] > li::marker {
+  content: "– ";
+}
+
+.sentence-editor ol[data-number-format="arabic"] > li::marker {
+  content: counter(list-item, decimal) ". ";
+}
+
+.sentence-editor ol[data-number-format="lower-alpha"] > li::marker {
+  content: counter(list-item, lower-alpha) ". ";
+}
+
+.sentence-editor ol[data-number-format="upper-alpha"] > li::marker {
+  content: counter(list-item, upper-alpha) ". ";
+}
+
+.sentence-editor ol[data-number-format="lower-roman"] > li::marker {
+  content: counter(list-item, lower-roman) ". ";
+}
+
+.sentence-editor ol[data-number-format="upper-roman"] > li::marker {
+  content: counter(list-item, upper-roman) ". ";
+}
+
 .sentence-editor img {
   display: block;
   max-width: 100%;
@@ -4331,6 +4370,38 @@ button:disabled {
   padding: 0;
   border: 0;
   accent-color: var(--accent);
+}
+
+/* List format popover: one button per glyph or number style. */
+.list-format-panel {
+  width: 210px;
+}
+
+.list-format-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.list-format-choice {
+  min-width: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.list-format-choice:hover {
+  background: var(--chrome-strong);
+}
+
+.list-format-choice[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* Zotero import (Bibliography dialog) */

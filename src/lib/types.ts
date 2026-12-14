@@ -53,6 +53,24 @@ export type CaptionPosition = "top" | "bottom";
 export type LineNumberRestart = "continuous" | "eachSection";
 
 /**
+ * The glyph a bullet list prints, one of Word's standard bullet styles. The
+ * visual model keeps the four a paper uses; the LaTeX export spells each as an
+ * enumitem `label=` (disc is LaTeX's own default and needs no option).
+ */
+export type ListBulletStyle = "disc" | "circle" | "square" | "dash";
+
+/**
+ * How a numbered list counts: 1., a., A., i. or I. (Word's Define New Number
+ * Format). Arabic is the LaTeX default; the rest are enumitem labels.
+ */
+export type ListNumberFormat =
+  | "arabic"
+  | "lower-alpha"
+  | "upper-alpha"
+  | "lower-roman"
+  | "upper-roman";
+
+/**
  * The break a pageBreak-family node asks for: a new page, the next column of a
  * two-column layout, or a new page after flushing pending floats. The document
  * stores each as its own node type (`pageBreak`, `columnBreak`,

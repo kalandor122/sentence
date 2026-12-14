@@ -325,7 +325,7 @@
       "n": 20,
       "title": "Bullet glyph and number format",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "enumitem label= / \\renewcommand{\\labelitemi}",
       "assertion": "label= value matches the chosen format",
       "acceptance": "Glyph and format render as chosen",
