@@ -835,6 +835,22 @@ button:disabled {
   gap: 3px;
 }
 
+/* Word stacks the Font group: family, size and colours on one row, the effect
+   toggles on a second. The second row costs height, not width, so the Home tab
+   still fits 1280px. */
+.ribbon-font-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.ribbon-font-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
 .ribbon-group > span {
   align-self: end;
   color: #8b8e86;

@@ -10,6 +10,8 @@ import {
   Bold,
   BookMarked,
   Braces,
+  CaseSensitive,
+  CaseUpper,
   ChevronDown,
   Code2,
   Columns2,
@@ -27,6 +29,7 @@ import {
   ListTree,
   MessageSquareText,
   Monitor,
+  MoveHorizontal,
   NotebookText,
   PanelRight,
   Paperclip,
@@ -518,68 +521,101 @@ export default function Ribbon({
               </IconButton>
             </RibbonGroup>
             <RibbonGroup label="Font">
-              <select
-                className="ribbon-select font-select"
-                value={TEXT_FONTS.some((font) => font.key === activeFont) ? activeFont : "default"}
-                disabled={disabled}
-                onChange={(event) => {
-                  if (!editor) return;
-                  if (event.target.value === "default") {
-                    editor.chain().focus().unsetMark("fontFamily").run();
-                  } else {
-                    editor.chain().focus().setMark("fontFamily", { family: event.target.value }).run();
-                  }
-                }}
-                aria-label="Font"
-              >
-                {TEXT_FONTS.map((font) => (
-                  <option key={font.key} value={font.key}>{font.label}</option>
-                ))}
-              </select>
-              <select
-                className="ribbon-select size-select"
-                value={TEXT_SIZES.some((size) => size.key === activeSize) ? activeSize : "normal"}
-                disabled={disabled}
-                onChange={(event) => {
-                  if (!editor) return;
-                  if (event.target.value === "normal") {
-                    editor.chain().focus().unsetMark("fontSize").run();
-                  } else {
-                    editor.chain().focus().setMark("fontSize", { size: event.target.value }).run();
-                  }
-                }}
-                aria-label="Font size"
-              >
-                {TEXT_SIZES.map((size) => (
-                  <option key={size.key} value={size.key}>{size.label}</option>
-                ))}
-              </select>
-              <ColorPalette
-                label="Text color"
-                noneLabel="No color"
-                icon={<Baseline size={17} />}
-                colors={TEXT_COLORS}
-                activeColor={activeTextColor}
-                disabled={disabled}
-                onPick={(color) => {
-                  if (!editor) return;
-                  if (!color) editor.chain().focus().unsetMark("color").run();
-                  else editor.chain().focus().setMark("color", { color }).run();
-                }}
-              />
-              <ColorPalette
-                label="Highlight"
-                noneLabel="No highlight"
-                icon={<Highlighter size={17} />}
-                colors={HIGHLIGHT_COLORS}
-                activeColor={activeHighlight}
-                disabled={disabled}
-                onPick={(color) => {
-                  if (!editor) return;
-                  if (!color) editor.chain().focus().unsetMark("highlight").run();
-                  else editor.chain().focus().setMark("highlight", { color }).run();
-                }}
-              />
+              <div className="ribbon-font-actions">
+                <div className="ribbon-font-row">
+                  <select
+                    className="ribbon-select font-select"
+                    value={TEXT_FONTS.some((font) => font.key === activeFont) ? activeFont : "default"}
+                    disabled={disabled}
+                    onChange={(event) => {
+                      if (!editor) return;
+                      if (event.target.value === "default") {
+                        editor.chain().focus().unsetMark("fontFamily").run();
+                      } else {
+                        editor.chain().focus().setMark("fontFamily", { family: event.target.value }).run();
+                      }
+                    }}
+                    aria-label="Font"
+                  >
+                    {TEXT_FONTS.map((font) => (
+                      <option key={font.key} value={font.key}>{font.label}</option>
+                    ))}
+                  </select>
+                  <select
+                    className="ribbon-select size-select"
+                    value={TEXT_SIZES.some((size) => size.key === activeSize) ? activeSize : "normal"}
+                    disabled={disabled}
+                    onChange={(event) => {
+                      if (!editor) return;
+                      if (event.target.value === "normal") {
+                        editor.chain().focus().unsetMark("fontSize").run();
+                      } else {
+                        editor.chain().focus().setMark("fontSize", { size: event.target.value }).run();
+                      }
+                    }}
+                    aria-label="Font size"
+                  >
+                    {TEXT_SIZES.map((size) => (
+                      <option key={size.key} value={size.key}>{size.label}</option>
+                    ))}
+                  </select>
+                  <ColorPalette
+                    label="Text color"
+                    noneLabel="No color"
+                    icon={<Baseline size={17} />}
+                    colors={TEXT_COLORS}
+                    activeColor={activeTextColor}
+                    disabled={disabled}
+                    onPick={(color) => {
+                      if (!editor) return;
+                      if (!color) editor.chain().focus().unsetMark("color").run();
+                      else editor.chain().focus().setMark("color", { color }).run();
+                    }}
+                  />
+                  <ColorPalette
+                    label="Highlight"
+                    noneLabel="No highlight"
+                    icon={<Highlighter size={17} />}
+                    colors={HIGHLIGHT_COLORS}
+                    activeColor={activeHighlight}
+                    disabled={disabled}
+                    onPick={(color) => {
+                      if (!editor) return;
+                      if (!color) editor.chain().focus().unsetMark("highlight").run();
+                      else editor.chain().focus().setMark("highlight", { color }).run();
+                    }}
+                  />
+                </div>
+                <div className="ribbon-font-row">
+                  <IconButton
+                    compact
+                    label="Small caps"
+                    active={editor?.isActive("smallCaps")}
+                    disabled={disabled}
+                    onClick={() => editor?.chain().focus().toggleMark("smallCaps").run()}
+                  >
+                    <CaseSensitive size={15} />
+                  </IconButton>
+                  <IconButton
+                    compact
+                    label="All caps"
+                    active={editor?.isActive("allCaps")}
+                    disabled={disabled}
+                    onClick={() => editor?.chain().focus().toggleMark("allCaps").run()}
+                  >
+                    <CaseUpper size={15} />
+                  </IconButton>
+                  <IconButton
+                    compact
+                    label="Letter spacing"
+                    active={editor?.isActive("letterSpacing")}
+                    disabled={disabled}
+                    onClick={() => editor?.chain().focus().toggleMark("letterSpacing").run()}
+                  >
+                    <MoveHorizontal size={15} />
+                  </IconButton>
+                </div>
+              </div>
             </RibbonGroup>
             <RibbonGroup label="Format">
               <IconButton label="Bold (Ctrl+B)" active={editor?.isActive("bold")} disabled={disabled} onClick={() => editor?.chain().focus().toggleBold().run()}>

@@ -810,6 +810,19 @@ function applyMarks(text: string, marks: DocumentMark[] | undefined): string {
       case "subscript":
         rendered = `\\textsubscript{${rendered}}`;
         break;
+      case "smallCaps":
+        rendered = `\\textsc{${rendered}}`;
+        break;
+      case "allCaps":
+        rendered = `\\MakeUppercase{${rendered}}`;
+        break;
+      case "letterSpacing": {
+        const amount = typeof mark.attrs?.amount === "string" ? mark.attrs.amount : "";
+        rendered = /^-?\d+$/.test(amount)
+          ? `\\textls[${amount}]{${rendered}}`
+          : `\\textls{${rendered}}`;
+        break;
+      }
       case "link": {
         const href = typeof mark.attrs?.href === "string" ? mark.attrs.href : "";
         // A link whose text is the address is what \url prints; writing it back
@@ -1541,23 +1554,33 @@ function imageToLatex(
 
 const SERIF_FONT_SPEC =
   "Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic";
+// \textsc needs a small-caps face, not just a font with the smcp feature.
+// Latin Modern keeps its small caps in a separate family; TeX Gyre ships them
+// inside the regular OTF. The options are only written when the document uses
+// small caps, so every other source keeps its exact previous preamble.
+const ROMAN_SMALL_CAPS_OPTION = ", SmallCapsFont=lmromancaps10-regular";
+const GYRE_SMALL_CAPS_OPTION = ", SmallCapsFeatures={Letters=SmallCaps}";
 
-function typographyPackages(settings: ProjectSettings): string {
+function typographyPackages(settings: ProjectSettings, smallCaps: boolean): string {
   const mainFont =
     settings.fontFamily === "times"
       ? "texgyretermes"
       : settings.fontFamily === "palatino"
         ? "texgyrepagella"
         : "lmroman10";
+  const mainSmallCaps =
+    settings.fontFamily === "default" ? ROMAN_SMALL_CAPS_OPTION : GYRE_SMALL_CAPS_OPTION;
+  const gyreSmallCaps = smallCaps ? GYRE_SMALL_CAPS_OPTION : "";
+  const mainOptions = `${SERIF_FONT_SPEC}${smallCaps ? mainSmallCaps : ""}`;
   const lines = [
     "\\usepackage{fontspec}",
-    `\\setmainfont[${SERIF_FONT_SPEC}]{${mainFont}}`,
+    `\\setmainfont[${mainOptions}]{${mainFont}}`,
     "\\setsansfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-oblique, BoldItalicFont=*-boldoblique]{lmsans10}",
     "\\setmonofont[Extension=.otf, UprightFont=*-regular, BoldFont=*-regular, ItalicFont=*-italic, BoldItalicFont=*-italic]{lmmono10}",
-    `\\newfontfamily\\sentenceTimes[${SERIF_FONT_SPEC}]{texgyretermes}`,
-    `\\newfontfamily\\sentenceArial[${SERIF_FONT_SPEC}]{texgyreheros}`,
-    `\\newfontfamily\\sentenceCourier[${SERIF_FONT_SPEC}]{texgyrecursor}`,
-    `\\newfontfamily\\sentencePalatino[${SERIF_FONT_SPEC}]{texgyrepagella}`,
+    `\\newfontfamily\\sentenceTimes[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyretermes}`,
+    `\\newfontfamily\\sentenceArial[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyreheros}`,
+    `\\newfontfamily\\sentenceCourier[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyrecursor}`,
+    `\\newfontfamily\\sentencePalatino[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyrepagella}`,
   ];
   if (settings.lineSpacing !== "single") {
     lines.push("\\usepackage{setspace}");
@@ -1572,6 +1595,26 @@ function typographyPackages(settings: ProjectSettings): string {
   }
   if (settings.paragraphSpacing === "indent") lines.push("\\setlength{\\parindent}{1.5em}");
   return lines.join("\n");
+}
+
+// Tectonic runs XeTeX, where microtype refuses to letterspace at all
+// ("Letterspacing currently doesn't work with xetex"). fontspec's LetterSpace
+// feature does the same job, so \textls keeps its name and its amount
+// (thousandths of an em; LetterSpace counts hundredths). The edef is needed
+// because \addfontfeatures' key parser will not evaluate an expression itself.
+// Only documents that letter-space carry this block.
+function letterSpacingPreamble(): string {
+  return [
+    "% XeTeX (Tectonic) cannot use microtype's letterspacing; fontspec's",
+    "% LetterSpace tracks the same way. Amounts stay in thousandths of an em.",
+    "\\ifdefined\\XeTeXversion",
+    "\\DeclareRobustCommand{\\textls}[2][]{%",
+    "  {\\def\\sentencelsamount{10}%",
+    "   \\if\\relax\\detokenize{#1}\\relax\\else\\edef\\sentencelsamount{\\the\\numexpr#1/10\\relax}\\fi",
+    "   \\edef\\sentencelsapply{\\noexpand\\addfontfeatures{LetterSpace=\\sentencelsamount}}%",
+    "   \\sentencelsapply #2}}",
+    "\\fi",
+  ].join("\n");
 }
 
 const MARGIN_GEOMETRY: Record<ProjectSettings["margins"], string> = {
@@ -1928,7 +1971,17 @@ export function documentToLatex(
     .filter(Boolean)
     .join("\n");
 
-  const typography = typographyPackages(settings);
+  // A footnote keeps its markup in a plain string and a raw-LaTeX block is
+  // written verbatim, so the emitted body decides too: a \textsc or \textls
+  // that only survives there still needs its preamble support.
+  const usesSmallCaps = containsMark(content, "smallCaps") || body.includes("\\textsc{");
+  // A heading's \MakeUppercase also runs while hyperref expands the PDF
+  // bookmark, whose string version cannot execute it; the preamble teaches
+  // hyperref to print the argument unchanged there.
+  const usesAllCaps = containsMark(content, "allCaps") || body.includes("\\MakeUppercase{");
+  const usesLetterSpacing =
+    containsMark(content, "letterSpacing") || /\\textls(?:\[|\{)/.test(body);
+  const typography = typographyPackages(settings, usesSmallCaps);
   // Word's Layout ▸ Hyphenation. Automatic is TeX's own behaviour plus
   // microtype's finer spacing; none uses an infinite penalty, because TeX has
   // no "off" switch. The two lines are mutually exclusive, so a source carries
@@ -1980,8 +2033,8 @@ ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrap
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
-${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
-${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
+${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
+${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
@@ -2363,9 +2416,11 @@ function footnoteSourceText(source: string): string {
       const close = findMatchingBrace(source, index);
       if (close > 0) {
         const inner = footnoteSourceText(source.slice(index + 1, close));
-        // Braces directly after a command name are that command's argument, and
-        // a style group is markup the note keeps; any other group is grouping.
-        const argument = /\\[a-zA-Z]+$/.test(text) || parseStyleGroup(inner) !== null;
+        // Braces directly after a command name (or its optional argument, as
+        // \textls[250]{...} has) are that command's argument, and a style group
+        // is markup the note keeps; any other group is grouping.
+        const argument =
+          /\\[a-zA-Z]+(?:\[[^\]]*\])?$/.test(text) || parseStyleGroup(inner) !== null;
         text += argument ? `{${inner}}` : inner;
         index = close + 1;
         continue;
@@ -2581,7 +2636,9 @@ function parseInline(
       }
     }
 
-    const markMatch = remainder.match(/^\\(textbf|textit|emph|underline|sout|texttt|textsuperscript|textsubscript)\{/);
+    const markMatch = remainder.match(
+      /^\\(textbf|textit|emph|underline|sout|texttt|textsuperscript|textsubscript|textsc|textls|MakeUppercase)(?:\[(-?\d+)\])?\{/,
+    );
     if (markMatch) {
       flush();
       const command = markMatch[1];
@@ -2604,9 +2661,20 @@ function parseInline(
         texttt: "code",
         textsuperscript: "superscript",
         textsubscript: "subscript",
+        textsc: "smallCaps",
+        textls: "letterSpacing",
+        MakeUppercase: "allCaps",
       };
+      // \textls takes an optional tracking amount in thousandths of an em;
+      // keeping it on the mark means a hand-written amount round-trips. The
+      // attribute stays present (null for the default) because that is the
+      // shape the editor gives the mark, so a saved document round-trips whole.
+      const mark: DocumentMark =
+        command === "textls"
+          ? { type: markType[command], attrs: { amount: markMatch[2] ?? null } }
+          : { type: markType[command] };
       for (const node of nested) {
-        node.marks = [...(node.marks ?? []), { type: markType[command] }];
+        node.marks = [...(node.marks ?? []), mark];
         content.push(node);
       }
       index = cursor;

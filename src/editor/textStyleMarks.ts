@@ -107,6 +107,87 @@ export const ColorMark = Mark.create({
   },
 });
 
+// Word's Font ▸ Effects: run-level casing and tracking. Each one maps onto the
+// LaTeX command that prints it, and the editor shows the same shape the PDF
+// will.
+export const SmallCapsMark = Mark.create({
+  name: "smallCaps",
+
+  parseHTML() {
+    return [{ tag: "span[data-small-caps]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-small-caps": "",
+        style: "font-variant: small-caps",
+      }),
+      0,
+    ];
+  },
+});
+
+export const AllCapsMark = Mark.create({
+  name: "allCaps",
+
+  parseHTML() {
+    return [{ tag: "span[data-all-caps]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-all-caps": "",
+        style: "text-transform: uppercase",
+      }),
+      0,
+    ];
+  },
+});
+
+// The amount is thousandths of an em, as \textls and microtype count it; the
+// default is Word-like light tracking.
+function letterSpacingEm(attributes: Record<string, unknown> | undefined): number {
+  const amount = Number.parseInt(stringAttr(attributes, "amount"), 10);
+  return Number.isFinite(amount) ? amount / 1000 : 0.1;
+}
+
+export const LetterSpacingMark = Mark.create({
+  name: "letterSpacing",
+
+  addAttributes() {
+    return {
+      amount: { default: null },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: "span[data-letter-spacing]",
+        getAttrs: (element) => ({
+          amount: element.getAttribute("data-letter-spacing") || null,
+        }),
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const amount = stringAttr(HTMLAttributes, "amount");
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-letter-spacing": amount,
+        style: `letter-spacing: ${letterSpacingEm(HTMLAttributes)}em`,
+      }),
+      0,
+    ];
+  },
+});
+
 export const HighlightMark = Mark.create({
   name: "highlight",
 

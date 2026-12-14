@@ -4815,6 +4815,87 @@ describe("LaTeX generation", () => {
     expect(plainLatex).not.toContain("xcolor");
   });
 
+  it("serializes and round-trips small caps, all caps and letter spacing", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Small caps " },
+            { type: "text", text: "Sentence", marks: [{ type: "smallCaps" }] },
+            { type: "text", text: ", all caps " },
+            { type: "text", text: "sentence", marks: [{ type: "allCaps" }] },
+            { type: "text", text: " and tracked " },
+            {
+              type: "text",
+              text: "words",
+              marks: [{ type: "letterSpacing", attrs: { amount: null } }],
+            },
+            { type: "text", text: " with an amount " },
+            {
+              type: "text",
+              text: "wider",
+              marks: [{ type: "letterSpacing", attrs: { amount: "250" } }],
+            },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    // The assertion: each effect writes the command the spec chose.
+    expect(latex).toContain("\\textsc{Sentence}");
+    expect(latex).toContain("\\MakeUppercase{sentence}");
+    expect(latex).toContain("\\textls{words}");
+    expect(latex).toContain("\\textls[250]{wider}");
+    // XeTeX needs fontspec's LetterSpace because microtype cannot letterspace
+    // there; the compatibility definition only travels with a spaced run.
+    expect(latex).toContain("\\DeclareRobustCommand{\\textls}");
+    expect(latex).toContain("SmallCapsFont=lmromancaps10-regular");
+    // hyperref cannot expand \MakeUppercase in a PDF bookmark string.
+    expect(latex).toContain("\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}");
+    // The acceptance: every effect round-trips.
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("keeps the previous preamble when no text effect is used", () => {
+    const latex = documentToLatex(
+      {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Plain." }] }],
+      },
+      settings,
+    );
+    expect(latex).not.toContain("SmallCapsFont");
+    expect(latex).not.toContain("\\textls");
+    expect(latex).not.toContain("pdfstringdefDisableCommands");
+  });
+
+  it("keeps a footnote's text effects compiling", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "A note" },
+            {
+              type: "footnote",
+              attrs: { text: "see \\textsc{ibid} and \\textls[250]{spaced}" },
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    // The optional amount must not cost the note its argument braces.
+    expect(latex).toContain("\\footnote{see \\textsc{ibid} and \\textls[250]{spaced}}");
+    expect(latex).toContain("SmallCapsFont=lmromancaps10-regular");
+    expect(latex).toContain("\\DeclareRobustCommand{\\textls}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
   it("loads xcolor when a formula uses a colour command", () => {
     const latex = documentToLatex(
       {

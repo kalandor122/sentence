@@ -41,6 +41,10 @@ const hasPdftohtml = (() => {
   const probe = spawnSync("pdftohtml", ["-v"], { encoding: "utf8" });
   return probe.error === undefined && probe.status === 0;
 })();
+const hasPdffonts = (() => {
+  const probe = spawnSync("pdffonts", ["-v"], { encoding: "utf8" });
+  return probe.error === undefined && probe.status === 0;
+})();
 
 function compileFixture(
   fixtureId: string,
@@ -945,6 +949,27 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-10 text-effects fixture with one command per effect",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-10");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      expect(body).toContain("\\textsc{Sentence}");
+      expect(body).toContain("\\MakeUppercase{sentence}");
+      expect(body).toContain("\\textls{Sentence}");
+      compileFixture("PAR-10");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "prints the quote and the caption of the PAR-06 fixture",
     () => {
@@ -1121,6 +1146,50 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(lines.find((line) => line.endsWith("Beta one."))).toBe(
         "2 Beta one.",
       );
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext || !hasPdffonts)(
+    "prints the three PAR-10 effects with the expected glyph case",
+    () => {
+      const { pdf } = compileFixture("PAR-10");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // \MakeUppercase turns the lower-case source word into capitals.
+      expect(layout).toContain("All caps SENTENCE.");
+      expect(layout).toContain("Plain Sentence.");
+      // \textsc sets the run in capitals too, but at x-height. pdftotext maps
+      // the small-cap glyphs back to lower-case characters, so the embedded
+      // face is the proof that the glyph case really changed.
+      const fonts = spawnSync("pdffonts", [pdf], { encoding: "utf8" }).stdout;
+      expect(fonts).toContain("LMRomanCaps10");
+      // \textls widens the same word: the tracked run measures longer than the
+      // plain one by more than a rounding error.
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const words = [
+        ...bbox.matchAll(
+          /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g,
+        ),
+      ].map((match) => ({
+        xMin: Number(match[1]),
+        yMin: Number(match[2]),
+        xMax: Number(match[3]),
+        text: match[5],
+      }));
+      const textAfter = (label: string) => {
+        const anchor = words.find((word) => word.text === label);
+        expect(anchor, `label ${label} in the PDF`).toBeDefined();
+        return words.filter(
+          (word) => Math.abs(word.yMin - (anchor?.yMin ?? 0)) < 1 && word.xMin > (anchor?.xMax ?? 0),
+        );
+      };
+      const span = (line: typeof words) =>
+        Math.max(...line.map((word) => word.xMax)) - Math.min(...line.map((word) => word.xMin));
+      expect(span(textAfter("Spaced"))).toBeGreaterThan(span(textAfter("Plain")) + 2);
     },
     120_000,
   );

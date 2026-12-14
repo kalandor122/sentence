@@ -70,10 +70,13 @@ import {
 } from "./pagination";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
 import {
+  AllCapsMark,
   ColorMark,
   FontFamilyMark,
   FontSizeMark,
   HighlightMark,
+  LetterSpacingMark,
+  SmallCapsMark,
 } from "./textStyleMarks";
 import { CaptionTable } from "./table";
 import { setGeneratedToc, setTocDocumentClass, setTocTitle } from "./TocBlock";
@@ -910,6 +913,9 @@ export default function EditorSurface({
       FontSizeMark,
       ColorMark,
       HighlightMark,
+      SmallCapsMark,
+      AllCapsMark,
+      LetterSpacingMark,
       MathInline,
       MathBlock,
       Citation,
