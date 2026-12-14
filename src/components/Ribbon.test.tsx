@@ -320,3 +320,24 @@ describe("Paragraph dialog: Indents and Spacing tab", () => {
     expect(attrs?.lineSpacing ?? null).toBeNull();
   });
 });
+
+describe("footnote numbering controls (PAR-32)", () => {
+  it("changes the marker format and per-page restart from the References tab", async () => {
+    const onSettingsChange = vi.fn();
+    await mount(ribbon(makeEditor(), "References", { onSettingsChange }));
+    const format = document.querySelector<HTMLSelectElement>(
+      '[aria-label="Footnote number format"]',
+    );
+    const restart = document.querySelector<HTMLSelectElement>(
+      '[aria-label="Footnote number restart"]',
+    );
+    if (!format || !restart) throw new Error("no footnote numbering controls");
+    expect(format.value).toBe("arabic");
+    expect(restart.value).toBe("continuous");
+
+    await change(format, "lower-alpha");
+    await change(restart, "eachPage");
+    expect(onSettingsChange).toHaveBeenCalledWith({ footnoteNumberFormat: "lower-alpha" });
+    expect(onSettingsChange).toHaveBeenCalledWith({ footnoteNumberRestart: "eachPage" });
+  });
+});

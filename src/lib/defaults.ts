@@ -33,6 +33,8 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   citationStyle: "numeric",
   includeToc: false,
   pageNumberFormat: "arabic",
+  footnoteNumberFormat: "arabic",
+  footnoteNumberRestart: "continuous",
   pageNumberStart: 1,
   pageNumberXOfY: false,
   header: "",

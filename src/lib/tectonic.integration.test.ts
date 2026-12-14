@@ -1807,4 +1807,69 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-32 footnote numbering fixture",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-32");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      const parsed = latexToDocument(source, fixture.settings);
+      expect(parsed.document).toEqual(fixture.document);
+      // PAR-32 assertion: the format command is one \renewcommand, and
+      // footmisc's perpage option is the only restart spelling.
+      expect(source).toContain("\\renewcommand{\\thefootnote}{\\alph{footnote}}");
+      expect(source.match(/\\renewcommand\{\\thefootnote\}/g)).toHaveLength(1);
+      expect(source).toContain("\\usepackage[perpage]{footmisc}");
+      expect(source.match(/footmisc/g)).toHaveLength(1);
+      expect(parsed.settings.footnoteNumberFormat).toBe("lower-alpha");
+      expect(parsed.settings.footnoteNumberRestart).toBe("eachPage");
+      expect(parsed.settings.preamble).toBe("");
+      expect(documentToLatex(parsed.document, parsed.settings)).toBe(source);
+      compileFixture("PAR-32");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "restarts footnotes as a and as 1 on the second page",
+    () => {
+      const pagesOf = (pdf: string) =>
+        spawnSync("pdftotext", ["-layout", pdf, "-"], { encoding: "utf8" })
+          .stdout.split("\f")
+          .map((page) => page.trim())
+          .filter(Boolean);
+      const { pdf } = compileFixture("PAR-32");
+      const pages = pagesOf(pdf);
+      expect(pages).toHaveLength(2);
+      // Letters render as a, and page two starts over at a instead of b.
+      expect(pages[0]).toMatch(/\ba\s+First page note\./);
+      expect(pages[1]).toMatch(/\ba\s+Second page note\./);
+      expect(pages[1]).not.toMatch(/\bb\s+Second page note\./);
+
+      // The same restart with arabic markers goes back to 1 on page two.
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-32");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      const arabic = compileSource(
+        "PAR-32-arabic",
+        documentToLatex(fixture.document, {
+          ...fixture.settings,
+          footnoteNumberFormat: "arabic",
+        }),
+      );
+      const arabicPages = pagesOf(arabic.pdf);
+      expect(arabicPages).toHaveLength(2);
+      expect(arabicPages[0]).toMatch(/\b1\s+First page note\./);
+      expect(arabicPages[1]).toMatch(/\b1\s+Second page note\./);
+      expect(arabicPages[1]).not.toMatch(/\b2\s+Second page note\./);
+    },
+    120_000,
+  );
 });

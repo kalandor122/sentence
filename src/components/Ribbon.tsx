@@ -933,6 +933,49 @@ export default function Ribbon({
                 <span>Cross-reference</span>
               </button>
             </RibbonGroup>
+            <RibbonGroup label="Footnotes">
+              <label className="ribbon-field">
+                Format
+                <select
+                  className="ribbon-select"
+                  aria-label="Footnote number format"
+                  title="How footnote markers print: 1, a, A, i or I."
+                  value={settings.footnoteNumberFormat ?? "arabic"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      footnoteNumberFormat: event.target
+                        .value as ProjectSettings["footnoteNumberFormat"],
+                    })
+                  }
+                >
+                  <option value="arabic">1, 2, 3</option>
+                  <option value="lower-alpha">a, b, c</option>
+                  <option value="upper-alpha">A, B, C</option>
+                  <option value="lower-roman">i, ii, iii</option>
+                  <option value="upper-roman">I, II, III</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Restart
+                <select
+                  className="ribbon-select"
+                  aria-label="Footnote number restart"
+                  title="Continuous numbers run through the document; restart each page goes back to 1 on every page."
+                  value={settings.footnoteNumberRestart ?? "continuous"}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      footnoteNumberRestart: event.target
+                        .value as ProjectSettings["footnoteNumberRestart"],
+                    })
+                  }
+                >
+                  <option value="continuous">Continuous</option>
+                  <option value="eachPage">Restart each page</option>
+                </select>
+              </label>
+            </RibbonGroup>
             <RibbonGroup label="Style">
               <label className="ribbon-field">
                 Citations

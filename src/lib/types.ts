@@ -39,6 +39,23 @@ export interface SectionSetup {
 export type PageNumberFormat = "arabic" | "roman";
 
 /**
+ * How a footnote marker prints. Arabic is LaTeX's own default; the other
+ * formats redefine \thefootnote with the matching counter command.
+ */
+export type FootnoteNumberFormat =
+  | "arabic"
+  | "lower-alpha"
+  | "upper-alpha"
+  | "lower-roman"
+  | "upper-roman";
+
+/**
+ * Word's footnote numbering scope: continuous through the document, or
+ * restarting at 1 on each page. footmisc's perpage option carries the restart.
+ */
+export type FootnoteNumberRestart = "continuous" | "eachPage";
+
+/**
  * Which side of a float its caption prints on. LaTeX's usual order is the
  * figure caption below the picture and the table caption above the rows; the
  * exporter writes a class's setting only when it moves away from that order.
@@ -166,6 +183,10 @@ export interface ProjectSettings {
   includeToc: boolean;
   /** Page number format: 1, 2 (arabic) or i, ii (roman). */
   pageNumberFormat: PageNumberFormat;
+  /** Footnote marker format; arabic is LaTeX's own default. */
+  footnoteNumberFormat: FootnoteNumberFormat;
+  /** Footnote markers run continuously or restart at 1 on each page. */
+  footnoteNumberRestart: FootnoteNumberRestart;
   /** The number printed on the first page; the body starts at 1 by default. */
   pageNumberStart: number;
   /** Print "n of N" in the footer, using the last page as the total. */

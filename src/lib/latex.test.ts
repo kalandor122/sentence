@@ -7550,6 +7550,182 @@ describe("page numbering", () => {
   });
 });
 
+describe("footnote numbering", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "One." },
+          { type: "footnote", attrs: { text: "First note." } },
+        ],
+      },
+      { type: "pageBreak" },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Two." },
+          { type: "footnote", attrs: { text: "Second note." } },
+        ],
+      },
+    ],
+  };
+
+  it("writes no footnote numbering commands for the defaults", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\renewcommand{\\thefootnote}");
+    expect(latex).not.toContain("footmisc");
+    expect(latex).not.toContain("perpage");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.footnoteNumberFormat).toBe("arabic");
+    expect(parsed.settings.footnoteNumberRestart).toBe("continuous");
+    expect(parsed.settings.preamble).toBe("");
+  });
+
+  it("writes the format command only when the format is not arabic", () => {
+    for (const [format, command] of [
+      ["lower-alpha", "\\alph"],
+      ["upper-alpha", "\\Alph"],
+      ["lower-roman", "\\roman"],
+      ["upper-roman", "\\Roman"],
+    ] as const) {
+      const latex = documentToLatex(document, {
+        ...DEFAULT_SETTINGS,
+        footnoteNumberFormat: format,
+      });
+      expect(latex).toContain(
+        `\\renewcommand{\\thefootnote}{${command}{footnote}}`,
+      );
+      expect(latex).not.toContain("footmisc");
+      const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+      expect(parsed.document).toEqual(document);
+      expect(parsed.settings.footnoteNumberFormat).toBe(format);
+      expect(parsed.settings.footnoteNumberRestart).toBe("continuous");
+      // The generated definition stays out of the project preamble.
+      expect(parsed.settings.preamble).toBe("");
+    }
+  });
+
+  it("writes footmisc perpage only when numbering restarts each page", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      footnoteNumberRestart: "eachPage",
+    });
+    expect(latex).toContain("\\usepackage[perpage]{footmisc}");
+    expect(latex).not.toContain("\\renewcommand{\\thefootnote}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.footnoteNumberFormat).toBe("arabic");
+    expect(parsed.settings.footnoteNumberRestart).toBe("eachPage");
+    expect(parsed.settings.preamble).toBe("");
+  });
+
+  it("round-trips the format and per-page restart", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      footnoteNumberFormat: "lower-alpha",
+      footnoteNumberRestart: "eachPage",
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.footnoteNumberFormat).toBe("lower-alpha");
+    expect(parsed.settings.footnoteNumberRestart).toBe("eachPage");
+    expect(parsed.settings.preamble).toBe("");
+    // A second export is byte-identical, so a save/load cycle does not drift.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("normalizes a brace-less format definition out of the preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\renewcommand\\thefootnote{\\roman{footnote}}",
+      "\\begin{document}",
+      "Text.\\footnote{Note.}",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.footnoteNumberFormat).toBe("lower-roman");
+    expect(parsed.settings.preamble).toBe("");
+  });
+
+  it("keeps a hand-written override and lets the chosen format win", () => {
+    const preamble = "\\renewcommand{\\thefootnote}{\\fnsymbol{footnote}}";
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      footnoteNumberFormat: "lower-alpha",
+      preamble,
+    });
+    const override = latex.indexOf(preamble);
+    const generated = latex.indexOf("\\renewcommand{\\thefootnote}{\\alph{footnote}}");
+    expect(override).toBeGreaterThan(-1);
+    expect(generated).toBeGreaterThan(override);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.footnoteNumberFormat).toBe("lower-alpha");
+    expect(parsed.settings.preamble).toContain("\\fnsymbol{footnote}");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("passes perpage to a project-loaded footmisc and keeps its options", () => {
+    const preamble = "\\usepackage[para]{footmisc}";
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      footnoteNumberRestart: "eachPage",
+      preamble,
+    });
+    expect(latex).toContain("\\PassOptionsToPackage{perpage}{footmisc}");
+    expect(latex.match(/\\usepackage(?:\[[^\]]*\])?\{footmisc\}/g)).toHaveLength(1);
+    expect(latex).toContain(preamble);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.footnoteNumberRestart).toBe("eachPage");
+    expect(parsed.settings.preamble).toBe(preamble);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps a footmisc load's extra options on import", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[perpage,para]{footmisc}",
+      "\\begin{document}",
+      "Text.\\footnote{Note.}",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.footnoteNumberRestart).toBe("eachPage");
+    expect(parsed.settings.preamble).toBe("\\usepackage[perpage,para]{footmisc}");
+    const latex = documentToLatex(parsed.document, parsed.settings);
+    expect(latex).toContain("\\usepackage[perpage,para]{footmisc}");
+    expect(latex).not.toContain("\\PassOptionsToPackage");
+    expect(latex.match(/\\usepackage(?:\[[^\]]*\])?\{footmisc\}/g)).toHaveLength(1);
+  });
+
+  it("keeps the committed PAR-32 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-32");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-32 assertion: one format command, and footmisc only for perpage.
+    expect(tex).toContain("\\renewcommand{\\thefootnote}{\\alph{footnote}}");
+    expect(tex.match(/\\renewcommand\{\\thefootnote\}/g)).toHaveLength(1);
+    expect(tex).toContain("\\usepackage[perpage]{footmisc}");
+    expect(tex.match(/footmisc/g)).toHaveLength(1);
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.footnoteNumberFormat).toBe("lower-alpha");
+    expect(parsed.settings.footnoteNumberRestart).toBe("eachPage");
+    expect(parsed.settings.preamble).toBe("");
+  });
+});
+
 describe("hyphenation and justification", () => {
   const document: SentenceDocument = {
     type: "doc",

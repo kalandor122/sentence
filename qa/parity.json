@@ -528,7 +528,7 @@
       "n": 32,
       "title": "Footnote numbering format and restart",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\renewcommand{\\thefootnote}{\\alph{footnote}} + footmisc's perpage for restart-per-page",
       "assertion": "format command only when the format is not arabic; perpage only when the restart scope is per page",
       "acceptance": "page 2 footnotes restart at 1 under per-page restart; letters render as a; round-trip stable",

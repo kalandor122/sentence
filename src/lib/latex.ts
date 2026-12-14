@@ -6,6 +6,7 @@ import type {
   DocumentMark,
   DocumentNode,
   EditableParagraphStyle,
+  FootnoteNumberFormat,
   ListBulletStyle,
   ListNumberFormat,
   ParagraphStyleDefinition,
@@ -26,6 +27,30 @@ import {
   STYLE_LATEX,
   type ParagraphStyleKey,
 } from "./textStyles";
+
+// The counter command behind each Word footnote format. Arabic is LaTeX's
+// default and never needs a \renewcommand; the rest spell \thefootnote.
+const FOOTNOTE_FORMAT_COUNTER: Record<FootnoteNumberFormat, string> = {
+  arabic: "arabic",
+  "lower-alpha": "alph",
+  "upper-alpha": "Alph",
+  "lower-roman": "roman",
+  "upper-roman": "Roman",
+};
+
+// A \thefootnote definition the model can hold, in any spacing or brace-less
+// spelling, and any definition at all so an unknown format stays in the
+// project preamble instead of being silently dropped.
+const FOOTNOTE_FORMAT_DEFINITION =
+  /^\\(?:re)?newcommand\*?\s*(?:\{\s*\\thefootnote\s*\}|\\thefootnote(?![a-zA-Z]))\s*\{\s*\\(?:arabic|alph|Alph|roman|Roman)\s*\{\s*footnote\s*\}\s*\}\s*$/;
+
+function isFootnoteDefinitionLine(text: string): boolean {
+  return (
+    /^\\(?:(?:re)?newcommand|providecommand)\*?\s*(?:\{\s*\\thefootnote\s*\}|\\thefootnote(?![a-zA-Z]))/.test(
+      text,
+    ) || /^\\def\s*\\thefootnote(?![a-zA-Z])/.test(text)
+  );
+}
 
 const SPECIAL_CHARACTERS: Record<string, string> = {
   "\\": "\\textbackslash{}",
@@ -3136,6 +3161,37 @@ export function documentToLatex(
   // generated \captionsetup lines after it.
   const captionFromPreamble = usesCaption && preambleLoadsPackage(preamble, "caption");
   const usesTableFootnotes = nodesContainTableFootnote(content);
+  // Word's footnote numbering: a non-arabic marker format redefines
+  // \thefootnote, and restarting each page comes from footmisc's perpage
+  // option. Both stay out of the source for the defaults so an untouched
+  // document keeps the .tex it always had.
+  const footnoteNumberFormat = settings.footnoteNumberFormat ?? "arabic";
+  const footnoteFormatCommand =
+    footnoteNumberFormat === "arabic"
+      ? ""
+      : `\\renewcommand{\\thefootnote}{\\${FOOTNOTE_FORMAT_COUNTER[footnoteNumberFormat]}{footnote}}`;
+  const footnoteRestartPerPage =
+    (settings.footnoteNumberRestart ?? "continuous") === "eachPage";
+  // A project preamble may load footmisc itself (with or without other
+  // options). Loading it a second time would raise an option clash, so pass
+  // the perpage option to the project's own load instead.
+  const preambleFootmisc = [
+    ...stripBodyComments(preamble).matchAll(
+      /\\usepackage\s*(?:\[([^\]]*)\])?\s*\{[^}]*\bfootmisc\b[^}]*\}/g,
+    ),
+  ];
+  const preambleFootmiscPerPage = preambleFootmisc.some((match) =>
+    (match[1] ?? "")
+      .split(",")
+      .some((option) => option.trim() === "perpage"),
+  );
+  const footnotePackagesPreamble = !footnoteRestartPerPage
+    ? ""
+    : preambleFootmisc.length > 0
+      ? preambleFootmiscPerPage
+        ? ""
+        : "\\PassOptionsToPackage{perpage}{footmisc}\n"
+      : "\\usepackage[perpage]{footmisc}\n";
   const usesDropCap = nodesContainDropCap(content);
   // \needspace is the only package the line-and-page-break recipe needs; a
   // document without keep-with-next must not gain it.
@@ -3177,7 +3233,7 @@ ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafe
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
-${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
+${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
@@ -3186,7 +3242,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${title}
+${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -3322,12 +3378,32 @@ function extractCustomPreamble(
       custom.push(line.trimEnd());
       continue;
     }
+    // A \thefootnote definition the model can hold is rewritten by the
+    // exporter; one with an unknown format stays the project's.
+    if (isFootnoteDefinitionLine(text)) {
+      if (!FOOTNOTE_FORMAT_DEFINITION.test(text)) custom.push(line.trimEnd());
+      continue;
+    }
+    // footmisc's perpage option travels as \PassOptionsToPackage when the
+    // project preamble loads footmisc itself, so the model owns that line.
+    if (
+      settings.footnoteNumberRestart === "eachPage" &&
+      /^\\PassOptionsToPackage\s*\{\s*perpage\s*\}\s*\{\s*footmisc\s*\}$/.test(text)
+    ) {
+      continue;
+    }
     // lineno travels on the generated \usepackage line, so a switch typed on a
     // line of its own is the same page setup the settings already hold.
     if (settings.lineNumbers && /^\\(?:linenumbers\*?|nolinenumbers)$/.test(text)) continue;
     const packages = text.match(/^\\usepackage(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (packages) {
       const names = packages[2].split(",").map((name) => name.trim()).filter(Boolean);
+      // A footmisc load the exporter did not write carries project options or
+      // belongs to the preamble; keep it whole instead of dropping it by name.
+      if (names.length === 1 && names[0] === "footmisc") {
+        custom.push(line.trimEnd());
+        continue;
+      }
       const kept = names.filter((name) => !generatedPackages.has(name));
       if (kept.length === 0) {
         // The caption package carries options (font=, labelfont=) the model
@@ -6417,6 +6493,34 @@ export function latexToDocument(
     settings.citationStyle = "harvard";
   } else if (/\\bibliographystyle\{(plain|plainnat)\}/.test(latex)) {
     settings.citationStyle = "numeric";
+  }
+
+  // Footnote numbering is document-wide: a format is a \renewcommand of
+  // \thefootnote in the preamble, and footmisc's perpage option restarts the
+  // counter on each page. A source without either is the LaTeX default.
+  settings.footnoteNumberFormat = "arabic";
+  settings.footnoteNumberRestart = "continuous";
+  const footnotePreamble = stripBodyComments(preambleSource(latex));
+  for (const footnoteFormatMatch of footnotePreamble.matchAll(
+    /\\renewcommand\*?\s*(?:\{\s*\\thefootnote\s*\}|\\thefootnote(?![a-zA-Z]))\s*\{\s*\\([a-zA-Z]+)\s*\{\s*footnote\s*\}\s*\}/g,
+  )) {
+    const format = (
+      Object.entries(FOOTNOTE_FORMAT_COUNTER) as [FootnoteNumberFormat, string][]
+    ).find(([, counter]) => counter === footnoteFormatMatch[1])?.[0];
+    settings.footnoteNumberFormat = format ?? "arabic";
+  }
+  const footnotePackageOptions = [
+    ...footnotePreamble.matchAll(
+      /\\usepackage\s*\[([^\]]*)\]\s*\{[^}]*\bfootmisc\b[^}]*\}/g,
+    ),
+    ...footnotePreamble.matchAll(
+      /\\PassOptionsToPackage\s*\{([^}]*)\}\s*\{[^}]*\bfootmisc\b[^}]*\}/g,
+    ),
+  ]
+    .flatMap((match) => match[1].split(","))
+    .map((option) => option.trim());
+  if (footnotePackageOptions.includes("perpage")) {
+    settings.footnoteNumberRestart = "eachPage";
   }
 
   // Line numbering is document-wide. lineno's plain \linenumbers runs the

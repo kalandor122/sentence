@@ -30,6 +30,8 @@
     "citationStyle": "numeric",
     "includeToc": false,
     "pageNumberFormat": "arabic",
+    "footnoteNumberFormat": "arabic",
+    "footnoteNumberRestart": "continuous",
     "pageNumberStart": 1,
     "pageNumberXOfY": false,
     "header": "",
