@@ -3,6 +3,7 @@ import { pageGeometry } from "../editor/pagination";
 import type {
   BreakType,
   CaptionPosition,
+  DocumentLanguage,
   DocumentMark,
   DocumentNode,
   EditableParagraphStyle,
@@ -879,6 +880,41 @@ function hasCaptionParagraph(nodes: DocumentNode[] | undefined): boolean {
       (node.type === "paragraph" && attribute(node, "style") === "caption") ||
       hasCaptionParagraph(node.content),
   );
+}
+
+const DOCUMENT_LANGUAGES: DocumentLanguage[] = [
+  "english",
+  "german",
+  "french",
+  "spanish",
+  "italian",
+  "portuguese",
+  "dutch",
+  "swedish",
+  "danish",
+  "norsk",
+];
+
+function isDocumentLanguage(value: string): value is DocumentLanguage {
+  return (DOCUMENT_LANGUAGES as string[]).includes(value);
+}
+
+// The model names languages by their babel option. Babel accepts a list where
+// `main=<lang>` picks the main language and otherwise the last language wins;
+// the exporter writes a single option equal to the chosen language.
+function babelLanguageFromOptions(options: string): DocumentLanguage | null {
+  let main: DocumentLanguage | null = null;
+  let last: DocumentLanguage | null = null;
+  for (const raw of options.split(",")) {
+    const entry = raw.trim();
+    if (!entry) continue;
+    const mainMatch = entry.match(/^main\s*=\s*(.+)$/);
+    const name = (mainMatch ? mainMatch[1] : entry).trim();
+    if (!isDocumentLanguage(name)) continue;
+    if (mainMatch) main = name;
+    else last = name;
+  }
+  return main ?? last;
 }
 
 // Whether the project's own preamble already loads a package. Comments are
@@ -3207,6 +3243,12 @@ export function documentToLatex(
   const usesLetterSpacing =
     containsMark(content, "letterSpacing") || /\\textls(?:\[|\{)/.test(body);
   const typography = typographyPackages(settings, usesSmallCaps);
+  // Document language. English is the class default and omits babel so an
+  // untouched project keeps byte-identical source; any other language loads
+  // babel, whose patterns hyphenate words in that language.
+  const language = settings.language ?? "english";
+  const babelPreamble =
+    language === "english" ? "" : `\\usepackage[${language}]{babel}\n`;
   // Word's Layout ▸ Hyphenation. Automatic is TeX's own behaviour plus
   // microtype's finer spacing; none uses an infinite penalty, because TeX has
   // no "off" switch. The two lines are mutually exclusive, so a source carries
@@ -3314,7 +3356,7 @@ ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
-${hyphenationPreamble}
+${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
@@ -3420,6 +3462,14 @@ function extractCustomPreamble(
     // package now. Keeping the retired line would re-emit it after the package
     // and pin the old font, so even switching to Default would not take effect.
     if (RETIRED_MAIN_FONT_LINES.has(text)) continue;
+    // The class default omits babel, so an explicit load of the chosen
+    // language (English included) is still the language setting's own
+    // spelling and must not be kept as project preamble: a second load would
+    // clash when the language changes.
+    const babelLoad = text.match(/^\\usepackage\s*\[([^\]]*)\]\s*\{babel\}$/);
+    if (babelLoad && babelLoad[1].trim() === (settings.language ?? "english")) {
+      continue;
+    }
     const insideGroup = (maskedLines[index] ?? "").trim() === "";
     const count = generatedLines.get(text) ?? 0;
     if (count > 0 && (!insideGroup || generatedGroupDepth > 0)) {
@@ -6842,6 +6892,19 @@ export function latexToDocument(
     .some((line) => line.trim() === "\\raggedright")
     ? "left"
     : "justify";
+  // Document language comes from the babel package's option list. A source
+  // without babel is the class's own English default.
+  const languagePreamble = stripBodyComments(preambleSource(latex));
+  let language: DocumentLanguage = "english";
+  for (const match of languagePreamble.matchAll(
+    /\\usepackage\s*\[([^\]]*)\]\s*\{([^}]*)\}/g,
+  )) {
+    const names = match[2].split(",").map((name) => name.trim());
+    if (!names.includes("babel")) continue;
+    const parsedLanguage = babelLanguageFromOptions(match[1]);
+    if (parsedLanguage) language = parsedLanguage;
+  }
+  settings.language = language;
   // Only macros from the user's own preamble lines may be expanded; the
   // generated preamble is Sentence's, not the project's.
   const macros = preambleMacros(

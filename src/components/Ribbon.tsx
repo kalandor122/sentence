@@ -89,6 +89,19 @@ import { nextTabIndex } from "../lib/tabKeys";
 
 const TABS: RibbonTab[] = ["File", "Home", "Insert", "Layout", "References", "Review", "Paper", "View", "Git"];
 
+const LANGUAGE_OPTIONS: { value: ProjectSettings["language"]; label: string }[] = [
+  { value: "english", label: "English" },
+  { value: "german", label: "German" },
+  { value: "french", label: "French" },
+  { value: "spanish", label: "Spanish" },
+  { value: "italian", label: "Italian" },
+  { value: "portuguese", label: "Portuguese" },
+  { value: "dutch", label: "Dutch" },
+  { value: "swedish", label: "Swedish" },
+  { value: "danish", label: "Danish" },
+  { value: "norsk", label: "Norwegian" },
+];
+
 interface RibbonProps {
   editor: Editor | null;
   activeTab: RibbonTab;
@@ -844,6 +857,19 @@ export default function Ribbon({
               <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
             </RibbonGroup>
             <RibbonGroup label="Hyphenation">
+              <label className="ribbon-field">
+                Language
+                <select
+                  aria-label="Document language"
+                  title="Sets the document's babel language and hyphenation patterns; English is the class default."
+                  value={settings.language ?? "english"}
+                  onChange={(event) => onSettingsChange({ language: event.target.value as ProjectSettings["language"] })}
+                >
+                  {LANGUAGE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </label>
               <label className="ribbon-field">
                 Hyphenate
                 <select

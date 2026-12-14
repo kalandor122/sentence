@@ -783,7 +783,7 @@
       "n": 47,
       "title": "Document language",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "\\usepackage[<lang>]{babel}, omitted only when the language is the class default",
       "assertion": "the babel option equals the chosen language; hyphenation follows it",
       "acceptance": "a German fixture hyphenates German words in the PDF and carries babel german; round-trip keeps the language",

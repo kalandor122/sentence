@@ -1020,6 +1020,45 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-47 document language fixture",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-47");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-47 assertion: the babel option equals the chosen language and
+      // automatic hyphenation stays on, following that language.
+      expect(source).toContain("\\usepackage[german]{babel}");
+      expect(source).toContain("\\usepackage{microtype}");
+      const parsed = latexToDocument(source, fixture.settings);
+      expect(parsed.settings.language).toBe("german");
+      expect(parsed.settings.preamble).toBe("");
+      expect(documentToLatex(parsed.document, parsed.settings)).toBe(source);
+      compileFixture("PAR-47");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "hyphenates German words in the PAR-47 fixture's PDF",
+    () => {
+      const { pdf } = compileFixture("PAR-47");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // German babel patterns split this compound at its syllable boundaries;
+      // under the class-default English patterns the word stays whole.
+      expect(layout).toMatch(/Rindfleischetikettierungs-\s*\n/);
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "prints the PAR-11 note text after the body, not as a footnote",
     () => {

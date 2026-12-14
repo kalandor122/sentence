@@ -22,6 +22,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   margins: "normal",
   fontFamily: "default",
   lineSpacing: "single",
+  language: "english",
   hyphenation: "auto",
   justification: "justify",
   paragraphSpacing: "indent",

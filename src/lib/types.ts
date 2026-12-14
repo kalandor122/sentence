@@ -82,6 +82,23 @@ export type FootnoteNumberRestart = "continuous" | "eachPage";
 export type CaptionPosition = "top" | "bottom";
 
 /**
+ * Document language, named by its babel option. English is the class default
+ * and emits no babel load; any other choice writes
+ * `\usepackage[<language>]{babel}` so hyphenation follows the language.
+ */
+export type DocumentLanguage =
+  | "english"
+  | "german"
+  | "french"
+  | "spanish"
+  | "italian"
+  | "portuguese"
+  | "dutch"
+  | "swedish"
+  | "danish"
+  | "norsk";
+
+/**
  * Word's line-numbering scope: numbers run straight through the document, or
  * restart at 1 at every section boundary. `lineno` spells the restart with
  * `\linenumbers*`, whose starred form resets the counter.
@@ -177,6 +194,11 @@ export interface ProjectSettings {
   margins: "normal" | "narrow" | "wide";
   fontFamily: "default" | "times" | "palatino";
   lineSpacing: "single" | "onehalf" | "double";
+  /**
+   * Document language: babel's hyphenation patterns and language-specific
+   * typography. English keeps the class default and emits no babel package.
+   */
+  language: DocumentLanguage;
   /**
    * Word's Layout ▸ Hyphenation. Automatic lets TeX break words and loads
    * microtype; none forbids breaks with an infinite penalty.

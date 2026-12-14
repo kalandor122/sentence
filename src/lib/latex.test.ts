@@ -8123,6 +8123,139 @@ describe("hyphenation and justification", () => {
   });
 });
 
+describe("document language", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "A language probe." }] },
+    ],
+  };
+
+  it("omits babel for the class-default English", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("babel");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("english");
+  });
+
+  it("loads babel with the chosen language and keeps hyphenation", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      language: "german",
+    });
+    expect(latex).toContain("\\usepackage[german]{babel}");
+    expect(latex).toContain("\\usepackage{microtype}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("german");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps babel beside the hyphenation-off penalties", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      language: "german",
+      hyphenation: "none",
+    });
+    expect(latex).toContain("\\usepackage[german]{babel}");
+    expect(latex).toContain("\\hyphenpenalty=10000");
+    expect(latex).not.toContain("\\usepackage{microtype}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("german");
+    expect(parsed.settings.hyphenation).toBe("none");
+  });
+
+  it("reads a hand-written babel language without keeping it as project preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[german]{babel}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("german");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toContain(
+      "\\usepackage[german]{babel}",
+    );
+  });
+
+  it("reads babel's main= option and the last language in a list", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[french,main=german]{babel}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    expect(latexToDocument(source, DEFAULT_SETTINGS).settings.language).toBe("german");
+    const last = [
+      "\\documentclass{article}",
+      "\\usepackage[english,french]{babel}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    expect(latexToDocument(last, DEFAULT_SETTINGS).settings.language).toBe("french");
+  });
+
+  it("drops an explicit English babel load, since English is the default", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[english]{babel}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("english");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).not.toContain("babel");
+  });
+
+  it("ignores a commented-out babel load", () => {
+    const source = [
+      "\\documentclass{article}",
+      "% \\usepackage[german]{babel}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("english");
+  });
+
+  it("round-trips the chosen language byte for byte", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      language: "german",
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.language).toBe("german");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-47 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-47");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\usepackage[german]{babel}");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.language).toBe("german");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});
+
 describe("different first page and odd/even headers", () => {
   const document: SentenceDocument = {
     type: "doc",
