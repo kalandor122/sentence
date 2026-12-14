@@ -239,8 +239,8 @@ export interface ProjectSettings {
   tableNumberFormat: CaptionNumberFormat;
   /** The number the first table prints. */
   tableNumberStart: number;
-  /** How citations and the bibliography are set: numeric [1], APA (Author, 2020) or Harvard. */
-  citationStyle: "numeric" | "apa" | "harvard";
+  /** How citations and the bibliography are set: numeric [1], IEEE, APA, Harvard, MLA or Chicago. */
+  citationStyle: "numeric" | "apa" | "harvard" | "ieee" | "mla" | "chicago";
   includeToc: boolean;
   /** Page number format: 1, 2 (arabic) or i, ii (roman). */
   pageNumberFormat: PageNumberFormat;

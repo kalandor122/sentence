@@ -143,7 +143,10 @@ fn validate_source(root: &Path, source: &str) -> Result<Vec<String>, String> {
     if !source.contains("% arXiv primary category:") {
         warnings.push("Choose a primary arXiv category before submitting.".to_string());
     }
-    if source.contains("\\cite{") && !source.contains("\\bibliography{") {
+    let has_bibliography = source.contains("\\bibliography{")
+        || source.contains("\\addbibresource{")
+        || source.contains("\\printbibliography");
+    if source.contains("\\cite{") && !has_bibliography {
         errors.push("Citations exist, but no bibliography is included.".to_string());
     }
     for name in latex_command_argument(source, "\\bibliography")
@@ -155,6 +158,12 @@ fn validate_source(root: &Path, source: &str) -> Result<Vec<String>, String> {
         let bib = root.join(format!("{name}.bib"));
         if !bib.exists() {
             errors.push(format!("Missing bibliography file: {name}.bib"));
+        }
+    }
+    if let Some(resource) = latex_command_argument(source, "\\addbibresource") {
+        let name = resource.trim();
+        if !name.is_empty() && !root.join(name).exists() {
+            errors.push(format!("Missing bibliography file: {name}"));
         }
     }
     for figure in graphics_paths(source) {

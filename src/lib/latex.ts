@@ -497,7 +497,7 @@ function imageSourcePath(src: string, alt: string): string {
 // never becomes a citation node. The note still exports as a citation, so the
 // bibliography has to see it too or the PDF prints [?] with no reference list.
 // natbib's \citet and \citep in the note count as citations as well.
-const FOOTNOTE_CITATION = /(?<!\\)\\cite[a-zA-Z]*(?:\[[^\]]*\])?\{[^}]*\}/;
+const FOOTNOTE_CITATION = /(?<!\\)\\(?:autocite|parencite|textcite|cite[a-zA-Z]*)(?:\[[^\]]*\])?\{[^}]*\}/;
 
 function nodesContainCitations(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some((node) => {
@@ -1639,14 +1639,15 @@ function inlineNodeToLatex(
   }
   if (node.type === "citation") {
     const note = attribute(node, "note");
-    // natbib spells the same citation several ways; keep the author's choice.
-    const command = attribute(node, "command") ?? "cite";
-    const name = /^cite[a-zA-Z]*$/.test(command) ? command : "cite";
-    // In the author-year styles natbib's plain \\cite is the textual form
-    // ("Deng, Liu, and Zhai (2025)"). APA and Harvard write the parenthetical
-    // form by default, so a bare \\cite means \\citep there.
-    const resolved = name === "cite" && citationStyleOf(settings) !== "numeric" ? "citep" : name;
-    return `\\${resolved}${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
+    // \autocite adapts to the style (numeric brackets or author-year), and
+    // natbib=true keeps \citep/\citet working, so the body never changes when
+    // the citation style does.
+    const chosen = attribute(node, "command");
+    const command = chosen === null || chosen === "autocite" ? "autocite" : chosen;
+    const name = /^(?:autocite|parencite|textcite|cite[a-zA-Z]*)$/.test(command)
+      ? command
+      : "autocite";
+    return `\\${name}${note === null ? "" : `[${note}]`}{${latexCitationKeys(attribute(node, "key") ?? "")}}`;
   }
   if (node.type === "footnote") {
     if (skipNotes) return "";
@@ -2842,6 +2843,16 @@ const RETIRED_MAIN_FONT_LINES = new Set(
   ),
 );
 
+// The exporter loaded natbib, apacite or har2nat before biblatex replaced
+// them. Importing an older export must drop those lines, or the emitted
+// biblatex preamble would clash with the leftover citation package.
+const RETIRED_CITATION_LINES = new Set([
+  "\\usepackage[numbers]{natbib}",
+  "\\usepackage[natbibapa]{apacite}",
+  "\\usepackage{natbib}",
+  "\\usepackage{har2nat}",
+]);
+
 function typographyPackages(settings: ProjectSettings, smallCaps: boolean): string {
   const gyreSmallCaps = smallCaps ? GYRE_SMALL_CAPS_OPTION : "";
   const lines = ["\\usepackage{fontspec}"];
@@ -3035,33 +3046,57 @@ function followedByPageBreak(
 
 
 /**
- * The style a project sets its citations in. apacite and har2nat both speak
- * natbib, so the body keeps \\citep/\\citet whichever one is chosen.
+ * The style a project sets its citations in. Every style is written as a
+ * biblatex style option. Tectonic runs BibTeX itself, but it can only run
+ * biber when an external biber executable is on PATH, and the app bundles only
+ * Tectonic, so the backend is bibtex. biblatex-apa hard-requires biber, so
+ * APA and Harvard map to the bundled authoryear styles.
  */
 export function citationStyleOf(settings: ProjectSettings): ProjectSettings["citationStyle"] {
   return settings.citationStyle ?? "numeric";
 }
 
-function bibliographyBlock(settings: ProjectSettings): string {
-  const style = citationStyleOf(settings);
-  // plainnat is plain\'s style written for natbib, so \\citet can print the author.
-  const name = style === "apa" ? "apacite" : style === "harvard" ? "agsm" : "plainnat";
-  return `\\bibliographystyle{${name}}\n\\bibliography{references}`;
+const BIBLATEX_STYLES: Record<ProjectSettings["citationStyle"], string> = {
+  numeric: "numeric",
+  apa: "authoryear",
+  harvard: "authoryear-comp",
+  ieee: "ieee",
+  mla: "mla",
+  chicago: "chicago-authordate",
+};
+
+const CITATION_STYLES_BY_BIBLATEX: Record<string, ProjectSettings["citationStyle"]> = {
+  numeric: "numeric",
+  authoryear: "apa",
+  "authoryear-comp": "harvard",
+  // A hand-written source may name the styles directly, including the
+  // biblatex-apa/biblatex-harvard names this app maps to authoryear.
+  apa: "apa",
+  harvard: "harvard",
+  ieee: "ieee",
+  mla: "mla",
+  "chicago-authordate": "chicago",
+};
+
+function bibliographyBlock(): string {
+  return "\\printbibliography";
 }
 
-function citationPackage(settings: ProjectSettings): string {
-  const style = citationStyleOf(settings);
-  // apacite's natbibapa option loads natbib itself; har2nat needs it first.
-  if (style === "apa") return "\\usepackage[natbibapa]{apacite}\n";
-  if (style === "harvard") return "\\usepackage{natbib}\n\\usepackage{har2nat}\n";
-  // Numeric keeps \\citep/\\citet working, which is natbib's job too.
-  return "\\usepackage[numbers]{natbib}\n";
+function citationPackage(settings: ProjectSettings, hasCitations: boolean): string {
+  // A document with no citations keeps the legacy natbib load so its exported
+  // source stays byte-identical; biblatex is loaded once there is a citation.
+  if (!hasCitations) return "\\usepackage[numbers]{natbib}\n";
+  const style = BIBLATEX_STYLES[citationStyleOf(settings)];
+  // natbib=true keeps \\citep and \\citet working beside \\cite, so switching
+  // styles changes only this preamble line and never the body.
+  return `\\usepackage[style=${style},backend=bibtex,natbib=true]{biblatex}\n\\addbibresource{references.bib}\n`;
 }
 export function documentToLatex(
   document: SentenceDocument,
   settings: ProjectSettings,
 ): string {
-  const bibliography = nodesContainCitations(document.content) ? bibliographyBlock(settings) : "";
+  const hasCitations = nodesContainCitations(document.content);
+  const bibliography = hasCitations ? bibliographyBlock() : "";
   // \theendnotes is the one block that prints the collected notes, so it is
   // written once at the document end whenever an anchor exists.
   const usesEndnotes = nodesContainEndnote(document.content);
@@ -3446,7 +3481,7 @@ ${justificationPreamble}${typography}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
-${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
+${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
@@ -3561,6 +3596,7 @@ function extractCustomPreamble(
     if (babelLoad && babelLoad[1].trim() === (settings.language ?? "english")) {
       continue;
     }
+    if (RETIRED_CITATION_LINES.has(text)) continue;
     const insideGroup = (maskedLines[index] ?? "").trim() === "";
     const count = generatedLines.get(text) ?? 0;
     if (count > 0 && (!insideGroup || generatedGroupDepth > 0)) {
@@ -3632,6 +3668,12 @@ function extractCustomPreamble(
     // caption numbering; any other counter setup in the project preamble is
     // the project's own.
     if (/^\\setcounter\b/.test(text)) {
+      custom.push(line.trimEnd());
+      continue;
+    }
+    // The exporter's own resource line was consumed above by exact text; any
+    // other \addbibresource names a file the project brings, so keep it.
+    if (/^\\addbibresource\b/.test(text)) {
       custom.push(line.trimEnd());
       continue;
     }
@@ -4412,7 +4454,9 @@ function parseInline(
       continue;
     }
 
-    const citeMatch = remainder.match(/^\\(cite[a-zA-Z]*)(?:\[([^\]]*)\])?\{([^}]*)\}/);
+    const citeMatch = remainder.match(
+      /^\\(autocite|parencite|textcite|cite[a-zA-Z]*)(?:\[([^\]]*)\])?\{([^}]*)\}/,
+    );
     if (citeMatch) {
       flush();
       content.push({
@@ -4420,7 +4464,7 @@ function parseInline(
         attrs: {
           key: citationKeys(citeMatch[3]).join(","),
           ...(citeMatch[2] === undefined ? {} : { note: citeMatch[2] }),
-          ...(citeMatch[1] === "cite" ? {} : { command: citeMatch[1] }),
+          ...(citeMatch[1] === "autocite" ? {} : { command: citeMatch[1] }),
         },
       });
       index += citeMatch[0].length;
@@ -6993,7 +7037,13 @@ export function latexToDocument(
   const packages = Array.from(latex.matchAll(/\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}/g))
     .flatMap((match) => match[1].split(","))
     .map((name) => name.trim());
-  if (packages.includes("apacite")) settings.citationStyle = "apa";
+  const biblatexMatch = latex.match(/\\usepackage(?:\[([^\]]*)\])?\{biblatex\}/);
+  const biblatexStyle = biblatexMatch
+    ? (biblatexMatch[1]?.match(/(?:^|,)\s*style\s*=\s*([^,\s]+)/)?.[1] ?? "numeric")
+    : undefined;
+  const biblatexCitation = biblatexStyle ? CITATION_STYLES_BY_BIBLATEX[biblatexStyle] : undefined;
+  if (biblatexCitation) settings.citationStyle = biblatexCitation;
+  else if (packages.includes("apacite")) settings.citationStyle = "apa";
   else if (packages.includes("har2nat") || latex.includes("\\bibliographystyle{agsm}")) {
     settings.citationStyle = "harvard";
   } else if (/\\bibliographystyle\{(plain|plainnat)\}/.test(latex)) {
@@ -7216,6 +7266,7 @@ export function latexToDocument(
     .replace(/\\thispagestyle\s*\{\s*first\s*\}\s*/g, "")
     .replace(/\\bibliographystyle\{[^}]*\}\s*/g, "")
     .replace(/\\bibliography\{[^}]*\}\s*/g, "")
+    .replace(/\\printbibliography(?:\[[^\]]*\])?\s*/g, "")
     .replace(/\\tableofcontents\\newpage/g, "")
     // The exporter writes an empty box after a trailing page-shipping break so
     // LaTeX ships the blank page the editor shows. It prints nothing, so

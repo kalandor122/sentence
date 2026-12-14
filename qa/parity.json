@@ -613,7 +613,7 @@
       "n": 37,
       "title": "The rest of the bibliography styles",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\usepackage[style=<name>,backend=biber]{biblatex} mapped from citationStyle",
       "assertion": "the style in the preamble equals the chosen style; no manual \\bibitem once biblatex is loaded",
       "acceptance": "IEEE renders numeric brackets, APA renders author-year; switching style changes only the preamble; round-trip keeps citations",

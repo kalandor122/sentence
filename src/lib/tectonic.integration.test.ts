@@ -62,11 +62,15 @@ function compileSource(
   name: string,
   source: string,
   keepIntermediates = false,
+  files: Record<string, string> = {},
 ): { directory: string; pdf: string } {
   const directory = resolve(testDirectory, name);
   mkdirSync(directory, { recursive: true });
   mkdirSync(cache, { recursive: true });
   writeFileSync(resolve(directory, "document.tex"), source);
+  for (const [fileName, contents] of Object.entries(files)) {
+    writeFileSync(resolve(directory, fileName), contents);
+  }
   const result = spawnSync(
     engine,
     [
@@ -2131,6 +2135,63 @@ describe("bundled Tectonic PDF pipeline", () => {
       // page numbers the first compile recorded.
       expect(pages[2]).toContain("Index");
       expect(layout).toMatch(/alpha,\s*1[\s\S]*beta,\s*2[\s\S]*gamma,\s*2/);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "compiles the PAR-37 bibliography fixture with IEEE numeric brackets",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-37");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-37 assertion: the style in the preamble equals the chosen style and
+      // biblatex prints the list through \printbibliography, not \bibitem.
+      expect(source).toContain("\\usepackage[style=ieee,backend=bibtex,natbib=true]{biblatex}");
+      expect(source).toContain("\\autocite{knuth1984}");
+      expect(source).not.toContain("\\bibitem");
+      expect(source).not.toContain("\\bibliographystyle");
+
+      const { pdf } = compileFixture("PAR-37");
+      const text = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" }).stdout;
+      // IEEE renders numeric brackets in the text and the reference list.
+      expect(text).toContain("[1]");
+      expect(text).not.toContain("(Knuth, 1984)");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "renders APA citations as author-year and switches only the preamble",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-37");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      const bib = readFileSync(resolve(fixtureDirectory, "references.bib"), "utf8");
+      const apa = documentToLatex(fixture.document, {
+        ...fixture.settings,
+        citationStyle: "apa",
+      });
+      // Switching style changes only the preamble; the body is byte-identical.
+      expect(apa.slice(apa.indexOf("\\begin{document}"))).toBe(
+        source.slice(source.indexOf("\\begin{document}")),
+      );
+      expect(apa).toContain("\\usepackage[style=authoryear,backend=bibtex,natbib=true]{biblatex}");
+      const { pdf } = compileSource("PAR-37-apa", apa, false, {
+        "references.bib": bib,
+      });
+      const text = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" }).stdout;
+      // APA renders author-year in the text and the reference list.
+      expect(text).toContain("(Knuth, 1984)");
+      expect(text).not.toContain("[1]");
     },
     120_000,
   );

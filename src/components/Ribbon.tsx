@@ -1046,6 +1046,9 @@ export default function Ribbon({
                   <option value="numeric">Numeric [1]</option>
                   <option value="apa">APA (Author, 2020)</option>
                   <option value="harvard">Harvard (Author 2020)</option>
+                  <option value="ieee">IEEE [1]</option>
+                  <option value="mla">MLA (Author)</option>
+                  <option value="chicago">Chicago (Author–Date)</option>
                 </select>
               </label>
             </RibbonGroup>

@@ -186,10 +186,10 @@ describe("LaTeX generation", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
-    expect(latex).toContain("BadCite \\cite{badkey}");
+    expect(latex).toContain("BadCite \\autocite{badkey}");
     expect(latex).toContain("BadRef \\ref{fig}");
     expect(latex).not.toContain("bad key}}");
-    expect(latex).toContain("TildeCite \\cite{ab}");
+    expect(latex).toContain("TildeCite \\autocite{ab}");
     expect(latex).toContain("TildeRef \\ref{figone}");
   });
 
@@ -212,12 +212,12 @@ describe("LaTeX generation", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
-    expect(latex).toContain("MultiCite \\cite{sentence2026,ghost2026}");
+    expect(latex).toContain("MultiCite \\autocite{sentence2026,ghost2026}");
 
     const parsed = latexToDocument(latex, settings).document;
     const citation = (parsed.content[0]?.content ?? []).find((node) => node.type === "citation");
     expect(citation?.attrs?.key).toBe("sentence2026,ghost2026");
-    expect(documentToLatex(parsed, settings)).toContain("\\cite{sentence2026,ghost2026}");
+    expect(documentToLatex(parsed, settings)).toContain("\\autocite{sentence2026,ghost2026}");
   });
 
   it("adds a picked work to the citation already at the caret", () => {
@@ -238,7 +238,7 @@ describe("LaTeX generation", () => {
         },
       ],
     };
-    expect(documentToLatex(document, settings)).toContain("MultiCite \\cite{knuth1984,lamport1994}");
+    expect(documentToLatex(document, settings)).toContain("MultiCite \\autocite{knuth1984,lamport1994}");
   });
 
   it("cites the key typed into a search that has no bibliography match", () => {
@@ -307,8 +307,8 @@ describe("LaTeX generation", () => {
     expect(latex).toContain("\\documentclass[11pt,a4paper]{article}");
     expect(latex).toContain("\\subsection{\\textbf{A bold title}}");
     expect(latex).toContain("\\(E=mc^2\\)");
-    expect(latex).toContain("\\cite{einstein1905}");
-    expect(latex).toContain("\\bibliography{references}");
+    expect(latex).toContain("\\autocite{einstein1905}");
+    expect(latex).toContain("\\printbibliography");
     expect(latex).toContain("\\footnote{A useful note}");
     expect(latex).toContain("\\begin{itemize}");
   });
@@ -924,15 +924,15 @@ describe("LaTeX generation", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
-    expect(latex.match(/\\bibliographystyle\{plainnat\}/g)).toHaveLength(1);
-    expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
+    expect(latex.match(/\\printbibliography/g)).toHaveLength(1);
+    expect(latex.match(/\\addbibresource\{references\.bib\}/g)).toHaveLength(1);
 
     const parsed = latexToDocument(latex, settings).document;
     expect(parsed.content.map((node) => node.type)).toEqual(["paragraph"]);
     const exported = documentToLatex(parsed, settings);
     expect(exported).toBe(latex);
-    expect(exported).not.toContain("\\textbackslash{}bibliographystyle");
-    expect(exported).not.toContain("\\textbackslash{}bibliography");
+    expect(exported).not.toContain("\\textbackslash{}printbibliography");
+    expect(exported).not.toContain("\\textbackslash{}addbibresource");
   });
 
   it("adds the bibliography for a citation typed into a footnote", () => {
@@ -952,7 +952,7 @@ describe("LaTeX generation", () => {
     expect(hasCitations(document)).toBe(true);
     const latex = documentToLatex(document, settings);
     expect(latex).toContain("Cites in note \\footnote{\\cite{sentence2026}}X");
-    expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
+    expect(latex.match(/\\printbibliography/g)).toHaveLength(1);
 
     const parsed = latexToDocument(latex, settings).document;
     expect(hasCitations(parsed)).toBe(true);
@@ -969,7 +969,7 @@ describe("LaTeX generation", () => {
       ],
     };
     expect(hasCitations(document)).toBe(false);
-    expect(documentToLatex(document, settings)).not.toContain("\\bibliography{references}");
+    expect(documentToLatex(document, settings)).not.toContain("\\printbibliography");
   });
 
   it("round-trips \\texttt as inline code without dropping the body", () => {
@@ -5401,10 +5401,10 @@ describe("LaTeX generation", () => {
     const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, columns: "two" });
     const columns = latex.indexOf("\\begin{multicols}{2}");
     const end = latex.indexOf("\\end{multicols}");
-    expect(latex.indexOf("\\bibliography{references}")).toBeGreaterThan(columns);
-    expect(latex.indexOf("\\bibliography{references}")).toBeLessThan(end);
+    expect(latex.indexOf("\\printbibliography")).toBeGreaterThan(columns);
+    expect(latex.indexOf("\\printbibliography")).toBeLessThan(end);
     // The reference list is printed once, inside the last section's columns.
-    expect(latex.match(/\\bibliography\{references\}/g)).toHaveLength(1);
+    expect(latex.match(/\\printbibliography/g)).toHaveLength(1);
   });
 
   it("pins figures and tables in place inside two columns", () => {
@@ -7322,26 +7322,66 @@ describe("citation styles", () => {
     ],
   };
 
-  it("sets the bibliography in APA", () => {
-    const latex = documentToLatex(cited, { ...settings, citationStyle: "apa" });
-    expect(latex).toContain("\\usepackage[natbibapa]{apacite}");
-    expect(latex).toContain("\\bibliographystyle{apacite}");
-    expect(latex).not.toContain("\\bibliographystyle{plain}");
+  const styles: Record<ProjectSettings["citationStyle"], string> = {
+    numeric: "numeric",
+    apa: "authoryear",
+    harvard: "authoryear-comp",
+    ieee: "ieee",
+    mla: "mla",
+    chicago: "chicago-authordate",
+  };
+
+  it("maps every citation style to its biblatex style in the preamble", () => {
+    for (const [chosen, biblatex] of Object.entries(styles)) {
+      const latex = documentToLatex(cited, {
+        ...settings,
+        citationStyle: chosen as ProjectSettings["citationStyle"],
+      });
+      expect(latex).toContain(
+        `\\usepackage[style=${biblatex},backend=bibtex,natbib=true]{biblatex}`,
+      );
+      expect(latex).toContain("\\addbibresource{references.bib}");
+      expect(latex).toContain("\\printbibliography");
+      // Once biblatex is loaded there is no manual reference list.
+      expect(latex).not.toContain("\\bibliographystyle");
+      expect(latex).not.toContain("\\bibitem");
+    }
   });
 
-  it("sets the bibliography in Harvard", () => {
-    const latex = documentToLatex(cited, { ...settings, citationStyle: "harvard" });
-    expect(latex).toContain("\\usepackage{har2nat}");
-    expect(latex).toContain("\\bibliographystyle{agsm}");
+  it("sets the bibliography in IEEE, MLA and Chicago", () => {
+    expect(documentToLatex(cited, { ...settings, citationStyle: "ieee" })).toContain(
+      "style=ieee",
+    );
+    expect(documentToLatex(cited, { ...settings, citationStyle: "mla" })).toContain(
+      "style=mla",
+    );
+    expect(documentToLatex(cited, { ...settings, citationStyle: "chicago" })).toContain(
+      "style=chicago-authordate",
+    );
   });
 
   it("keeps numeric as the default", () => {
     const latex = documentToLatex(cited, settings);
-    expect(latex).toContain("\\bibliographystyle{plainnat}");
-    expect(latex).not.toContain("apacite");
+    expect(latex).toContain("style=numeric");
+    expect(latex).not.toContain("authoryear");
   });
 
-  it("writes a bare citation parenthetically in the author-year styles", () => {
+  it("changes only the preamble when the style changes", () => {
+    const preamble = (style: ProjectSettings["citationStyle"]) => {
+      const latex = documentToLatex(cited, { ...settings, citationStyle: style });
+      return latex.slice(0, latex.indexOf("\\begin{document}"));
+    };
+    const body = (style: ProjectSettings["citationStyle"]) => {
+      const latex = documentToLatex(cited, { ...settings, citationStyle: style });
+      return latex.slice(latex.indexOf("\\begin{document}"));
+    };
+    expect(body("ieee")).toBe(body("apa"));
+    expect(preamble("ieee")).not.toBe(preamble("apa"));
+    expect(preamble("ieee")).toContain("style=ieee");
+    expect(preamble("apa")).toContain("style=authoryear");
+  });
+
+  it("keeps a bare citation's command the same in every style", () => {
     const bare: SentenceDocument = {
       type: "doc",
       content: [
@@ -7354,16 +7394,67 @@ describe("citation styles", () => {
         },
       ],
     };
-    expect(documentToLatex(bare, { ...settings, citationStyle: "apa" })).toContain("\\citep{knuth1984}");
-    expect(documentToLatex(bare, { ...settings, citationStyle: "harvard" })).toContain("\\citep{knuth1984}");
-    expect(documentToLatex(bare, { ...settings, citationStyle: "numeric" })).toContain("\\cite{knuth1984}");
+    for (const style of Object.keys(styles) as ProjectSettings["citationStyle"][]) {
+      expect(documentToLatex(bare, { ...settings, citationStyle: style })).toContain(
+        "See \\autocite{knuth1984}",
+      );
+    }
   });
 
   it("reads the style back from the source", () => {
-    for (const style of ["apa", "harvard", "numeric"] as const) {
+    for (const style of Object.keys(styles) as ProjectSettings["citationStyle"][]) {
       const latex = documentToLatex(cited, { ...settings, citationStyle: style });
       expect(latexToDocument(latex, settings).settings.citationStyle).toBe(style);
     }
+  });
+
+  it("keeps citations through a style round trip", () => {
+    const latex = documentToLatex(cited, { ...settings, citationStyle: "apa" });
+    const parsed = latexToDocument(latex, settings);
+    expect(parsed.document).toEqual(cited);
+    const switched = documentToLatex(parsed.document, {
+      ...parsed.settings,
+      citationStyle: "ieee",
+    });
+    expect(switched).toContain("\\citep{knuth1984}");
+    expect(switched).toContain("style=ieee");
+  });
+
+  it("reads the legacy natbib packages back and re-exports with biblatex", () => {
+    const cases: [string, ProjectSettings["citationStyle"]][] = [
+      ["\\usepackage[natbibapa]{apacite}", "apa"],
+      ["\\usepackage{natbib}\n\\usepackage{har2nat}", "harvard"],
+      ["\\usepackage[numbers]{natbib}\n\\bibliographystyle{plainnat}", "numeric"],
+    ];
+    for (const [preamble, style] of cases) {
+      const source = `\\documentclass{article}\n${preamble}\n\\begin{document}\nSee \\citep{knuth1984}.\n\\end{document}\n`;
+      const parsed = latexToDocument(source, settings);
+      expect(parsed.settings.citationStyle).toBe(style);
+      const exported = documentToLatex(parsed.document, parsed.settings);
+      expect(exported).toContain(`style=${styles[style]}`);
+      // The retired package must not survive beside biblatex.
+      expect(exported).not.toContain("apacite");
+      expect(exported).not.toContain("har2nat");
+      expect(exported).not.toContain("\\usepackage[numbers]{natbib}");
+      expect(exported).not.toContain("\\usepackage{natbib}");
+    }
+  });
+
+  it("parses biblatex commands and style names from hand-written sources", () => {
+    const source =
+      "\\documentclass{article}\n" +
+      "\\usepackage[style=apa,backend=biber]{biblatex}\n" +
+      "\\addbibresource{references.bib}\n" +
+      "\\begin{document}\n" +
+      "See \\parencite{knuth1984} and \\textcite{lamport1994}.\n" +
+      "\\printbibliography\n" +
+      "\\end{document}\n";
+    const parsed = latexToDocument(source, settings);
+    expect(parsed.settings.citationStyle).toBe("apa");
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported).toContain("\\parencite{knuth1984}");
+    expect(exported).toContain("\\textcite{lamport1994}");
+    expect(exported).toContain("\\usepackage[style=authoryear,backend=bibtex,natbib=true]{biblatex}");
   });
 });
 
@@ -9047,7 +9138,7 @@ describe("endnotes", () => {
       ],
     };
     const latex = documentToLatex(document, settings);
-    expect(latex).toContain("\\bibliography{references}");
+    expect(latex).toContain("\\printbibliography");
     expect(latex).toContain("\\endnote{See \\citet{smith2020}.}");
   });
 
