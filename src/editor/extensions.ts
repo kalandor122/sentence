@@ -127,6 +127,15 @@ export const ProjectImage = Image.extend({
         // an attribute on the <img>.
         renderHTML: () => ({}),
       },
+      // A figure's \label is the target a \ref points at. It rides on the image
+      // node so a visual edit does not drop the reference before the next
+      // export.
+      label: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-label"),
+        renderHTML: (attributes) =>
+          attributes.label ? { "data-label": attributes.label } : {},
+      },
       // The file's own pixel size, measured when it is inserted. The LaTeX
       // export prints the image at that size instead of guessing a width.
       naturalWidth: {
@@ -244,6 +253,14 @@ export const MathBlock = Node.create({
         renderHTML: (attributes) =>
           attributes.environment ? { "data-math-environment": attributes.environment } : {},
       },
+      // An equation's \label is the target a \ref points at; without it on the
+      // schema the next visual edit would drop the reference.
+      label: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-label"),
+        renderHTML: (attributes) =>
+          attributes.label ? { "data-label": attributes.label } : {},
+      },
     };
   },
 
@@ -259,6 +276,7 @@ export const MathBlock = Node.create({
           latex: element.getAttribute("data-latex") ?? element.textContent ?? "",
           numbered: element.getAttribute("data-numbered") === "true",
           environment: element.getAttribute("data-math-environment") ?? "",
+          label: element.getAttribute("data-label"),
         }),
       },
     ];

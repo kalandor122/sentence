@@ -1810,7 +1810,7 @@ export default function App() {
     if (!current) return;
     const target = latexReferenceTarget(label);
     if (!target || documentLabels(current.document).includes(target)) return;
-    setToast(`Label “${target}” is not defined in this document. Add a label to a heading or table so the reference can resolve.`);
+    setToast(`Label “${target}” is not defined in this document. Add a label to a heading, table, figure or equation so the reference can resolve.`);
   };
 
   // insertContent replaces the selection. A citation, footnote or

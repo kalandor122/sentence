@@ -357,7 +357,36 @@ export default function Ribbon({
   const inTable = Boolean(editor?.isActive("table"));
   // A comment needs text to anchor to, so an inline atom alone cannot take one.
   const canComment = Boolean(editor && selectionHasText(editor));
-  const labelTarget: "heading" | "table" | null = editor?.isActive("heading") ? "heading" : inTable ? "table" : null;
+  // Any numbered item can be a cross-reference target: a heading, a figure, a
+  // display equation or a table. The label field edits whichever one is
+  // selected, so its placeholder names that kind.
+  const labelTarget: "heading" | "table" | "image" | "mathBlock" | null = editor?.isActive("heading")
+    ? "heading"
+    : editor?.isActive("image")
+      ? "image"
+      : editor?.isActive("mathBlock")
+        ? "mathBlock"
+        : inTable
+          ? "table"
+          : null;
+  const labelTargetName =
+    labelTarget === "table"
+      ? "Table"
+      : labelTarget === "heading"
+        ? "Heading"
+        : labelTarget === "image"
+          ? "Figure"
+          : labelTarget === "mathBlock"
+            ? "Equation"
+            : null;
+  const labelPlaceholder =
+    labelTarget === "table"
+      ? "tab:results"
+      : labelTarget === "image"
+        ? "fig:architecture"
+        : labelTarget === "mathBlock"
+          ? "eq:energy"
+          : "sec:intro";
   const activeLabel = labelTarget ? activeMarkAttribute(editor, labelTarget, "label") : "";
   const textAlign = activeTextAlign(editor);
   const activeFont = activeMarkAttribute(editor, "fontFamily", "family");
@@ -764,10 +793,10 @@ export default function Ribbon({
                 Label
                 <input
                   className="ribbon-select label-select"
-                  aria-label={labelTarget === "table" ? "Table label" : labelTarget === "heading" ? "Heading label" : "Label"}
+                  aria-label={labelTargetName ? `${labelTargetName} label` : "Label"}
                   title="A label is the target a cross-reference points at."
                   value={activeLabel}
-                  placeholder={labelTarget ? "sec:intro" : "Select a heading or table"}
+                  placeholder={labelTarget ? labelPlaceholder : "Select a heading, table, figure or equation"}
                   disabled={disabled || !labelTarget}
                   onChange={(event) => {
                     if (!labelTarget) return;

@@ -216,7 +216,7 @@
       "n": 13,
       "title": "Cross-reference to any label",
       "batch": "R2",
-      "status": "partial",
+      "status": "done",
       "idiom": "\\label + \\ref (or \\autoref when the item names its type)",
       "assertion": "\\ref{<label>} with a label that exists in the document",
       "acceptance": "Insert a figure before an existing \\ref, recompile, number updates",

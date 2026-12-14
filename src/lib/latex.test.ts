@@ -1269,17 +1269,80 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}href");
   });
 
-  it("lists the labels a heading or table can resolve a cross-reference from", () => {
+  it("lists the labels a heading, table, figure or equation can resolve a cross-reference from", () => {
     const document: SentenceDocument = {
       type: "doc",
       content: [
         { type: "heading", attrs: { level: 1, label: "sec:intro" }, content: [{ type: "text", text: "Intro" }] },
         { type: "paragraph", content: [{ type: "crossReference", attrs: { label: "sec:missing" } }] },
-        { type: "table", attrs: { label: "tab:results" } },
+        {
+          type: "table",
+          attrs: { label: "tab:results" },
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    // A figure inside a cell loses its float, so its label never
+                    // reaches the source and must not be offered.
+                    { type: "image", attrs: { src: "assets/images/cell.png", label: "fig:in-cell" } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          type: "image",
+          attrs: { src: "assets/images/plot.png", label: "fig:architecture" },
+        },
+        { type: "mathBlock", attrs: { latex: "E=mc^2", label: "eq:energy" } },
         { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "No target" }] },
       ],
     };
-    expect(documentLabels(document)).toEqual(["sec:intro", "tab:results"]);
+    expect(documentLabels(document)).toEqual([
+      "sec:intro",
+      "tab:results",
+      "fig:architecture",
+      "eq:energy",
+    ]);
+  });
+
+  it("writes a figure label after its caption and reads it back", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            src: "assets/images/plot.png",
+            alt: "A plot",
+            caption: "A plot",
+            label: "fig:architecture",
+          },
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See Figure " },
+            { type: "crossReference", attrs: { label: "fig:architecture" } },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    // The label follows the caption that numbers the float, so the reference
+    // resolves to the figure and not to its section.
+    expect(latex).toContain(
+      "\\caption{A plot}\n\\label{fig:architecture}\n\\end{figure}",
+    );
+    expect(latex).toContain("See Figure \\ref{fig:architecture}.");
+    // PAR-13 assertion: the \ref names a label the document really defines.
+    expect(documentLabels(document)).toContain("fig:architecture");
+    expect(latexToDocument(latex, settings).document).toEqual(document);
   });
 
   it("imports hand-authored \\ref as an editable cross-reference and re-exports it", () => {

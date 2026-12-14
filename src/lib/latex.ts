@@ -332,21 +332,30 @@ export function latexReferenceTarget(value: string): string {
   return value.replace(/[\s{},%\\#()~]+/g, "");
 }
 
-// The labels the visual document can resolve: a heading or table carries the
-// \label that a \ref points at. The cross-reference dialog offers these and
-// warns when a typed label has no target in the document.
+// The labels the visual document can resolve: a heading, table, figure or
+// display equation carries the \label that a \ref points at. The
+// cross-reference dialog offers these and warns when a typed label has no
+// target in the document.
 export function documentLabels(document: SentenceDocument): string[] {
   const labels = new Set<string>();
-  const visit = (nodes: DocumentNode[] | undefined) => {
+  // A figure or equation inside a table cell is exported without its float
+  // (the cell cannot hold one), so its \label never reaches the source. Only
+  // offer the labels the exporter actually writes.
+  const visit = (nodes: DocumentNode[] | undefined, inTable: boolean) => {
     for (const node of nodes ?? []) {
-      if (node.type === "heading" || node.type === "table") {
+      const table = inTable || node.type === "table";
+      const labelled =
+        node.type === "heading" ||
+        node.type === "table" ||
+        (!table && (node.type === "image" || node.type === "mathBlock"));
+      if (labelled) {
         const label = latexReferenceTarget(attribute(node, "label") ?? "");
         if (label) labels.add(label);
       }
-      visit(node.content);
+      visit(node.content, table);
     }
   };
-  visit(document.content);
+  visit(document.content, false);
   return [...labels];
 }
 
@@ -1307,6 +1316,11 @@ function imageToLatex(node: DocumentNode, settings: ProjectSettings): string {
   const graphics = options
     ? `\\includegraphics[${options}]{${escapeLatex(filename)}}`
     : `\\includegraphics{${escapeLatex(filename)}}`;
+  // A figure's \label makes it a \ref target, so it follows the caption that
+  // numbers the float. An uncaptioned figure has no number of its own, and the
+  // label resolves to the enclosing section just as it would in a hand-written
+  // source; dropping it instead would lose the target on a source round trip.
+  const label = latexReferenceTarget(attribute(node, "label") ?? "");
   // The alt text rides along as a comment, as it does for an inline image, so a
   // source round trip does not lose it: a figure has no other place for it.
   // A starred figure spans both columns; keep it that way.
@@ -1320,6 +1334,7 @@ function imageToLatex(node: DocumentNode, settings: ProjectSettings): string {
     "\\centering",
     alt ? `${graphics}% Sentence alt: ${metadataComment(alt)}` : graphics,
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
+    label ? `\\label{${label}}` : "",
     `\\end{${env}}`,
   ]
     .filter(Boolean)
@@ -2656,12 +2671,16 @@ function figureImageNode(source: string): DocumentNode {
   const captionText = caption ? decodeLatexText(caption) : "";
   const altComment = source.match(/% Sentence alt: ([^\r\n]*)/);
   const altText = altComment ? decodeLatexText(altComment[1].trim()) : "";
+  // A \label inside the float is the figure's own reference target; keeping it
+  // on the image node means the next export still writes it after the caption.
+  const label = source.match(/\\label\{([^{}]*)\}/)?.[1];
   return {
     type: "image",
     attrs: {
       src: decodeLatexVerbatim(graphic?.[1] ?? ""),
       alt: altText || captionText,
       caption: captionText,
+      ...(label ? { label: latexReferenceTarget(label) } : {}),
       ...(source.includes("\\begin{figure*}") ? { env: "figure*" } : {}),
     },
   };
