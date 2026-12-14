@@ -33,6 +33,7 @@ import type {
   JSONValue,
   ProjectSettings,
   SectionSetup,
+  SectionStart,
   SentenceDocument,
 } from "./types";
 
@@ -7742,6 +7743,117 @@ describe("section header and footer inheritance", () => {
     const lastBoundary = tex.lastIndexOf("\\newgeometry");
     expect(tex.slice(lastBoundary)).not.toContain("\\fancyhead");
     expect(tex.slice(lastBoundary)).not.toContain("\\fancyfoot");
+  });
+});
+
+describe("section starts", () => {
+  const twoSections = (start?: SectionStart): SentenceDocument => ({
+    type: "doc",
+    sections: [
+      { margins: "normal" },
+      { margins: "normal", ...(start ? { start } : {}) },
+    ],
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "One." }] },
+      { type: "sectionBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+    ],
+  });
+
+  it("writes the exact command for the chosen start type", () => {
+    const odd = documentToLatex(twoSections("odd"), DEFAULT_SETTINGS);
+    expect(odd).toContain("One.\n\n\\cleardoublepage\n\\newgeometry{margin=1in}");
+    const nextPage = documentToLatex(twoSections("nextPage"), DEFAULT_SETTINGS);
+    expect(nextPage).toContain("One.\n\n\\newpage\n\\newgeometry{margin=1in}");
+    expect(nextPage).not.toContain("\\cleardoublepage");
+    const continuous = documentToLatex(twoSections("continuous"), DEFAULT_SETTINGS);
+    expect(continuous).toContain("One.\n\n\\clearpage\n\\newgeometry{margin=1in}");
+    expect(continuous).not.toContain("\\cleardoublepage");
+    // An unset start keeps the boundary exactly as it was before the choice.
+    const plain = documentToLatex(twoSections(), DEFAULT_SETTINGS);
+    expect(plain).toContain("One.\n\n\\newgeometry{margin=1in}");
+  });
+
+  it("uses \\cleardoublepage only for an odd start and makes its blank headerless", () => {
+    const odd = documentToLatex(twoSections("odd"), DEFAULT_SETTINGS);
+    const preamble = odd.slice(0, odd.indexOf("\\begin{document}"));
+    expect(preamble).toContain(
+      "\\renewcommand{\\cleardoublepage}{\\clearpage\\ifodd\\value{page}\\else\\hbox{}\\thispagestyle{empty}\\newpage\\fi}",
+    );
+    const body = odd.slice(odd.indexOf("\\begin{document}"));
+    expect(body.match(/\\cleardoublepage/g)).toHaveLength(1);
+    for (const start of ["nextPage", "continuous"] as const) {
+      const latex = documentToLatex(twoSections(start), DEFAULT_SETTINGS);
+      expect(latex).not.toContain("\\cleardoublepage");
+      expect(latex).not.toContain("\\thispagestyle{empty}");
+    }
+    expect(documentToLatex(twoSections("even"), DEFAULT_SETTINGS)).not.toContain(
+      "\\cleardoublepage",
+    );
+  });
+
+  it("writes an even start as the parity test that skips an odd page", () => {
+    const even = documentToLatex(twoSections("even"), DEFAULT_SETTINGS);
+    expect(even).toContain(
+      "\\clearpage\\ifodd\\value{page}\\hbox{}\\thispagestyle{empty}\\newpage\\fi\n\\newgeometry{margin=1in}",
+    );
+    expect(even).not.toContain("\\cleardoublepage");
+  });
+
+  it("round-trips every start type and keeps the generated recipe out of the preamble", () => {
+    for (const start of ["nextPage", "continuous", "odd", "even"] as const) {
+      const document = twoSections(start);
+      const latex = documentToLatex(document, DEFAULT_SETTINGS);
+      const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+      expect(parsed.document).toEqual(document);
+      expect(parsed.settings.preamble).toBe("");
+    }
+  });
+
+  it("keeps a plain break before a section boundary separate from a chosen start", () => {
+    for (const nodeType of ["pageBreak", "continuousBreak"] as const) {
+      const withBreak: SentenceDocument = {
+        type: "doc",
+        sections: [{ margins: "normal" }, { margins: "wide" }],
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "One." }] },
+          { type: nodeType },
+          { type: "sectionBreak" },
+          { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+        ],
+      };
+      const latex = documentToLatex(withBreak, DEFAULT_SETTINGS);
+      expect(latex).toContain("\n\n\\newgeometry{margin=1.5in}");
+      const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+      expect(parsed.document).toEqual(withBreak);
+      expect(parsed.document.sections?.[1]?.start).toBeUndefined();
+    }
+  });
+
+  it("keeps a project's own \\cleardoublepage definition after the generated recipe", () => {
+    const document = twoSections("odd");
+    const custom = "\\renewcommand{\\cleardoublepage}{\\clearpage}";
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, preamble: custom });
+    const generated = latex.indexOf(
+      "\\renewcommand{\\cleardoublepage}{\\clearpage\\ifodd\\value{page}",
+    );
+    const project = latex.indexOf(custom);
+    expect(generated).toBeGreaterThan(-1);
+    expect(project).toBeGreaterThan(generated);
+    const parsed = latexToDocument(latex, { ...DEFAULT_SETTINGS, preamble: custom });
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.preamble).toBe(custom);
+  });
+
+  it("keeps the committed PAR-40 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-40");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    expect(documentToLatex(saved.document, saved.settings)).toBe(
+      readFileSync(resolve(root, "document.tex"), "utf8"),
+    );
   });
 });
 

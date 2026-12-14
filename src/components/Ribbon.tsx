@@ -69,6 +69,7 @@ import SpecialCharacterControl from "./SpecialCharacterControl";
 import { changeIndent } from "../editor/indent";
 import { convertNotesInEditor, noteCounts } from "../editor/convertNotes";
 import { isListActive, toggleList } from "../editor/listToggle";
+import { countSectionBreaks, sectionIndexAt } from "../editor/sectionBreaks";
 import { selectionHasText } from "../editor/selection";
 import type {
   BreakType,
@@ -77,6 +78,7 @@ import type {
   EditorMode,
   ProjectSettings,
   RibbonTab,
+  SectionStart,
 } from "../lib/types";
 import {
   HIGHLIGHT_COLORS,
@@ -115,6 +117,9 @@ interface RibbonProps {
   // Page-number restart of the section that holds the caret; null when the
   // document has no section breaks.
   sectionPageNumbering: { index: number; start: number | null } | null;
+  // Where the section that holds the caret starts; the default new page when
+  // there is no boundary to set.
+  sectionStart: SectionStart;
   tracking: boolean;
   editorVersion: number;
   inspectorOpen: boolean;
@@ -138,6 +143,7 @@ interface RibbonProps {
   onInsertSectionBreak: () => void;
   onSectionMarginsChange: (margins: ProjectSettings["margins"]) => void;
   onSectionPageNumberStartChange: (start: number | null) => void;
+  onSectionStartChange: (start: SectionStart) => void;
   onToggleTracking: () => void;
   onAddComment: () => void;
   onOpenGit: () => void;
@@ -377,6 +383,7 @@ export default function Ribbon({
   settings,
   sectionMargins,
   sectionPageNumbering,
+  sectionStart,
   tracking,
   editorVersion,
   inspectorOpen,
@@ -400,6 +407,7 @@ export default function Ribbon({
   onInsertSectionBreak,
   onSectionMarginsChange,
   onSectionPageNumberStartChange,
+  onSectionStartChange,
   onToggleTracking,
   onAddComment,
   onOpenGit,
@@ -425,6 +433,13 @@ export default function Ribbon({
   // cannot go in a cell either: a tabular cannot nest, and the export would
   // silently flatten the inner rows into the parent cell's text.
   const inTable = Boolean(editor?.isActive("table"));
+  // Section start describes the page a boundary opens, so the first section
+  // (with no break before it) has nowhere to start.
+  const canChooseSectionStart = Boolean(
+    editor &&
+      countSectionBreaks(editor.state.doc) > 0 &&
+      sectionIndexAt(editor.state.doc, editor.state.selection.from) > 0,
+  );
   // A comment needs text to anchor to, so an inline atom alone cannot take one.
   const canComment = Boolean(editor && selectionHasText(editor));
   // Any numbered item can be a cross-reference target: a heading, a figure, a
@@ -997,6 +1012,21 @@ export default function Ribbon({
               </button>
             </RibbonGroup>
             <RibbonGroup label="Sections">
+              <label className="ribbon-field">
+                Start
+                <select
+                  aria-label="Section start"
+                  title="Where the section after a break begins: a new page, continuously, or on an odd or even page."
+                  value={sectionStart}
+                  disabled={disabled || inTable || !canChooseSectionStart}
+                  onChange={(event) => onSectionStartChange(event.target.value as SectionStart)}
+                >
+                  <option value="nextPage">New page</option>
+                  <option value="continuous">Continuous</option>
+                  <option value="odd">Odd page</option>
+                  <option value="even">Even page</option>
+                </select>
+              </label>
               <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertSectionBreak}>
                 <SeparatorHorizontal size={18} />
                 <span>Section break</span>

@@ -100,7 +100,7 @@ describe("section page setup reconciliation", () => {
     const sections: SectionSetup[] = [
       { margins: "normal" },
       { margins: "narrow" },
-      { margins: "wide" },
+      { margins: "wide", start: "odd" },
     ];
     const before = editor.state.doc;
     editor.commands.insertContentAt(editor.state.doc.content.size, { type: "sectionBreak" });
@@ -113,6 +113,8 @@ describe("section page setup reconciliation", () => {
       { margins: "normal" },
     );
     expect(next).toHaveLength(4);
+    // The margins carry over, but a start chosen for the old boundary is not
+    // inherited by the new section.
     expect(next[3]).toEqual({ margins: "wide" });
     expect(sectionIndexAt(editor.state.doc, editor.state.doc.content.size)).toBe(3);
     editor.destroy();

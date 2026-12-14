@@ -14,6 +14,7 @@ import type {
   ParagraphStyleDefinition,
   ProjectSettings,
   SectionSetup,
+  SectionStart,
   SentenceDocument,
   TableBorders,
 } from "./types";
@@ -2997,6 +2998,66 @@ function breakCommand(node: DocumentNode): string | null {
   return breakType ? BREAK_COMMAND[breakType] : null;
 }
 
+// Word's section start choices, each spelled as the exact LaTeX command for
+// the boundary. The even start has no standard kernel command, so it clears
+// the page and leaves an empty, headerless odd page when the next one would
+// be odd. An absent start keeps the plain geometry boundary and its implicit
+// page break.
+const SECTION_START_COMMAND: Record<SectionStart, string> = {
+  nextPage: "\\newpage",
+  continuous: "\\clearpage",
+  odd: "\\cleardoublepage",
+  even: "\\clearpage\\ifodd\\value{page}\\hbox{}\\thispagestyle{empty}\\newpage\\fi",
+};
+
+// The bundled kernel only inserts \cleardoublepage's blank page in twoside
+// mode and leaves it in the current page style. An odd start must reach an
+// odd page in either class and the blank page carries no header, so the
+// preamble redefines the command the body still spells exactly.
+const ODD_START_PREAMBLE =
+  "\\renewcommand{\\cleardoublepage}{\\clearpage\\ifodd\\value{page}\\else\\hbox{}\\thispagestyle{empty}\\newpage\\fi}\n";
+
+function sectionStartOfBlock(block: string): SectionStart | null {
+  for (const start of Object.keys(SECTION_START_COMMAND) as SectionStart[]) {
+    if (block === SECTION_START_COMMAND[start]) return start;
+  }
+  return null;
+}
+
+// A section boundary with an explicit start keeps the command on the line
+// above \newgeometry in the same block, so a plain break node before a
+// boundary (separated by a blank line) stays distinguishable on import.
+function parseBoundaryBlock(
+  block: string,
+): { start: SectionStart | null; geometry: string; pageNumberStart?: number } | null {
+  const trimmed = block.trim();
+  const geometryPattern =
+    /^\\newgeometry\s*\{([^}]*)\}(?:\s*\\setcounter\s*\{page\}\s*\{(-?\d+)\})?$/;
+  const bare = trimmed.match(geometryPattern);
+  if (bare) {
+    return {
+      start: null,
+      geometry: bare[1],
+      ...(bare[2] !== undefined ? { pageNumberStart: Number(bare[2]) } : {}),
+    };
+  }
+  for (const start of Object.keys(SECTION_START_COMMAND) as SectionStart[]) {
+    const command = SECTION_START_COMMAND[start];
+    if (!trimmed.startsWith(command)) continue;
+    const rest = trimmed.slice(command.length);
+    if (!/^\s/.test(rest)) continue;
+    const geometry = rest.trim().match(geometryPattern);
+    if (geometry) {
+      return {
+        start,
+        geometry: geometry[1],
+        ...(geometry[2] !== undefined ? { pageNumberStart: Number(geometry[2]) } : {}),
+      };
+    }
+  }
+  return null;
+}
+
 // A page and a continuous break both ship the current page (a column break
 // does not), which is what the blank-page filler and the trailing-break scan
 // care about.
@@ -3141,6 +3202,7 @@ export function documentToLatex(
   let sectionMargins = firstSectionMargins;
   let sectionIndex = 0;
   let hasSectionBreaks = false;
+  let usesOddSectionStart = false;
   // Word's "Restart each section": the count goes back to 1 at every section
   // boundary. lineno's starred \linenumbers form is the reset; the plain form
   // runs continuously. A level-1 heading is the model's section boundary.
@@ -3168,6 +3230,9 @@ export function documentToLatex(
       sectionIndex += 1;
       const section = document.sections?.[sectionIndex];
       sectionMargins = section?.margins ?? sectionMargins;
+      const start = section?.start;
+      if (start === "odd") usesOddSectionStart = true;
+      const startCommand = start ? `${SECTION_START_COMMAND[start]}\n` : "";
       // A section that restarts numbering sets the counter after \newgeometry
       // (which ships the previous page); a continuing section emits nothing,
       // so the count carries on across the boundary.
@@ -3189,7 +3254,7 @@ export function documentToLatex(
       }
       bodyChunks.push({
         kind: "boundary",
-        latex: boundary.join("\n\n"),
+        latex: `${startCommand}${boundary.join("\n\n")}`,
       });
       continue;
     }
@@ -3483,6 +3548,7 @@ export function documentToLatex(
     settings.columns !== "two" && containsBreakType(content, "column")
       ? "\\def\\columnbreak{\\newpage}\n"
       : "";
+  const oddSectionStartPreamble = usesOddSectionStart ? ODD_START_PREAMBLE : "";
   const mathPreamble = mathPackages(content);
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${mirrorMargins ? ",twoside" : ""}]{${settings.documentClass}}
 ${justificationPreamble}${typography}
@@ -3502,7 +3568,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
+${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -3717,7 +3783,15 @@ function extractCustomPreamble(
     }
     const defined = text.match(definedName);
     if (defined) {
-      if (!generatedCommands.has(defined[1])) custom.push(line.trimEnd());
+      // The odd-start recipe is only a default; a project that defines
+      // \cleardoublepage itself has its own definition kept and, because the
+      // generated line stands before the project preamble, still wins.
+      if (
+        !generatedCommands.has(defined[1]) ||
+        (defined[1] === "cleardoublepage" && text !== ODD_START_PREAMBLE.trim())
+      ) {
+        custom.push(line.trimEnd());
+      }
       continue;
     }
     // The metadata keys were moved into settings before the preamble was
@@ -3749,7 +3823,14 @@ function preambleMacros(preamble: string): Map<string, string> {
     // Break commands are structure the parser reads, not text macros. Expanding
     // the exporter's own \def\columnbreak{\newpage} would turn every column
     // break in the body into a page break on import.
-    if (name === "newpage" || name === "columnbreak" || name === "clearpage") continue;
+    if (
+      name === "newpage" ||
+      name === "columnbreak" ||
+      name === "clearpage" ||
+      name === "cleardoublepage"
+    ) {
+      continue;
+    }
     let cursor = (match.index ?? 0) + match[0].length;
     const optionalCount = preamble.slice(cursor).match(/^\s*\[(\d*)\]/);
     if (optionalCount) {
@@ -5199,11 +5280,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:cleardoublepage|newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:cleardoublepage|newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -5261,7 +5342,15 @@ function splitLatexBlocks(source: string): string[] {
     headingOpen = 0;
   };
   let verbatim = false;
-  for (const line of source.split(/\r?\n/)) {
+  const lines = source.split(/\r?\n/);
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lines[lineIndex];
+    // A section-start command directly above \newgeometry is the boundary's
+    // own start line, so the two stay one block. An ordinary break before a
+    // boundary is separated from it by the blank line between body chunks.
+    const keepsNextGeometry =
+      sectionStartOfBlock(line.trim()) !== null &&
+      /^\\newgeometry\b/.test((lines[lineIndex + 1] ?? "").trimStart());
     // Verbatim bodies are printed as typed, so their `\begin`/`\end` text is not
     // an environment boundary and must not split the block.
     if (verbatim) {
@@ -5326,8 +5415,15 @@ function splitLatexBlocks(source: string): string[] {
     if (headingOpen > 0 || HEADING_START.test(line)) {
       headingOpen = Math.max(0, headingOpen + braceBalance(line));
     }
-    if (depth === 0 && headingOpen === 0 && BLOCK_COMMAND_LINE.test(line) && braceDepthOf(current) === 0)
+    if (
+      depth === 0 &&
+      headingOpen === 0 &&
+      BLOCK_COMMAND_LINE.test(line) &&
+      braceDepthOf(current) === 0 &&
+      !keepsNextGeometry
+    ) {
       flush();
+    }
   }
   flush();
   // A block that opens a brace group carries its own structure: an aligned
@@ -7364,6 +7460,16 @@ export function latexToDocument(
     // paragraph: the exporter writes one before each section when numbering
     // restarts, so it must be dropped rather than read as text.
     if (/^\\(?:linenumbers\*?|nolinenumbers)$/.test(block)) continue;
+    // An odd or even start with no geometry block still opens a section
+    // boundary with the current margins. \newpage and \clearpage keep their
+    // standalone break-node meaning; their section-start spelling is the
+    // two-line block handled with \newgeometry below.
+    const startCommand = sectionStartOfBlock(block);
+    if (startCommand === "odd" || startCommand === "even") {
+      sectionSetups.push({ margins: currentMargins, start: startCommand });
+      content.push({ type: "sectionBreak" });
+      continue;
+    }
     if (/^\\vspace\*?\{\\baselineskip\}$/.test(block)) {
       content.push({ type: "paragraph" });
       continue;
@@ -7665,15 +7771,16 @@ export function latexToDocument(
       content.push({ type: BREAK_NODE_TYPE[breakType] });
       continue;
     }
-    const newGeometry = block.match(
-      /^\\newgeometry\s*\{([^}]*)\}(?:\s*\\setcounter\s*\{page\}\s*\{(-?\d+)\})?$/,
-    );
-    if (newGeometry) {
-      const margins = marginsFromGeometry(newGeometry[1]);
+    const boundary = parseBoundaryBlock(block);
+    if (boundary) {
+      const margins = marginsFromGeometry(boundary.geometry);
       // A size outside the presets still marks a boundary; the loss is reported
       // by unrepresentableLatexFeatures instead of dropping the break here.
       const setup: SectionSetup = { margins: margins ?? currentMargins };
-      if (newGeometry[2] !== undefined) setup.pageNumberStart = Number(newGeometry[2]);
+      if (boundary.start) setup.start = boundary.start;
+      if (boundary.pageNumberStart !== undefined) {
+        setup.pageNumberStart = boundary.pageNumberStart;
+      }
       sectionSetups.push(setup);
       if (margins) currentMargins = margins;
       content.push({ type: "sectionBreak" });

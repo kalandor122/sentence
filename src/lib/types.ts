@@ -54,7 +54,21 @@ export interface SectionSetup {
    * \setcounter{page}{n} at this section's start only when a value is set.
    */
   pageNumberStart?: number;
+  /**
+   * Word's Page Setup ▸ Layout ▸ Section start. Absent is the default new
+   * page, which the existing \newgeometry boundary already starts; the boundary
+   * writes an explicit start command only once a start type is chosen.
+   */
+  start?: SectionStart;
 }
+
+/**
+ * Where a section starts. Word offers new page, continuous, odd page and even
+ * page; LaTeX spells the first three with \newpage, \clearpage and
+ * \cleardoublepage, and an even start tests the page counter to skip an odd
+ * page before the section.
+ */
+export type SectionStart = "nextPage" | "continuous" | "odd" | "even";
 
 /**
  * How the page number prints. Word offers more formats (letters, upper-case

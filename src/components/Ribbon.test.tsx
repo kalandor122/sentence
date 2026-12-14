@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Editor } from "@tiptap/core";
+import { Editor, Node } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ParagraphSpacing, setParagraphSpacing } from "../editor/paragraphSpacing";
 import { DEFAULT_SETTINGS } from "../lib/defaults";
 import { documentToLatex } from "../lib/latex";
-import type { ProjectSettings, RibbonTab, SentenceDocument } from "../lib/types";
+import type { ProjectSettings, RibbonTab, SectionStart, SentenceDocument } from "../lib/types";
 import Ribbon from "./Ribbon";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,6 +67,8 @@ function ribbon(
     onSectionMarginsChange?: (margins: ProjectSettings["margins"]) => void;
     onSectionPageNumberStartChange?: (start: number | null) => void;
     sectionPageNumbering?: { index: number; start: number | null } | null;
+    onSectionStartChange?: (start: SectionStart) => void;
+    sectionStart?: SectionStart;
   } = {},
 ): ReactNode {
   return (
@@ -77,6 +79,7 @@ function ribbon(
       settings={DEFAULT_SETTINGS}
       sectionMargins="normal"
       sectionPageNumbering={handlers.sectionPageNumbering ?? null}
+      sectionStart={handlers.sectionStart ?? "nextPage"}
       tracking={false}
       editorVersion={1}
       inspectorOpen={false}
@@ -100,6 +103,7 @@ function ribbon(
       onInsertSectionBreak={noop}
       onSectionMarginsChange={handlers.onSectionMarginsChange ?? noop}
       onSectionPageNumberStartChange={handlers.onSectionPageNumberStartChange ?? noop}
+      onSectionStartChange={handlers.onSectionStartChange ?? noop}
       onToggleTracking={noop}
       onAddComment={noop}
       onOpenGit={noop}
@@ -414,5 +418,72 @@ describe("caption number controls (PAR-31)", () => {
     expect(onSettingsChange).toHaveBeenLastCalledWith({ figureNumberStart: 4 });
     await change(control("Table caption number start"), "2");
     expect(onSettingsChange).toHaveBeenLastCalledWith({ tableNumberStart: 2 });
+  });
+});
+
+describe("Section start control (PAR-40)", () => {
+  const SectionBreakStub = Node.create({
+    name: "sectionBreak",
+    group: "block",
+    atom: true,
+    renderHTML() {
+      return ["div", { "data-section-break": "" }];
+    },
+  });
+
+  it("lists the start choices and disables them before a section boundary", async () => {
+    await mount(ribbon(makeEditor(), "Layout"));
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Section start"]');
+    expect(select).not.toBeNull();
+    expect([...select!.options].map((option) => option.value)).toEqual([
+      "nextPage",
+      "continuous",
+      "odd",
+      "even",
+    ]);
+    expect(select!.disabled).toBe(true);
+
+    const editor = new Editor({
+      extensions: [StarterKit, ParagraphSpacing, SectionBreakStub],
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+          { type: "sectionBreak" },
+          { type: "paragraph", content: [{ type: "text", text: "After." }] },
+        ],
+      },
+    });
+    editors.push(editor);
+    editor.commands.setTextSelection(1);
+    await mount(ribbon(editor, "Layout"));
+    const firstSectionSelect =
+      document.querySelector<HTMLSelectElement>('select[aria-label="Section start"]');
+    expect(firstSectionSelect!.disabled).toBe(true);
+  });
+
+  it("reports the chosen start for the section after the caret", async () => {
+    const editor = new Editor({
+      extensions: [StarterKit, ParagraphSpacing, SectionBreakStub],
+      content: {
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+          { type: "sectionBreak" },
+          { type: "paragraph", content: [{ type: "text", text: "After." }] },
+        ],
+      },
+    });
+    editors.push(editor);
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    const onSectionStartChange = vi.fn();
+    await mount(
+      ribbon(editor, "Layout", { sectionStart: "odd", onSectionStartChange }),
+    );
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Section start"]')!;
+    expect(select.disabled).toBe(false);
+    expect(select.value).toBe("odd");
+    await change(select, "even");
+    expect(onSectionStartChange).toHaveBeenCalledWith("even");
   });
 });

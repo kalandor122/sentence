@@ -139,6 +139,7 @@ import type {
   Revision,
   RibbonTab,
   SectionSetup,
+  SectionStart,
   SentenceDocument,
 } from "./lib/types";
 
@@ -600,6 +601,16 @@ function currentSectionPageNumbering(
       : Math.min(sectionIndexAt(editor), sections.length - 1);
   const start = sections[index]?.pageNumberStart;
   return { index, start: typeof start === "number" ? start : null };
+}
+
+function currentSectionStart(
+  editor: Editor | null,
+  document: SentenceDocument,
+): SectionStart {
+  const sections = document.sections;
+  if (!sections?.length || sectionBreakCount(editor) === 0) return "nextPage";
+  const index = Math.min(sectionIndexAt(editor), sections.length - 1);
+  return sections[index]?.start ?? "nextPage";
 }
 
 function nodePosition(editor: Editor | null, type: string): number | null {
@@ -2132,6 +2143,10 @@ export default function App() {
         if (position !== index) return section;
         const next = { ...section, ...patch };
         const cleaned: SectionSetup = { margins: next.margins };
+        if (typeof next.pageNumberStart === "number") {
+          cleaned.pageNumberStart = next.pageNumberStart;
+        }
+        if (next.start) cleaned.start = next.start;
         if (next.headerLinkedToPrevious === false) {
           cleaned.headerLinkedToPrevious = false;
           if (next.header) cleaned.header = next.header;
@@ -2163,6 +2178,29 @@ export default function App() {
         else next.pageNumberStart = pageNumberStart;
         return next;
       }),
+    );
+  };
+
+  const handleSectionStartChange = (start: SectionStart) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const breaks = sectionBreakCount(editor);
+    if (breaks === 0) return;
+    const index = Math.min(sectionIndexAt(editor), breaks);
+    // The first section has no page before it; only a boundary can choose where
+    // it starts.
+    if (index === 0) return;
+    const sections =
+      current.document.sections?.length
+        ? current.document.sections
+        : Array.from({ length: breaks + 1 }, () => ({
+            margins: current.settings.margins,
+          }));
+    if (sections.length <= index) return;
+    updateSections(
+      sections.map((section, position) =>
+        position === index ? { ...section, start } : section,
+      ),
     );
   };
 
@@ -3206,6 +3244,7 @@ export default function App() {
         settings={workspace.settings}
         sectionMargins={currentSectionMargins(editor, workspace.document, workspace.settings)}
         sectionPageNumbering={currentSectionPageNumbering(editor, workspace.document)}
+        sectionStart={currentSectionStart(editor, workspace.document)}
         tracking={tracking}
         editorVersion={editorVersion}
         inspectorOpen={inspectorOpen}
@@ -3231,6 +3270,7 @@ export default function App() {
         onInsertSectionBreak={insertSectionBreak}
         onSectionMarginsChange={handleSectionMarginsChange}
         onSectionPageNumberStartChange={handleSectionPageNumberStartChange}
+        onSectionStartChange={handleSectionStartChange}
         onToggleTracking={() => {
           const next = !tracking;
           if (!next) commitTrackedRevision();

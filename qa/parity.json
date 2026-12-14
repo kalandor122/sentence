@@ -664,7 +664,7 @@
       "n": 40,
       "title": "Section starts on odd or even pages",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\cleardoublepage for an odd start, \\newpage for next-page, \\clearpage for continuous",
       "assertion": "the exact command for the chosen start type; \\cleardoublepage only where the blank page is wanted",
       "acceptance": "an odd-start section lands on an odd PDF page (blank inserted when needed) and the blank carries no header; round-trip keeps the setting",

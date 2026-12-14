@@ -55,7 +55,8 @@ export function reconcileSectionSetups(
   };
   // A new or pasted boundary inherits the page setup of the section before it,
   // but page numbering continues from the previous section rather than
-  // restarting again at the same value, and its header and footer link to
+  // restarting again at the same value, a start type chosen for that earlier
+  // boundary does not describe the fresh one, and its header and footer link to
   // previous, which is Word's default for a new section.
   const inherited = (source: SectionSetup): SectionSetup => ({
     margins: source.margins,
