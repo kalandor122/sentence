@@ -1,25 +1,33 @@
 import { ChevronDown, FileSliders, FileText, Type, UserRound, X } from "lucide-react";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { DOCUMENT_THEMES, activeDocumentTheme } from "../lib/themes";
-import type { GitAuthor, ProjectSettings } from "../lib/types";
+import type { GitAuthor, ProjectSettings, SectionSetup } from "../lib/types";
 
 interface InspectorProps {
   open: boolean;
   settings: ProjectSettings;
+  sections?: SectionSetup[];
+  // Section that holds the caret, 0-based; header/footer links apply to
+  // sections after the first.
+  sectionIndex: number;
   gitAuthor: GitAuthor;
   projectPath: string;
   onClose: () => void;
   onSettingsChange: (patch: Partial<ProjectSettings>) => void;
+  onSectionChange: (patch: Partial<SectionSetup>) => void;
   onGitAuthorChange: (patch: Partial<GitAuthor>) => void;
 }
 
 export default function Inspector({
   open,
   settings,
+  sections,
+  sectionIndex,
   gitAuthor,
   projectPath,
   onClose,
   onSettingsChange,
+  onSectionChange,
   onGitAuthorChange,
 }: InspectorProps) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -45,6 +53,29 @@ export default function Inspector({
   }, [open]);
 
   const activeTheme = activeDocumentTheme(settings);
+  const sectionCount = sections?.length ?? 0;
+  const sectionPosition =
+    sectionCount > 0 ? Math.min(Math.max(sectionIndex, 0), sectionCount - 1) : 0;
+  const laterSection = sectionCount > 1 && sectionPosition > 0;
+  const currentSetup = laterSection ? sections?.[sectionPosition] : undefined;
+  const headerLinked = laterSection && currentSetup?.headerLinkedToPrevious !== false;
+  const footerLinked = laterSection && currentSetup?.footerLinkedToPrevious !== false;
+  const effectiveHeader = (() => {
+    let value = settings.header;
+    for (let index = 1; index <= sectionPosition; index += 1) {
+      const setup = sections?.[index];
+      if (setup?.headerLinkedToPrevious === false) value = setup.header ?? "";
+    }
+    return value;
+  })();
+  const effectiveFooter = (() => {
+    let value = settings.footer;
+    for (let index = 1; index <= sectionPosition; index += 1) {
+      const setup = sections?.[index];
+      if (setup?.footerLinkedToPrevious === false) value = setup.footer ?? "";
+    }
+    return value;
+  })();
 
   if (!open) return null;
   return (
@@ -198,8 +229,83 @@ export default function Inspector({
         </section>
         <section className="inspector-section">
           <h3><ChevronDown size={15} /> Page furniture</h3>
-          <label className="property-field"><span>Header</span><input value={settings.header} placeholder="None" onChange={(event) => onSettingsChange({ header: event.target.value })} /></label>
-          <label className="property-field"><span>Footer</span><input value={settings.footer} placeholder="Page number" onChange={(event) => onSettingsChange({ footer: event.target.value })} /></label>
+          {sectionCount > 1 ? (
+            <span className="eyebrow">Section {sectionPosition + 1} of {sectionCount}</span>
+          ) : null}
+          <label className="property-field">
+            <span>Header</span>
+            <input
+              value={laterSection ? effectiveHeader : settings.header}
+              placeholder="None"
+              disabled={headerLinked}
+              onChange={(event) => {
+                if (laterSection) {
+                  onSectionChange({
+                    headerLinkedToPrevious: false,
+                    header: event.target.value || undefined,
+                  });
+                } else {
+                  onSettingsChange({ header: event.target.value });
+                }
+              }}
+            />
+          </label>
+          {laterSection ? (
+            <label className="property-toggle">
+              <input
+                type="checkbox"
+                checked={headerLinked}
+                onChange={(event) => {
+                  if (event.target.checked) {
+                    onSectionChange({ headerLinkedToPrevious: undefined, header: undefined });
+                  } else {
+                    onSectionChange({
+                      headerLinkedToPrevious: false,
+                      header: effectiveHeader || undefined,
+                    });
+                  }
+                }}
+              />
+              <span>Link header to previous</span>
+            </label>
+          ) : null}
+          <label className="property-field">
+            <span>Footer</span>
+            <input
+              value={laterSection ? effectiveFooter : settings.footer}
+              placeholder="Page number"
+              disabled={footerLinked}
+              onChange={(event) => {
+                if (laterSection) {
+                  onSectionChange({
+                    footerLinkedToPrevious: false,
+                    footer: event.target.value || undefined,
+                  });
+                } else {
+                  onSettingsChange({ footer: event.target.value });
+                }
+              }}
+            />
+          </label>
+          {laterSection ? (
+            <label className="property-toggle">
+              <input
+                type="checkbox"
+                checked={footerLinked}
+                onChange={(event) => {
+                  if (event.target.checked) {
+                    onSectionChange({ footerLinkedToPrevious: undefined, footer: undefined });
+                  } else {
+                    onSectionChange({
+                      footerLinkedToPrevious: false,
+                      footer: effectiveFooter || undefined,
+                    });
+                  }
+                }}
+              />
+              <span>Link footer to previous</span>
+            </label>
+          ) : null}
           <label className="property-toggle">
             <input type="checkbox" checked={settings.differentFirstPage} onChange={(event) => onSettingsChange({ differentFirstPage: event.target.checked })} />
             <span>Different first page</span>

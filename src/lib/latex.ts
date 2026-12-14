@@ -2940,6 +2940,18 @@ export function documentToLatex(
   const lineNumbers = settings.lineNumbers === true;
   const restartLineNumbers =
     lineNumbers && settings.lineNumberRestart === "eachSection";
+  // Mirror margins is LaTeX's twoside: odd pages are right pages and even
+  // pages left, so the one header string prints on the outer edge. A oneside
+  // class ignores the even half of \fancyhead[LE,RO], so the class option and
+  // the odd/even spelling are emitted together.
+  const mirrorMargins = settings.mirrorMargins === true;
+  // Word's "Page X of Y": lastpage's \pageref{LastPage} supplies the total. A
+  // custom footer shares the one centered line, so the page field follows its
+  // text after a quad; the importer splits the same spelling back apart.
+  const pageNumberXOfY = settings.pageNumberXOfY === true;
+  const pageField = pageNumberXOfY
+    ? "\\thepage\\ of \\pageref{LastPage}"
+    : "\\thepage";
   type BodyChunk = { kind: "text" | "boundary" | "fullWidth"; latex: string };
   let bodyChunks: BodyChunk[] = [];
   for (let index = 0; index < bodyNodes.length; index += 1) {
@@ -2948,9 +2960,20 @@ export function documentToLatex(
       hasSectionBreaks = true;
       sectionIndex += 1;
       sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
+      const section = document.sections?.[sectionIndex];
+      const boundary = [`\\newgeometry{${marginGeometry(sectionMargins)}}`];
+      // Linked sections inherit the header and footer already in force, so
+      // only an unlinked section re-emits one at its boundary. Emitting even
+      // an empty header keeps the unlinked flag visible to the importer.
+      if (section?.headerLinkedToPrevious === false) {
+        boundary.push(sectionHeaderCommand(section.header ?? "", mirrorMargins));
+      }
+      if (section?.footerLinkedToPrevious === false) {
+        boundary.push(sectionFooterCommand(section.footer ?? "", pageField, pageNumberXOfY));
+      }
       bodyChunks.push({
         kind: "boundary",
-        latex: `\\newgeometry{${marginGeometry(sectionMargins)}}`,
+        latex: boundary.join("\n\n"),
       });
       continue;
     }
@@ -3049,11 +3072,6 @@ export function documentToLatex(
     }
     return rendered.join("\n\n");
   })();
-  // Mirror margins is LaTeX's twoside: odd pages are right pages and even
-  // pages left, so the one header string prints on the outer edge. A oneside
-  // class ignores the even half of \fancyhead[LE,RO], so the class option and
-  // the odd/even spelling are emitted together.
-  const mirrorMargins = settings.mirrorMargins === true;
   const differentFirstPage = settings.differentFirstPage === true;
   const header = settings.header.trim()
     ? mirrorMargins
@@ -3067,13 +3085,6 @@ export function documentToLatex(
     Number.isInteger(settings.pageNumberStart) && settings.pageNumberStart !== 1
       ? settings.pageNumberStart
       : null;
-  const pageNumberXOfY = settings.pageNumberXOfY === true;
-  // Word's "Page X of Y": lastpage's \pageref{LastPage} supplies the total. A
-  // custom footer shares the one centered line, so the page field follows its
-  // text after a quad; the importer splits the same spelling back apart.
-  const pageField = pageNumberXOfY
-    ? "\\thepage\\ of \\pageref{LastPage}"
-    : "\\thepage";
   const footer = settings.footer.trim()
     ? `\\fancyfoot[C]{${escapeLatex(settings.footer)}${pageNumberXOfY ? `\\quad ${pageField}` : ""}}`
     : `\\fancyfoot[C]{${pageField}}`;
@@ -3743,6 +3754,34 @@ function footnoteNoteToLatex(text: string, settings: ProjectSettings): string {
     FOOTNOTE_LABEL_SENTINEL,
     (_match, index: string) => `\\label{${labels[Number(index)]}}`,
   );
+}
+
+// A section's own header or footer is emitted at its boundary in the body.
+// A blank header clears the inherited one; a blank footer restores the page
+// number, matching the document-wide settings' spelling.
+function sectionHeaderCommand(text: string, mirrorMargins: boolean): string {
+  const position = mirrorMargins ? "LE,RO" : "C";
+  return `\\fancyhead[${position}]{${text.trim() ? escapeLatex(text) : ""}}`;
+}
+
+function sectionFooterCommand(
+  text: string,
+  pageField: string,
+  pageNumberXOfY: boolean,
+): string {
+  return text.trim()
+    ? `\\fancyfoot[C]{${escapeLatex(text)}${pageNumberXOfY ? `\\quad ${pageField}` : ""}}`
+    : `\\fancyfoot[C]{${pageField}}`;
+}
+
+// Reverses the document-wide footer spelling: the X-of-Y field follows the
+// custom text after \quad, and the bare page field means no custom text.
+function footerTextFromArgument(argument: string): string {
+  const pageField = "\\thepage\\ of \\pageref{LastPage}";
+  if (argument.includes(pageField)) {
+    return argument.slice(0, argument.indexOf(pageField)).replace(/\\quad\s*$/, "");
+  }
+  return argument === "\\thepage" ? "" : argument;
 }
 
 function commandArgument(source: string, command: string): string | null {
@@ -6438,9 +6477,12 @@ export function latexToDocument(
   // The exporter centers the header, or puts it on the outer edge when mirror
   // margins is on. Hand-written inner/outer or per-parity headers have no
   // model field and are reported by unrepresentableLatexFeatures instead.
-  // Positions are compared without spaces, as TeX allows `[LE, RO]`.
+  // Positions are compared without spaces, as TeX allows `[LE, RO]`. Only the
+  // preamble sets the document-wide header; later sections override it in the
+  // body and are read back onto their SectionSetup.
+  const preambleText = stripBodyComments(preambleSource(latex));
   const headerMatch =
-    [...latexWithoutComments.matchAll(/\\fancyhead\s*\[([^\]]*)\]\s*\{([^}]*)\}/g)].find(
+    [...preambleText.matchAll(/\\fancyhead\s*\[([^\]]*)\]\s*\{([^}]*)\}/g)].find(
       (match) => {
         const position = match[1].replace(/\s+/g, "");
         return position === "C" || position === "LE,RO" || position === "RO,LE";
@@ -6455,7 +6497,7 @@ export function latexToDocument(
     /\\thispagestyle\s*\{\s*first\s*\}/.test(latexWithoutComments);
   // The X-of-Y footer nests braces (\pageref{LastPage}), so its argument is
   // read with the balanced-brace helper rather than a single [^}]* run.
-  const footerArgument = commandArgument(latex, "\\fancyfoot[C]");
+  const footerArgument = commandArgument(preambleText, "\\fancyfoot[C]");
   // A source may carry the properties only in the PDF info dictionary (a paper
   // that sets \hypersetup{pdftitle=...} and nothing else). The typeset command
   // wins when both are present: that is what the page shows.
@@ -7086,6 +7128,38 @@ export function latexToDocument(
       sectionSetups.push({ margins: margins ?? currentMargins });
       if (margins) currentMargins = margins;
       content.push({ type: "sectionBreak" });
+      continue;
+    }
+    // A section's own header or footer follows its boundary as its own block.
+    // The boundary command just pushed the SectionSetup this belongs to; a
+    // linked section emits neither command, which is how its flag round-trips.
+    const bodyHeader = block.match(/^\\fancyhead\s*\[([^\]]*)\]\s*\{([\s\S]*)\}$/);
+    if (bodyHeader) {
+      const position = bodyHeader[1].replace(/\s+/g, "");
+      if (position === "C" || position === "LE,RO" || position === "RO,LE") {
+        const text = decodeLatexText(bodyHeader[2]);
+        const target = sectionSetups[sectionSetups.length - 1];
+        if (target) {
+          target.headerLinkedToPrevious = false;
+          if (text) target.header = text;
+          else delete target.header;
+        } else {
+          settings.header = text;
+        }
+        continue;
+      }
+    }
+    const bodyFooter = block.match(/^\\fancyfoot\s*\[([^\]]*)\]\s*\{([\s\S]*)\}$/);
+    if (bodyFooter && bodyFooter[1].replace(/\s+/g, "") === "C") {
+      const text = decodeLatexText(footerTextFromArgument(bodyFooter[2]));
+      const target = sectionSetups[sectionSetups.length - 1];
+      if (target) {
+        target.footerLinkedToPrevious = false;
+        if (text) target.footer = text;
+        else delete target.footer;
+      } else if (text) {
+        settings.footer = text;
+      }
       continue;
     }
     // The exporter closes the last section with \restoregeometry. It is a page

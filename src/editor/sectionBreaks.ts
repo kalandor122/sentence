@@ -35,8 +35,9 @@ export function sectionIndexAt(doc: ProseMirrorNode, caret: number): number {
 // Keep the page setup array in step with the breaks in the document. A
 // deleted break hands its setup to `removed`, keyed by the node object:
 // ProseMirror history restores that same object on undo, so a restored break
-// gets its margins back. A pasted break is a new node and starts from the
-// section before it, which is the same setup the caret showed.
+// gets its margins and header/footer links back. A pasted break is a new node
+// and starts with the section's margins but links its header and footer to
+// previous, which is Word's default for a new section.
 export function reconcileSectionSetups(
   sections: SectionSetup[],
   before: ProseMirrorNode,
@@ -68,9 +69,11 @@ export function reconcileSectionSetups(
     if (restored) removed.delete(node);
     ensureCopy();
     while (next.length <= ordinal) {
-      next.push({ ...(next[next.length - 1] ?? fallback) });
+      const previous = next[next.length - 1] ?? fallback;
+      next.push({ margins: previous.margins });
     }
-    next.splice(ordinal + 1, 0, restored ?? { ...(next[ordinal] ?? fallback) });
+    const template = next[ordinal] ?? fallback;
+    next.splice(ordinal + 1, 0, restored ?? { margins: template.margins });
   }
   return next;
 }

@@ -563,6 +563,19 @@ function sectionIndexAt(editor: Editor | null): number {
   return editor ? sectionIndexInDoc(editor.state.doc, editor.state.selection.from) : 0;
 }
 
+function currentSectionIndex(
+  editor: Editor | null,
+  document: SentenceDocument,
+): number {
+  const sections = document.sections;
+  if (!sections?.length) return 0;
+  // With no break left (an undone insertion), the first entry still sets the
+  // opening geometry, so that is the value the page actually prints.
+  return sectionBreakCount(editor) === 0
+    ? 0
+    : Math.min(sectionIndexAt(editor), sections.length - 1);
+}
+
 function currentSectionMargins(
   editor: Editor | null,
   document: SentenceDocument,
@@ -570,12 +583,7 @@ function currentSectionMargins(
 ): ProjectSettings["margins"] {
   const sections = document.sections;
   if (!sections?.length) return settings.margins;
-  // With no break left (an undone insertion), the first entry still sets the
-  // opening geometry, so that is the value the page actually prints.
-  const index =
-    sectionBreakCount(editor) === 0
-      ? 0
-      : Math.min(sectionIndexAt(editor), sections.length - 1);
+  const index = currentSectionIndex(editor, document);
   return sections[index]?.margins ?? settings.margins;
 }
 
@@ -2083,16 +2091,41 @@ export default function App() {
     if (!current) return;
     const sections = current.document.sections;
     if (sections?.length) {
-      const index =
-        sectionBreakCount(editor) === 0
-          ? 0
-          : Math.min(sectionIndexAt(editor), sections.length - 1);
+      const index = currentSectionIndex(editor, current.document);
       updateSections(
         sections.map((section, position) => (position === index ? { margins } : section)),
       );
       return;
     }
     handleSettingsChange({ margins });
+  };
+
+  // Header and footer edits target the caret's section. Section 0 keeps the
+  // document-wide settings; later sections either link to the previous one
+  // (no fields) or carry their own text with an explicit false link flag.
+  const handleCurrentSectionChange = (patch: Partial<SectionSetup>) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const sections = current.document.sections;
+    if (!sections?.length) return;
+    const index = currentSectionIndex(editor, current.document);
+    if (index === 0) return;
+    updateSections(
+      sections.map((section, position) => {
+        if (position !== index) return section;
+        const next = { ...section, ...patch };
+        const cleaned: SectionSetup = { margins: next.margins };
+        if (next.headerLinkedToPrevious === false) {
+          cleaned.headerLinkedToPrevious = false;
+          if (next.header) cleaned.header = next.header;
+        }
+        if (next.footerLinkedToPrevious === false) {
+          cleaned.footerLinkedToPrevious = false;
+          if (next.footer) cleaned.footer = next.footer;
+        }
+        return cleaned;
+      }),
+    );
   };
 
   const insertTableOfContents = () => {
@@ -3461,10 +3494,13 @@ export default function App() {
           <Inspector
             open
             settings={workspace.settings}
+            sections={workspace.document.sections}
+            sectionIndex={currentSectionIndex(editor, workspace.document)}
             gitAuthor={gitAuthor}
             projectPath={workspace.path}
             onClose={() => setInspectorOpen(false)}
             onSettingsChange={handleSettingsChange}
+            onSectionChange={handleCurrentSectionChange}
             onGitAuthorChange={(patch) => setGitAuthor((author) => ({ ...author, ...patch }))}
           />
         ) : null}

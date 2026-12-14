@@ -29,6 +29,25 @@ export interface DocumentNode {
  */
 export interface SectionSetup {
   margins: ProjectSettings["margins"];
+  /**
+   * Own header text printed for this section when `headerLinkedToPrevious` is
+   * false. Absent means a blank header; section 0 always uses the document's
+   * `header` setting, which linked sections inherit as the chain's root.
+   */
+  header?: string;
+  /**
+   * Own footer text printed for this section when `footerLinkedToPrevious` is
+   * false. Absent or empty means the page number, as in the document setting.
+   */
+  footer?: string;
+  /**
+   * Word's "Link to Previous" for the header. Absent means linked, which is
+   * Word's default; false makes this section start a new header chain and the
+   * exporter re-emits `\fancyhead` at the boundary.
+   */
+  headerLinkedToPrevious?: boolean;
+  /** Word's "Link to Previous" for the footer; independent of the header flag. */
+  footerLinkedToPrevious?: boolean;
 }
 
 /**

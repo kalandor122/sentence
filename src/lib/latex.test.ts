@@ -31,6 +31,7 @@ import type {
   DocumentNode,
   JSONValue,
   ProjectSettings,
+  SectionSetup,
   SentenceDocument,
 } from "./types";
 
@@ -7429,6 +7430,150 @@ describe("section breaks and page setup", () => {
     expect(unrepresentableLatexFeatures(customPackage)).toContain(
       "a hand-written page geometry",
     );
+  });
+});
+
+describe("section header and footer inheritance", () => {
+  const paragraph = (text: string): DocumentNode => ({
+    type: "paragraph",
+    content: [{ type: "text", text }],
+  });
+  const threeSections = (second: Partial<SectionSetup> = {}): SentenceDocument => ({
+    type: "doc",
+    sections: [
+      { margins: "normal" },
+      { margins: "normal", ...second },
+      { margins: "normal" },
+    ],
+    content: [
+      paragraph("One."),
+      { type: "sectionBreak" },
+      paragraph("Two."),
+      { type: "sectionBreak" },
+      paragraph("Three."),
+    ],
+  });
+
+  it("re-emits an unlinked section's header and lets the next section inherit it", () => {
+    const document = threeSections({
+      headerLinkedToPrevious: false,
+      header: "SECONDHEAD",
+      footerLinkedToPrevious: false,
+      footer: "SECONDFOOT",
+    });
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, header: "FIRSTHEAD" });
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    // At most one header set per linked chain: the preamble starts section 1's
+    // chain, and section 2's boundary starts the chain section 3 inherits.
+    expect((latex.match(/\\fancyhead\[/g) ?? []).length).toBe(2);
+    expect((latex.match(/\\fancyfoot\[/g) ?? []).length).toBe(2);
+    expect((body.match(/\\fancyhead\[/g) ?? []).length).toBe(1);
+    expect((body.match(/\\fancyfoot\[/g) ?? []).length).toBe(1);
+    const firstBoundary = body.indexOf("\\newgeometry{margin=1in}");
+    const secondBoundary = body.indexOf("\\newgeometry{margin=1in}", firstBoundary + 1);
+    const ownHeader = body.indexOf("\\fancyhead[C]{SECONDHEAD}");
+    const ownFooter = body.indexOf("\\fancyfoot[C]{SECONDFOOT}");
+    expect(ownHeader).toBeGreaterThan(firstBoundary);
+    expect(ownHeader).toBeLessThan(secondBoundary);
+    expect(ownFooter).toBeGreaterThan(firstBoundary);
+    expect(ownFooter).toBeLessThan(secondBoundary);
+    // Section 3 is linked: its boundary changes geometry but emits nothing, so
+    // it keeps section 2's header and footer.
+    const finalSection = body.slice(secondBoundary);
+    expect(finalSection).not.toContain("\\fancyhead");
+    expect(finalSection).not.toContain("\\fancyfoot");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.header).toBe("FIRSTHEAD");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("re-emits an unlinked section's own header even when the text matches", () => {
+    const document = threeSections({
+      headerLinkedToPrevious: false,
+      header: "FIRSTHEAD",
+    });
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, header: "FIRSTHEAD" });
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect((body.match(/\\fancyhead\[/g) ?? []).length).toBe(1);
+    expect(body).toContain("\\fancyhead[C]{FIRSTHEAD}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document.sections).toEqual(document.sections);
+  });
+
+  it("emits no body header when every section links to previous", () => {
+    const document = threeSections();
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "FIRSTHEAD",
+      footer: "FIRSTFOOT",
+    });
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect((latex.match(/\\fancyhead\[/g) ?? []).length).toBe(1);
+    expect((latex.match(/\\fancyfoot\[/g) ?? []).length).toBe(1);
+    expect(body).not.toContain("\\fancyhead");
+    expect(body).not.toContain("\\fancyfoot");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.header).toBe("FIRSTHEAD");
+    expect(parsed.settings.footer).toBe("FIRSTFOOT");
+  });
+
+  it("round-trips an unlinked blank header and default page-number footer", () => {
+    const document = threeSections({
+      headerLinkedToPrevious: false,
+      footerLinkedToPrevious: false,
+    });
+    const latex = documentToLatex(document, { ...DEFAULT_SETTINGS, header: "FIRSTHEAD" });
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect(body).toContain("\\fancyhead[C]{}");
+    expect(body).toContain("\\fancyfoot[C]{\\thepage}");
+    expect((body.match(/\\fancyhead\[/g) ?? []).length).toBe(1);
+    expect((body.match(/\\fancyfoot\[/g) ?? []).length).toBe(1);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.document.sections?.[1]).toEqual({
+      margins: "normal",
+      headerLinkedToPrevious: false,
+      footerLinkedToPrevious: false,
+    });
+  });
+
+  it("writes a section header at the outer edge under mirror margins", () => {
+    const document = threeSections({
+      headerLinkedToPrevious: false,
+      header: "SECONDHEAD",
+    });
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      header: "FIRSTHEAD",
+      mirrorMargins: true,
+    });
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect(body).toContain("\\fancyhead[LE,RO]{SECONDHEAD}");
+    expect(body).not.toContain("\\fancyhead[C]");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+
+  it("keeps the committed PAR-38 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-38");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, DEFAULT_SETTINGS).document).toEqual(saved.document);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    // Three sections, only section 2 unlinked: its own header prints from the
+    // first boundary, and section 3's boundary re-emits nothing so it inherits.
+    expect(tex).toContain("\\fancyhead[C]{FIRSTHEAD}");
+    expect((tex.match(/\\fancyhead\[/g) ?? []).length).toBe(2);
+    expect(tex).toContain("\\fancyhead[C]{SECONDHEAD}");
+    expect(tex).toContain("\\fancyfoot[C]{SECONDFOOT}");
+    const lastBoundary = tex.lastIndexOf("\\newgeometry");
+    expect(tex.slice(lastBoundary)).not.toContain("\\fancyhead");
+    expect(tex.slice(lastBoundary)).not.toContain("\\fancyfoot");
   });
 });
 

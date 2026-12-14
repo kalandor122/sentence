@@ -117,4 +117,33 @@ describe("section page setup reconciliation", () => {
     expect(sectionIndexAt(editor.state.doc, editor.state.doc.content.size)).toBe(3);
     editor.destroy();
   });
+
+  it("links a newly inserted break's header and footer to previous", () => {
+    const editor = editorWith(twoSectionContent());
+    const sections: SectionSetup[] = [
+      { margins: "normal" },
+      { margins: "narrow" },
+      {
+        margins: "wide",
+        header: "Own header",
+        headerLinkedToPrevious: false,
+        footer: "Own footer",
+        footerLinkedToPrevious: false,
+      },
+    ];
+    const before = editor.state.doc;
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: "sectionBreak" });
+
+    const next = reconcileSectionSetups(
+      sections,
+      before,
+      editor.state.doc,
+      new Map(),
+      { margins: "normal" },
+    );
+    expect(next).toHaveLength(4);
+    expect(next[2]).toEqual(sections[2]);
+    expect(next[3]).toEqual({ margins: "wide" });
+    editor.destroy();
+  });
 });
