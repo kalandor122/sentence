@@ -169,7 +169,7 @@
       "n": 10,
       "title": "Small caps, all caps, letter spacing",
       "batch": "R1",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\textsc, \\MakeUppercase, \\textls",
       "assertion": "the specific command for the chosen effect",
       "acceptance": "Round-trip of each effect; PDF glyph case matches",
@@ -178,7 +178,8 @@
         "src/lib/latex.ts",
         "src/editor/extensions.ts"
       ],
-      "blocked_by": []
+      "blocked_by": [],
+      "note": "merged in the second resolve pass; the status flip was lost in conflict resolution"
     },
     {
       "id": "PAR-11",
