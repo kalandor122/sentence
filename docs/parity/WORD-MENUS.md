@@ -12,7 +12,7 @@ section semantics. The tab list and access keys come from the "Use the Access Ke
 ribbon tabs" table on that page.
 
 **Status vocabulary.** `done PAR-nn` shipped in wave 1 · `w2 PAR-nn` queued/running in wave 2
-· `w3 PAR-nn` wave 3 feature · `BI-nn` wave 3 model change · `-` no decision yet · `out`
+· `w3 PAR-nn` wave 3 feature · `BI-nn` wave 3 model change · `w4 PAR-nn` wave 4 feature · `-` no decision yet · `out`
 refused, with the reason.
 
 **Out of scope by decision.** The Design, Mailings and Help tabs are not part of the
@@ -22,20 +22,20 @@ row in it is an explicit refusal (macros, forms, XML mapping).
 
 ## Coverage
 
-| Tab | Commands | Shipped | Wave 2 | Wave 3 | Open | Out |
-|---|---|---|---|---|---|---|
-| File | 10 | 4 | 0 | 1 | 0 | 5 |
-| Home | 33 | 22 | 0 | 2 | 6 | 3 |
-| Insert | 38 | 11 | 7 | 5 | 3 | 12 |
-| Layout | 11 | 8 | 1 | 0 | 0 | 2 |
-| References | 15 | 10 | 2 | 1 | 1 | 1 |
-| Review | 16 | 4 | 0 | 3 | 2 | 7 |
-| View | 12 | 0 | 0 | 5 | 4 | 3 |
-| Table Design | 5 | 3 | 1 | 0 | 1 | 0 |
-| Table Layout | 9 | 4 | 4 | 0 | 0 | 1 |
-| Picture Format | 7 | 2 | 0 | 2 | 1 | 2 |
-| Developer | 3 | 0 | 0 | 0 | 0 | 3 |
-| **Total** | **159** | **68** | **15** | **19** | **18** | **39** |
+| Tab | Commands | Shipped | Wave 2 | Wave 3 | Wave 4 | Open | Out |
+|---|---|---|---|---|---|---|---|
+| File | 10 | 4 | 0 | 1 | 0 | 0 | 5 |
+| Home | 33 | 22 | 0 | 2 | 6 | 0 | 3 |
+| Insert | 38 | 11 | 7 | 5 | 2 | 0 | 13 |
+| Layout | 11 | 8 | 1 | 0 | 0 | 0 | 2 |
+| References | 15 | 10 | 2 | 1 | 1 | 0 | 1 |
+| Review | 16 | 4 | 0 | 3 | 2 | 0 | 7 |
+| View | 12 | 0 | 0 | 5 | 2 | 0 | 5 |
+| Table Design | 5 | 3 | 1 | 0 | 1 | 0 | 0 |
+| Table Layout | 9 | 4 | 4 | 0 | 0 | 0 | 1 |
+| Picture Format | 7 | 2 | 0 | 2 | 0 | 0 | 3 |
+| Developer | 3 | 0 | 0 | 0 | 0 | 0 | 3 |
+| **Total** | **159** | **68** | **15** | **19** | **14** | **0** | **43** |
 
 ## File
 
@@ -62,16 +62,16 @@ Common formatting, styles, and editing.
 |---|---|---|---|
 | Clipboard | Paste / Cut / Copy | done |  |
 | Clipboard | Paste Special (keep text only, keep formatting) | done |  |
-| Clipboard | Format Painter | - |  |
+| Clipboard | Format Painter | w4 PAR-94 |  |
 | Font | Font family | done PAR-23 | newtxtext / mathpazo packages |
 | Font | Font size | done |  |
 | Font | Increase / Decrease Font Size | done |  |
 | Font | Change Case (sentence, lower, UPPER, Capitalize, tOGGLE) | done PAR-10 | all caps / small caps; cycling transform is - |
-| Font | Clear All Formatting | - |  |
+| Font | Clear All Formatting | w4 PAR-93 |  |
 | Font | Bold / Italic / Underline | done |  |
-| Font | Underline styles (double, words only, dotted, wavy) | - | LaTeX has \underline/ulem; styles not planned |
+| Font | Underline styles (double, words only, dotted, wavy) | w4 PAR-92 | LaTeX has \underline/ulem; styles not planned |
 | Font | Strikethrough | done | ulem / sout |
-| Font | Subscript / Superscript | - |  |
+| Font | Subscript / Superscript | w4 PAR-91 |  |
 | Font | Text Effects and Typography (outline, shadow, glow, reflection) | out | not LaTeX-native; typography belongs to the class |
 | Font | Text Highlight Color | done |  |
 | Font | Font Color | done |  |
@@ -79,7 +79,7 @@ Common formatting, styles, and editing.
 | Paragraph | Bullets / Numbering / Multilevel List | done PAR-19/20 | multilevel dialog controls are w2 PAR-58/59 and w3 PAR-79/80/81 |
 | Paragraph | Decrease / Increase Indent | done | 1.27 cm steps, paragraph dialog |
 | Paragraph | AutoFormat (Apply as you type) | out | typing-time rewriting; the editor does not silently restructure what was typed |
-| Paragraph | Sort | - | no LaTeX idiom worth owning; table sort is not a .tex property |
+| Paragraph | Sort | w4 PAR-108 | no LaTeX idiom worth owning; table sort is not a .tex property |
 | Paragraph | Show / Hide formatting marks (Pilcrow) | w3 PAR-69 |  |
 | Paragraph | Align Left / Center / Right / Justify | done |  |
 | Paragraph | Line and Paragraph Spacing | done | dialog + spacing controls |
@@ -91,7 +91,7 @@ Common formatting, styles, and editing.
 | Styles | Modify Style / New Style / Style pane | done PAR-27 | inheritance + character styles are w3 PAR-84/86, BI-03 |
 | Editing | Find | done | FindBar |
 | Editing | Advanced Find / Replace with options | w3 PAR-66 |  |
-| Editing | Go To (page, section, comment, field) | - |  |
+| Editing | Go To (page, section, comment, field) | w4 PAR-95 |  |
 | Editing | Select (All, Select Objects, Select Text with Similar Formatting) | out | object selection is a canvas concept |
 
 ## Insert
@@ -100,14 +100,14 @@ Tables, pictures, headers, fields, symbols.
 
 | Group | Command | Status | Note |
 |---|---|---|---|
-| Pages | Cover Page | - | deferred front matter (PARITY.md candidates) |
-| Pages | Blank Page | - |  |
+| Pages | Cover Page | w4 PAR-97 | deferred front matter (PARITY.md candidates) |
+| Pages | Blank Page | w4 PAR-96 |  |
 | Pages | Page Break | done PAR-04 |  |
 | Pages | Section Break (next page, continuous, odd/even page) | done PAR-01 | odd/even starts are w2 PAR-40 |
 | Tables | Table (insert grid) | done PAR-15/16/17 |  |
 | Tables | Draw Table | out | no LaTeX counterpart |
 | Tables | Convert Text to Table | w2 PAR-56 |  |
-| Tables | Quick Tables (built-in table templates) | - |  |
+| Tables | Quick Tables (built-in table templates) | out |  |
 | Illustrations | Pictures (from file) | done PAR-18 | inline vs float, width fraction, alt text |
 | Illustrations | Online Pictures / Icons / 3D Models | out | networked asset library, not a document feature |
 | Illustrations | Shapes | out | no TeX canvas (D2) |
@@ -167,7 +167,7 @@ Contents, notes, citations, captions, index.
 | Table of Contents | Add Text / Update Table | done | compile is the update; Add Text is style-level (PAR-06) |
 | Footnotes | Insert Footnote | done |  |
 | Footnotes | Footnote dialog (format, start at, numbering restart, convert) | w2 PAR-32/33/34 |  |
-| Footnotes | Show Notes | - |  |
+| Footnotes | Show Notes | w4 PAR-101 |  |
 | Endnotes | Insert Endnote / Convert | done PAR-11 | conversion w2 PAR-34 |
 | Citations & Bibliography | Insert Citation | done |  |
 | Citations & Bibliography | Manage Sources | w3 PAR-87 | .bib-backed source manager |
@@ -191,11 +191,11 @@ Proofing, comments, tracking, compare, protection.
 | Proofing | Word Count / Statistics | w3 PAR-65 |  |
 | Proofing | Translate | out | machine translation is a service |
 | Proofing | Set default languages (Office-wide) | out | app-level default; the document language is w3 PAR-47 |
-| Accessibility | Check Accessibility | - | alt text exists; a11y checks (heading order, table headers) are feasible — candidate |
+| Accessibility | Check Accessibility | w4 PAR-103 | alt text exists; a11y checks (heading order, table headers) are feasible — candidate |
 | Comments | New Comment / Delete / Previous / Next / Show Comments | done |  |
 | Comments | Reply / Resolve | w3 PAR-64 |  |
 | Tracking | Track Changes | done | editor-side revisions, export clean (D3) |
-| Tracking | Markup display modes (Simple/All/Original) | - | visual only; export-neutral by construction |
+| Tracking | Markup display modes (Simple/All/Original) | w4 PAR-102 | visual only; export-neutral by construction |
 | Tracking | Accept / Reject (all) | w3 PAR-63 | per-revision accept/reject is BI-09 |
 | Tracking | Restrict Editing / Block Authors | out | no .tex protection layer |
 | Compare | Compare to a baseline | done PAR-24 | latexdiff in .sentence/review/; section-scoped diff is BI-09 |
@@ -208,12 +208,12 @@ Views, show/hide, zoom, windows, macros.
 
 | Group | Command | Status | Note |
 |---|---|---|---|
-| Views | Read Mode / Print Layout / Web Layout | - | the app has one layout; visual/source/split are the editor modes |
+| Views | Read Mode / Print Layout / Web Layout | out | the app has one layout; visual/source/split are the editor modes |
 | Views | Outline view | w3 PAR-68 | navigation pane from headings |
-| Immersive | Focus Mode | - |  |
+| Immersive | Focus Mode | out |  |
 | Master Views | Master Document (insert subdocuments) | out | \input (PAR-44) is the honest answer |
-| Show | Ruler | - | open: indent markers as a second surface for the same store |
-| Show | Gridlines | - |  |
+| Show | Ruler | w4 PAR-104 | open: indent markers as a second surface for the same store |
+| Show | Gridlines | w4 PAR-105 |  |
 | Show | Navigation Pane | w3 PAR-68 |  |
 | Show | Formatting marks | w3 PAR-69 |  |
 | Zoom | Zoom dialog | w3 PAR-67 |  |
@@ -230,7 +230,7 @@ Contextual tab for a selected table: style, borders, options.
 | Table Styles | Built-in table style gallery | done PAR-17 | booktabs / rowcolor from tokens |
 | Table Styles | Shading / Borders (per cell, weight, style) | done PAR-17 |  |
 | Table Options | Header Row (repeat across pages) | w2 PAR-52 | longtable \endhead |
-| Table Options | First Column / Last Column / Total Row emphasis | - |  |
+| Table Options | First Column / Last Column / Total Row emphasis | w4 PAR-106 |  |
 | Table Options | Banded Rows / Banded Columns | done PAR-17 | rowcolor tokens |
 
 ## Table Layout
@@ -256,7 +256,7 @@ Contextual tab for a selected picture: adjust, styles, arrange, size.
 | Group | Command | Status | Note |
 |---|---|---|---|
 | Adjust | Remove Background / Corrections / Color / Artistic Effects | out | image effects belong to the bitmap, not the .tex |
-| Adjust | Compress Pictures / Change Picture / Reset Picture | - | asset handling, not a LaTeX property |
+| Adjust | Compress Pictures / Change Picture / Reset Picture | out | asset handling, not a LaTeX property |
 | Picture Styles | Picture border / frame | w3 PAR-62 |  |
 | Picture Styles | Picture effects / Picture layout | out | no LaTeX counterpart |
 | Accessibility | Alt Text | done PAR-18 |  |
@@ -279,67 +279,67 @@ The split-button dropdowns and group dialog launchers — where Word hides the s
 control. Each menu is listed with every item the docs name for it; item status uses the same
 vocabulary as the tab tables.
 
-| Tab | Menu | Items | Shipped | Wave 2 | Wave 3 | Open | Out |
-|---|---|---|---|---|---|---|---|
-| Home | Paste ▾ | 5 | 3 | 0 | 0 | 0 | 2 |
-| Home | clipboard pane | 1 | 0 | 0 | 0 | 0 | 1 |
-| Home | Font dialog ▸ Font tab | 8 | 4 | 0 | 0 | 3 | 1 |
-| Home | Font dialog ▸ Advanced tab | 2 | 1 | 0 | 0 | 0 | 1 |
-| Home | Change Case ▾ | 5 | 1 | 0 | 0 | 4 | 0 |
-| Home | Text Highlight Color ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Home | Font Color ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Home | Bullets ▾ | 2 | 1 | 1 | 0 | 0 | 0 |
-| Home | Numbering ▾ | 4 | 3 | 1 | 0 | 0 | 0 |
-| Home | Multilevel List ▾ | 2 | 1 | 0 | 1 | 0 | 0 |
-| Home | Line and Paragraph Spacing ▾ | 4 | 4 | 0 | 0 | 0 | 0 |
-| Home | Shading ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Home | Borders ▾ | 5 | 4 | 0 | 0 | 1 | 0 |
-| Home | — | 1 | 1 | 0 | 0 | 0 | 0 |
-| Home | Styles gallery ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Home | Find ▾ | 4 | 1 | 0 | 1 | 2 | 0 |
-| Insert | Table ▾ | 6 | 2 | 1 | 0 | 1 | 2 |
-| Insert | Header ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Insert | Footer ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Insert | Page Number ▾ | 3 | 3 | 0 | 0 | 0 | 0 |
-| Insert | Pictures ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Insert | Quick Parts ▾ | 2 | 0 | 0 | 1 | 0 | 1 |
-| Insert | Drop Cap ▾ | 2 | 2 | 0 | 0 | 0 | 0 |
-| Insert | Equation ▾ | 2 | 1 | 0 | 0 | 1 | 0 |
-| Insert | Symbol ▾ | 2 | 0 | 2 | 0 | 0 | 0 |
-| Layout | Margins ▾ | 2 | 2 | 0 | 0 | 0 | 0 |
-| Layout | Orientation ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Layout | Size ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Layout | Columns ▾ | 2 | 2 | 0 | 0 | 0 | 0 |
-| Layout | Breaks ▾ | 3 | 2 | 0 | 0 | 1 | 0 |
-| Layout | Line Numbers ▾ | 3 | 2 | 0 | 0 | 1 | 0 |
-| Layout | Hyphenation ▾ | 3 | 1 | 0 | 1 | 0 | 1 |
-| Layout | Wrap Text ▾ | 6 | 2 | 0 | 0 | 0 | 4 |
-| References | Table of Contents ▾ | 3 | 2 | 0 | 1 | 0 | 0 |
-| References | Footnote dialog launcher | 1 | 0 | 1 | 0 | 0 | 0 |
-| References | Insert Footnote ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| References | Style ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| References | Manage Sources / Sources pane | 1 | 0 | 0 | 1 | 0 | 0 |
-| References | Insert Table of Figures ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| References | Mark Entry / Insert Index | 1 | 0 | 1 | 0 | 0 | 0 |
-| Review | Track Changes ▾ | 4 | 1 | 0 | 0 | 2 | 1 |
-| Review | Accept ▾ | 1 | 0 | 0 | 1 | 0 | 0 |
-| Review | Reject ▾ | 1 | 0 | 0 | 1 | 0 | 0 |
-| Review | Comments ▾ | 1 | 0 | 0 | 0 | 1 | 0 |
-| Review | Compare ▾ | 2 | 1 | 0 | 0 | 0 | 1 |
-| View | Ruler / Gridlines / Navigation Pane / Show-Hide | 1 | 0 | 0 | 1 | 0 | 0 |
-| View | Zoom ▾ | 2 | 0 | 0 | 2 | 0 | 0 |
-| Table Layout | AutoFit ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Table Layout | Cell Margins | 1 | 0 | 1 | 0 | 0 | 0 |
-| Table Layout | Alignment grid | 1 | 0 | 1 | 0 | 0 | 0 |
-| Table Layout | Text Direction ▾ | 1 | 0 | 0 | 0 | 0 | 1 |
-| Table Design | Borders ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Table Design | Shading ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Picture Format | Crop ▾ | 1 | 0 | 0 | 1 | 0 | 0 |
-| Picture Format | Rotate ▾ | 1 | 0 | 0 | 1 | 0 | 0 |
-| Picture Format | Wrap Text ▾ | 1 | 1 | 0 | 0 | 0 | 0 |
-| Picture Format | Picture Border ▾ | 1 | 0 | 0 | 1 | 0 | 0 |
-| Picture Format | Compress Pictures | 1 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | **58 menus** | **120** | **63** | **9** | **14** | **18** | **16** |
+| Tab | Menu | Items | Shipped | Wave 2 | Wave 3 | Wave 4 | Open | Out |
+|---|---|---|---|---|---|---|---|---|
+| Home | Paste ▾ | 5 | 3 | 0 | 0 | 0 | 0 | 2 |
+| Home | clipboard pane | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Home | Font dialog ▸ Font tab | 8 | 4 | 0 | 0 | 3 | 0 | 1 |
+| Home | Font dialog ▸ Advanced tab | 2 | 1 | 0 | 0 | 0 | 0 | 1 |
+| Home | Change Case ▾ | 5 | 1 | 0 | 0 | 4 | 0 | 0 |
+| Home | Text Highlight Color ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Home | Font Color ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Home | Bullets ▾ | 2 | 1 | 1 | 0 | 0 | 0 | 0 |
+| Home | Numbering ▾ | 4 | 3 | 1 | 0 | 0 | 0 | 0 |
+| Home | Multilevel List ▾ | 2 | 1 | 0 | 1 | 0 | 0 | 0 |
+| Home | Line and Paragraph Spacing ▾ | 4 | 4 | 0 | 0 | 0 | 0 | 0 |
+| Home | Shading ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Home | Borders ▾ | 5 | 4 | 0 | 0 | 1 | 0 | 0 |
+| Home | — | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Home | Styles gallery ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Home | Find ▾ | 4 | 1 | 0 | 1 | 2 | 0 | 0 |
+| Insert | Table ▾ | 6 | 2 | 1 | 0 | 0 | 0 | 3 |
+| Insert | Header ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Insert | Footer ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Insert | Page Number ▾ | 3 | 3 | 0 | 0 | 0 | 0 | 0 |
+| Insert | Pictures ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Insert | Quick Parts ▾ | 2 | 0 | 0 | 1 | 0 | 0 | 1 |
+| Insert | Drop Cap ▾ | 2 | 2 | 0 | 0 | 0 | 0 | 0 |
+| Insert | Equation ▾ | 2 | 1 | 0 | 0 | 0 | 0 | 1 |
+| Insert | Symbol ▾ | 2 | 0 | 2 | 0 | 0 | 0 | 0 |
+| Layout | Margins ▾ | 2 | 2 | 0 | 0 | 0 | 0 | 0 |
+| Layout | Orientation ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Layout | Size ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Layout | Columns ▾ | 2 | 2 | 0 | 0 | 0 | 0 | 0 |
+| Layout | Breaks ▾ | 3 | 2 | 0 | 0 | 1 | 0 | 0 |
+| Layout | Line Numbers ▾ | 3 | 2 | 0 | 0 | 1 | 0 | 0 |
+| Layout | Hyphenation ▾ | 3 | 1 | 0 | 1 | 0 | 0 | 1 |
+| Layout | Wrap Text ▾ | 6 | 2 | 0 | 0 | 0 | 0 | 4 |
+| References | Table of Contents ▾ | 3 | 2 | 0 | 1 | 0 | 0 | 0 |
+| References | Footnote dialog launcher | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| References | Insert Footnote ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| References | Style ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| References | Manage Sources / Sources pane | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| References | Insert Table of Figures ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| References | Mark Entry / Insert Index | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Review | Track Changes ▾ | 4 | 1 | 0 | 0 | 2 | 0 | 1 |
+| Review | Accept ▾ | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Review | Reject ▾ | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Review | Comments ▾ | 1 | 0 | 0 | 0 | 1 | 0 | 0 |
+| Review | Compare ▾ | 2 | 1 | 0 | 0 | 0 | 0 | 1 |
+| View | Ruler / Gridlines / Navigation Pane / Show-Hide | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| View | Zoom ▾ | 2 | 0 | 0 | 2 | 0 | 0 | 0 |
+| Table Layout | AutoFit ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Table Layout | Cell Margins | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Table Layout | Alignment grid | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Table Layout | Text Direction ▾ | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| Table Design | Borders ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Table Design | Shading ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Picture Format | Crop ▾ | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Picture Format | Rotate ▾ | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Picture Format | Wrap Text ▾ | 1 | 1 | 0 | 0 | 0 | 0 | 0 |
+| Picture Format | Picture Border ▾ | 1 | 0 | 0 | 1 | 0 | 0 | 0 |
+| Picture Format | Compress Pictures | 1 | 0 | 0 | 0 | 0 | 0 | 1 |
+| **Total** | **58 menus** | **120** | **63** | **9** | **14** | **15** | **0** | **19** |
 
 ### Home sub-menus
 
@@ -353,19 +353,19 @@ vocabulary as the tab tables.
 | Clipboard launcher | clipboard pane | Clipboard task pane | out | multi-item clipboard is an editor feature, not a document feature |
 | Font launcher | Font dialog ▸ Font tab | Font / Font style / Size | done | PAR-23 + paragraph dialog |
 | Font launcher | Font dialog ▸ Font tab | Font color | done | token colour |
-| Font launcher | Font dialog ▸ Font tab | Underline style (single, double, dotted, wavy) | - | ulem gives a few; not planned |
-| Font launcher | Font dialog ▸ Font tab | Underline color | - |  |
+| Font launcher | Font dialog ▸ Font tab | Underline style (single, double, dotted, wavy) | w4 PAR-92 | ulem gives a few; not planned |
+| Font launcher | Font dialog ▸ Font tab | Underline color | w4 PAR-92 |  |
 | Font launcher | Font dialog ▸ Font tab | Effects: strikethrough | done | ulem |
 | Font launcher | Font dialog ▸ Font tab | Effects: small caps / all caps | done PAR-10 |  |
-| Font launcher | Font dialog ▸ Font tab | Effects: subscript / superscript | - | one-line idiom (	extsubscript/	extsuperscript) if wanted |
+| Font launcher | Font dialog ▸ Font tab | Effects: subscript / superscript | w4 PAR-91 | one-line idiom (	extsubscript/	extsuperscript) if wanted |
 | Font launcher | Font dialog ▸ Font tab | Effects: hidden text | out | no hidden text in .tex |
 | Font launcher | Font dialog ▸ Advanced tab | Character spacing (expanded/condensed) | done PAR-10 | letter spacing |
 | Font launcher | Font dialog ▸ Advanced tab | Kerning / ligatures / OpenType features | out | font-side typography, not document structure |
-| Font | Change Case ▾ | Sentence case | - | needs a case-transform model; one row decision |
-| Font | Change Case ▾ | lowercase | - |  |
+| Font | Change Case ▾ | Sentence case | w4 PAR-90 | needs a case-transform model; one row decision |
+| Font | Change Case ▾ | lowercase | w4 PAR-90 |  |
 | Font | Change Case ▾ | UPPERCASE | done PAR-10 | \MakeUppercase |
-| Font | Change Case ▾ | Capitalize Each Word | - |  |
-| Font | Change Case ▾ | tOGGLE cASE | - |  |
+| Font | Change Case ▾ | Capitalize Each Word | w4 PAR-90 |  |
+| Font | Change Case ▾ | tOGGLE cASE | w4 PAR-90 |  |
 | Font | Text Highlight Color ▾ | palette / No Color | done | token colour |
 | Font | Font Color ▾ | theme palette / No Color / More Colors | done | tokens; free hex is out by design |
 | Paragraph | Bullets ▾ | gallery | done PAR-20 | glyph from enumitem label= |
@@ -385,13 +385,13 @@ vocabulary as the tab tables.
 | Paragraph | Borders ▾ | all / outside / inside / inside horizontal / inside vertical | done PAR-08 | box and table rule variants |
 | Paragraph | Borders ▾ | Shading… | done PAR-08 |  |
 | Paragraph | Borders ▾ | Borders and Shading… dialog (style, colour, width, preview) | done PAR-08/26 | style/width limited to the tokens we carry |
-| Paragraph | Borders ▾ | Apply to: Text vs Paragraph | - | text-level (inline) borders are a different object than paragraph boxes |
+| Paragraph | Borders ▾ | Apply to: Text vs Paragraph | w4 PAR-100 | text-level (inline) borders are a different object than paragraph boxes |
 | Paragraph launcher | — | Paragraph dialog launcher | done PAR-26 | both tabs: Indents and Spacing, Line and Page Breaks |
 | Styles | Styles gallery ▾ | More ▾ / Apply Styles pane / Manage Styles | done PAR-27 |  |
 | Editing | Find ▾ | Find… | done |  |
 | Editing | Find ▾ | Replace… | w3 PAR-66 | options: match case, whole word, regex |
-| Editing | Find ▾ | Go To… | - |  |
-| Editing | Find ▾ | Advanced Find… | - |  |
+| Editing | Find ▾ | Go To… | w4 PAR-95 |  |
+| Editing | Find ▾ | Advanced Find… | w4 PAR-110 |  |
 
 ### Insert sub-menus
 
@@ -402,7 +402,7 @@ vocabulary as the tab tables.
 | Tables | Table ▾ | Draw Table | out | no TeX canvas |
 | Tables | Table ▾ | Convert Text to Table | w2 PAR-56 |  |
 | Tables | Table ▾ | Excel Spreadsheet | out | no embedded spreadsheet |
-| Tables | Table ▾ | Quick Tables | - |  |
+| Tables | Table ▾ | Quick Tables | out |  |
 | Header & Footer | Header ▾ | gallery / Edit Header / Remove Header | done PAR-02 |  |
 | Header & Footer | Footer ▾ | gallery / Edit Footer / Remove Footer | done PAR-02 |  |
 | Header & Footer | Page Number ▾ | Top / Bottom / Page Margins / Current Position | done PAR-03 |  |
@@ -414,7 +414,7 @@ vocabulary as the tab tables.
 | Text | Drop Cap ▾ | None / Dropped / In margin | done PAR-09 | dropped only; in-margin refused with a reason |
 | Text | Drop Cap ▾ | Drop Cap Options… | done PAR-09 | lines to drop, font, distance |
 | Symbols | Equation ▾ | built-in equation gallery / Insert New Equation | done | KaTeX math nodes |
-| Symbols | Equation ▾ | Professional / Linear conversion | - |  |
+| Symbols | Equation ▾ | Professional / Linear conversion | out |  |
 | Symbols | Symbol ▾ | symbol palette / More Symbols… | w2 PAR-41 |  |
 | Symbols | Symbol ▾ | Special Characters tab | w2 PAR-42 | dashes, nbsp, optional hyphen |
 
@@ -429,10 +429,10 @@ vocabulary as the tab tables.
 | Page Setup | Columns ▾ | One / Two / Three / Left / Right | done PAR-05 | multicols; line between is w2 PAR-50 |
 | Page Setup | Columns ▾ | More Columns… | done PAR-05 | widths, spacing, separator |
 | Page Setup | Breaks ▾ | Page / Column | done PAR-04 |  |
-| Page Setup | Breaks ▾ | Text Wrapping break | - | no float-wrap break idiom |
+| Page Setup | Breaks ▾ | Text Wrapping break | w4 PAR-98 | no float-wrap break idiom |
 | Page Setup | Breaks ▾ | Section: Next Page / Continuous / Even Page / Odd Page | done PAR-01 | odd/even starts are w2 PAR-40 |
 | Page Setup | Line Numbers ▾ | None / Continuous / Restart Each Page / Restart Each Section | done PAR-22 |  |
-| Page Setup | Line Numbers ▾ | Suppress for Current Paragraph | - |  |
+| Page Setup | Line Numbers ▾ | Suppress for Current Paragraph | w4 PAR-99 |  |
 | Page Setup | Line Numbers ▾ | Line Numbering Options… | done PAR-22 | scope, start, distance |
 | Page Setup | Hyphenation ▾ | None / Automatic | done PAR-21 |  |
 | Page Setup | Hyphenation ▾ | Manual | out | refused in wave 3, part C |
@@ -463,12 +463,12 @@ vocabulary as the tab tables.
 | Group | Menu | Item | Status | Note |
 |---|---|---|---|---|
 | Tracking | Track Changes ▾ | Track Changes on/off | done | editor-side revisions |
-| Tracking | Track Changes ▾ | Simple Markup / All Markup / No Markup / Original | - | visual display modes; export-neutral |
-| Tracking | Track Changes ▾ | Reviewing Pane | - |  |
+| Tracking | Track Changes ▾ | Simple Markup / All Markup / No Markup / Original | w4 PAR-102 | visual display modes; export-neutral |
+| Tracking | Track Changes ▾ | Reviewing Pane | w4 PAR-102 |  |
 | Tracking | Track Changes ▾ | Lock Tracking / Track Changes Options… | out | lock is protection; options dialog has formatting/table tracking we do not model |
 | Tracking | Accept ▾ | Accept All Changes / Accept and Move to Next | w3 PAR-63 | per-revision is BI-09 |
 | Tracking | Reject ▾ | Reject All Changes / Reject and Move to Next | w3 PAR-63 | per-revision is BI-09 |
-| Comments | Comments ▾ | Delete All Comments / Previous / Next | - |  |
+| Comments | Comments ▾ | Delete All Comments / Previous / Next | w4 PAR-109 |  |
 | Compare | Compare ▾ | Compare… | done PAR-24 | latexdiff |
 | Compare | Compare ▾ | Combine… | out | git merge is the combine story |
 
@@ -504,7 +504,7 @@ vocabulary as the tab tables.
 | Arrange | Rotate ▾ | Rotate Right 90° / Rotate Left 90° / Flip Vertical / Flip Horizontal | w3 PAR-61 | angle; flips are out |
 | Arrange | Wrap Text ▾ | same as Layout ▸ Arrange | done PAR-28 |  |
 | Picture Styles | Picture Border ▾ | theme colour / weight / dash | w3 PAR-62 |  |
-| Adjust | Compress Pictures | resolution / delete cropped areas | - | asset handling, not a LaTeX property |
+| Adjust | Compress Pictures | resolution / delete cropped areas | out | asset handling, not a LaTeX property |
 
 ## What the audit says
 
@@ -517,8 +517,9 @@ vocabulary as the tab tables.
   mechanism rather than a button: fields (STYLEREF/PAGE/REF), list definitions, TOC formatting,
   style inheritance, captions with chapter numbering. BI-01 and BI-08 in `PARITY-WAVE3.md` are
   the two that would retire the most hand-rolled code.
-- **Open rows worth a decision.** Format Painter, subscript/superscript, underline styles,
-  Go To, Blank Page, Sort, First/Last column emphasis, and Check Accessibility are the small ones.
-  Each is a one-row decision: either give it an idiom with an assertion, or move it to `out` with
-  a reason. Leaving them blank is what makes the sheet look incomplete.
+- **No undecided rows are left.** The 18 commands and 18 sub-menu items that had no decision are now
+  closed in `PARITY-WAVE4.md`: 14 new rows (PAR-90…PAR-110) and 5 refusals. The small ones —
+  Format Painter, subscript/superscript, underline styles, Change Case, Go To, Blank Page, Sort,
+  Ruler, Check Accessibility — each got an idiom and an assertion; Quick Tables, Equation
+  Professional/Linear, the view modes, picture compression and picture bullets were refused.
 
