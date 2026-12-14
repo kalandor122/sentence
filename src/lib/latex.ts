@@ -2943,26 +2943,28 @@ function takeDropCap(
 // this puts an unmarked (or identically marked) run back together as the one
 // text node the visual model had.
 function mergeAdjacentText(nodes: DocumentNode[]): DocumentNode[] {
+  const marksOf = (node: DocumentNode | undefined) => JSON.stringify(node?.marks ?? []);
   const merged: DocumentNode[] = [];
-  for (const node of nodes) {
+  for (const [index, node] of nodes.entries()) {
     const previous = merged[merged.length - 1];
+    const next = nodes[index + 1];
     // The exporter writes the word separator outside the styled run, so it
-    // arrives as a plain space node; give it back to the run it separates
-    // before runs with identical marks are joined below. Whitespace carries no
-    // visible formatting, so the marks of the text it joins are the right ones.
+    // arrives as a plain space node. Give it back to the run it separates,
+    // but only when the same run resumes after it: a plain space between two
+    // differently marked runs is a text node of its own and must stay one.
     if (
       node.type === "text" &&
       previous?.type === "text" &&
+      next?.type === "text" &&
       !node.marks?.length &&
-      /^\s+$/u.test(node.text ?? "")
+      /^\s+$/u.test(node.text ?? "") &&
+      marksOf(previous) === marksOf(next)
     ) {
       previous.text = (previous.text ?? "") + (node.text ?? "");
       continue;
     }
     const sameMarks =
-      previous?.type === "text" &&
-      node.type === "text" &&
-      JSON.stringify(previous.marks ?? []) === JSON.stringify(node.marks ?? []);
+      previous?.type === "text" && node.type === "text" && marksOf(previous) === marksOf(node);
     if (sameMarks) {
       previous.text = (previous.text ?? "") + (node.text ?? "");
       continue;

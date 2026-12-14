@@ -6216,6 +6216,24 @@ describe("drop caps", () => {
       expect(parsed.document).toEqual(document);
       expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
     }
+    // A plain space between two differently marked runs is still a node of its
+    // own: the separator repair must not paint it with the previous run's mark.
+    const mixed: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { dropCapLines: 3 },
+          content: [
+            { type: "text", text: "Bold", marks: [{ type: "bold" }] },
+            { type: "text", text: " " },
+            { type: "text", text: "italic.", marks: [{ type: "italic" }] },
+          ],
+        },
+      ],
+    };
+    const mixedLatex = documentToLatex(mixed, DEFAULT_SETTINGS);
+    expect(latexToDocument(mixedLatex, DEFAULT_SETTINGS).document).toEqual(mixed);
   });
 
   it("reads a hand-written lettrine and keeps a centred paragraph centred", () => {
