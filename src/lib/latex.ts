@@ -5,8 +5,10 @@ import type {
   CaptionPosition,
   DocumentMark,
   DocumentNode,
+  EditableParagraphStyle,
   ListBulletStyle,
   ListNumberFormat,
+  ParagraphStyleDefinition,
   ProjectSettings,
   SectionSetup,
   SentenceDocument,
@@ -19,6 +21,7 @@ import {
   fontLatex,
   HIGHLIGHT_BY_LATEX,
   highlightLatex,
+  PARAGRAPH_STYLES,
   SIZE_PX,
   STYLE_LATEX,
   type ParagraphStyleKey,
@@ -803,6 +806,225 @@ function captionSetupLines(settings: ProjectSettings): string[] {
     lines.push("\\captionsetup[table]{position=bottom}");
   }
   return lines;
+}
+
+// Sentence's gallery headings are LaTeX's sectioning commands, so Modify Style
+// redefines one as a titlesec block in the preamble. Each block restates the
+// class's own size, weight and spacing for every property the model leaves
+// alone, which is what lets an edited level sit beside untouched ones without
+// changing them. A style with no definition writes no block (and no titlesec
+// package at all), so an unedited document keeps exactly the source it had.
+interface HeadingStyleSpec {
+  command: "section" | "subsection" | "subsubsection";
+  /** The class's size command for the level: \Large, \large or \normalsize. */
+  sizeCommand: string;
+  /** article.cls's \@startsection skips, positive form — titlesec's defaults. */
+  before: string;
+  after: string;
+}
+
+const HEADING_STYLE_SPECS: Record<EditableParagraphStyle, HeadingStyleSpec> = {
+  "heading-1": {
+    command: "section",
+    sizeCommand: "\\Large",
+    before: "3.5ex plus 1ex minus .2ex",
+    after: "2.3ex plus .2ex",
+  },
+  "heading-2": {
+    command: "subsection",
+    sizeCommand: "\\large",
+    before: "3.25ex plus 1ex minus .2ex",
+    after: "1.5ex plus .2ex",
+  },
+  "heading-3": {
+    command: "subsubsection",
+    sizeCommand: "\\normalsize",
+    before: "3.25ex plus 1ex minus .2ex",
+    after: "1.5ex plus .2ex",
+  },
+};
+
+// The gallery's order, so a document with several edited styles always emits
+// its blocks in the same sequence.
+const GALLERY_HEADINGS: EditableParagraphStyle[] = ["heading-1", "heading-2", "heading-3"];
+
+function stylePoints(value: unknown, minimum: number, maximum: number): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= minimum && value <= maximum
+    ? Math.round(value * 100) / 100
+    : null;
+}
+
+function formatStylePoints(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
+// A heading line's leading is 1.2 times its size (Word's single spacing);
+// \selectfont multiplies it by the document's \baselinestretch, like every
+// other size in the class.
+function styleLeading(size: number): number {
+  return Math.round(size * 1.2 * 100) / 100;
+}
+
+function headingStyleLabel(key: EditableParagraphStyle): string {
+  return PARAGRAPH_STYLES.find((style) => style.key === key)?.label ?? key;
+}
+
+function headingStyleFormat(
+  style: ParagraphStyleDefinition | undefined,
+  spec: HeadingStyleSpec,
+): string {
+  const size = stylePoints(style?.fontSize, 1, 72);
+  const sizeCommand =
+    size === null
+      ? spec.sizeCommand
+      : `\\fontsize{${formatStylePoints(size)}}{${formatStylePoints(styleLeading(size))}}\\selectfont`;
+  // Headings are bold in article.cls, so only an explicit false drops \bfseries.
+  const bold = style?.bold === false ? "" : "\\bfseries";
+  const italic = style?.italic === true ? "\\itshape" : "";
+  return `\\normalfont${sizeCommand}${bold}${italic}`;
+}
+
+function headingStyleBlock(
+  key: EditableParagraphStyle,
+  style: ParagraphStyleDefinition | undefined,
+): string | null {
+  const spec = HEADING_STYLE_SPECS[key];
+  const size = stylePoints(style?.fontSize, 1, 72);
+  const before = stylePoints(style?.spaceBefore, 0, 200);
+  const after = stylePoints(style?.spaceAfter, 0, 200);
+  if (
+    size === null &&
+    style?.bold !== false &&
+    style?.italic !== true &&
+    before === null &&
+    after === null
+  ) {
+    return null;
+  }
+  const lines = [
+    `% Sentence style: ${headingStyleLabel(key)}`,
+    `\\titleformat{\\${spec.command}}{${headingStyleFormat(style, spec)}}{\\the${spec.command}}{1em}{}`,
+  ];
+  if (before !== null || after !== null) {
+    // The star keeps the paragraph after the heading unindented, which is
+    // article.cls's \@afterindentfalse. A plain \titlespacing would indent it
+    // and change the body text the style edit has to leave alone. An
+    // unspecified side restates the class's own skip, so only the edited
+    // dimension moves.
+    const beforeValue = before === null ? spec.before : `${formatStylePoints(before)}pt`;
+    const afterValue = after === null ? spec.after : `${formatStylePoints(after)}pt`;
+    lines.push(`\\titlespacing*{\\${spec.command}}{0pt}{${beforeValue}}{${afterValue}}`);
+  }
+  return lines.join("\n");
+}
+
+function headingStyleBlocks(settings: ProjectSettings): string {
+  return GALLERY_HEADINGS.map((key) => headingStyleBlock(key, settings.styles?.[key]))
+    .filter((block): block is string => block !== null)
+    .join("\n");
+}
+
+// The counterpart of headingStyleBlock: adopt only the exporter's canonical
+// spelling, so a hand-written titlesec block (a colour, a custom label, a
+// [runin] shape) stays in the project preamble instead of being rewritten
+// into a definition the model cannot hold.
+const CANONICAL_HEADING_FORMAT =
+  /^\\normalfont(?:(\\fontsize\{([0-9.]+)\}\{([0-9.]+)\}\\selectfont)|\\Large|\\large|\\normalsize)(\\bfseries)?(\\itshape)?$/;
+
+function readStyleArgument(
+  source: string,
+  start: number,
+): { value: string; end: number } | null {
+  const open = source.indexOf("{", start);
+  if (open < 0) return null;
+  const close = findMatchingBrace(source, open);
+  if (close < 0) return null;
+  return { value: source.slice(open + 1, close), end: close + 1 };
+}
+
+function styleSpaceValue(
+  value: string,
+  defaultSpelling: string,
+): { points: number | null } | null {
+  const text = value.trim().replace(/\s+/g, " ");
+  if (text === defaultSpelling) return { points: null };
+  const points = text.match(/^([0-9.]+)pt$/);
+  return points ? { points: Number(points[1]) } : null;
+}
+
+function parseHeadingStyleDefinitions(
+  preamble: string,
+): Partial<Record<EditableParagraphStyle, ParagraphStyleDefinition>> | undefined {
+  const byCommand = new Map(
+    GALLERY_HEADINGS.map((key) => [HEADING_STYLE_SPECS[key].command, key] as const),
+  );
+  const styles: Partial<Record<EditableParagraphStyle, ParagraphStyleDefinition>> = {};
+  for (const match of preamble.matchAll(
+    /\\titleformat\s*\{\s*\\(section|subsection|subsubsection)\s*\}/g,
+  )) {
+    const command = match[1] as HeadingStyleSpec["command"];
+    const key = byCommand.get(command);
+    if (!key) continue;
+    // The last definition of a command wins in LaTeX, so each match starts
+    // over: a later block the model cannot read must also drop an earlier one
+    // it could, or the export would override the source's final definition.
+    delete styles[key];
+    const spec = HEADING_STYLE_SPECS[key];
+    const format = readStyleArgument(preamble, (match.index ?? 0) + match[0].length);
+    const label = format && readStyleArgument(preamble, format.end);
+    const separator = label && readStyleArgument(preamble, label.end);
+    const beforeCode = separator && readStyleArgument(preamble, separator.end);
+    if (!format || !label || !separator || !beforeCode) continue;
+    if (
+      label.value.trim() !== `\\the${command}` ||
+      separator.value.trim() !== "1em" ||
+      beforeCode.value.trim() !== ""
+    ) {
+      continue;
+    }
+    const tokens = format.value.trim().match(CANONICAL_HEADING_FORMAT);
+    if (!tokens) continue;
+    const definition: ParagraphStyleDefinition = {};
+    if (tokens[1] !== undefined) {
+      const size = Number(tokens[2]);
+      if (
+        !Number.isFinite(size) ||
+        size < 1 ||
+        size > 72 ||
+        Math.abs(Number(tokens[3]) - styleLeading(size)) > 0.01
+      ) {
+        continue;
+      }
+      definition.fontSize = size;
+    } else if (format.value.trim().startsWith(`\\normalfont${spec.sizeCommand}`)) {
+      // The level keeps its own class size; any other size command is a
+      // hand-written choice with no point size to recover.
+    } else {
+      continue;
+    }
+    if (tokens[4] === undefined) definition.bold = false;
+    if (tokens[5] !== undefined) definition.italic = true;
+    // Spacing is written on the line after this block; without that line the
+    // style keeps the class's skips.
+    const spacing = preamble
+      .slice(beforeCode.end)
+      .match(
+        new RegExp(
+          `^\\s*\\\\titlespacing\\*\\s*\\{\\\\${command}\\}\\s*\\{\\s*0pt\\s*\\}\\s*\\{([^{}]*)\\}\\s*\\{([^{}]*)\\}`,
+        ),
+      );
+    if (spacing) {
+      const before = styleSpaceValue(spacing[1], spec.before);
+      const after = styleSpaceValue(spacing[2], spec.after);
+      // A spacing line with a value the model cannot hold is the project's
+      // own: leave the whole style in the preamble rather than half-adopt it.
+      if (!before || !after) continue;
+      if (before.points !== null) definition.spaceBefore = before.points;
+      if (after.points !== null) definition.spaceAfter = after.points;
+    }
+    if (Object.keys(definition).length > 0) styles[key] = definition;
+  }
+  return Object.keys(styles).length > 0 ? styles : undefined;
 }
 
 export function hasCitations(document: SentenceDocument): boolean {
@@ -2733,6 +2955,13 @@ export function documentToLatex(
     containsMark(content, "highlight") ||
     nodesContainMathColor(content);
   const preamble = settings.preamble.trim();
+  // Modify Style definitions. A project preamble may load titlesec itself
+  // (with options such as compact); leave the load to it, exactly like the
+  // caption package below, and write only the generated definitions after it.
+  const headingStylesPreamble = headingStyleBlocks(settings);
+  const usesHeadingStyles = headingStylesPreamble.length > 0;
+  const titlesecFromPreamble =
+    usesHeadingStyles && preambleLoadsPackage(preamble, "titlesec");
   const paragraphBoxPreamble = usesParagraphBox ? SENTENCE_BOX_PREAMBLE : "";
   const usesCaptionOf =
     hasCaptionedImageInCell(content) || hasCaptionParagraph(content);
@@ -2780,7 +3009,7 @@ ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}\\usepackage{booktabs}
-${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
+${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
@@ -2793,7 +3022,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${columnBreakPreamble}${title}
+${preamble ? `${preamble}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -2919,6 +3148,13 @@ function extractCustomPreamble(
     // moved class was already matched above by exact text, and the generic
     // command filter must not swallow a line the model does not own.
     if (/^\\captionsetup\b/.test(text)) {
+      custom.push(line.trimEnd());
+      continue;
+    }
+    // The same for titlesec: a project may redefine a level the gallery does
+    // not edit (or one of ours with options the model cannot hold). Only the
+    // exporter's exact lines above are generated; the rest is the project's.
+    if (/^\\(?:titleformat|titlespacing)\b/.test(text)) {
       custom.push(line.trimEnd());
       continue;
     }
@@ -3244,7 +3480,12 @@ function footnoteNoteToLatex(text: string, settings: ProjectSettings): string {
 }
 
 function commandArgument(source: string, command: string): string | null {
-  const start = source.indexOf(command);
+  // A command name must be whole: \title must not match the \title of
+  // \titleformat, whose argument would otherwise become the document title.
+  let start = source.indexOf(command);
+  while (start >= 0 && /[a-zA-Z]/.test(source[start + command.length] ?? "")) {
+    start = source.indexOf(command, start + 1);
+  }
   if (start < 0) return null;
   const open = source.indexOf("{", start + command.length);
   if (open < 0) return null;
@@ -6005,6 +6246,10 @@ export function latexToDocument(
       settings.tableCaptionPosition = position[1] as CaptionPosition;
     }
   }
+  // Modify Style definitions are preamble blocks. The exporter writes them
+  // only for styles that differ from the class, so a source without a block
+  // clears any override the fallback settings still carry.
+  settings.styles = parseHeadingStyleDefinitions(stripBodyComments(preambleSource(latex)));
   settings.paragraphSpacing = packages.includes("parskip") ? "gap" : "indent";
   const parskip = latex.match(/\\setlength\{\\parskip\}\{([\d.]+)pt/);
   settings.paragraphSpaceAfter = parskip ? Number(parskip[1]) : 10;

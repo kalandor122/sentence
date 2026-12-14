@@ -8916,3 +8916,125 @@ describe("PDF metadata (PAR-25)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+
+describe("editable style definitions (PAR-27)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Intro." }] },
+      { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Heading" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+    ],
+  };
+  const defaults: ProjectSettings = { ...DEFAULT_SETTINGS, title: "" };
+  // Heading 1 is bold in article.cls, so 14 pt bold with 6 pt before is a
+  // size and spacing override only; the definition still spells \bfseries.
+  const configured: ProjectSettings = {
+    ...defaults,
+    styles: { "heading-1": { fontSize: 14, spaceBefore: 6 } },
+  };
+  const defaultSource = documentToLatex(document, defaults);
+
+  it("leaves an untouched document without titlesec or a definition", () => {
+    expect(defaultSource).not.toContain("titlesec");
+    expect(defaultSource).not.toContain("\\titleformat");
+    expect(defaultSource).not.toContain("\\titlespacing");
+    // An empty styles object is the same as no styles at all.
+    expect(documentToLatex(document, { ...defaults, styles: {} })).toBe(defaultSource);
+  });
+
+  it("writes one definition block for the edited style and none for the others", () => {
+    const latex = documentToLatex(document, configured);
+    expect(latex).toContain("\\usepackage{titlesec}");
+    // PAR-27 assertion: exactly one definition block per edited style, and an
+    // unedited heading keeps LaTeX's own definition (no block at all).
+    expect(latex.match(/\\titleformat/g)).toHaveLength(1);
+    expect(latex.match(/\\titleformat\{\\section\}/g)).toHaveLength(1);
+    expect(latex).not.toContain("\\titleformat{\\subsection}");
+    expect(latex).not.toContain("\\titleformat{\\subsubsection}");
+    expect(latex).toContain(
+      "\\titleformat{\\section}{\\normalfont\\fontsize{14}{16.8}\\selectfont\\bfseries}{\\thesection}{1em}{}",
+    );
+    expect(latex).toContain(
+      "\\titlespacing*{\\section}{0pt}{6pt}{2.3ex plus .2ex}",
+    );
+    expect(latex.match(/\\titlespacing/g)).toHaveLength(1);
+  });
+
+  it("round-trips the edited style and reverts to the default block", () => {
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, defaults);
+    expect(parsed.document).toEqual(document);
+    // The style is a setting, not project preamble: it must not accumulate.
+    expect(parsed.settings.preamble).toBe("");
+    // \titleformat must not be read as the document's \title.
+    expect(parsed.settings.title).toBe("");
+    expect(parsed.settings.styles).toEqual({
+      "heading-1": { fontSize: 14, spaceBefore: 6 },
+    });
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    // Revert: dropping the definition restores the byte-identical default.
+    const reverted = { ...parsed.settings, styles: {} };
+    expect(documentToLatex(parsed.document, reverted)).toBe(defaultSource);
+  });
+
+  it("edits one heading level without redefining the others", () => {
+    const latex = documentToLatex(document, {
+      ...defaults,
+      styles: { "heading-2": { fontSize: 16 } },
+    });
+    expect(latex.match(/\\titleformat/g)).toHaveLength(1);
+    expect(latex).toContain(
+      "\\titleformat{\\subsection}{\\normalfont\\fontsize{16}{19.2}\\selectfont\\bfseries}{\\thesubsection}{1em}{}",
+    );
+    expect(latex).not.toContain("\\titleformat{\\section}");
+    expect(latex).not.toContain("\\titleformat{\\subsubsection}");
+    // The size override alone keeps the class's spacing.
+    expect(latex).not.toContain("\\titlespacing");
+  });
+
+  it("keeps bold off and italic on through the source", () => {
+    const latex = documentToLatex(document, {
+      ...defaults,
+      styles: { "heading-3": { bold: false, italic: true, spaceAfter: 8 } },
+    });
+    expect(latex).toContain(
+      "\\titleformat{\\subsubsection}{\\normalfont\\normalsize\\itshape}{\\thesubsubsection}{1em}{}",
+    );
+    expect(latex).toContain(
+      "\\titlespacing*{\\subsubsection}{0pt}{3.25ex plus 1ex minus .2ex}{8pt}",
+    );
+    const parsed = latexToDocument(latex, defaults);
+    expect(parsed.settings.styles).toEqual({
+      "heading-3": { bold: false, italic: true, spaceAfter: 8 },
+    });
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("leaves a hand-written titlesec block in the project preamble", () => {
+    const preamble = [
+      "\\usepackage{titlesec}",
+      "\\titleformat{\\section}[runin]{\\bfseries\\color{red}}{\\thesection}{1em}{}",
+    ].join("\n");
+    const latex = documentToLatex(document, { ...defaults, preamble });
+    const parsed = latexToDocument(latex, { ...defaults, preamble });
+    // A block with a shape and colour the model cannot hold is the project's,
+    // never a setting that an Apply would silently rewrite.
+    expect(parsed.settings.styles).toBeUndefined();
+    expect(parsed.settings.preamble).toContain("\\titleformat{\\section}[runin]");
+  });
+
+  it("keeps the committed PAR-27 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-27");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex.match(/\\titleformat/g)).toHaveLength(1);
+    const parsed = latexToDocument(tex, { ...saved.settings, styles: undefined });
+    expect(parsed.settings).toEqual(saved.settings);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

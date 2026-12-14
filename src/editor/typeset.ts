@@ -169,6 +169,10 @@ export interface HeadingMetrics {
   /** Space above and below, in pixels. */
   before: number;
   after: number;
+  /** Font weight: 700 by default, 400 when Modify Style removed the bold. */
+  weight: number;
+  /** Whether the style definition adds \itshape. */
+  italic: boolean;
 }
 
 export interface TypesetMetrics {
@@ -247,14 +251,41 @@ export function typesetMetrics(settings: ProjectSettings): TypesetMetrics {
   const hugeSizeBaselinePx = px(sizes.hugeSizeBaseline);
 
   const headingFor = (level: 1 | 2 | 3): HeadingMetrics => {
-    const size = level === 1 ? px(sizes.largeSize) : level === 2 ? px(sizes.large) : body;
-    const headingBaseline =
+    // Modify Style (PAR-27): a definition in settings.styles overrides the
+    // class's size, weight and spacing exactly as the titlesec block does.
+    const style = settings.styles?.[`heading-${level}` as const];
+    const definedSize =
+      typeof style?.fontSize === "number" && Number.isFinite(style.fontSize) && style.fontSize > 0
+        ? style.fontSize
+        : null;
+    const size =
+      definedSize !== null
+        ? px(definedSize)
+        : level === 1
+          ? px(sizes.largeSize)
+          : level === 2
+            ? px(sizes.large)
+            : body;
+    const defaultBaseline =
       level === 1
         ? px(sizes.largeSizeBaseline)
         : level === 2
           ? px(sizes.largeBaseline)
           : baselinePx;
+    // \fontsize{size}{1.2 × size}\selectfont in the definition, with
+    // \selectfont applying the document's \baselinestretch like every other
+    // size in the class.
+    const headingBaseline =
+      definedSize !== null ? px(definedSize * 1.2) * stretch : defaultBaseline;
     const skips = HEADING_SKIPS[level];
+    const beforeSkip =
+      typeof style?.spaceBefore === "number" && style.spaceBefore >= 0
+        ? px(style.spaceBefore)
+        : ex * skips.before;
+    const afterSkip =
+      typeof style?.spaceAfter === "number" && style.spaceAfter >= 0
+        ? px(style.spaceAfter)
+        : ex * skips.after;
     // \@startsection's skips are measured from the previous paragraph's baseline
     // to the heading's, and from the heading's to the next paragraph's.
     return {
@@ -265,8 +296,10 @@ export function typesetMetrics(settings: ProjectSettings): TypesetMetrics {
       // compiled page. TeX measures the heading's own height and depth, which
       // depend on whether its glyphs have ascenders and descenders; a CSS line
       // box cannot, so this is the average and pages vary by about a pixel.
-      before: gapFor(body, baselinePx, size, headingBaseline, ex * skips.before) + em(0.1),
-      after: gapFor(size, headingBaseline, body, baselinePx, ex * skips.after) + em(0.176),
+      before: gapFor(body, baselinePx, size, headingBaseline, beforeSkip) + em(0.1),
+      after: gapFor(size, headingBaseline, body, baselinePx, afterSkip) + em(0.176),
+      weight: style?.bold === false ? 400 : 700,
+      italic: style?.italic === true,
     };
   };
 

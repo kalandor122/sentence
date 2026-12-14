@@ -33,6 +33,7 @@ import {
   NotebookText,
   PanelRight,
   Paperclip,
+  Pencil,
   Quote,
   Redo2,
   SeparatorHorizontal,
@@ -59,6 +60,7 @@ import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
 import PageSetupDialog from "./PageSetupDialog";
 import ParagraphDialog from "./ParagraphDialog";
+import StyleDialog from "./StyleDialog";
 import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
 import ListFormatControl from "./ListFormatControl";
@@ -68,6 +70,7 @@ import { selectionHasText } from "../editor/selection";
 import type {
   BreakType,
   CaptionPosition,
+  EditableParagraphStyle,
   EditorMode,
   ProjectSettings,
   RibbonTab,
@@ -155,6 +158,15 @@ function styleValue(editor: Editor | null): ParagraphStyleKey {
   if (editor.isActive("paragraph", { style: "caption" })) return "caption";
   if (editor.isActive("blockquote")) return "quote";
   return "normal";
+}
+
+// Modify Style edits a heading definition; elsewhere in the document it opens
+// on Heading 1 so the dialog still has a style to show.
+function headingStyleAt(editor: Editor | null): EditableParagraphStyle {
+  const value = styleValue(editor);
+  return value === "heading-1" || value === "heading-2" || value === "heading-3"
+    ? value
+    : "heading-1";
 }
 
 // The gallery sets the style instead of toggling it: choosing Heading 1 while
@@ -380,6 +392,8 @@ export default function Ribbon({
   const [breakType, setBreakType] = useState<BreakType>("page");
   const [paragraphDialogOpen, setParagraphDialogOpen] = useState(false);
   const [pageSetupDialogOpen, setPageSetupDialogOpen] = useState(false);
+  const [styleDialogOpen, setStyleDialogOpen] = useState(false);
+  const [styleDialogKey, setStyleDialogKey] = useState<EditableParagraphStyle>("heading-1");
   const disabled = !editor;
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
@@ -700,6 +714,16 @@ export default function Ribbon({
                   </option>
                 ))}
               </select>
+              <IconButton
+                label="Modify style"
+                disabled={disabled}
+                onClick={() => {
+                  setStyleDialogKey(headingStyleAt(editor));
+                  setStyleDialogOpen(true);
+                }}
+              >
+                <Pencil size={17} />
+              </IconButton>
             </RibbonGroup>
           </>
         ) : null}
@@ -1168,6 +1192,13 @@ export default function Ribbon({
         onSettingsChange={onSettingsChange}
         onSectionMarginsChange={onSectionMarginsChange}
         onClose={() => setPageSetupDialogOpen(false)}
+      />
+      <StyleDialog
+        open={styleDialogOpen}
+        settings={settings}
+        initialStyle={styleDialogKey}
+        onSettingsChange={onSettingsChange}
+        onClose={() => setStyleDialogOpen(false)}
       />
     </section>
   );

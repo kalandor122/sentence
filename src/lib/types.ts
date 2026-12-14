@@ -85,6 +85,33 @@ export type BreakType = "page" | "column" | "continuous";
  */
 export type TableBorders = "lines" | "booktabs" | "none";
 
+/**
+ * Word's Modify Style for one of the gallery headings. Every property is a
+ * deviation from the class's own definition: an absent property keeps LaTeX's
+ * default, so an empty definition means the style is not redefined at all and
+ * the document emits no titlesec block for it.
+ */
+export interface ParagraphStyleDefinition {
+  /** Point size of the heading text; absent keeps the class's size for the level. */
+  fontSize?: number;
+  /** Headings are bold in article.cls; false is the only meaningful override. */
+  bold?: boolean;
+  /** Italic is off in article.cls; true adds \itshape. */
+  italic?: boolean;
+  /** Space before the heading in points; absent keeps the class's ex-based skip. */
+  spaceBefore?: number;
+  /** Space after the heading in points; absent keeps the class's ex-based skip. */
+  spaceAfter?: number;
+}
+
+/**
+ * The gallery styles Sentence can redefine in the preamble. The three
+ * headings map to titlesec's \titleformat/\titlespacing for \section,
+ * \subsection and \subsubsection; Normal, Quote and Caption have no editable
+ * definition in this model.
+ */
+export type EditableParagraphStyle = "heading-1" | "heading-2" | "heading-3";
+
 export interface SentenceDocument {
   type: "doc";
   content: DocumentNode[];
@@ -156,6 +183,12 @@ export interface ProjectSettings {
   lineNumbers: boolean;
   /** Line numbers run continuously or restart at 1 at each section boundary. */
   lineNumberRestart: LineNumberRestart;
+  /**
+   * Modify Style: one definition per gallery heading that differs from the
+   * class's own. A document without entries emits no titlesec at all, so an
+   * untouched project keeps the .tex it always had.
+   */
+  styles?: Partial<Record<EditableParagraphStyle, ParagraphStyleDefinition>>;
   spellcheck: boolean;
   // Preamble lines the visual model does not own (packages, macro and
   // environment definitions typed in the LaTeX source). Kept verbatim so a

@@ -1573,6 +1573,8 @@ button:disabled {
 .sentence-editor h1 {
   margin: var(--paper-h1-before, 22.1px) 0 var(--paper-h1-after, 14.5px);
   font-size: var(--paper-h1-size, 19.2px);
+  font-weight: var(--paper-h1-weight, 700);
+  font-style: var(--paper-h1-style, normal);
   line-height: var(--paper-h1-lh, 24px);
   counter-increment: sentence-section;
   counter-reset: sentence-subsection;
@@ -1581,6 +1583,8 @@ button:disabled {
 .sentence-editor h2 {
   margin: var(--paper-h2-before, 20.5px) 0 var(--paper-h2-after, 9.5px);
   font-size: var(--paper-h2-size, 16px);
+  font-weight: var(--paper-h2-weight, 700);
+  font-style: var(--paper-h2-style, normal);
   line-height: var(--paper-h2-lh, 18.67px);
   counter-increment: sentence-subsection;
   counter-reset: sentence-subsubsection;
@@ -1589,6 +1593,8 @@ button:disabled {
 .sentence-editor h3 {
   margin: var(--paper-h3-before, 20.5px) 0 var(--paper-h3-after, 9.5px);
   font-size: var(--paper-h3-size, 14.6667px);
+  font-weight: var(--paper-h3-weight, 700);
+  font-style: var(--paper-h3-style, normal);
   line-height: var(--paper-h3-lh, 18.13px);
   counter-increment: sentence-subsubsection;
 }
