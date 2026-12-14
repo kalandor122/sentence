@@ -22,6 +22,7 @@ import {
   CommentMark,
   ContinuousBreak,
   CrossReference,
+  DateField,
   Endnote,
   Footnote,
   HeadingLabel,
@@ -99,7 +100,7 @@ import type {
 // so typing must land beside it instead of replacing it. Math is edited in its
 // own dialog too, so a keystroke next to a selected equation continues the
 // sentence instead of silently deleting the formula.
-const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "crossReference", "indexEntry", "mathInline"]);
+const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "crossReference", "indexEntry", "dateField", "mathInline"]);
 
 interface EditorSurfaceProps {
   document: SentenceDocument;
@@ -134,6 +135,7 @@ interface EditorSurfaceProps {
   onEditCitation: (key: string, position: number) => void;
   onEditCrossReference: (label: string, position: number) => void;
   onEditIndexEntry: (term: string, position: number) => void;
+  onEditDateField: (format: string, position: number) => void;
   onPageCountChange: (pages: number) => void;
 }
 
@@ -383,7 +385,7 @@ function lastBlockDocumentBox(
     const candidate = blocks[index];
     const hasText = (candidate.textContent ?? "").trim().length > 0;
     const hasAtom = candidate.querySelector(
-      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-cross-reference], [data-index-entry]",
+      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-cross-reference], [data-index-entry], [data-date-field]",
     );
     if (!hasText && !hasAtom && index > 0) continue;
     const box = candidate.getBoundingClientRect();
@@ -500,6 +502,7 @@ export default function EditorSurface({
   onEditCitation,
   onEditCrossReference,
   onEditIndexEntry,
+  onEditDateField,
   onPageCountChange,
 }: EditorSurfaceProps) {
   const editFootnoteRef = useRef(onEditFootnote);
@@ -522,9 +525,13 @@ export default function EditorSurface({
   useEffect(() => {
     editIndexEntryRef.current = onEditIndexEntry;
   }, [onEditIndexEntry]);
-  // Citations, cross-references, index entries and notes are atoms with no text
-  // to type over, so they are corrected in their dialog rather than replaced by
-  // a keystroke.
+  const editDateFieldRef = useRef(onEditDateField);
+  useEffect(() => {
+    editDateFieldRef.current = onEditDateField;
+  }, [onEditDateField]);
+  // Citations, cross-references, index entries, date fields and notes are atoms
+  // with no text to type over, so they are corrected in their dialog rather
+  // than replaced by a keystroke.
   const editAtom = (view: Editor["view"], element: HTMLElement): boolean => {
     const position = view.posAtDOM(element, 0);
     const node = view.state.doc.nodeAt(position);
@@ -548,6 +555,10 @@ export default function EditorSurface({
     }
     if (node.type.name === "indexEntry") {
       editIndexEntryRef.current(typeof attrs.term === "string" ? attrs.term : "", position);
+      return true;
+    }
+    if (node.type.name === "dateField") {
+      editDateFieldRef.current(typeof attrs.format === "string" ? attrs.format : "", position);
       return true;
     }
     return false;
@@ -981,6 +992,7 @@ export default function EditorSurface({
       Endnote,
       CrossReference,
       IndexEntry,
+      DateField,
       HeadingLabel,
       ParagraphStyle,
       ListStyle,
@@ -1059,7 +1071,7 @@ export default function EditorSurface({
       // replace the reference with text.
       handleDoubleClick(view, _position, event) {
         const target = event.target as HTMLElement;
-        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-cross-reference],[data-index-entry]");
+        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-cross-reference],[data-index-entry],[data-date-field]");
         if (!marker) return false;
         return editAtom(view, marker);
       },

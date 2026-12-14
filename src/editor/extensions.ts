@@ -3,6 +3,7 @@ import Image from "@tiptap/extension-image";
 import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { formatDateField } from "../lib/dateField";
 import type { ProjectSettings } from "../lib/types";
 import { endnoteNodeView, footnoteNodeView } from "./Footnote";
 import { katexNodeView } from "./KatexMath";
@@ -643,6 +644,49 @@ export const IndexEntry = Node.create({
         title: `Index entry: ${term}`,
       }),
       `index: ${term}`,
+    ];
+  },
+});
+
+export const DateField = Node.create({
+  name: "dateField",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      // Empty means the class's own \today; anything else is a date format
+      // string written with datetime2's \DTMnow.
+      format: { default: "" },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: "span[data-date-field]",
+        getAttrs: (element) => ({
+          format: element.getAttribute("data-format") ?? "",
+        }),
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const format = stringAttribute({ attrs: HTMLAttributes }, "format");
+    const preview = formatDateField(format);
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-date-field": "",
+        ...(format ? { "data-format": format } : {}),
+        class: "date-field",
+        title: format ? `Date field: ${format}` : "Date field: default format",
+        "aria-label": format ? `Date field (${format}): ${preview}` : `Date field: ${preview}`,
+      }),
+      preview,
     ];
   },
 });

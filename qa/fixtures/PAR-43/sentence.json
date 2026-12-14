@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-43 date and time field",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "hyphenation": "auto",
+    "justification": "justify",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 10,
+    "columns": "one",
+    "figureCaptionPosition": "bottom",
+    "tableCaptionPosition": "top",
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "differentFirstPage": false,
+    "mirrorMargins": false,
+    "lineNumbers": false,
+    "lineNumberRestart": "continuous",
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Default: "
+          },
+          {
+            "type": "dateField",
+            "attrs": {
+              "format": ""
+            }
+          },
+          {
+            "type": "text",
+            "text": ". Chosen: "
+          },
+          {
+            "type": "dateField",
+            "attrs": {
+              "format": "d MMMM yyyy"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  }
+}

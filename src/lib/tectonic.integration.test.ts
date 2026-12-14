@@ -63,6 +63,7 @@ function compileSource(
   source: string,
   keepIntermediates = false,
   files: Record<string, string> = {},
+  extraEnv: Record<string, string> = {},
 ): { directory: string; pdf: string } {
   const directory = resolve(testDirectory, name);
   mkdirSync(directory, { recursive: true });
@@ -83,7 +84,7 @@ function compileSource(
     ],
     {
       cwd: directory,
-      env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+      env: { ...process.env, TECTONIC_CACHE_DIR: cache, ...extraEnv },
       encoding: "utf8",
       timeout: 120_000,
     },
@@ -2298,6 +2299,46 @@ describe("bundled Tectonic PDF pipeline", () => {
         second.indexOf("BEFOREINCLUDE"),
       );
       expect(second.indexOf("CHILDVERSIONTWO")).toBeLessThan(second.indexOf("AFTERINCLUDE"));
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "compiles the PAR-43 date fixture showing the chosen format and updating on recompile",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-43");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      // PAR-43 assertion: \today for the default; one \DTMnow with the chosen
+      // format when a format is set.
+      expect(body.match(/\\today/g)).toHaveLength(1);
+      expect(body.match(/\\DTMnow/g)).toHaveLength(1);
+      expect(source).toContain("\\usepackage{datetime2}");
+      expect(source).toContain("% Sentence date format: d MMMM yyyy");
+
+      // SOURCE_DATE_EPOCH is Tectonic's reproducible-build clock, so compiling
+      // the same source at two moments proves the field is not a frozen date.
+      const first = compileSource("PAR-43-2024", source, false, {}, {
+        SOURCE_DATE_EPOCH: "1704110400",
+      });
+      const firstText = spawnSync("pdftotext", [first.pdf, "-"], { encoding: "utf8" }).stdout;
+      expect(firstText).toContain("January 1, 2024");
+      expect(firstText).toContain("1 January 2024");
+
+      const second = compileSource("PAR-43-2025", source, false, {}, {
+        SOURCE_DATE_EPOCH: "1735732800",
+      });
+      const secondText = spawnSync("pdftotext", [second.pdf, "-"], { encoding: "utf8" }).stdout;
+      expect(secondText).toContain("January 1, 2025");
+      expect(secondText).toContain("1 January 2025");
+      expect(secondText).not.toContain("2024");
     },
     120_000,
   );

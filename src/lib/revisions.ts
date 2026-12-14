@@ -76,6 +76,7 @@ const INLINE_NODE_TYPES = new Set([
   "indexEntry",
   "footnote",
   "endnote",
+  "dateField",
   "mathInline",
   "inlineImage",
 ]);
@@ -358,6 +359,7 @@ export const ATOM_NODE_TYPES = new Set([
   "indexEntry",
   "footnote",
   "endnote",
+  "dateField",
   "mathInline",
   "mathBlock",
   "image",
@@ -444,6 +446,10 @@ export function revisionText(document: SentenceDocument): string {
     if (node.type === "indexEntry") {
       const term = node.attrs?.term;
       return typeof term === "string" && term ? `index: ${term}` : "[index entry]";
+    }
+    if (node.type === "dateField") {
+      const format = node.attrs?.format;
+      return typeof format === "string" && format ? `[date: ${format}]` : "[date]";
     }
     if (node.type === "image" || node.type === "inlineImage") {
       const alt = node.attrs?.alt;

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { formatDateField } from "./dateField";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { latexDiff } from "./latexDiff";
 import {
@@ -10969,5 +10970,102 @@ describe("index entries and a printed index (PAR-29)", () => {
     const latex = documentToLatex(document, DEFAULT_SETTINGS);
     expect(latex).toContain("\\index{R\\&D \\{100\\%\\}}");
     expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+});
+
+describe("date and time field (PAR-43)", () => {
+  const defaults: ProjectSettings = { ...DEFAULT_SETTINGS, title: "" };
+  const dateDocument = (formats: string[]): SentenceDocument => ({
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: formats.flatMap((format, index) => [
+          ...(index > 0 ? [{ type: "text" as const, text: " / " }] : []),
+          { type: "dateField" as const, attrs: { format } },
+        ]),
+      },
+    ],
+  });
+
+  it("emits \\today for the default format and round-trips the field", () => {
+    const document = dateDocument([""]);
+    const latex = documentToLatex(document, defaults);
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    // PAR-43 assertion: the default format is the class's own \today.
+    expect(body.match(/\\today/g)).toHaveLength(1);
+    expect(body).not.toContain("\\DTMnow");
+    expect(latex).not.toContain("datetime2");
+    const parsed = latexToDocument(latex, defaults);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.document.content[0]?.content?.[0]).toEqual({
+      type: "dateField",
+      attrs: { format: "" },
+    });
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("emits one \\DTMnow with the chosen format and keeps the format, not the date", () => {
+    const document = dateDocument(["yyyy-MM-dd"]);
+    const latex = documentToLatex(document, defaults);
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    // PAR-43 assertion: one \DTMnow carries the chosen datetime2 format.
+    expect(latex).toContain("\\usepackage{datetime2}");
+    expect(latex).toContain("% Sentence date format: yyyy-MM-dd");
+    expect(latex).toContain("\\DTMnewstyle{");
+    expect(body.match(/\\DTMnow/g)).toHaveLength(1);
+    expect(body).not.toContain("\\today");
+    // The source stores the format, not a frozen copy of today's date.
+    expect(latex).not.toContain(formatDateField("yyyy-MM-dd"));
+    const parsed = latexToDocument(latex, defaults);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.document.content[0]?.content?.[0]).toEqual({
+      type: "dateField",
+      attrs: { format: "yyyy-MM-dd" },
+    });
+    expect(parsed.settings.preamble).toBe("");
+    expect(parsed.settings).toEqual({ ...defaults, preamble: "" });
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("defines one style per distinct format and keeps a default field on \\today", () => {
+    const document = dateDocument(["", "d MMMM yyyy", "yyyy-MM-dd", "d MMMM yyyy"]);
+    const latex = documentToLatex(document, defaults);
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect(body.match(/\\today/g)).toHaveLength(1);
+    expect(body.match(/\\DTMnow/g)).toHaveLength(3);
+    expect(latex.match(/\\DTMnewstyle/g)).toHaveLength(2);
+    // datetime2 redefines \today on load, so the mixed document restores the
+    // class's own definition for its default field.
+    expect(latex).toContain("\\let\\sentenceToday\\today");
+    expect(latex).toContain("\\let\\today\\sentenceToday");
+    const parsed = latexToDocument(latex, defaults);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-43 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-43");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    const body = tex.slice(tex.indexOf("\\begin{document}"));
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-43 assertion: \today for the default and one \DTMnow with the
+    // chosen format when a format is set.
+    expect(body.match(/\\today/g)).toHaveLength(1);
+    expect(body.match(/\\DTMnow/g)).toHaveLength(1);
+    expect(tex).toContain("\\usepackage{datetime2}");
+    expect(tex).toContain("% Sentence date format: d MMMM yyyy");
+    expect(tex).not.toContain(formatDateField("d MMMM yyyy"));
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, { ...saved.settings, preamble: "" });
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings).toEqual(saved.settings);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });

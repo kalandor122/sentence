@@ -2075,6 +2075,12 @@ button:disabled {
   cursor: help;
 }
 
+.date-field {
+  color: inherit;
+  border-bottom: 1px dotted var(--line-strong);
+  white-space: nowrap;
+}
+
 .page-break {
   position: relative;
   margin: 0 calc(-1 * var(--paper-padding-x, var(--paper-margin, 96px)));

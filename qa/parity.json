@@ -715,7 +715,7 @@
       "n": 43,
       "title": "Date and time field",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "\\today for the default format, datetime2's \\DTMnow with a format string otherwise",
       "assertion": "\\today for the default; one \\DTMnow with the chosen format when a format is set",
       "acceptance": "the PDF shows the current date in the chosen format and updates on recompile; round-trip keeps the format, not the literal date",

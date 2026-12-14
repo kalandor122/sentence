@@ -1,3 +1,4 @@
+import { formatDateField } from "./dateField";
 import { imageAssetPath, titleHeadingIndex } from "./latex";
 import { FONT_CSS, SIZE_PX } from "./textStyles";
 import type {
@@ -249,6 +250,13 @@ function serializeInline(
           return mode === "html"
             ? `<a class="cross-reference" data-label="${escapeHtml(label)}">[ref: ${escapeHtml(label)}]</a>`
             : `[ref: ${escapeMarkdownText(label)}]`;
+        }
+        case "dateField": {
+          const format = attribute(node, "format");
+          const text = formatDateField(format);
+          return mode === "html"
+            ? `<span class="date-field"${format ? ` data-format="${escapeHtml(format)}"` : ""}>${escapeHtml(text)}</span>`
+            : text;
         }
         case "inlineImage": {
           const src = escapeHtml(imageSource(node));
@@ -716,6 +724,11 @@ function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
     if (child.attrs.class === "cross-reference") {
       flush();
       nodes.push({ type: "crossReference", attrs: { label: child.attrs["data-label"] ?? "" } });
+      return;
+    }
+    if (child.attrs.class === "date-field" || child.attrs["data-date-field"] !== undefined) {
+      flush();
+      nodes.push({ type: "dateField", attrs: { format: child.attrs["data-format"] ?? "" } });
       return;
     }
     const added = marksForElement(child);

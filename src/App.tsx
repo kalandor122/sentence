@@ -19,6 +19,7 @@ import GitHubAuthDialog from "./components/GitHubAuthDialog";
 import FindBar from "./components/FindBar";
 import GitPanel from "./components/GitPanel";
 import IconButton from "./components/IconButton";
+import DateFieldDialog from "./components/DateFieldDialog";
 import InputDialog from "./components/InputDialog";
 import Inspector from "./components/Inspector";
 import MathDialog from "./components/MathDialog";
@@ -180,6 +181,7 @@ type DialogState =
   | { kind: "endnote"; initialValue?: string; position?: number }
   | { kind: "cross-reference"; initialValue?: string; position?: number }
   | { kind: "index-entry"; initialValue?: string; position?: number }
+  | { kind: "dateField"; initialValue?: string; position?: number }
   | {
       kind: "link";
       initialValue: string;
@@ -1892,7 +1894,7 @@ export default function App() {
   // cross-reference is a marker added after the highlighted text, not a
   // replacement for it (a link, by contrast, marks the selected text itself).
   const insertInlineAtom = (
-    type: "citation" | "footnote" | "endnote" | "crossReference" | "indexEntry",
+    type: "citation" | "footnote" | "endnote" | "crossReference" | "indexEntry" | "dateField",
     attrs: Record<string, string>,
   ) => {
     if (!editor) return;
@@ -2517,7 +2519,8 @@ export default function App() {
       dialog?.kind === "footnote" ||
       dialog?.kind === "endnote" ||
       dialog?.kind === "cross-reference" ||
-      dialog?.kind === "index-entry"
+      dialog?.kind === "index-entry" ||
+      dialog?.kind === "dateField"
         ? dialog.position
         : undefined;
     if (dialog?.kind === "link" && dialog.revertOnCancel && dialog.range && !linkSubmitted.current && editor) {
@@ -2609,6 +2612,10 @@ export default function App() {
       setDialog({ kind: "endnote", initialValue: typeof attrs.text === "string" ? attrs.text : "", position });
       return true;
     }
+    if (name === "dateField") {
+      setDialog({ kind: "dateField", initialValue: typeof attrs.format === "string" ? attrs.format : "", position });
+      return true;
+    }
     return false;
   };
 
@@ -2678,21 +2685,22 @@ export default function App() {
     return null;
   };
 
+  // An inline atom has no text to edit in place, so its dialog rewrites the
+  // node's attribute. Leave the caret after the atom so typing continues the
+  // line instead of landing before the marker.
+  const updateInlineAtom = (nodeName: string, position: number, attrs: Record<string, string | null>) => {
+    if (!editor || editor.state.doc.nodeAt(position)?.type.name !== nodeName) return;
+    editor
+      .chain()
+      .focus()
+      .setNodeSelection(position)
+      .updateAttributes(nodeName, attrs)
+      .setTextSelection(position + 1)
+      .run();
+  };
+
   const handleDialogSubmit = (value: string, secondaryValue?: string) => {
     if (!dialog) return;
-    // An inline atom has no text to edit in place, so its dialog rewrites the
-    // node's attribute. Leave the caret after the atom so typing continues the
-    // line instead of landing before the marker.
-    const updateInlineAtom = (nodeName: string, position: number, attrs: Record<string, string | null>) => {
-      if (!editor || editor.state.doc.nodeAt(position)?.type.name !== nodeName) return;
-      editor
-        .chain()
-        .focus()
-        .setNodeSelection(position)
-        .updateAttributes(nodeName, attrs)
-        .setTextSelection(position + 1)
-        .run();
-    };
     switch (dialog.kind) {
       case "citation":
         if (dialog.position === undefined) {
@@ -2798,6 +2806,15 @@ export default function App() {
       }
     }
     setDialog(null);
+  };
+
+  const handleDateFieldSubmit = (format: string) => {
+    if (dialog?.kind !== "dateField") return;
+    if (dialog.position === undefined) {
+      insertInlineAtom("dateField", { format });
+    } else {
+      updateInlineAtom("dateField", dialog.position, { format });
+    }
   };
 
   const dialogProps = useMemo(() => {
@@ -3319,6 +3336,7 @@ export default function App() {
         onInsertEndnote={() => setDialog({ kind: "endnote" })}
         onInsertCrossReference={() => setDialog({ kind: "cross-reference" })}
         onInsertIndexEntry={() => setDialog({ kind: "index-entry" })}
+        onInsertDateField={() => setDialog({ kind: "dateField" })}
         onInsertLink={openLinkDialog}
         onInsertToc={insertTableOfContents}
         onInsertListOfFigures={insertListOfFigures}
@@ -3533,6 +3551,7 @@ export default function App() {
                     onEditCitation={(key, position) => setDialog({ kind: "citation", initialValue: key, position })}
                     onEditCrossReference={(label, position) => setDialog({ kind: "cross-reference", initialValue: label, position })}
                     onEditIndexEntry={(term, position) => setDialog({ kind: "index-entry", initialValue: term, position })}
+                    onEditDateField={(format, position) => setDialog({ kind: "dateField", initialValue: format, position })}
                     onPageCountChange={setVisualPages}
                   />
                 </Suspense>
@@ -3751,7 +3770,7 @@ export default function App() {
         initialQuery={bibliographySeed}
       />
       <InputDialog
-        open={Boolean(dialog)}
+        open={Boolean(dialog) && dialog?.kind !== "dateField"}
         title={dialogProps.title}
         description={"description" in dialogProps ? dialogProps.description : undefined}
         label={dialogProps.label}
@@ -3785,6 +3804,13 @@ export default function App() {
         onRemove={dialog?.kind === "link" && dialog.existingLink ? removeLink : undefined}
         onClose={closeDialog}
         onSubmit={handleDialogSubmit}
+      />
+      <DateFieldDialog
+        open={dialog?.kind === "dateField"}
+        initialFormat={dialog?.kind === "dateField" ? dialog.initialValue ?? "" : ""}
+        editing={dialog?.kind === "dateField" && dialog.position !== undefined}
+        onClose={closeDialog}
+        onSubmit={handleDateFieldSubmit}
       />
       <MathDialog
         open={Boolean(mathEditor)}

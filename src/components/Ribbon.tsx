@@ -11,6 +11,7 @@ import {
   Bold,
   BookMarked,
   Braces,
+  Calendar,
   CaseSensitive,
   CaseUpper,
   ChevronDown,
@@ -136,6 +137,7 @@ interface RibbonProps {
   onInsertEndnote: () => void;
   onInsertCrossReference: () => void;
   onInsertIndexEntry: () => void;
+  onInsertDateField: () => void;
   onInsertLink: () => void;
   onInsertToc: () => void;
   onInsertListOfFigures: () => void;
@@ -401,6 +403,7 @@ export default function Ribbon({
   onInsertEndnote,
   onInsertCrossReference,
   onInsertIndexEntry,
+  onInsertDateField,
   onInsertLink,
   onInsertToc,
   onInsertListOfFigures,
@@ -841,6 +844,12 @@ export default function Ribbon({
               >
                 <ArrowRightLeft size={18} />
                 <span>Endnotes to footnotes</span>
+              </button>
+            </RibbonGroup>
+            <RibbonGroup label="Text">
+              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertDateField}>
+                <Calendar size={18} />
+                <span>Date &amp; time</span>
               </button>
             </RibbonGroup>
             <RibbonGroup label="Pages">

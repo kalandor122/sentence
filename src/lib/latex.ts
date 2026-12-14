@@ -1,5 +1,12 @@
 import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
+import {
+  dateFieldStyleName,
+  dateFormatToLatex,
+  formatDateField,
+  formatFromDateFieldStyleName,
+  isValidDateFormat,
+} from "./dateField";
 import type {
   BreakType,
   CaptionNumberFormat,
@@ -927,6 +934,54 @@ function nodesContainEndnote(nodes: DocumentNode[] | undefined): boolean {
   );
 }
 
+// A date field prints the compile-time date. An empty format is the class's
+// own \today; a recognised format becomes a datetime2 style around \DTMnow.
+function dateFieldFormatOf(node: DocumentNode): string {
+  const format = attribute(node, "format") ?? "";
+  return format && isValidDateFormat(format) ? format : "";
+}
+
+function dateFieldFormats(nodes: DocumentNode[] | undefined): string[] {
+  const formats: string[] = [];
+  const visit = (list: DocumentNode[] | undefined) => {
+    for (const node of list ?? []) {
+      if (node.type === "dateField") {
+        const format = dateFieldFormatOf(node);
+        if (format && !formats.includes(format)) formats.push(format);
+      }
+      visit(node.content);
+    }
+  };
+  visit(nodes);
+  return formats;
+}
+
+function nodesContainDefaultDateField(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) =>
+      (node.type === "dateField" && dateFieldFormatOf(node) === "") ||
+      nodesContainDefaultDateField(node.content),
+  );
+}
+
+// datetime2 has no single-command format argument, so the chosen format is
+// defined once as a named full style and selected around each \DTMnow. The
+// full style prints only the chosen tokens, never the default time suffix.
+function dateFieldStyleBlock(format: string): string {
+  const expression = dateFormatToLatex(format);
+  if (!expression) return "";
+  const name = dateFieldStyleName(format);
+  return [
+    `% Sentence date format: ${format}`,
+    `\\DTMnewstyle{${name}}{}{}{}{%`,
+    `\\renewcommand*{\\DTMdisplay}[9]{%`,
+    `${expression}%`,
+    `}%`,
+    `\\renewcommand*{\\DTMDisplay}{\\DTMdisplay}%`,
+    `}`,
+  ].join("\n");
+}
+
 function nodesContainTableFootnote(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some((node) => {
     if (node.type === "table") return nodesContainFootnote(node.content);
@@ -1795,6 +1850,11 @@ function inlineNodeToLatex(
     return labels.length
       ? `\\${name}{${labels.join(",")}}`
       : `\\ref{${latexReferenceTarget(attribute(node, "label") ?? "")}}`;
+  }
+  if (node.type === "dateField") {
+    const format = dateFieldFormatOf(node);
+    if (!format) return "\\today";
+    return `{\\DTMsetstyle{${dateFieldStyleName(format)}}\\DTMnow}`;
   }
   if (node.type === "inlineImage") {
     return inlineImageToLatex(node, settings, true);
@@ -3643,12 +3703,24 @@ export function documentToLatex(
       : "";
   const oddSectionStartPreamble = usesOddSectionStart ? ODD_START_PREAMBLE : "";
   const mathPreamble = mathPackages(content);
+  const dateFormats = dateFieldFormats(content);
+  const usesDateTime2 = dateFormats.length > 0 || /\\DTMnow(?![a-zA-Z])/.test(body);
+  const dateTime2FromPreamble =
+    usesDateTime2 && preambleLoadsPackage(preamble, "datetime2");
+  const dateFieldStylesPreamble = dateFormats
+    .map((format) => dateFieldStyleBlock(format))
+    .filter(Boolean)
+    .join("\n");
+  // datetime2 redefines \today to its own date style on load. A document that
+  // has both a default field and a formatted one keeps the class's \today for
+  // the default field, resting it after any project preamble has run.
+  const restoreToday = usesDateTime2 && nodesContainDefaultDateField(content);
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${mirrorMargins ? ",twoside" : ""}]{${settings.documentClass}}
-${justificationPreamble}${typography}
+${restoreToday ? "\\let\\sentenceToday\\today\n" : ""}${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
-${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
+${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
@@ -3661,7 +3733,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
+${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${restoreToday ? "\\let\\today\\sentenceToday\n" : ""}${dateFieldStylesPreamble ? `${dateFieldStylesPreamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -4482,6 +4554,44 @@ function parseInline(
         index = customMark.end;
         continue;
       }
+    }
+
+    // A date field is either the class's \today or a chosen format selected
+    // around datetime2's \DTMnow. The style name carries the format, so the
+    // round trip keeps the format instead of freezing today's date.
+    const styledDateMatch = remainder.match(
+      /^\{\\DTMsetstyle\{([a-zA-Z0-9]+)\}\\DTMnow\}/,
+    );
+    if (styledDateMatch) {
+      flush();
+      const format = formatFromDateFieldStyleName(styledDateMatch[1]) ?? "";
+      content.push({ type: "dateField", attrs: { format } });
+      index += styledDateMatch[0].length;
+      continue;
+    }
+    const unbracedStyledDateMatch = remainder.match(
+      /^\\DTMsetstyle\{([a-zA-Z0-9]+)\}\\DTMnow/,
+    );
+    if (unbracedStyledDateMatch) {
+      flush();
+      const format = formatFromDateFieldStyleName(unbracedStyledDateMatch[1]) ?? "";
+      content.push({ type: "dateField", attrs: { format } });
+      index += unbracedStyledDateMatch[0].length;
+      continue;
+    }
+    const todayMatch = remainder.match(/^\\today(?![a-zA-Z])/);
+    if (todayMatch) {
+      flush();
+      content.push({ type: "dateField", attrs: { format: "" } });
+      index += todayMatch[0].length;
+      continue;
+    }
+    const dateNowMatch = remainder.match(/^\\DTMnow(?![a-zA-Z])/);
+    if (dateNowMatch) {
+      flush();
+      content.push({ type: "dateField", attrs: { format: "" } });
+      index += dateNowMatch[0].length;
+      continue;
     }
 
     // A brace group is TeX grouping, not text: `The {NASA} study` prints
@@ -8212,6 +8322,9 @@ export function documentPlainText(document: SentenceDocument): string {
     if (node.type === "hardBreak") return "\n";
     if (node.type === "footnote" || node.type === "endnote") {
       return attribute(node, "text") ?? "";
+    }
+    if (node.type === "dateField") {
+      return formatDateField(attribute(node, "format") ?? "");
     }
     const inner = (node.content ?? []).map(visit).join("");
     return ["paragraph", "heading", "listItem", "blockquote"].includes(node.type)

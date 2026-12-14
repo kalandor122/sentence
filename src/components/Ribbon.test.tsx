@@ -95,6 +95,7 @@ function ribbon(
       onInsertEndnote={noop}
       onInsertCrossReference={noop}
       onInsertIndexEntry={noop}
+      onInsertDateField={noop}
       onInsertLink={noop}
       onInsertToc={noop}
       onInsertListOfFigures={noop}
