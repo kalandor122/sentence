@@ -584,6 +584,42 @@ export const Endnote = Node.create({
   },
 });
 
+export const Bookmark = Node.create({
+  name: "bookmark",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      name: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-bookmark-name") ?? "",
+        renderHTML: (attributes) =>
+          attributes.name ? { "data-bookmark-name": attributes.name } : {},
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "span[data-bookmark]" }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const name = stringAttribute({ attrs: node.attrs }, "name");
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-bookmark": "",
+        class: "bookmark",
+        title: name ? `Bookmark: ${name}` : "Bookmark",
+      }),
+      `bookmark: ${name}`,
+    ];
+  },
+});
+
 export const CrossReference = Node.create({
   name: "crossReference",
   group: "inline",

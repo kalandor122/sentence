@@ -74,6 +74,7 @@ const INLINE_NODE_TYPES = new Set([
   "citation",
   "crossReference",
   "indexEntry",
+  "bookmark",
   "footnote",
   "endnote",
   "dateField",
@@ -357,6 +358,7 @@ export const ATOM_NODE_TYPES = new Set([
   "citation",
   "crossReference",
   "indexEntry",
+  "bookmark",
   "footnote",
   "endnote",
   "dateField",
@@ -450,6 +452,10 @@ export function revisionText(document: SentenceDocument): string {
     if (node.type === "dateField") {
       const format = node.attrs?.format;
       return typeof format === "string" && format ? `[date: ${format}]` : "[date]";
+    }
+    if (node.type === "bookmark") {
+      const name = node.attrs?.name;
+      return typeof name === "string" && name ? `bookmark: ${name}` : "[bookmark]";
     }
     if (node.type === "image" || node.type === "inlineImage") {
       const alt = node.attrs?.alt;

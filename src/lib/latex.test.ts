@@ -12,14 +12,18 @@ import {
   convertNotes,
   countWords,
   displayMathSourceAttributes,
+  documentBookmarks,
   documentEquationLabels,
   documentLabels,
   documentPlainText,
   documentToLatex,
   escapeLatex,
   hasCitations,
+  internalLinkKey,
+  isLatexBookmarkTarget,
   isLatexCitationTarget,
   isLatexReferenceTarget,
+  latexBookmarkKey,
   latexToDocument,
   normalizeIncludePath,
   normalizeLinkAddress,
@@ -12239,5 +12243,210 @@ describe("column separator rule (PAR-50)", () => {
     expect(parsed.settings.columnGap).toBe(10);
     expect(parsed.settings.preamble).toBe("");
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});
+
+describe("bookmarks and internal links (PAR-36)", () => {
+  it("emits a hypertarget for every bookmark and a hyperlink only where a link points", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "bookmark", attrs: { name: "unused" } },
+            { type: "text", text: "Anchored " },
+            { type: "bookmark", attrs: { name: "intro" } },
+            { type: "text", text: "here." },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            {
+              type: "text",
+              text: "intro",
+              marks: [{ type: "link", attrs: { href: "#intro" } }],
+            },
+            { type: "text", text: " and again " },
+            {
+              type: "text",
+              text: "intro",
+              marks: [{ type: "link", attrs: { href: "#intro" } }],
+            },
+            { type: "text", text: ", or " },
+            {
+              type: "text",
+              text: "web",
+              marks: [{ type: "link", attrs: { href: "https://example.org" } }],
+            },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex.match(/\\hypertarget\{/g)).toHaveLength(2);
+    expect(latex).toContain("\\hypertarget{bm:unused}{}");
+    expect(latex).toContain("\\hypertarget{bm:intro}{}");
+    expect(latex.match(/\\hyperlink\{/g)).toHaveLength(2);
+    expect(latex.match(/\\hyperlink\{bm:intro\}\{intro\}/g)).toHaveLength(2);
+    expect(latex).not.toContain("\\hyperlink{bm:unused}");
+    expect(latex).toContain("\\href{https://example.org}{web}");
+    const target = latex.indexOf("\\hypertarget{bm:intro}{}");
+    const firstUse = latex.indexOf("\\hyperlink{bm:intro}");
+    expect(target).toBeGreaterThanOrEqual(0);
+    expect(firstUse).toBeGreaterThan(target);
+    expect(documentBookmarks(document)).toEqual(["unused", "intro"]);
+  });
+
+  it("validates bookmark names and recognises internal link hrefs", () => {
+    expect(isLatexBookmarkTarget("intro")).toBe(true);
+    expect(isLatexBookmarkTarget("bm:intro")).toBe(true);
+    expect(isLatexBookmarkTarget("#intro")).toBe(true);
+    expect(isLatexBookmarkTarget("intro_2")).toBe(true);
+    expect(isLatexBookmarkTarget("bad key")).toBe(false);
+    expect(isLatexBookmarkTarget("bad}")).toBe(false);
+    expect(isLatexBookmarkTarget("")).toBe(false);
+    expect(latexBookmarkKey("bm:intro")).toBe("intro");
+    expect(latexBookmarkKey("#intro")).toBe("intro");
+    expect(internalLinkKey("#intro")).toBe("intro");
+    expect(internalLinkKey("https://example.org")).toBeNull();
+  });
+
+  it("round-trips bookmarks and internal links, including formatted link text", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "bookmark", attrs: { name: "intro" } },
+            { type: "text", text: "Intro" },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            {
+              type: "text",
+              text: "the",
+              marks: [{ type: "link", attrs: { href: "#intro" } }],
+            },
+            { type: "text", text: " " },
+            {
+              type: "text",
+              text: "intro",
+              marks: [
+                { type: "italic" },
+                { type: "link", attrs: { href: "#intro" } },
+              ],
+            },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "See \\hyperlink{bm:intro}{the} \\hyperlink{bm:intro}{\\textit{intro}}.",
+    );
+    expect(latexToDocument(latex, settings).document).toEqual(document);
+  });
+
+  it("imports hand-authored \\hypertarget and \\hyperlink and re-exports them", () => {
+    const source = [
+      "\\begin{document}",
+      "Anchor \\hypertarget{bm:intro}{}here and \\hyperlink{bm:intro}{jump}.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const paragraph = parsed.content[0];
+    expect(paragraph?.content?.map((node) => node.type)).toEqual([
+      "text",
+      "bookmark",
+      "text",
+      "text",
+      "text",
+    ]);
+    expect(paragraph?.content?.[1]?.attrs).toEqual({ name: "intro" });
+    expect(paragraph?.content?.[3]).toEqual({
+      type: "text",
+      text: "jump",
+      marks: [{ type: "link", attrs: { href: "#intro" } }],
+    });
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain(
+      "Anchor \\hypertarget{bm:intro}{}here and \\hyperlink{bm:intro}{jump}.",
+    );
+  });
+
+  it("emits a forward target before its first use and still round-trips it", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            {
+              type: "text",
+              text: "later",
+              marks: [{ type: "link", attrs: { href: "#later" } }],
+            },
+            { type: "text", text: "." },
+          ],
+        },
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [
+            { type: "bookmark", attrs: { name: "later" } },
+            { type: "text", text: "Later" },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    const target = latex.indexOf("\\hypertarget{bm:later}{}");
+    const firstUse = latex.indexOf("\\hyperlink{bm:later}");
+    expect(target).toBeGreaterThanOrEqual(0);
+    expect(firstUse).toBeGreaterThan(target);
+    expect(latex).toContain(
+      "\\texorpdfstring{\\protect\\expandafter\\usebox\\csname sentencebm:later\\endcsname{}}{}Later",
+    );
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    expect(latexToDocument(latex, settings).document).toEqual(document);
+  });
+
+  it("matches the committed fixture and leaves bookmark-free documents byte-identical", () => {
+    const directory = resolve("qa", "fixtures", "PAR-36");
+    const fixture = JSON.parse(
+      readFileSync(resolve(directory, "sentence.json"), "utf8"),
+    ) as { document: SentenceDocument; settings: ProjectSettings };
+    const tex = readFileSync(resolve(directory, "document.tex"), "utf8");
+    expect(documentToLatex(fixture.document, fixture.settings)).toBe(tex);
+    expect(latexToDocument(tex, fixture.settings).document).toEqual(fixture.document);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(tex.match(/\\hypertarget\{bm:anchor\}\{\}/g)).toHaveLength(1);
+    expect(tex.match(/\\hyperlink\{bm:anchor\}/g)).toHaveLength(1);
+    expect(tex.indexOf("\\hypertarget{bm:anchor}{}")).toBeLessThan(
+      tex.indexOf("\\hyperlink{bm:anchor}"),
+    );
+
+    const plain: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Plain." }] }],
+    };
+    const plainTex = documentToLatex(plain, DEFAULT_SETTINGS);
+    expect(plainTex).not.toMatch(/\\(?:hypertarget|hyperlink)/);
+    expect(
+      documentToLatex(
+        latexToDocument(plainTex, DEFAULT_SETTINGS).document,
+        DEFAULT_SETTINGS,
+      ),
+    ).toBe(plainTex);
   });
 });

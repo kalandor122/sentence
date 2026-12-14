@@ -69,6 +69,8 @@ function ribbon(
     sectionPageNumbering?: { index: number; start: number | null } | null;
     onSectionStartChange?: (start: SectionStart) => void;
     sectionStart?: SectionStart;
+    onInsertBookmark?: () => void;
+    onInsertInternalLink?: () => void;
   } = {},
 ): ReactNode {
   return (
@@ -96,7 +98,9 @@ function ribbon(
       onInsertCrossReference={noop}
       onInsertIndexEntry={noop}
       onInsertDateField={noop}
+      onInsertBookmark={handlers.onInsertBookmark ?? noop}
       onInsertLink={noop}
+      onInsertInternalLink={handlers.onInsertInternalLink ?? noop}
       onInsertToc={noop}
       onInsertListOfFigures={noop}
       onInsertListOfTables={noop}
@@ -508,5 +512,35 @@ describe("Insert ▸ Symbol palette (PAR-41)", () => {
     expect(
       documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
     ).toContain("\\textrightarrow{}");
+  });
+});
+
+describe("bookmark commands on the Insert tab (PAR-36)", () => {
+  it("wires the Bookmark and Internal link ribbon buttons", async () => {
+    let bookmarks = 0;
+    let internalLinks = 0;
+    await mount(
+      ribbon(makeEditor(), "Insert", {
+        onInsertBookmark: () => {
+          bookmarks += 1;
+        },
+        onInsertInternalLink: () => {
+          internalLinks += 1;
+        },
+      }),
+    );
+    const commands = [...document.querySelectorAll<HTMLButtonElement>(".ribbon-command")];
+    const bookmarkButton = commands.find(
+      (candidate) => candidate.querySelector("span")?.textContent === "Bookmark",
+    );
+    const internalLinkButton = commands.find(
+      (candidate) => candidate.querySelector("span")?.textContent === "Internal link",
+    );
+    expect(bookmarkButton).toBeDefined();
+    expect(internalLinkButton).toBeDefined();
+    await click(bookmarkButton ?? null);
+    await click(internalLinkButton ?? null);
+    expect(bookmarks).toBe(1);
+    expect(internalLinks).toBe(1);
   });
 });

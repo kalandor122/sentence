@@ -498,6 +498,96 @@ export function latexReferenceTarget(value: string): string {
   return value.replace(/[\s{},%\\#()~]+/g, "");
 }
 
+// Bookmarks are named anchors that internal links jump to. Every target is
+// written with hyperref's `bm:` prefix so it cannot collide with the names
+// hyperref creates itself; the visual model keeps the bare key the author typed.
+const BOOKMARK_PREFIX = "bm:";
+
+function stripBookmarkPrefix(value: string): string {
+  const trimmed = value.trim().replace(/^#/, "");
+  return trimmed.startsWith(BOOKMARK_PREFIX) ? trimmed.slice(BOOKMARK_PREFIX.length) : trimmed;
+}
+
+export function latexBookmarkKey(value: string): string {
+  return latexReferenceTarget(stripBookmarkPrefix(value));
+}
+
+export function isLatexBookmarkTarget(value: string): boolean {
+  const name = stripBookmarkPrefix(value);
+  return /^[A-Za-z0-9._:-]+$/.test(name);
+}
+
+// A link whose href starts with # points at a bookmark in this document; every
+// other href is an external address and keeps \href or \url.
+export function internalLinkKey(href: string): string | null {
+  return href.startsWith("#") ? latexBookmarkKey(href) : null;
+}
+
+function bookmarkTarget(name: string): string {
+  return `${BOOKMARK_PREFIX}${latexBookmarkKey(name)}`;
+}
+
+// A bookmark used before its anchor sits later in the source. TeX resolves
+// named destinations independent of order, but the spec asks for the target to
+// be emitted before its first use, so such a target is stored in a savebox
+// declared before any link and shipped at the anchor with \usebox: the
+// destination is still created where the bookmark sits, while the source has
+// its \hypertarget before every \hyperlink.
+let currentForwardBookmarks: ReadonlySet<string> = new Set();
+
+function forwardBookmarkNames(content: DocumentNode[] | undefined): Set<string> {
+  const all = new Set<string>();
+  const collect = (nodes: DocumentNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.type === "bookmark") {
+        const name = latexBookmarkKey(attribute(node, "name") ?? "");
+        if (name) all.add(name);
+      }
+      collect(node.content);
+    }
+  };
+  collect(content);
+  const seen = new Set<string>();
+  const forward = new Set<string>();
+  const scan = (nodes: DocumentNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.type === "bookmark") {
+        const name = latexBookmarkKey(attribute(node, "name") ?? "");
+        if (name) seen.add(name);
+      } else if (node.type === "text") {
+        const href = textLinkHref(node);
+        const key = href === null ? null : internalLinkKey(href);
+        if (key && all.has(key) && !seen.has(key)) forward.add(key);
+      }
+      scan(node.content);
+    }
+  };
+  scan(content);
+  return forward;
+}
+
+function forwardBookmarkAnchor(name: string, protectFragile: boolean): string {
+  const anchor = `\\expandafter\\usebox\\csname sentencebm:${name}\\endcsname{}`;
+  return protectFragile ? `\\texorpdfstring{\\protect${anchor}}{}` : anchor;
+}
+
+// The bookmarks internal links can jump to, in document order. The link dialog
+// offers these and warns when a typed bookmark name has no anchor.
+export function documentBookmarks(document: SentenceDocument): string[] {
+  const names = new Set<string>();
+  const visit = (nodes: DocumentNode[] | undefined) => {
+    for (const node of nodes ?? []) {
+      if (node.type === "bookmark") {
+        const name = latexBookmarkKey(attribute(node, "name") ?? "");
+        if (name) names.add(name);
+      }
+      visit(node.content);
+    }
+  };
+  visit(document.content);
+  return [...names];
+}
+
 // The labels the visual document can resolve: a heading, table, figure or
 // display equation carries the \label that a \ref points at. The
 // cross-reference dialog offers these and warns when a typed label has no
@@ -1734,6 +1824,11 @@ function applyMarks(text: string, marks: DocumentMark[] | undefined): string {
       }
       case "link": {
         const href = typeof mark.attrs?.href === "string" ? mark.attrs.href : "";
+        const bookmark = internalLinkKey(href);
+        if (bookmark !== null) {
+          rendered = `\\hyperlink{${bookmarkTarget(bookmark)}}{${rendered}}`;
+          break;
+        }
         // A link whose text is the address is what \url prints; writing it back
         // that way keeps it identical to the source (and keeps a URL inside a
         // footnote, whose text is plain characters, from gaining escapes).
@@ -1810,13 +1905,16 @@ function inlineContent(
       .slice(index, end)
       .map((node) => inlineNodeToLatex(node, settings, protectFragile, skipNotes))
       .join("");
+    const bookmark = href === null ? null : internalLinkKey(href);
     // A link whose text is the address is what \url prints.
     rendered +=
       href === null
         ? body
-        : body === escapeLatexUrl(href)
-          ? `\\url{${escapeLatexUrl(href)}}`
-          : `\\href{${escapeLatexUrl(href)}}{${body}}`;
+        : bookmark !== null
+          ? `\\hyperlink{${bookmarkTarget(bookmark)}}{${body}}`
+          : body === escapeLatexUrl(href)
+            ? `\\url{${escapeLatexUrl(href)}}`
+            : `\\href{${escapeLatexUrl(href)}}{${body}}`;
     index = end - 1;
   }
   return rendered;
@@ -1834,6 +1932,18 @@ function inlineNodeToLatex(
   }
   if (node.type === "hardBreak") {
     return "\\\\";
+  }
+  if (node.type === "bookmark") {
+    const name = latexBookmarkKey(attribute(node, "name") ?? "");
+    if (!name) return "";
+    if (currentForwardBookmarks.has(name)) {
+      return forwardBookmarkAnchor(name, protectFragile);
+    }
+    const target = `\\hypertarget{${bookmarkTarget(name)}}{}`;
+    // A heading reaches the .toc and the PDF outline, where an unprotected
+    // \hypertarget cannot expand; \texorpdfstring keeps it in the printed
+    // title and gives the PDF string an empty replacement.
+    return protectFragile ? `\\texorpdfstring{\\protect${target}}{}` : target;
   }
   if (node.type === "mathInline") {
     return `\\(${unicodeMathToLatex(attribute(node, "latex") ?? "")}\\)`;
@@ -3793,6 +3903,19 @@ export function documentToLatex(
   document: SentenceDocument,
   settings: ProjectSettings,
 ): string {
+  const previousForwardBookmarks = currentForwardBookmarks;
+  currentForwardBookmarks = forwardBookmarkNames(document.content);
+  try {
+    return buildDocumentToLatex(document, settings);
+  } finally {
+    currentForwardBookmarks = previousForwardBookmarks;
+  }
+}
+
+function buildDocumentToLatex(
+  document: SentenceDocument,
+  settings: ProjectSettings,
+): string {
   const hasCitations = nodesContainCitations(document.content);
   const bibliography = hasCitations ? bibliographyBlock() : "";
   // \theendnotes is the one block that prints the collected notes, so it is
@@ -4250,6 +4373,12 @@ export function documentToLatex(
   // has both a default field and a formatted one keeps the class's \today for
   // the default field, resting it after any project preamble has run.
   const restoreToday = usesDateTime2 && nodesContainDefaultDateField(content);
+  const forwardBookmarkDeclarations = [...currentForwardBookmarks]
+    .map(
+      (name) =>
+        `\\expandafter\\newsavebox\\csname sentencebm:${name}\\endcsname\\expandafter\\sbox\\csname sentencebm:${name}\\endcsname{\\hypertarget{${bookmarkTarget(name)}}{}}`,
+    )
+    .join("\n");
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${mirrorMargins ? ",twoside" : ""}]{${settings.documentClass}}
 ${restoreToday ? "\\let\\sentenceToday\\today\n" : ""}${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
@@ -4277,7 +4406,7 @@ ${abstract}
 ${keywords}
 ${settings.includeToc && !documentHasToc(document) ? "\\tableofcontents\\newpage" : ""}
 
-${body}
+${forwardBookmarkDeclarations ? `${forwardBookmarkDeclarations}\n\n` : ""}${body}
 
 ${settings.columns === "two" ? "" : bibliography}${usesEndnotes ? "\n\\theendnotes" : ""}${hasSectionBreaks ? "\n\\restoregeometry" : ""}${usesIndex ? "\n\\printindex" : ""}
 
@@ -5282,6 +5411,95 @@ function parseInline(
           type: "link",
           attrs: { href: decodeLatexVerbatim(source.slice(urlOpen + 1, urlClose)) },
         };
+        for (const node of parseInline(
+          source.slice(textOpen + 1, textClose),
+          dollarMath,
+          literalCommands,
+        ).content) {
+          node.marks = [...(node.marks ?? []), linkMark];
+          content.push(node);
+        }
+        index = textClose + 1;
+        continue;
+      }
+    }
+
+    const forwardAnchorMatch = remainder.match(
+      /^(?:\\protect\s*)?\\expandafter\\usebox\\csname\s+sentencebm:([^\s{}\\]+)\\endcsname(?:\{\})?/,
+    );
+    if (forwardAnchorMatch) {
+      flush();
+      const name = latexBookmarkKey(forwardAnchorMatch[1]);
+      if (name) content.push({ type: "bookmark", attrs: { name } });
+      index += forwardAnchorMatch[0].length;
+      continue;
+    }
+
+    const texorpdfMatch = remainder.match(/^\\texorpdfstring\s*\{/);
+    if (texorpdfMatch) {
+      const typesetOpen = index + texorpdfMatch[0].length - 1;
+      const typesetClose = findMatchingBrace(source, typesetOpen);
+      const pdfOpen = typesetClose > 0 ? source.indexOf("{", typesetClose + 1) : -1;
+      const pdfClose = pdfOpen > 0 ? findMatchingBrace(source, pdfOpen) : -1;
+      if (
+        typesetClose > 0 &&
+        pdfClose > 0 &&
+        !source.slice(typesetClose + 1, pdfOpen).trim()
+      ) {
+        flush();
+        content.push(
+          ...parseInline(
+            source.slice(typesetOpen + 1, typesetClose),
+            dollarMath,
+            literalCommands,
+          ).content,
+        );
+        index = pdfClose + 1;
+        continue;
+      }
+    }
+
+    const targetMatch = remainder.match(/^(?:\\protect\s*)?\\hypertarget\s*\{/);
+    if (targetMatch) {
+      const nameOpen = index + targetMatch[0].length - 1;
+      const nameClose = findMatchingBrace(source, nameOpen);
+      const bodyOpen = nameClose > 0 ? source.indexOf("{", nameClose + 1) : -1;
+      const bodyClose = bodyOpen > 0 ? findMatchingBrace(source, bodyOpen) : -1;
+      if (
+        nameClose > 0 &&
+        bodyClose > 0 &&
+        !source.slice(nameClose + 1, bodyOpen).trim()
+      ) {
+        flush();
+        const name = latexBookmarkKey(
+          decodeLatexVerbatim(source.slice(nameOpen + 1, nameClose)),
+        );
+        if (name) content.push({ type: "bookmark", attrs: { name } });
+        const inner = source.slice(bodyOpen + 1, bodyClose);
+        if (inner.trim()) {
+          content.push(...parseInline(inner, dollarMath, literalCommands).content);
+        }
+        index = bodyClose + 1;
+        continue;
+      }
+    }
+
+    const hyperlinkMatch = remainder.match(/^\\hyperlink\s*\{/);
+    if (hyperlinkMatch) {
+      const targetOpen = index + hyperlinkMatch[0].length - 1;
+      const targetClose = findMatchingBrace(source, targetOpen);
+      const textOpen = targetClose > 0 ? source.indexOf("{", targetClose + 1) : -1;
+      const textClose = textOpen > 0 ? findMatchingBrace(source, textOpen) : -1;
+      if (
+        targetClose > 0 &&
+        textClose > 0 &&
+        !source.slice(targetClose + 1, textOpen).trim()
+      ) {
+        flush();
+        const key = latexBookmarkKey(
+          decodeLatexVerbatim(source.slice(targetOpen + 1, targetClose)),
+        );
+        const linkMark: DocumentMark = { type: "link", attrs: { href: `#${key}` } };
         for (const node of parseInline(
           source.slice(textOpen + 1, textClose),
           dollarMath,
@@ -8752,6 +8970,13 @@ export function latexToDocument(
   let source = stripBodyComments(body)
     // \endinput (and anything after it) is TeX's "stop reading here".
     .replace(/\\endinput[\s\S]*$/, "")
+    // Forward bookmark targets are stored in saveboxes before the body so the
+    // target precedes its first link; the anchors themselves read back as
+    // bookmarks, so the generated declarations are not document content.
+    .replace(
+      /\\expandafter\\newsavebox\\csname sentencebm:([^\s{}\\]+)\\endcsname\\expandafter\\sbox\\csname sentencebm:\1\\endcsname\{\\hypertarget\{bm:\1\}\{\}\}[ \t]*\r?\n?/g,
+      "",
+    )
     // Starred floats are kept as written: a `figure*` spans both columns and
     // narrowing it to `figure` would silently change the paper's layout.
     // \twocolumn[<title block>] switches layout and wraps title material.

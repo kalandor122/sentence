@@ -596,7 +596,7 @@
       "n": 36,
       "title": "Bookmarks and internal links",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\hypertarget{bm:key}{} at the anchor + \\hyperlink{bm:key}{text}",
       "assertion": "\\hypertarget for every bookmark, \\hyperlink only where a link points, target always emitted before its first use",
       "acceptance": "the link jumps to the anchor in the PDF; a document without bookmarks exports byte-identically; round-trip keeps both",

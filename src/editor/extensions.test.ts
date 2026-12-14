@@ -3,6 +3,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import {
+  Bookmark,
   Citation,
   CommentMark,
   CrossReference,
@@ -439,6 +440,46 @@ describe("Footnote", () => {
     const note = reloaded.state.doc.firstChild?.child(1);
     expect(note?.attrs.text).toBe("Custom mark note.");
     expect(note?.attrs.mark).toBe("5");
+    editor.destroy();
+    reloaded.destroy();
+  });
+});
+
+describe("Bookmark", () => {
+  it("keeps a bookmark anchor and an internal link through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, Bookmark],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "bookmark", attrs: { name: "intro" } },
+              { type: "text", text: "Intro" },
+            ],
+          },
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: "Jump",
+                marks: [{ type: "link", attrs: { href: "#intro" } }],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain("data-bookmark");
+    expect(html).toContain("bookmark: intro");
+    expect(html).toContain('title="Bookmark: intro"');
+    expect(html).toContain('href="#intro"');
+
+    const reloaded = new Editor({ extensions: [StarterKit, Bookmark], content: html });
+    expect(reloaded.getJSON()).toEqual(editor.getJSON());
     editor.destroy();
     reloaded.destroy();
   });

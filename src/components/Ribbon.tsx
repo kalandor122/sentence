@@ -10,6 +10,7 @@ import {
   Baseline,
   Bold,
   BookMarked,
+  Bookmark,
   Braces,
   Calendar,
   CaseSensitive,
@@ -151,7 +152,9 @@ interface RibbonProps {
   onInsertCrossReference: () => void;
   onInsertIndexEntry: () => void;
   onInsertDateField: () => void;
+  onInsertBookmark: () => void;
   onInsertLink: () => void;
+  onInsertInternalLink: () => void;
   onInsertToc: () => void;
   onInsertListOfFigures: () => void;
   onInsertListOfTables: () => void;
@@ -417,7 +420,9 @@ export default function Ribbon({
   onInsertCrossReference,
   onInsertIndexEntry,
   onInsertDateField,
+  onInsertBookmark,
   onInsertLink,
+  onInsertInternalLink,
   onInsertToc,
   onInsertListOfFigures,
   onInsertListOfTables,
@@ -757,7 +762,7 @@ export default function Ribbon({
               <TabStopsControl editor={editor} disabled={disabled} />
             </RibbonGroup>
             <RibbonGroup label="Links">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertLink}>
+              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => onInsertLink()}>
                 <Link2 size={17} />
                 <span>Add link</span>
               </button>
@@ -867,6 +872,16 @@ export default function Ribbon({
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertDateField}>
                 <Calendar size={18} />
                 <span>Date &amp; time</span>
+              </button>
+            </RibbonGroup>
+            <RibbonGroup label="Links">
+              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertBookmark}>
+                <Bookmark size={18} />
+                <span>Bookmark</span>
+              </button>
+              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertInternalLink}>
+                <Link2 size={18} />
+                <span>Internal link</span>
               </button>
             </RibbonGroup>
             <RibbonGroup label="Pages">

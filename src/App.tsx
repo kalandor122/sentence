@@ -72,11 +72,15 @@ import {
   documentEquationLabels,
   documentHasToc,
   documentLabels,
+  documentBookmarks,
   documentPlainText,
   documentToLatex,
   hasCitations,
+  internalLinkKey,
+  isLatexBookmarkTarget,
   isLatexCitationTarget,
   isLatexReferenceTarget,
+  latexBookmarkKey,
   latexReferenceTarget,
   latexToDocument,
   LatexParseError,
@@ -183,6 +187,7 @@ type DialogState =
   | { kind: "cross-reference"; initialValue?: string; position?: number }
   | { kind: "index-entry"; initialValue?: string; position?: number }
   | { kind: "dateField"; initialValue?: string; position?: number }
+  | { kind: "bookmark"; initialValue?: string; position?: number }
   | {
       kind: "link";
       initialValue: string;
@@ -191,6 +196,7 @@ type DialogState =
       insertAtCaret?: boolean;
       revertOnCancel?: boolean;
       existingLink?: boolean;
+      internal?: boolean;
     }
   | { kind: "comment" }
   | { kind: "include-file"; files: string[] }
@@ -1963,11 +1969,19 @@ export default function App() {
     setToast(`Label “${target}” is not defined in this document. Add a label to a heading, table, figure or equation so the reference can resolve.`);
   };
 
+  const warnMissingBookmark = (name: string) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const target = latexBookmarkKey(name);
+    if (!target || documentBookmarks(current.document).includes(target)) return;
+    setToast(`Bookmark “${target}” is not defined in this document. Add a bookmark with that name so the link can jump to it.`);
+  };
+
   // insertContent replaces the selection. A citation, footnote, endnote or
   // cross-reference is a marker added after the highlighted text, not a
   // replacement for it (a link, by contrast, marks the selected text itself).
   const insertInlineAtom = (
-    type: "citation" | "footnote" | "endnote" | "crossReference" | "indexEntry" | "dateField",
+    type: "citation" | "footnote" | "endnote" | "crossReference" | "bookmark" | "indexEntry" | "dateField",
     attrs: Record<string, string>,
   ) => {
     if (!editor) return;
@@ -2592,6 +2606,7 @@ export default function App() {
       dialog?.kind === "footnote" ||
       dialog?.kind === "endnote" ||
       dialog?.kind === "cross-reference" ||
+      dialog?.kind === "bookmark" ||
       dialog?.kind === "index-entry" ||
       dialog?.kind === "dateField"
         ? dialog.position
@@ -2672,6 +2687,10 @@ export default function App() {
       setDialog({ kind: "index-entry", initialValue: typeof attrs.term === "string" ? attrs.term : "", position });
       return true;
     }
+    if (name === "bookmark") {
+      setDialog({ kind: "bookmark", initialValue: typeof attrs.name === "string" ? attrs.name : "", position });
+      return true;
+    }
     if (name === "footnote") {
       setDialog({
         kind: "footnote",
@@ -2692,12 +2711,14 @@ export default function App() {
     return false;
   };
 
-  const openLinkDialog = () => {
+  const openLinkDialog = (internal = false) => {
     if (!editor) return;
     if (openAtomEditor()) return;
     linkSubmitted.current = false;
     const href = editor.getAttributes("link").href;
     const existingHref = typeof href === "string" ? href : "";
+    const existingInternal = internalLinkKey(existingHref) !== null;
+    const internalMode = internal || existingInternal;
     const { selection } = editor.state;
     const range = selection.empty ? wordRangeAtCursor(editor) : { from: selection.from, to: selection.to };
     if (!existingHref && range) {
@@ -2707,17 +2728,24 @@ export default function App() {
       // to the next frame, which would otherwise steal the address field's
       // focus when the dialog is opened from a ribbon button (Ctrl+K opens it
       // while the editor is already focused, so this only bit the ribbon).
-      editor.chain().setTextSelection(range).setLink({ href: "https://" }).setMeta("addToHistory", false).run();
+      editor.chain().setTextSelection(range).setLink({ href: internalMode ? "#" : "https://" }).setMeta("addToHistory", false).run();
       setDialog({
         kind: "link",
         initialValue: "",
         range,
         previousSelection: { from: selection.from, to: selection.to },
         revertOnCancel: true,
+        internal: internalMode,
       });
       return;
     }
-    setDialog({ kind: "link", initialValue: existingHref, insertAtCaret: !existingHref && !range, existingLink: Boolean(existingHref) });
+    setDialog({
+      kind: "link",
+      initialValue: existingInternal ? existingHref.slice(1) : existingHref,
+      insertAtCaret: !existingHref && !range,
+      existingLink: Boolean(existingHref),
+      internal: internalMode,
+    });
   };
 
   const removeLink = () => {
@@ -2747,7 +2775,20 @@ export default function App() {
         return `“${path}” is not a .tex file in this project.`;
       }
     }
+    if (dialog?.kind === "bookmark" && !isLatexBookmarkTarget(value)) {
+      return "A bookmark name cannot be empty or contain spaces, braces or LaTeX special characters.";
+    }
     if (dialog?.kind === "link") {
+      if (dialog.internal || value.trim().startsWith("#")) {
+        const name = latexBookmarkKey(value);
+        if (!isLatexBookmarkTarget(value)) {
+          return "Enter a bookmark name, such as introduction.";
+        }
+        if (editor && !editor.can().setLink({ href: `#${name}` })) {
+          return "This bookmark link cannot be applied to the selection.";
+        }
+        return null;
+      }
       const href = completeLinkAddress(value);
       // Tiptap's setLink silently refuses schemes outside its allow-list, which
       // left the dialog closing as if the address had been applied.
@@ -2834,10 +2875,23 @@ export default function App() {
         setToast(`Included ${path}.`);
         break;
       }
+      case "bookmark": {
+        const name = latexBookmarkKey(value);
+        if (dialog.position === undefined) {
+          insertInlineAtom("bookmark", { name });
+        } else {
+          updateInlineAtom("bookmark", dialog.position, { name });
+        }
+        break;
+      }
       case "link": {
         linkSubmitted.current = true;
         if (!editor) break;
-        const href = normalizeLinkAddress(completeLinkAddress(value) ?? value);
+        const internalLink = dialog.internal || value.trim().startsWith("#");
+        const bookmarkName = latexBookmarkKey(value);
+        const href = internalLink
+          ? `#${bookmarkName}`
+          : normalizeLinkAddress(completeLinkAddress(value) ?? value);
         if (dialog.range) {
           if (dialog.revertOnCancel) {
             // Remove the placeholder link outside the history so that a single
@@ -2848,12 +2902,13 @@ export default function App() {
         } else if (dialog.insertAtCaret) {
           editor.chain().focus().insertContent({
             type: "text",
-            text: href,
+            text: internalLink ? bookmarkName : href,
             marks: [{ type: "link", attrs: { href } }],
           }).run();
         } else {
           editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
         }
+        if (internalLink) warnMissingBookmark(bookmarkName);
         caretAfterLink(editor);
         break;
       }
@@ -2917,10 +2972,19 @@ export default function App() {
               placeholder: "index term",
             }
           : { title: "Edit index entry", label: "Term", placeholder: "index term", confirmLabel: "Update" };
+      case "bookmark":
+        return dialog.position === undefined
+          ? { title: "Insert bookmark", label: "Bookmark name", placeholder: "introduction" }
+          : { title: "Edit bookmark", label: "Bookmark name", placeholder: "introduction", confirmLabel: "Update" };
       case "link":
+        if (dialog.internal) {
+          return dialog.existingLink
+            ? { title: "Edit internal link", label: "Bookmark", placeholder: "introduction", confirmLabel: "Update", description: "The link jumps to this bookmark inside the document." }
+            : { title: "Add internal link", label: "Bookmark", placeholder: "introduction", description: "The link jumps to this bookmark inside the document." };
+        }
         return dialog.existingLink
-          ? { title: "Edit link", label: "Address", placeholder: "https://example.com", confirmLabel: "Update" }
-          : { title: "Add link", label: "Address", placeholder: "https://example.com" };
+          ? { title: "Edit link", label: "Address", placeholder: "https://example.com", confirmLabel: "Update", description: "Enter a web address, or #name to link to a bookmark in this document." }
+          : { title: "Add link", label: "Address", placeholder: "https://example.com", description: "Enter a web address, or #name to link to a bookmark in this document." };
       case "comment":
         return { title: "Add a comment", description: "The comment stays inside Sentence and is not written into the LaTeX.", label: "Comment", placeholder: "What should be reviewed?", multiline: true, confirmLabel: "Comment" };
       case "include-file":
@@ -3420,7 +3484,9 @@ export default function App() {
         onInsertCrossReference={() => setDialog({ kind: "cross-reference" })}
         onInsertIndexEntry={() => setDialog({ kind: "index-entry" })}
         onInsertDateField={() => setDialog({ kind: "dateField" })}
+        onInsertBookmark={() => setDialog({ kind: "bookmark" })}
         onInsertLink={openLinkDialog}
+        onInsertInternalLink={() => openLinkDialog(true)}
         onInsertToc={insertTableOfContents}
         onInsertListOfFigures={insertListOfFigures}
         onInsertListOfTables={insertListOfTables}
@@ -3632,6 +3698,7 @@ export default function App() {
                     }}
                     onEditEndnote={(text, position) => setDialog({ kind: "endnote", initialValue: text, position })}
                     onEditCitation={(key, position) => setDialog({ kind: "citation", initialValue: key, position })}
+                    onEditBookmark={(name, position) => setDialog({ kind: "bookmark", initialValue: name, position })}
                     onEditCrossReference={(label, position) => setDialog({ kind: "cross-reference", initialValue: label, position })}
                     onEditIndexEntry={(term, position) => setDialog({ kind: "index-entry", initialValue: term, position })}
                     onEditDateField={(format, position) => setDialog({ kind: "dateField", initialValue: format, position })}
@@ -3862,6 +3929,7 @@ export default function App() {
           dialog?.kind === "footnote" ||
           dialog?.kind === "endnote" ||
           dialog?.kind === "citation" ||
+          dialog?.kind === "bookmark" ||
           dialog?.kind === "cross-reference" ||
           dialog?.kind === "index-entry"
             ? dialog.initialValue
@@ -3878,7 +3946,11 @@ export default function App() {
             ? documentLabels(workspace.document)
             : dialog?.kind === "include-file"
               ? dialog.files
-              : undefined
+              : dialog?.kind === "link"
+                ? dialog.internal
+                  ? documentBookmarks(workspace.document)
+                  : documentBookmarks(workspace.document).map((name) => `#${name}`)
+                : undefined
         }
         multiline={"multiline" in dialogProps ? dialogProps.multiline : false}
         confirmLabel={"confirmLabel" in dialogProps ? dialogProps.confirmLabel : "Insert"}

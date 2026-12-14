@@ -261,6 +261,12 @@ function serializeInline(
           // live field instead of freezing today's date into literal text.
           return format ? `[date: ${format}]` : "[date: default]";
         }
+        case "bookmark": {
+          const name = attribute(node, "name");
+          return mode === "html"
+            ? `<span class="bookmark" data-bookmark="${escapeHtml(name)}">[bookmark: ${escapeHtml(name)}]</span>`
+            : `[bookmark: ${escapeMarkdownText(name)}]`;
+        }
         case "inlineImage": {
           const src = escapeHtml(imageSource(node));
           const alt = escapeHtml(attribute(node, "alt"));
@@ -646,7 +652,9 @@ function normalizeInline(source: string): string {
     .replace(/\[date: ([^\]]+)\]/g, (_, raw: string) => {
       const format = raw === "default" ? "" : raw;
       return `<span class="date-field"${format ? ` data-format="${escapeHtml(format)}"` : ""}></span>`;
-    });
+    })
+    .replace(/\[bookmark: ([^\]]+)\]/g, (_, name: string) =>
+      `<span class="bookmark" data-bookmark="${escapeHtml(name)}"></span>`);
 }
 
 function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
@@ -736,6 +744,11 @@ function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
     if (child.attrs.class === "date-field" || child.attrs["data-date-field"] !== undefined) {
       flush();
       nodes.push({ type: "dateField", attrs: { format: child.attrs["data-format"] ?? "" } });
+      return;
+    }
+    if (child.attrs.class === "bookmark") {
+      flush();
+      nodes.push({ type: "bookmark", attrs: { name: child.attrs["data-bookmark"] ?? "" } });
       return;
     }
     const added = marksForElement(child);

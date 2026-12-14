@@ -17,6 +17,7 @@ import {
   type SetStateAction,
 } from "react";
 import {
+  Bookmark,
   Citation,
   ColumnBreak,
   CommentMark,
@@ -102,7 +103,7 @@ import type {
 // so typing must land beside it instead of replacing it. Math is edited in its
 // own dialog too, so a keystroke next to a selected equation continues the
 // sentence instead of silently deleting the formula.
-const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "crossReference", "indexEntry", "dateField", "mathInline"]);
+const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "bookmark", "crossReference", "indexEntry", "dateField", "mathInline"]);
 
 interface EditorSurfaceProps {
   document: SentenceDocument;
@@ -135,6 +136,7 @@ interface EditorSurfaceProps {
   onEditFootnote: (text: string, position: number) => void;
   onEditEndnote: (text: string, position: number) => void;
   onEditCitation: (key: string, position: number) => void;
+  onEditBookmark: (name: string, position: number) => void;
   onEditCrossReference: (label: string, position: number) => void;
   onEditIndexEntry: (term: string, position: number) => void;
   onEditDateField: (format: string, position: number) => void;
@@ -387,7 +389,7 @@ function lastBlockDocumentBox(
     const candidate = blocks[index];
     const hasText = (candidate.textContent ?? "").trim().length > 0;
     const hasAtom = candidate.querySelector(
-      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-cross-reference], [data-index-entry], [data-date-field]",
+      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-bookmark], [data-cross-reference], [data-index-entry], [data-date-field]",
     );
     if (!hasText && !hasAtom && index > 0) continue;
     const box = candidate.getBoundingClientRect();
@@ -502,6 +504,7 @@ export default function EditorSurface({
   onEditFootnote,
   onEditEndnote,
   onEditCitation,
+  onEditBookmark,
   onEditCrossReference,
   onEditIndexEntry,
   onEditDateField,
@@ -519,6 +522,10 @@ export default function EditorSurface({
   useEffect(() => {
     editCitationRef.current = onEditCitation;
   }, [onEditCitation]);
+  const editBookmarkRef = useRef(onEditBookmark);
+  useEffect(() => {
+    editBookmarkRef.current = onEditBookmark;
+  }, [onEditBookmark]);
   const editCrossReferenceRef = useRef(onEditCrossReference);
   useEffect(() => {
     editCrossReferenceRef.current = onEditCrossReference;
@@ -549,6 +556,10 @@ export default function EditorSurface({
     }
     if (node.type.name === "citation") {
       editCitationRef.current(typeof attrs.key === "string" ? attrs.key : "", position);
+      return true;
+    }
+    if (node.type.name === "bookmark") {
+      editBookmarkRef.current(typeof attrs.name === "string" ? attrs.name : "", position);
       return true;
     }
     if (node.type.name === "crossReference") {
@@ -993,6 +1004,7 @@ export default function EditorSurface({
       Citation,
       Footnote,
       Endnote,
+      Bookmark,
       CrossReference,
       IndexEntry,
       DateField,
@@ -1074,7 +1086,7 @@ export default function EditorSurface({
       // replace the reference with text.
       handleDoubleClick(view, _position, event) {
         const target = event.target as HTMLElement;
-        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-cross-reference],[data-index-entry],[data-date-field]");
+        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-bookmark],[data-cross-reference],[data-index-entry],[data-date-field]");
         if (!marker) return false;
         return editAtom(view, marker);
       },
@@ -1222,6 +1234,7 @@ export default function EditorSurface({
           name !== "footnote" &&
           name !== "endnote" &&
           name !== "citation" &&
+          name !== "bookmark" &&
           name !== "crossReference" &&
           name !== "indexEntry" &&
           name !== "dateField"
@@ -1232,6 +1245,11 @@ export default function EditorSurface({
         if (name === "citation") {
           const key = attrs.key;
           editCitationRef.current(typeof key === "string" ? key : "", selection.from);
+          return true;
+        }
+        if (name === "bookmark") {
+          const bookmarkName = attrs.name;
+          editBookmarkRef.current(typeof bookmarkName === "string" ? bookmarkName : "", selection.from);
           return true;
         }
         if (name === "crossReference") {

@@ -2104,6 +2104,13 @@ button:disabled {
   white-space: nowrap;
 }
 
+.bookmark {
+  color: var(--muted);
+  font-family: "Segoe UI Variable Text", sans-serif;
+  font-size: 0.82em;
+  white-space: nowrap;
+}
+
 .page-break {
   position: relative;
   margin: 0 calc(-1 * var(--paper-padding-x, var(--paper-margin, 96px)));
