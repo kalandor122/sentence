@@ -52,3 +52,6 @@ qa/explored.json
 qa/requeue.json
 qa/STOP
 qa/probes/
+
+# graphify code graph (local build artifact)
+graphify-out/
