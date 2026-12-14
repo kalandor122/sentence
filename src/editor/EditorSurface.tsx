@@ -555,6 +555,40 @@ export default function EditorSurface({
   );
   const showFrontMatter = Boolean(!repeatsTitle && (hasFrontMatter || titleEditing));
   const lastEmittedDocument = useRef<SentenceDocument | null>(null);
+  // Typing used to serialise the whole document and hand it to React on every
+  // keystroke, which then re-rendered the app and re-exported the LaTeX. The
+  // editor is the source of truth: keep the per-transaction bookkeeping above
+  // synchronous and cheap, and emit the model on a trailing edge instead. A
+  // ~120 ms lag is invisible to a save, a compile or the source pane toggle,
+  // but it takes a full JSON build, the exporter and a React render out of the
+  // path of every character typed.
+  const liveEditor = useRef<Editor | null>(null);
+  const pendingRemovedComments = useRef<string[]>([]);
+  const emitTimer = useRef<number | null>(null);
+  const emitUpdate = useRef<() => void>(() => {});
+  emitUpdate.current = () => {
+    const current = liveEditor.current;
+    if (!current) return;
+    const json = current.state.doc.toJSON() as SentenceDocument;
+    if (sectionsRef.current) json.sections = sectionsRef.current;
+    const removed = pendingRemovedComments.current.splice(0, pendingRemovedComments.current.length);
+    lastEmittedDocument.current = json;
+    onUpdate(json, removed.length > 0 ? removed : undefined);
+  };
+  const scheduleEmit = () => {
+    if (emitTimer.current !== null) return;
+    emitTimer.current = window.setTimeout(() => {
+      emitTimer.current = null;
+      emitUpdate.current();
+    }, 120);
+  };
+  const flushEmit = () => {
+    if (emitTimer.current !== null) {
+      window.clearTimeout(emitTimer.current);
+      emitTimer.current = null;
+    }
+    emitUpdate.current();
+  };
   // Tiptap serialises its own schema only, so the section page setups stored
   // beside the content would vanish on the first keystroke. Carry them over
   // from the document the editor was last given.
@@ -972,6 +1006,12 @@ export default function EditorSurface({
       // ignores it. Word puts the caret where the text ends; do the same, or the
       // second column is impossible to click into.
       handleDOMEvents: {
+        // Leaving the page is the one moment the model must be current: an
+        // autosave, a compile or a tab switch can follow a blur immediately.
+        blur() {
+          flushEmit();
+          return false;
+        },
         mousedown(view, event) {
           const mouse = event as MouseEvent;
           if (view.posAtCoords({ left: mouse.clientX, top: mouse.clientY })) return false;
@@ -1163,7 +1203,6 @@ export default function EditorSurface({
       },
     },
     onUpdate: ({ editor: current, transaction, appendedTransactions }) => {
-      const json = current.getJSON() as SentenceDocument;
       // Editor setup (including React StrictMode's discarded instance) emits a
       // transaction with no edit steps but with Tiptap's default attrs filled
       // in. Treating that as an edit dirtied a restored document and made an
@@ -1171,6 +1210,7 @@ export default function EditorSurface({
       // Tiptap defers focus from toolbar commands, so a Delete table click emits
       // a real one-step edit while the editor is still unfocused.
       if (![transaction, ...appendedTransactions].some((tr) => tr.steps.length > 0)) return;
+      liveEditor.current = current;
       const sections = sectionsRef.current;
       const breaksBefore = countSectionBreaks(transaction.before);
       const breaksAfter = countSectionBreaks(current.state.doc);
@@ -1185,17 +1225,21 @@ export default function EditorSurface({
           { margins: marginsRef.current },
         );
         sectionsRef.current = next;
-        json.sections = next;
       }
       // A comment whose mark a history step removed no longer has a highlight,
       // so its thread must be dropped too instead of looking like deleted text.
       // This covers undo and redo: undoing a comment deletion restores the mark
-      // (and its thread), redoing it removes both again.
+      // (and its thread), redoing it removes both again. History steps are rare,
+      // so only they pay for the two serialisations the comparison needs.
       // prosemirror-history keys its meta "history$".
       const history = transaction.getMeta("history$");
-      const removed = history
-        ? removedCommentIds(transaction.before.toJSON() as SentenceDocument, json)
-        : [];
+      if (history) {
+        const removed = removedCommentIds(
+          transaction.before.toJSON() as SentenceDocument,
+          current.state.doc.toJSON() as SentenceDocument,
+        );
+        if (removed.length > 0) pendingRemovedComments.current.push(...removed);
+      }
       // Clearing a long manuscript collapses the sheet to one page, but the
       // scroll offset from the deleted pages survives the shrink and leaves the
       // remaining page's top edge off-screen. Put the view back at the top of
@@ -1210,8 +1254,7 @@ export default function EditorSurface({
           scrollTopRef.current = 0;
         }
       }
-      lastEmittedDocument.current = json;
-      onUpdate(json, removed.length > 0 ? removed : undefined);
+      scheduleEmit();
     },
     onTransaction: () => {
       onStateChange();

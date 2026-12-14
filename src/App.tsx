@@ -693,6 +693,19 @@ export default function App() {
   const sourceDirtyRef = useRef(sourceDirty);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editorVersion, setEditorVersion] = useState(0);
+  // onStateChange fires for every editor transaction, including ones that only
+  // move the caret. Bumping a counter there re-rendered the whole app (ribbon,
+  // inspector, sidebar, status bar) many times per keystroke; coalescing to one
+  // bump per frame keeps the ribbon's active states responsive without paying
+  // for a render the user cannot see.
+  const editorBumpFrame = useRef<number | null>(null);
+  const bumpEditorVersion = useCallback(() => {
+    if (editorBumpFrame.current !== null) return;
+    editorBumpFrame.current = window.requestAnimationFrame(() => {
+      editorBumpFrame.current = null;
+      setEditorVersion((version) => version + 1);
+    });
+  }, []);
   const [mode, setMode] = useState<EditorMode>("visual");
   const [find, setFind] = useState<FindState>({
     open: false,
@@ -3275,7 +3288,7 @@ export default function App() {
                     onUpdate={handleDocumentUpdate}
                     onTitleChange={(title) => handleSettingsChange({ title })}
                     onReady={setEditor}
-                    onStateChange={() => setEditorVersion((version) => version + 1)}
+                    onStateChange={bumpEditorVersion}
                     onCommentSelected={(id) => {
                       setActiveCommentId(id);
                       setCommentReveal((count) => count + 1);
