@@ -372,7 +372,7 @@
       "n": 23,
       "title": "Document font family and pairing",
       "batch": "R3",
-      "status": "partial",
+      "status": "done",
       "idiom": "newtxtext/mathpazo-style package per family plus matching math",
       "assertion": "the package for the chosen family; no raw \\fontfamily",
       "acceptance": "pdffonts lists the chosen family; math still renders",

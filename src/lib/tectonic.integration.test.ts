@@ -1715,4 +1715,67 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-23 font fixture with the chosen family and matching math",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-23");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-23 assertion: the family is a package carrying its matching math,
+      // and the source contains no raw font switch.
+      expect(source).toContain("\\usepackage{newtxtext,newtxmath}");
+      expect(source).not.toContain("\\fontfamily");
+      // bm adapts to the math fonts loaded before it, so the package precedes
+      // the formula packages.
+      expect(source).toContain("\\usepackage{bm}");
+      expect(source.indexOf("\\usepackage{newtxtext,newtxmath}")).toBeLessThan(
+        source.indexOf("\\usepackage{bm}"),
+      );
+
+      const times = compileFixture("PAR-23");
+      if (hasPdffonts) {
+        const fonts = spawnSync("pdffonts", [times.pdf], { encoding: "utf8" }).stdout;
+        // The chosen family is embedded with its matching roman and bold math
+        // fonts.
+        expect(fonts).toContain("Termes");
+        expect(fonts).toContain("NewTXMI");
+        expect(fonts).toContain("NewTXBMI");
+      }
+
+      // Palatino uses the matching newpx pair.
+      const palatino = documentToLatex(fixture.document, {
+        ...fixture.settings,
+        fontFamily: "palatino",
+      });
+      expect(palatino).toContain("\\usepackage{newpxtext,newpxmath}");
+      expect(palatino).not.toContain("\\fontfamily");
+      const pazo = compileSource("PAR-23-palatino", palatino);
+      if (hasPdffonts) {
+        const fonts = spawnSync("pdffonts", [pazo.pdf], { encoding: "utf8" }).stdout;
+        expect(fonts).toContain("Pagella");
+        expect(fonts).toContain("NewPXMI");
+        expect(fonts).toContain("NewPXBMI");
+      }
+
+      // Math still renders: the extracted text carries the math italic glyphs.
+      if (hasPdftotext) {
+        for (const { pdf } of [times, pazo]) {
+          const text = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" }).stdout;
+          const mathGlyphs = Array.from(text).filter((character) => {
+            const code = character.codePointAt(0) ?? 0;
+            return code >= 0x1d400 && code <= 0x1d7ff;
+          });
+          expect(mathGlyphs.length).toBeGreaterThan(0);
+        }
+      }
+    },
+    120_000,
+  );
 });

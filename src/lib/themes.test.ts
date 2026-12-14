@@ -33,7 +33,7 @@ describe("document themes", () => {
       );
     };
     expect(preamble("classic")).toContain("\\documentclass[11pt,a4paper]{article}");
-    expect(preamble("modern")).toMatch(/\\setmainfont\[[^\]]*\]\{texgyrepagella\}/);
+    expect(preamble("modern")).toContain("\\usepackage{newpxtext,newpxmath}");
     expect(preamble("modern")).toContain("\\onehalfspacing");
     expect(preamble("compact")).toContain("margin=0.75in");
   });

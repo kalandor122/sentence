@@ -2099,27 +2099,51 @@ const SERIF_FONT_SPEC =
 const ROMAN_SMALL_CAPS_OPTION = ", SmallCapsFont=lmromancaps10-regular";
 const GYRE_SMALL_CAPS_OPTION = ", SmallCapsFeatures={Letters=SmallCaps}";
 
+// The document family is a package choice: each package brings the text family
+// and its matching math font, so formulas use the same family as the text.
+// Loading the package is also what keeps the export free of a raw \fontfamily
+// switch.
+const DOCUMENT_FONT_PACKAGES: Record<ProjectSettings["fontFamily"], string> = {
+  default: "",
+  times: "newtxtext,newtxmath",
+  palatino: "newpxtext,newpxmath",
+};
+
+// newtxmath and newpxmath redefine amsmath symbols, so their package line has
+// to come after amsmath. It also has to come before the formula packages (bm,
+// mathtools) that adapt to the math fonts loaded at that point.
+function documentFontPackages(settings: ProjectSettings): string {
+  const packages = DOCUMENT_FONT_PACKAGES[settings.fontFamily];
+  return packages ? `\\usepackage{${packages}}\n` : "";
+}
+
+// Sentence used to select the document family with these exact \setmainfont
+// lines. They are generated output, not project preamble, so importing an
+// older export must not keep them as a custom override.
+const RETIRED_MAIN_FONT_LINES = new Set(
+  ["lmroman10", "texgyretermes", "texgyrepagella"].map(
+    (font) => `\\setmainfont[${SERIF_FONT_SPEC}]{${font}}`,
+  ),
+);
+
 function typographyPackages(settings: ProjectSettings, smallCaps: boolean): string {
-  const mainFont =
-    settings.fontFamily === "times"
-      ? "texgyretermes"
-      : settings.fontFamily === "palatino"
-        ? "texgyrepagella"
-        : "lmroman10";
-  const mainSmallCaps =
-    settings.fontFamily === "default" ? ROMAN_SMALL_CAPS_OPTION : GYRE_SMALL_CAPS_OPTION;
   const gyreSmallCaps = smallCaps ? GYRE_SMALL_CAPS_OPTION : "";
-  const mainOptions = `${SERIF_FONT_SPEC}${smallCaps ? mainSmallCaps : ""}`;
-  const lines = [
-    "\\usepackage{fontspec}",
-    `\\setmainfont[${mainOptions}]{${mainFont}}`,
+  const lines = ["\\usepackage{fontspec}"];
+  // A package-driven family sets the main font itself; only the default keeps
+  // the direct Latin Modern selection.
+  if (settings.fontFamily === "default") {
+    lines.push(
+      `\\setmainfont[${SERIF_FONT_SPEC}${smallCaps ? ROMAN_SMALL_CAPS_OPTION : ""}]{lmroman10}`,
+    );
+  }
+  lines.push(
     "\\setsansfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-oblique, BoldItalicFont=*-boldoblique]{lmsans10}",
     "\\setmonofont[Extension=.otf, UprightFont=*-regular, BoldFont=*-regular, ItalicFont=*-italic, BoldItalicFont=*-italic]{lmmono10}",
     `\\newfontfamily\\sentenceTimes[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyretermes}`,
     `\\newfontfamily\\sentenceArial[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyreheros}`,
     `\\newfontfamily\\sentenceCourier[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyrecursor}`,
     `\\newfontfamily\\sentencePalatino[${SERIF_FONT_SPEC}${gyreSmallCaps}]{texgyrepagella}`,
-  ];
+  );
   if (settings.lineSpacing !== "single") {
     lines.push("\\usepackage{setspace}");
     lines.push(settings.lineSpacing === "double" ? "\\doublespacing" : "\\onehalfspacing");
@@ -2613,7 +2637,7 @@ export function documentToLatex(
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}${mirrorMargins ? ",twoside" : ""}]{${settings.documentClass}}
 ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
-${mathPreamble}\\usepackage{graphicx}
+${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
@@ -2719,6 +2743,10 @@ function extractCustomPreamble(
       customStyleDepth = Math.max(0, customStyleDepth + braceDelta(line));
       continue;
     }
+    // An older export picked the family with \setmainfont; the family is a
+    // package now. Keeping the retired line would re-emit it after the package
+    // and pin the old font, so even switching to Default would not take effect.
+    if (RETIRED_MAIN_FONT_LINES.has(text)) continue;
     const insideGroup = (maskedLines[index] ?? "").trim() === "";
     const count = generatedLines.get(text) ?? 0;
     if (count > 0 && (!insideGroup || generatedGroupDepth > 0)) {
@@ -5720,8 +5748,24 @@ export function latexToDocument(
     ? "eachSection"
     : "continuous";
 
+  // The exported family is a package (Times: newtxtext+newtxmath, Palatino:
+  // newpxtext+newpxmath), because the package also brings the matching math
+  // font. Older exports and hand-written sources pick the family with
+  // \setmainfont or mathptmx/mathpazo, which still import the same way.
   const setMainFontMatch = latex.match(/\\setmainfont(?:\[[^\]]*\])?\{([^}]*)\}/);
-  if (setMainFontMatch) {
+  if (
+    packages.includes("newtxtext") ||
+    packages.includes("newtx") ||
+    packages.includes("newtxmath")
+  ) {
+    settings.fontFamily = "times";
+  } else if (
+    packages.includes("newpxtext") ||
+    packages.includes("newpx") ||
+    packages.includes("newpxmath")
+  ) {
+    settings.fontFamily = "palatino";
+  } else if (setMainFontMatch) {
     settings.fontFamily =
       setMainFontMatch[1] === "texgyretermes"
         ? "times"

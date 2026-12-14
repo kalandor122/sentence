@@ -72,6 +72,9 @@ function tableWithRows(
   };
 }
 
+const mainFontSpec =
+  "Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic";
+
 describe("LaTeX generation", () => {
   it("treats a title heading as the title after an image above it", () => {
     const document: SentenceDocument = {
@@ -5074,8 +5077,6 @@ describe("LaTeX generation", () => {
   });
 
   it("emits and round-trips typography settings", () => {
-    const mainFontSpec =
-      "Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic";
     const document: SentenceDocument = {
       type: "doc",
       content: [
@@ -5090,11 +5091,12 @@ describe("LaTeX generation", () => {
     };
     const latex = documentToLatex(document, styled);
     expect(latex).toContain("\\usepackage{fontspec}");
-    expect(latex).toContain(`\\setmainfont[${mainFontSpec}]{texgyretermes}`);
+    expect(latex).toContain("\\usepackage{newtxtext,newtxmath}");
     expect(latex).toContain("\\usepackage{setspace}");
     expect(latex).toContain("\\onehalfspacing");
     expect(latex).toContain("\\usepackage{parskip}");
-    expect(latex).not.toContain(`\\setmainfont[${mainFontSpec}]{texgyrepagella}`);
+    expect(latex).not.toContain("newpxtext");
+    expect(latex).not.toContain("\\fontfamily");
 
     const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
     expect(parsed.settings.fontFamily).toBe("times");
@@ -5106,7 +5108,8 @@ describe("LaTeX generation", () => {
       fontFamily: "palatino",
       lineSpacing: "double",
     });
-    expect(doubleLatex).toContain(`\\setmainfont[${mainFontSpec}]{texgyrepagella}`);
+    expect(doubleLatex).toContain("\\usepackage{newpxtext,newpxmath}");
+    expect(doubleLatex).not.toContain("newtxtext");
     expect(doubleLatex).toContain("\\doublespacing");
     const doubleParsed = latexToDocument(doubleLatex, DEFAULT_SETTINGS);
     expect(doubleParsed.settings.fontFamily).toBe("palatino");
@@ -5114,7 +5117,8 @@ describe("LaTeX generation", () => {
 
     const plain = documentToLatex(document, settings);
     expect(plain).toContain(`\\setmainfont[${mainFontSpec}]{lmroman10}`);
-    expect(plain).not.toContain(`\\setmainfont[${mainFontSpec}]{texgyretermes}`);
+    expect(plain).not.toContain("newtxtext");
+    expect(plain).not.toContain("newpxtext");
     expect(plain).not.toContain("setspace");
     // Space after applies in both modes, so indent mode still sets \parskip.
     expect(plain).toContain("\\setlength{\\parskip}");
@@ -5123,6 +5127,77 @@ describe("LaTeX generation", () => {
     expect(plainParsed.settings.fontFamily).toBe("default");
     expect(plainParsed.settings.lineSpacing).toBe("single");
     expect(plainParsed.settings.paragraphSpacing).toBe("indent");
+  });
+
+  it("selects the document font family through its package, never a raw font switch", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Family test." }] },
+      ],
+    };
+    const families = [
+      { family: "times", packages: "newtxtext,newtxmath" },
+      { family: "palatino", packages: "newpxtext,newpxmath" },
+    ] as const;
+    for (const { family, packages } of families) {
+      const latex = documentToLatex(document, { ...settings, fontFamily: family });
+      // PAR-23 assertion: the package carries the family and its matching math.
+      expect(latex).toContain(`\\usepackage{${packages}}`);
+      expect(latex).not.toContain("\\fontfamily");
+      // newtxmath and newpxmath redefine amsmath symbols, so the family
+      // package has to load after amsmath.
+      expect(latex.indexOf(`\\usepackage{${packages}}`)).toBeGreaterThan(
+        latex.indexOf("\\usepackage{amsmath,amssymb}"),
+      );
+      const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+      expect(parsed.settings.fontFamily).toBe(family);
+      expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    }
+    // bm adapts to the math fonts loaded before it, so the family package has
+    // to precede the formula packages as well.
+    const boldMath: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "mathInline", attrs: { latex: "\\bm{x}" } }],
+        },
+      ],
+    };
+    const boldLatex = documentToLatex(boldMath, { ...settings, fontFamily: "times" });
+    expect(boldLatex).toContain("\\usepackage{bm}");
+    expect(boldLatex.indexOf("\\usepackage{newtxtext,newtxmath}")).toBeLessThan(
+      boldLatex.indexOf("\\usepackage{bm}"),
+    );
+  });
+
+  it("drops the old \\setmainfont spelling when importing an export", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Legacy family." }] },
+      ],
+    };
+    const oldExport = documentToLatex(document, { ...settings, fontFamily: "times" })
+      .replace("\\usepackage{newtxtext,newtxmath}\n", "")
+      .replace(
+        "\\usepackage{fontspec}\n",
+        `\\usepackage{fontspec}\n\\setmainfont[${mainFontSpec}]{texgyretermes}\n`,
+      );
+    expect(oldExport).toContain(`\\setmainfont[${mainFontSpec}]{texgyretermes}`);
+    const parsed = latexToDocument(oldExport, DEFAULT_SETTINGS);
+    expect(parsed.settings.fontFamily).toBe("times");
+    expect(parsed.settings.preamble).not.toContain("setmainfont");
+    expect(documentToLatex(parsed.document, parsed.settings)).not.toContain("setmainfont");
+    // Switching the family off must reach Latin Modern, not keep the stale
+    // override from the old source.
+    const asDefault = documentToLatex(parsed.document, {
+      ...parsed.settings,
+      fontFamily: "default",
+    });
+    expect(asDefault).toContain(`\\setmainfont[${mainFontSpec}]{lmroman10}`);
+    expect(asDefault).not.toContain(`\\setmainfont[${mainFontSpec}]{texgyretermes}`);
   });
 
   it("emits and round-trips two-column layout", () => {
