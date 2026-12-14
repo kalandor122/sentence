@@ -682,6 +682,45 @@ export const ContinuousBreak = breakNode(
   "Continuous break",
 );
 
+// An include is a block atom naming another LaTeX file in the project. The
+// file's text is read by the engine at compile time, so the editor shows the
+// anchor and the path rather than a copy that would drift from the child.
+export const IncludeFile = Node.create({
+  name: "includeFile",
+  group: "block",
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      path: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-path") ?? "",
+        renderHTML: (attributes) => ({ "data-path": attributes.path ?? "" }),
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "div[data-include-file]" }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const path = typeof node.attrs.path === "string" ? node.attrs.path : "";
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        "data-include-file": "",
+        class: "toc-block include-file",
+        contenteditable: "false",
+        "aria-label": path ? `Included file ${path}` : "Included file",
+      }),
+      ["div", { class: "toc-block-title" }, "Included file"],
+      ["p", { class: "toc-block-note" }, path || "No file chosen"],
+    ];
+  },
+});
+
 export const SectionBreak = Node.create({
   name: "sectionBreak",
   group: "block",

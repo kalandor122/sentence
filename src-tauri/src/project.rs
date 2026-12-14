@@ -302,6 +302,65 @@ pub fn github_clone_repository(
     read_snapshot(&target)
 }
 
+fn collect_include_files(
+    directory: &Path,
+    root: &Path,
+    files: &mut Vec<String>,
+) -> Result<(), String> {
+    for entry in fs::read_dir(directory).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let file_type = entry.file_type().map_err(|error| error.to_string())?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        let path = entry.path();
+        if file_type.is_dir() {
+            // Build and cache folders hold generated files, not project text.
+            if name.starts_with('.') || name == "node_modules" {
+                continue;
+            }
+            collect_include_files(&path, root, files)?;
+            continue;
+        }
+        // Symlinks are skipped so a link cannot expose a file outside the project.
+        if !file_type.is_file() {
+            continue;
+        }
+        let extension = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if extension != "tex" || path == root.join(SOURCE_FILE) {
+            continue;
+        }
+        let relative = path
+            .strip_prefix(root)
+            .map_err(|error| error.to_string())?
+            .components()
+            .filter_map(|component| component.as_os_str().to_str())
+            .collect::<Vec<_>>()
+            .join("/");
+        files.push(relative);
+    }
+    Ok(())
+}
+
+// The other .tex files a project can include, relative to the project root.
+// Every entry is read from inside the canonical project folder so the dialog
+// only offers files that exist inside the project.
+#[tauri::command]
+pub fn list_project_include_files(path: String) -> Result<Vec<String>, String> {
+    let root = normalize_project_path(&path)?
+        .canonicalize()
+        .map_err(|error| format!("Could not open the project folder: {error}"))?;
+    if !root.join(PROJECT_FILE).is_file() {
+        return Err("This folder is not a Sentence project.".to_string());
+    }
+    let mut files = Vec::new();
+    collect_include_files(&root, &root, &mut files)?;
+    files.sort();
+    Ok(files)
+}
+
 #[tauri::command]
 pub fn export_pdf(path: String, destination: String) -> Result<String, String> {
     let project = normalize_project_path(&path)?;

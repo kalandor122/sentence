@@ -37,6 +37,7 @@ pub fn run() {
             project::import_image,
             project::authorize_asset,
             project::github_clone_repository,
+            project::list_project_include_files,
             project::export_pdf,
             project::export_text_file,
             arxiv::export_arxiv_package,

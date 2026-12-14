@@ -79,6 +79,7 @@ import {
   latexReferenceTarget,
   latexToDocument,
   LatexParseError,
+  normalizeIncludePath,
   normalizeLinkAddress,
   restoreImageSources,
   uniqueImageAssetPath,
@@ -116,6 +117,7 @@ import {
   getGitState,
   importImage,
   isDesktop,
+  listProjectIncludeFiles,
   mergeBranch,
   openProject,
   publishGitHubRepository,
@@ -188,6 +190,7 @@ type DialogState =
       existingLink?: boolean;
     }
   | { kind: "comment" }
+  | { kind: "include-file"; files: string[] }
   | null;
 
 interface MathEditorState {
@@ -468,13 +471,18 @@ type PageFurniture =
   | "toc"
   | "listOfFigures"
   | "listOfTables"
-  | "sectionBreak";
+  | "sectionBreak"
+  | "includeFile";
 
-function insertPageFurniture(editor: Editor | null, type: PageFurniture) {
+function insertPageFurniture(
+  editor: Editor | null,
+  type: PageFurniture,
+  attrs?: Record<string, string>,
+) {
   if (!editor) return;
   // Every break type is its own node, so all the branches below (list split,
   // heading, mid-paragraph, plain insert) share the same content.
-  const content = { type };
+  const content = attrs ? { type, attrs } : { type };
   const isBreak =
     type === "pageBreak" || type === "columnBreak" || type === "continuousBreak";
   const { $from } = editor.state.selection;
@@ -499,7 +507,7 @@ function insertPageFurniture(editor: Editor | null, type: PageFurniture) {
             : list.attrs;
         const tr = editor.state.tr.replaceWith(listPos, listPos + list.nodeSize, [
           list.type.create(list.attrs, items.slice(0, index + 1)),
-          editor.schema.nodes[type].create(),
+          editor.schema.nodes[type].create(attrs),
           list.type.create(tailAttrs, items.slice(index + 1)),
         ]);
         // The first half keeps the original items (and the caret) in place, so
@@ -527,7 +535,7 @@ function insertPageFurniture(editor: Editor | null, type: PageFurniture) {
   for (let depth = $from.depth; depth > 0; depth -= 1) {
     if ($from.node(depth).type.name === "heading") {
       const atStart = $from.parentOffset === 0;
-      const node = editor.schema.nodes[type].create();
+      const node = editor.schema.nodes[type].create(attrs);
       const caret = $from.pos + (atStart ? node.nodeSize : 0);
       editor
         .chain()
@@ -2268,6 +2276,30 @@ export default function App() {
     else if (result === "added") setToast("List of tables inserted.");
   };
 
+  const openIncludeFileDialog = async () => {
+    const current = workspaceRef.current;
+    if (!isDesktop) {
+      setToast("Inserting text from a project file is available in the desktop application.");
+      return;
+    }
+    if (!current?.path) {
+      setToast("Save the project before including another file.");
+      return;
+    }
+    try {
+      const files = (await listProjectIncludeFiles(current.path)).filter(
+        (file) => normalizeIncludePath(file) === file,
+      );
+      if (files.length === 0) {
+        setToast("This project has no other .tex files to include.");
+        return;
+      }
+      setDialog({ kind: "include-file", files });
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   const handleCompile = async () => {
     if (!workspaceRef.current?.path) {
       setToast(isDesktop ? "Save the project before compiling." : "Compilation is available in the desktop application.");
@@ -2626,6 +2658,15 @@ export default function App() {
     if (dialog?.kind === "cross-reference" && !isLatexReferenceTarget(value)) {
       return "A label cannot contain spaces, braces, parentheses or LaTeX special characters.";
     }
+    if (dialog?.kind === "include-file") {
+      const path = normalizeIncludePath(value);
+      if (!path) {
+        return "Enter a relative .tex file path inside the project, such as sections/introduction.tex.";
+      }
+      if (!dialog.files.includes(path)) {
+        return `“${path}” is not a .tex file in this project.`;
+      }
+    }
     if (dialog?.kind === "link") {
       const href = completeLinkAddress(value);
       // Tiptap's setLink silently refuses schemes outside its allow-list, which
@@ -2705,6 +2746,13 @@ export default function App() {
           updateInlineAtom("indexEntry", dialog.position, { term: value });
         }
         break;
+      case "include-file": {
+        const path = normalizeIncludePath(value);
+        if (!path || !dialog.files.includes(path)) break;
+        insertPageFurniture(editor, "includeFile", { path });
+        setToast(`Included ${path}.`);
+        break;
+      }
       case "link": {
         linkSubmitted.current = true;
         if (!editor) break;
@@ -2785,6 +2833,15 @@ export default function App() {
           : { title: "Add link", label: "Address", placeholder: "https://example.com" };
       case "comment":
         return { title: "Add a comment", description: "The comment stays inside Sentence and is not written into the LaTeX.", label: "Comment", placeholder: "What should be reviewed?", multiline: true, confirmLabel: "Comment" };
+      case "include-file":
+        return {
+          title: "Insert text from file",
+          description:
+            "Choose a LaTeX file in this project. Its text prints at the cursor and updates on the next compile.",
+          label: "Project file",
+          placeholder: dialog.files[0] ?? "sections/introduction.tex",
+          confirmLabel: "Insert",
+        };
       default:
         return { title: "", label: "" };
     }
@@ -3253,6 +3310,7 @@ export default function App() {
         onModeChange={handleModeChange}
         onSettingsChange={handleSettingsChange}
         onInsertImage={() => imageInput.current?.click()}
+        onInsertIncludeFile={() => void openIncludeFileDialog()}
         onInsertMath={(display) =>
           setMathEditor({ display, environment: "", latex: "", numbered: false, label: "", editing: false })
         }
@@ -3713,7 +3771,13 @@ export default function App() {
           dialog?.kind === "footnote" ? "Leave blank for automatic numbering" : undefined
         }
         initialSecondaryValue={dialog?.kind === "footnote" ? dialog.initialMark : undefined}
-        suggestions={dialog?.kind === "cross-reference" ? documentLabels(workspace.document) : undefined}
+        suggestions={
+          dialog?.kind === "cross-reference"
+            ? documentLabels(workspace.document)
+            : dialog?.kind === "include-file"
+              ? dialog.files
+              : undefined
+        }
         multiline={"multiline" in dialogProps ? dialogProps.multiline : false}
         confirmLabel={"confirmLabel" in dialogProps ? dialogProps.confirmLabel : "Insert"}
         validate={dialog ? validateDialog : undefined}

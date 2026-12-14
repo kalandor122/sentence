@@ -2239,4 +2239,66 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "compiles the PAR-44 include fixture and picks up an edited child on recompile",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-44");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-44 assertion: one \input per include, path inside the project and
+      // no absolute path.
+      const inputs = [...source.matchAll(/\\input\s*\{([^{}]*)\}/g)].map(
+        (match) => match[1],
+      );
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]).toBe("child.tex");
+      expect(inputs[0].startsWith("/")).toBe(false);
+      expect(inputs[0].split("/")).not.toContain("..");
+      expect(existsSync(resolve(fixtureDirectory, inputs[0]))).toBe(true);
+
+      const { directory, pdf } = compileFixture("PAR-44");
+      const pageText = () =>
+        spawnSync("pdftotext", ["-layout", pdf, "-"], { encoding: "utf8" }).stdout;
+      const first = pageText();
+      const before = first.indexOf("BEFOREINCLUDE");
+      const child = first.indexOf("CHILDVERSIONONE");
+      const after = first.indexOf("AFTERINCLUDE");
+      expect(before).toBeGreaterThanOrEqual(0);
+      expect(child).toBeGreaterThan(before);
+      expect(after).toBeGreaterThan(child);
+
+      // Editing the child file changes the parent's next compile: the parent
+      // holds only the \input and the engine reads the child fresh.
+      writeFileSync(
+        resolve(directory, "child.tex"),
+        "CHILDVERSIONTWO edited after the first compile.\n",
+      );
+      const recompile = spawnSync(
+        engine,
+        ["document.tex", "--outdir", directory, "--untrusted"],
+        {
+          cwd: directory,
+          env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+          encoding: "utf8",
+          timeout: 120_000,
+        },
+      );
+      expect(recompile.status, `${recompile.stdout}\n${recompile.stderr}`).toBe(0);
+      const second = pageText();
+      expect(second).toContain("CHILDVERSIONTWO");
+      expect(second).not.toContain("CHILDVERSIONONE");
+      expect(second.indexOf("CHILDVERSIONTWO")).toBeGreaterThan(
+        second.indexOf("BEFOREINCLUDE"),
+      );
+      expect(second.indexOf("CHILDVERSIONTWO")).toBeLessThan(second.indexOf("AFTERINCLUDE"));
+    },
+    120_000,
+  );
 });

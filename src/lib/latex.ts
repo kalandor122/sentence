@@ -531,6 +531,26 @@ export function latexCitationKeys(value: string): string {
   return citationKeys(value).map(latexReferenceTarget).join(",");
 }
 
+// A project include writes \input{relative/path.tex} against the project root.
+// The path is checked lexically before it reaches the source: an absolute path,
+// a drive prefix or a parent segment would read outside the project folder.
+// Like TeX, a name without an extension gains .tex; any other extension is not
+// a project LaTeX file and is refused.
+export function normalizeIncludePath(value: string): string | null {
+  const path = value.trim().replace(/\\/g, "/");
+  if (!path) return null;
+  if (path.startsWith("/") || path.startsWith("~") || /^[A-Za-z]:/.test(path)) return null;
+  if (/[\s{}%#:*?"<>|]/.test(path)) return null;
+  const segments = path.split("/").filter((segment) => segment !== "" && segment !== ".");
+  if (segments.length === 0 || segments.some((segment) => segment === "..")) return null;
+  const name = segments[segments.length - 1];
+  if (name.endsWith(".")) return null;
+  const extension = /\.[^./]+$/.exec(name)?.[0]?.toLowerCase();
+  if (extension !== undefined && extension !== ".tex") return null;
+  const normalized = segments.join("/");
+  return extension === ".tex" ? normalized : `${normalized}.tex`;
+}
+
 export function imageAssetPath(fileName: string): string {
   const safeName = fileName
     .replace(/^.*[\\/]/, "")
@@ -2651,6 +2671,12 @@ function blockToLatex(
       return `\\begin{verbatim}\n${verbatimText(node.content)}\n\\end{verbatim}`;
     case "horizontalRule":
       return "\\noindent\\rule{\\linewidth}{0.4pt}";
+    case "includeFile": {
+      // One \input per include node. An unsafe path never reaches the source,
+      // even if a hand-edited project file carries one.
+      const path = normalizeIncludePath(attribute(node, "path") ?? "");
+      return path ? `\\input{${path}}` : "";
+    }
     case "image":
       return imageToLatex(node, settings, nested);
     case "table":
@@ -5357,11 +5383,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:cleardoublepage|newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:cleardoublepage|newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|input\s*\{|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:cleardoublepage|newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:cleardoublepage|newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|input\s*\{|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -7930,6 +7956,19 @@ export function latexToDocument(
     }
     if (/^\\noindent\\rule/.test(block)) {
       content.push({ type: "horizontalRule" });
+      continue;
+    }
+    // An include is one \input command on its own block. An unsafe path is an
+    // error in strict mode; tolerant mode keeps the block verbatim as raw LaTeX.
+    const includeInput = block.match(/^\\input\s*\{([^{}]*)\}$/);
+    if (includeInput) {
+      const path = normalizeIncludePath(includeInput[1]);
+      if (!path) {
+        throw new Error(
+          `Invalid LaTeX: "\\input{${includeInput[1].trim()}}" must name a relative .tex file inside the project.`,
+        );
+      }
+      content.push({ type: "includeFile", attrs: { path } });
       continue;
     }
     if (/^\\begin\{(?:table|tabularx?)\}/.test(block)) {

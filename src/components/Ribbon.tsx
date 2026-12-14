@@ -129,6 +129,7 @@ interface RibbonProps {
   onModeChange: (mode: EditorMode) => void;
   onSettingsChange: (patch: Partial<ProjectSettings>) => void;
   onInsertImage: () => void;
+  onInsertIncludeFile: () => void;
   onInsertMath: (display: boolean) => void;
   onInsertCitation: () => void;
   onInsertFootnote: () => void;
@@ -393,6 +394,7 @@ export default function Ribbon({
   onModeChange,
   onSettingsChange,
   onInsertImage,
+  onInsertIncludeFile,
   onInsertMath,
   onInsertCitation,
   onInsertFootnote,
@@ -784,6 +786,9 @@ export default function Ribbon({
                 <Image size={18} />
                 <span>Image</span>
               </button>
+              <IconButton label="Insert text from file" disabled={disabled || inTable} onClick={onInsertIncludeFile}>
+                <FileText size={18} />
+              </IconButton>
             </RibbonGroup>
             <RibbonGroup label="Drop cap">
               <DropCapControl editor={editor} inTable={inTable} />

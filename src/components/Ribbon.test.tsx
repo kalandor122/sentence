@@ -88,6 +88,7 @@ function ribbon(
       onModeChange={noop}
       onSettingsChange={handlers.onSettingsChange ?? noop}
       onInsertImage={noop}
+      onInsertIncludeFile={noop}
       onInsertMath={noop}
       onInsertCitation={noop}
       onInsertFootnote={noop}

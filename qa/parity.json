@@ -732,7 +732,7 @@
       "n": 44,
       "title": "Insert text from another project file",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "\\input{relative/path.tex} at the anchor, path relative to the project root and traversal-checked",
       "assertion": "one \\input per include, the path exists inside the project, no absolute paths",
       "acceptance": "the child's text appears in the PDF at the anchor; editing the child changes the parent on recompile; round-trip keeps the include",

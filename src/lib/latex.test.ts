@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
@@ -20,6 +20,7 @@ import {
   isLatexCitationTarget,
   isLatexReferenceTarget,
   latexToDocument,
+  normalizeIncludePath,
   normalizeLinkAddress,
   restoreImageSources,
   TEXT_SYMBOLS,
@@ -4900,6 +4901,76 @@ describe("LaTeX generation", () => {
     const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
     expect(parsed.document.content[1]?.type).toBe("pageBreak");
     expect(parsed.document.content[2]?.content?.[0]?.text).toBe("Second page.");
+  });
+
+  it("writes one \\input per include at its anchor and round-trips it", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+        { type: "includeFile", attrs: { path: "sections/intro" } },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+        { type: "includeFile", attrs: { path: "appendix.tex" } },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex.match(/\\input\{/g)).toHaveLength(2);
+    expect(latex).toContain(
+      "Before.\n\n\\input{sections/intro.tex}\n\nAfter.\n\n\\input{appendix.tex}",
+    );
+    const parsed = latexToDocument(latex, settings);
+    expect(parsed.document.content.map((node) => node.type)).toEqual([
+      "paragraph",
+      "includeFile",
+      "paragraph",
+      "includeFile",
+    ]);
+    expect(parsed.document.content[1]?.attrs).toEqual({ path: "sections/intro.tex" });
+    expect(parsed.document.content[3]?.attrs).toEqual({ path: "appendix.tex" });
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("traversal-checks include paths and never emits an absolute one", () => {
+    expect(normalizeIncludePath("./sections\\intro")).toBe("sections/intro.tex");
+    expect(normalizeIncludePath("chapter")).toBe("chapter.tex");
+    expect(normalizeIncludePath("nested/chapter.tex")).toBe("nested/chapter.tex");
+    for (const unsafe of [
+      "",
+      "/etc/passwd.tex",
+      "\\\\server\\share\\chapter.tex",
+      "C:\\secret.tex",
+      "../secret.tex",
+      "sections/../../secret.tex",
+      "~/secret.tex",
+      "sections/my chapter.tex",
+      "notes.md",
+    ]) {
+      expect(normalizeIncludePath(unsafe), unsafe).toBeNull();
+    }
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Text." }] },
+        { type: "includeFile", attrs: { path: "../secret.tex" } },
+        { type: "includeFile", attrs: { path: "/tmp/secret.tex" } },
+        { type: "includeFile", attrs: { path: "child.tex" } },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    const inputs = [...latex.matchAll(/\\input\{([^{}]*)\}/g)].map((match) => match[1]);
+    expect(inputs).toEqual(["child.tex"]);
+    expect(latex).not.toContain("..");
+    const unsafeSource = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\input{../secret.tex}",
+      "\\end{document}",
+    ].join("\n");
+    expect(() => latexToDocument(unsafeSource, DEFAULT_SETTINGS)).toThrow(
+      /relative \.tex file inside the project/,
+    );
+    const tolerant = latexToDocument(unsafeSource, DEFAULT_SETTINGS, true);
+    expect(tolerant.document.content[0]?.type).toBe("rawLatex");
   });
 
   it("ships the blank page a trailing page break asks for", () => {
@@ -10327,6 +10398,26 @@ describe("editable style definitions (PAR-27)", () => {
     // never a setting that an Apply would silently rewrite.
     expect(parsed.settings.styles).toBeUndefined();
     expect(parsed.settings.preamble).toContain("\\titleformat{\\section}[runin]");
+  });
+
+  it("keeps the committed PAR-44 fixture in step with the include exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-44");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    // One \input per include, relative to the project root, no traversal.
+    const inputs = [...tex.matchAll(/\\input\s*\{([^{}]*)\}/g)].map((match) => match[1]);
+    expect(inputs).toHaveLength(1);
+    const include = inputs[0];
+    expect(normalizeIncludePath(include)).toBe(include);
+    expect(include.startsWith("/")).toBe(false);
+    expect(include.split("/")).not.toContain("..");
+    // The path names a file that really exists inside the project folder.
+    expect(existsSync(resolve(root, include))).toBe(true);
   });
 
   it("keeps the committed PAR-27 fixture in step with the exporter", () => {

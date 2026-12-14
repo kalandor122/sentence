@@ -96,6 +96,11 @@ export async function compileProject(path: string): Promise<CompileResult> {
   return invoke<CompileResult>("compile_project", { path });
 }
 
+export async function listProjectIncludeFiles(projectPath: string): Promise<string[]> {
+  if (!isDesktop) return desktopOnly();
+  return invoke<string[]>("list_project_include_files", { path: projectPath });
+}
+
 export async function chooseBaselineSource(): Promise<string | null> {
   if (!isDesktop) return null;
   const selected = await open({
