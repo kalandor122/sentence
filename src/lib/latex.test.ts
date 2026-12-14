@@ -64,7 +64,7 @@ function tableCellText(type: "tableHeader" | "tableCell", text: string): Documen
 }
 
 function tableWithRows(
-  attrs: Record<string, string | boolean | number>,
+  attrs: Record<string, JSONValue>,
   rows: string[][],
 ): DocumentNode {
   return {
@@ -3309,6 +3309,167 @@ describe("LaTeX generation", () => {
     expect(latexToDocument(source, DEFAULT_SETTINGS).document.content[0]?.attrs?.columnWidths).toEqual([
       50, 50,
     ]);
+  });
+
+  it("writes a repeat-header table as a longtable with head markers and round-trips the flag", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows({ repeatHeader: true }, [
+          ["Name", "Value"],
+          ["alpha", "1"],
+          ["beta", "2"],
+        ]),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{longtable}");
+    expect(latex).toContain("\\begin{longtable}{ll}");
+    expect(latex).not.toContain("\\begin{table}");
+    expect(latex).not.toContain("\\begin{tabular");
+    expect(latex).not.toContain("\\usepackage{tabularx}");
+    expect(latex.match(/\\endfirsthead/g)).toHaveLength(1);
+    expect(latex.match(/\\endhead/g)).toHaveLength(1);
+    expect(latex.match(/\\endfoot/g)).toHaveLength(1);
+    // The header row is written once for the first page and once for the
+    // continuation pages, so longtable prints it after a page break.
+    expect(latex.match(/Name & Value \\\\/g)).toHaveLength(2);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.preamble).toBe("");
+  });
+
+  it("keeps a table without the repeat-header flag byte-identical and as tabularx", () => {
+    const table = (attrs?: Record<string, JSONValue>): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          ...(attrs ? { attrs } : {}),
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                tableCellText("tableHeader", "Name"),
+                tableCellText("tableHeader", "Value"),
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                tableCellText("tableCell", "alpha"),
+                tableCellText("tableCell", "1"),
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const baseline = documentToLatex(table({ columnWidths: [40, 60] }), DEFAULT_SETTINGS);
+    const explicitOff = documentToLatex(
+      table({ columnWidths: [40, 60], repeatHeader: false }),
+      DEFAULT_SETTINGS,
+    );
+    expect(explicitOff).toBe(baseline);
+    expect(baseline).toContain("\\begin{tabularx}{\\textwidth}");
+    expect(baseline).not.toContain("longtable");
+    expect(baseline).not.toContain("\\usepackage{array}");
+    const withoutFlag = documentToLatex(table(), DEFAULT_SETTINGS);
+    expect(withoutFlag).toContain("\\begin{tabular}{ll}");
+    expect(withoutFlag).not.toContain("longtable");
+    expect(latexToDocument(baseline, DEFAULT_SETTINGS).document.content[0]?.attrs?.repeatHeader).toBeUndefined();
+  });
+
+  it("round-trips a repeat-header longtable with caption, label and column widths", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          {
+            repeatHeader: true,
+            caption: "Results",
+            label: "tab:results",
+            columnWidths: [30, 70],
+          },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{array}");
+    expect(latex).toContain("\\usepackage{longtable}");
+    expect(latex).toContain("\\caption{Results} \\label{tab:results} \\\\");
+    expect(latex).toContain("p{\\dimexpr 0.3\\linewidth-2\\tabcolsep\\relax}");
+    expect(latex).toContain("p{\\dimexpr 0.7\\linewidth-2\\tabcolsep\\relax}");
+    expect(latex).toContain("\\begin{longtable}{");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.document.content[0]?.attrs?.repeatHeader).toBe(true);
+    expect(parsed.settings.preamble).toBe("");
+  });
+
+  it("round-trips a repeat-header longtable with a bottom caption and no header row", () => {
+    const captionAbove = tableWithRows(
+      { repeatHeader: true, caption: "Bottom caption" },
+      [
+        ["Name", "Value"],
+        ["alpha", "1"],
+      ],
+    );
+    const captionLatex = documentToLatex(
+      { type: "doc", content: [captionAbove] },
+      { ...DEFAULT_SETTINGS, tableCaptionPosition: "bottom" },
+    );
+    const caption = captionLatex.indexOf("\\caption{Bottom caption}");
+    expect(captionLatex.indexOf("\\endfoot")).toBeLessThan(caption);
+    expect(caption).toBeLessThan(captionLatex.indexOf("\\endlastfoot"));
+    expect(
+      latexToDocument(captionLatex, {
+        ...DEFAULT_SETTINGS,
+        tableCaptionPosition: "bottom",
+      }).document,
+    ).toEqual({ type: "doc", content: [captionAbove] });
+
+    const headerless: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          attrs: { repeatHeader: true },
+          content: [
+            {
+              type: "tableRow",
+              content: [tableCellText("tableCell", "alpha"), tableCellText("tableCell", "1")],
+            },
+          ],
+        },
+      ],
+    };
+    const headerlessLatex = documentToLatex(headerless, DEFAULT_SETTINGS);
+    expect(headerlessLatex).toContain("% Sentence table header: none");
+    expect(latexToDocument(headerlessLatex, DEFAULT_SETTINGS).document).toEqual(headerless);
+  });
+
+  it("keeps the committed PAR-52 repeat-header fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-52");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    expect(tex).toContain("\\usepackage{longtable}");
+    expect(tex).toContain("\\begin{longtable}{ll}");
+    expect(tex).toContain("\\endfirsthead");
+    expect(tex).toContain("\\endhead");
+    expect(tex).toContain("\\endfoot");
+    expect(tex).not.toContain("tabularx");
+    expect(saved.document.content?.[0]?.attrs?.repeatHeader).toBe(true);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
   });
 
   it("keeps empty rows in a one-column table through a source round trip", () => {

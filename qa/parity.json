@@ -868,7 +868,7 @@
       "n": 52,
       "title": "Repeat a table's header row across pages",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "longtable with \\endfirsthead/\\endhead/\\endfoot instead of tabularx for that table",
       "assertion": "a repeat-header table uses longtable with \\endhead; tables without the flag keep tabularx",
       "acceptance": "a 60-row fixture repeats the header on page 2; an unflagged table stays byte-identical; round-trip keeps the flag",

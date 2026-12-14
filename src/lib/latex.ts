@@ -793,13 +793,14 @@ function wrapWidthFraction(node: DocumentNode): number {
 }
 
 // A table with preferred column widths is written as a tabularx, which needs
-// its package in the preamble. The widths themselves are validated by
-// tableColumnWidths, so a malformed attribute does not load a package the
-// export will not use.
+// its package in the preamble. A table that repeats its header row uses
+// longtable instead, so only tables without that flag count. The widths
+// themselves are validated by tableColumnWidths, so a malformed attribute does
+// not load a package the export will not use.
 function nodesContainColumnWidths(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some((node) =>
     node.type === "table"
-      ? tableColumnWidths(node) !== null
+      ? !tableRepeatsHeader(node) && tableColumnWidths(node) !== null
       : nodesContainColumnWidths(node.content),
   );
 }
@@ -1028,6 +1029,31 @@ function tableHeaderShaded(node: DocumentNode): boolean {
 function nodesContainHeaderShade(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some((node) =>
     node.type === "table" ? tableHeaderShaded(node) : nodesContainHeaderShade(node.content),
+  );
+}
+
+// Word's "Repeat Header Rows": a table with this flag is written as a
+// longtable so its header row prints again on every page the table spans.
+// Only a flagged table loads longtable; every other table keeps tabular or
+// tabularx byte-for-byte.
+function tableRepeatsHeader(node: DocumentNode): boolean {
+  return node.attrs?.repeatHeader === true;
+}
+
+function nodesContainRepeatedHeader(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) =>
+    node.type === "table" ? tableRepeatsHeader(node) : nodesContainRepeatedHeader(node.content),
+  );
+}
+
+// A repeat-header table with stored widths writes >{...} p columns, which need
+// array's \arraybackslash; longtable alone does not provide it. Only that
+// combination loads array so unflagged exports stay byte-identical.
+function nodesContainLongtableWidths(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) =>
+    node.type === "table"
+      ? tableRepeatsHeader(node) && tableColumnWidths(node) !== null
+      : nodesContainLongtableWidths(node.content),
   );
 }
 
@@ -2172,6 +2198,67 @@ function tabularxSpec(widths: number[], aligns: Array<LatexColumnAlign | undefin
     .join("");
 }
 
+// longtable has no X columns, so a repeat-header table that also stores column
+// widths writes p columns sized to the same shares of \linewidth. The
+// alignment command keeps each column's alignment and \arraybackslash keeps
+// `\\` a row break inside the modifier.
+function longtableSpec(
+  widths: number[] | null,
+  aligns: Array<LatexColumnAlign | undefined>,
+): string {
+  if (!widths) return aligns.map((align) => align ?? "l").join("");
+  return widths
+    .map((width, index) => {
+      const align = aligns[index] ?? "l";
+      const alignment =
+        align === "c" ? "\\centering" : align === "r" ? "\\raggedleft" : "\\raggedright";
+      return `>{${alignment}\\arraybackslash}p{\\dimexpr ${formatHsize(width / 100)}\\linewidth-2\\tabcolsep\\relax}`;
+    })
+    .join("");
+}
+
+// A repeat-header table is a longtable, not a float: the header row sits in
+// the firsthead and head sections so longtable prints it again after every
+// page break, and \endfoot closes the footer section. The caption stays in
+// the firsthead section for the top position and moves to lastfoot for the
+// bottom position, where it prints after the last row like the float form.
+function longtableToLatex(
+  renderedRows: string[],
+  headerRow: boolean,
+  borders: TableBorders,
+  columnAligns: Array<LatexColumnAlign | undefined>,
+  widths: number[] | null,
+  captionLines: string[],
+  captionBelow: boolean,
+): string {
+  const topRule = borders === "booktabs" ? "\\toprule" : borders === "lines" ? "\\hline" : "";
+  const bottomRule = borders === "booktabs" ? "\\bottomrule" : borders === "lines" ? "\\hline" : "";
+  const headerRowText = headerRow ? renderedRows[0] : "";
+  const bodyRows = headerRow ? renderedRows.slice(1) : renderedRows;
+  const headerLines = [
+    topRule,
+    headerRowText,
+    borders === "booktabs" && headerRow && bodyRows.length > 0 ? "\\midrule" : "",
+  ].filter(Boolean);
+  const captionRow = captionLines.length > 0 ? `${captionLines.join(" ")} \\\\` : "";
+  return [
+    `\\begin{longtable}{${longtableSpec(widths, columnAligns)}}${headerRow ? "" : "% Sentence table header: none"}`,
+    ...(captionBelow || !captionRow ? [] : [captionRow]),
+    ...headerLines,
+    "\\endfirsthead",
+    ...headerLines,
+    "\\endhead",
+    "\\endfoot",
+    ...(captionBelow && captionRow ? [captionRow] : []),
+    "\\endlastfoot",
+    ...bodyRows,
+    bottomRule,
+    "\\end{longtable}",
+  ]
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
 function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   const rows = tableRows(node);
   const placedRows = placeTableCells(rows);
@@ -2260,6 +2347,17 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // row height never leaks into the next table or the surrounding text.
   const padding = tableCellPadding(node);
   const rowHeight = tableRowHeight(node);
+  if (tableRepeatsHeader(node)) {
+    return longtableToLatex(
+      renderedRows,
+      headerRow,
+      borders,
+      columnAligns,
+      widths,
+      captionLines,
+      captionBelow,
+    );
+  }
   return [
     `\\begin{table}[${placement}]`,
     "\\centering",
@@ -4093,8 +4191,11 @@ export function documentToLatex(
   const usesNeedspace = nodesUseKeepWithNext(content);
   const usesRowSpan = nodesContainRowSpan(content);
   // A table with preferred column widths is a tabularx, and that environment
-  // has to be loaded before the body.
+  // has to be loaded before the body. A repeat-header table is a longtable
+  // instead and loads its own package only when the flag is on.
   const usesTabularx = nodesContainColumnWidths(content);
+  const usesLongtable = nodesContainRepeatedHeader(content);
+  const usesLongtableWidths = nodesContainLongtableWidths(content);
   const usesAdjustwidth = nodesContainAdjustwidth(content);
   const shadedHeader = nodesContainHeaderShade(content);
   // A chosen bullet or number format is an enumitem label=, so the package is
@@ -4153,7 +4254,7 @@ export function documentToLatex(
 ${restoreToday ? "\\let\\sentenceToday\\today\n" : ""}${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
-${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
+${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesLongtableWidths ? "\\usepackage{array}\n" : ""}${usesLongtable ? "\\usepackage{longtable}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
@@ -5529,6 +5630,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "gather",
   "gather*",
   "itemize",
+  "longtable",
   "quote",
   "sentencebox",
   "table",
@@ -6829,22 +6931,35 @@ function parseTableRowHeight(raw: string): number | null {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+// longtable is not nested in another longtable; its caption and head markers
+// live inside the environment, so the first matching \end{longtable} closes it.
+function matchingLongtableEnd(block: string, from: number): number {
+  return block.indexOf("\\end{longtable}", from);
+}
+
 // A column spec keeps its braces: p{4cm}, @{} and >{...} all wrap arguments,
 // so stopping at the first } would leave part of the spec in the first cell.
-// tabularx puts its target width in a brace group ahead of the column spec.
+// tabularx puts its target width in a brace group ahead of the column spec;
+// longtable may carry an optional position argument before its spec.
 function tabularContent(block: string): {
-  environment: "tabular" | "tabularx";
+  environment: "tabular" | "tabularx" | "longtable";
   spec: string;
   body: string;
   start: number;
   end: number;
 } | null {
-  const begin = block.match(/\\begin\{(tabularx?)\}/);
+  const begin = block.match(/\\begin\{(tabularx?|longtable)\}/);
   if (!begin) return null;
-  const environment = begin[1] as "tabular" | "tabularx";
+  const environment = begin[1] as "tabular" | "tabularx" | "longtable";
   const start = begin.index ?? 0;
   let index = start + begin[0].length;
   while (index < block.length && /\s/.test(block[index])) index += 1;
+  if (environment === "longtable" && block[index] === "[") {
+    const close = block.indexOf("]", index);
+    if (close < 0) return null;
+    index = close + 1;
+    while (index < block.length && /\s/.test(block[index])) index += 1;
+  }
   if (environment === "tabularx") {
     const width = columnSpecGroup(block, index);
     if (!width) return null;
@@ -6859,7 +6974,10 @@ function tabularContent(block: string): {
     spec = block.slice(index + 1, close);
     index = close + 1;
   }
-  const end = matchingTabularEnd(block, index);
+  const end =
+    environment === "longtable"
+      ? matchingLongtableEnd(block, index)
+      : matchingTabularEnd(block, index);
   if (end < 0) return null;
   return { environment, spec, body: block.slice(index, end), start, end };
 }
@@ -7011,6 +7129,91 @@ function tabularxColumnLayout(spec: string): TabularxColumn[] {
   return columns;
 }
 
+interface LongtableColumn {
+  align: LatexColumnAlign;
+  // The share of \linewidth written into a p column, or null for a bare
+  // l, c or r column that has no stored width.
+  width: number | null;
+}
+
+// longtable p columns carry their width share in the p{...} argument and their
+// alignment in a >{...} modifier, so read both back the way tabularx reads its
+// X modifier. A bare l, c or r column keeps its alignment and no width.
+function longtableColumnLayout(spec: string): LongtableColumn[] {
+  const columns: LongtableColumn[] = [];
+  let index = 0;
+  let modifier = "";
+  const modifierAlign = (fallback: LatexColumnAlign): LatexColumnAlign =>
+    modifier.includes("\\centering")
+      ? "c"
+      : modifier.includes("\\raggedleft")
+        ? "r"
+        : modifier.includes("\\raggedright")
+          ? "l"
+          : fallback;
+  while (index < spec.length) {
+    const character = spec[index];
+    if (character === "\\") {
+      index += 2;
+      continue;
+    }
+    if (character === "{") {
+      const group = columnSpecGroup(spec, index);
+      index = group ? group.end : spec.length;
+      continue;
+    }
+    if (character === ">") {
+      const group = columnSpecGroup(spec, index + 1);
+      if (group) {
+        modifier = group.content;
+        index = group.end;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+    if (character === "l" || character === "c" || character === "r") {
+      columns.push({ align: modifierAlign(character), width: null });
+      modifier = "";
+      index += 1;
+      continue;
+    }
+    if (character === "p" || character === "m" || character === "b") {
+      const group = columnSpecGroup(spec, index + 1);
+      let width: number | null = null;
+      if (group) {
+        const share = group.content.match(
+          /([0-9]*\.?[0-9]+)\s*\\(?:linewidth|textwidth|hsize)/,
+        );
+        const value = share ? Number(share[1]) : Number.NaN;
+        if (Number.isFinite(value) && value > 0) width = value;
+      }
+      columns.push({ align: modifierAlign("l"), width });
+      modifier = "";
+      index += 1;
+      if (group) index = group.end;
+      continue;
+    }
+    if (character === "*") {
+      index += 1;
+      const count = columnSpecGroup(spec, index);
+      if (!count) continue;
+      index = count.end;
+      const repeated = columnSpecGroup(spec, index);
+      if (!repeated) continue;
+      index = repeated.end;
+      const repeats = Math.min(64, Number.parseInt(count.content, 10) || 0);
+      for (let repeat = 0; repeat < repeats; repeat += 1) {
+        columns.push(...longtableColumnLayout(repeated.content));
+      }
+      modifier = "";
+      continue;
+    }
+    index += 1;
+  }
+  return columns;
+}
+
 // Ratios come back as integer percentages so the model stays independent of
 // how many columns the table has: 0.8 and 1.2 in two columns are 40 and 60.
 // Largest remainders make the shares add up to exactly 100.
@@ -7044,6 +7247,69 @@ function splitTableRow(row: string): string[] {
   }
   cells.push(cell);
   return cells;
+}
+
+// Rules and \rowcolor are table design, not row content, so drop them before
+// splitting a tabular or longtable section into row strings. A trailing empty
+// fragment is the newline after the final row break, not a row of its own.
+function tableRowStrings(source: string): string[] {
+  const cleaned = source
+    .replace(
+      /\\(?:toprule|midrule|bottomrule|hline|addlinespace|cmidrule)(?![a-zA-Z])(?:\([^)]*\))?(?:\{[^}]*\})?/g,
+      "",
+    )
+    .replace(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, "");
+  const parts = cleaned.split(/\\\\\s*(?:\[[^\]]*\])?\s*(?:\n|$)/);
+  if (parts.length > 0 && parts[parts.length - 1].trim() === "") parts.pop();
+  return parts.map((row) => row.trim());
+}
+
+// longtable carries its \caption and \label inside the environment, unlike a
+// tabular inside a table float. On its own line the caption ends with \\, so
+// remove the whole caption line once its commands are gone; otherwise the
+// leftover row break would import as an empty table row.
+function stripLongtableCaptionCommands(source: string): string {
+  return source
+    .split(/\r?\n/)
+    .map((line) => {
+      if (!/\\(?:captionsetup|caption|label)(?![a-zA-Z])/.test(line)) return line;
+      let rest = line;
+      for (const command of ["captionsetup", "caption", "label"]) {
+        rest = stripBracedCommand(rest, command);
+      }
+      return /^\s*\\\\\s*$/.test(rest) ? "" : rest;
+    })
+    .join("\n");
+}
+
+// longtable splits its body into firsthead, head, foot and lastfoot sections.
+// The data rows follow the last section marker, and the header rows live in
+// firsthead (or head when firsthead is empty). The head markers are stripped so
+// they never reach the cell parser.
+function longtableSources(body: string): { header: string; body: string } {
+  const markers = [
+    ...body.matchAll(/\\end(firsthead|head|foot|lastfoot)(?![a-zA-Z])/g),
+  ].map((match) => ({
+    kind: match[1],
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0].length,
+  }));
+  if (markers.length === 0) return { header: "", body };
+  const last = markers.reduce((latest, marker) =>
+    marker.start > latest.start ? marker : latest,
+  );
+  const firstHead = markers.find((marker) => marker.kind === "firsthead");
+  const head = markers.find((marker) => marker.kind === "head");
+  let header = "";
+  if (firstHead) {
+    header = body.slice(0, firstHead.start);
+    if (tableRowStrings(header).length === 0 && head && head.start > firstHead.end) {
+      header = body.slice(firstHead.end, head.start);
+    }
+  } else if (head) {
+    header = body.slice(0, head.start);
+  }
+  return { header, body: body.slice(last.end) };
 }
 
 // The wrappers a merged cell is written with carry its spans: \multicolumn a
@@ -8981,8 +9247,9 @@ export function latexToDocument(
       content.push({ type: "includeFile", attrs: { path } });
       continue;
     }
-    if (/^\\begin\{(?:table|tabularx?)\}/.test(block)) {
+    if (/^\\begin\{(?:table|tabularx?|longtable)\}/.test(block)) {
       const tabular = tabularContent(block);
+      const isLongtable = tabular?.environment === "longtable";
       const rawBody = tabular?.body ?? block;
       // Booktabs and \hline rules are row separators, not cell text: drop them
       // so a hand-written ruled table imports as its rows instead of rows that
@@ -8995,32 +9262,44 @@ export function latexToDocument(
           ? "lines"
           : "none";
       // \rowcolor opens the row it is written on, so it is row shading, not
-      // cell text. The model holds one shade: the header row's.
-      const firstRowBreak = rawBody.search(/\\\\/);
+      // cell text. The model holds one shade: the header row's. A longtable
+      // keeps its caption and head markers inside the body, so strip those
+      // before picking the header row the shade belongs to.
+      const longtableSections = isLongtable
+        ? longtableSources(
+            stripLongtableCaptionCommands(
+              rawBody.replace(/% Sentence table header:[^\r\n]*\r?\n?/g, ""),
+            ),
+          )
+        : null;
+      const shadeSource = longtableSections ? longtableSections.header : rawBody;
+      const firstRowBreak = shadeSource.search(/\\\\/);
       const headerShade = [
-        ...rawBody.matchAll(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g),
+        ...shadeSource.matchAll(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g),
       ].some((match) => firstRowBreak < 0 || (match.index ?? 0) < firstRowBreak);
-      const tabularBody = rawBody
-        .replace(
-          /\\(?:toprule|midrule|bottomrule|hline|addlinespace|cmidrule)(?![a-zA-Z])(?:\([^)]*\))?(?:\{[^}]*\})?/g,
-          "",
-        )
-        .replace(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, "");
       // tabularx keeps each column's alignment and width share in the modifier
-      // ahead of its X, so read the layout from the spec instead of a bare
-      // column letter.
+      // ahead of its X, and longtable keeps them on its p columns, so read the
+      // layout from the spec instead of a bare column letter.
       const layout = tabular?.environment === "tabularx" ? tabularxColumnLayout(tabular.spec) : null;
-      const columnAligns = (layout ? layout.map((column) => column.align) : columnSpecAligns(tabular?.spec ?? "")).map(
+      const longtableLayout =
+        tabular?.environment === "longtable" ? longtableColumnLayout(tabular.spec) : null;
+      const columnAligns = (longtableLayout
+        ? longtableLayout.map((column) => column.align)
+        : layout
+          ? layout.map((column) => column.align)
+          : columnSpecAligns(tabular?.spec ?? "")).map(
         (align) => (align === "c" ? "center" : align === "r" ? "right" : "left"),
       );
       // A caption may hold escaped braces such as \{x\}, so a plain [^}]* match
       // would stop before the real closing brace and keep its backslash.
       // The frame around the tabular is where the table's own \caption and
       // \label live: a caption written inside a cell (a picture on a minipage
-      // with \captionof) belongs to that picture, not to the table.
-      const tableFrame = tabular
-        ? block.slice(0, tabular.start) + block.slice(tabular.end)
-        : block;
+      // with \captionof) belongs to that picture, not to the table. A longtable
+      // has no float frame, so its whole block is the frame.
+      const tableFrame =
+        isLongtable || !tabular
+          ? block
+          : block.slice(0, tabular.start) + block.slice(tabular.end);
       // Padding and row height sit inside the table float's group, outside the
       // tabular body, so a nested tabular's own settings cannot be mistaken
       // for the outer table's.
@@ -9039,15 +9318,29 @@ export function latexToDocument(
       const headerless = /% Sentence table header:\s*(?:none|off|false)/i.test(block);
       // A row break may carry an optional vertical-space argument such as
       // \\[4pt]; it is row spacing, not cell text, so it ends the row too.
-      const parts = tabularBody.split(/\\\\\s*(?:\[[^\]]*\])?\s*(?:\n|$)/);
-      // LaTeX lets the last row end at \end{tabular} without a trailing row
-      // break, so a single-row tabular with no \\ at all is still one row.
-      // Whatever follows the last row break is not a row, so dropping it keeps
-      // an exported trailing \\ from adding a phantom row. Empty rows between
-      // row breaks are table structure, though, and must survive: a one-column
-      // table keeps its blank body rows, and a 1x1 table keeps its empty cell.
-      if (parts.length > 0 && parts[parts.length - 1].trim() === "") parts.pop();
-      const rows = tabular ? parts.map((row) => row.trim()) : [];
+      let rows: string[];
+      if (longtableSections) {
+        rows = [
+          ...tableRowStrings(longtableSections.header),
+          ...tableRowStrings(longtableSections.body),
+        ];
+      } else {
+        const tabularBody = rawBody
+          .replace(
+            /\\(?:toprule|midrule|bottomrule|hline|addlinespace|cmidrule)(?![a-zA-Z])(?:\([^)]*\))?(?:\{[^}]*\})?/g,
+            "",
+          )
+          .replace(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, "");
+        const parts = tabularBody.split(/\\\\\s*(?:\[[^\]]*\])?\s*(?:\n|$)/);
+        // LaTeX lets the last row end at \end{tabular} without a trailing row
+        // break, so a single-row tabular with no \\ at all is still one row.
+        // Whatever follows the last row break is not a row, so dropping it keeps
+        // an exported trailing \\ from adding a phantom row. Empty rows between
+        // row breaks are table structure, though, and must survive: a one-column
+        // table keeps its blank body rows, and a 1x1 table keeps its empty cell.
+        if (parts.length > 0 && parts[parts.length - 1].trim() === "") parts.pop();
+        rows = tabular ? parts.map((row) => row.trim()) : [];
+      }
       if (rows.length > 0) {
         const rowCells = rows.map((row) => splitTableRow(row).map(parseTableCellSpec));
         // LaTeX rejects a row that reaches past the tabular's declared columns
@@ -9090,11 +9383,23 @@ export function latexToDocument(
         if (label) attrs.label = label;
         if (printedLabel) attrs.captionLabel = decodeLatexText(printedLabel);
         if (sourceNote) attrs.source = decodeLatexText(sourceNote);
-        // A ratio spec only describes the model when every column is an X: a
-        // fixed l, c, r or p column has a width the percentages cannot express.
-        if (layout && layout.length > 0 && layout.every((column) => column.x)) {
+        // A ratio spec only describes the model when every column is an X:
+        // a fixed l, c, r or p column has a width the percentages cannot
+        // express. A longtable's p columns do carry the width share, so they
+        // come back as percentages when every column has one.
+        if (longtableLayout) {
+          if (
+            longtableLayout.length > 0 &&
+            longtableLayout.every((column) => column.width !== null)
+          ) {
+            attrs.columnWidths = percentageShares(
+              longtableLayout.map((column) => column.width as number),
+            );
+          }
+        } else if (layout && layout.length > 0 && layout.every((column) => column.x)) {
           attrs.columnWidths = percentageShares(layout.map((column) => column.multiplier));
         }
+        if (isLongtable) attrs.repeatHeader = true;
         // Plain \hline is the exporter's default, so it stays an absent
         // attribute; the other styles ride on the table node.
         if (sourceBorders !== "lines") attrs.borders = sourceBorders;

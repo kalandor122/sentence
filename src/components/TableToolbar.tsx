@@ -8,6 +8,7 @@ import {
   Columns3,
   Merge,
   PaintBucket,
+  Repeat2,
   Rows3,
   Split,
   Table2,
@@ -157,6 +158,7 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   const borders: TableBorders =
     currentBorders === "booktabs" || currentBorders === "none" ? currentBorders : "lines";
   const headerShade = editor.getAttributes("table").headerShade === true;
+  const repeatHeader = editor.getAttributes("table").repeatHeader === true;
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Table tools">
@@ -178,7 +180,28 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         <TableAction label="Delete column" icon={<Columns3 size={14} />} disabled={!editor.can().deleteColumn()} onClick={() => editor.chain().focus().deleteColumn().run()} />
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Table structure">
-        <TableAction label="Header row" icon={<Table2 size={14} />} active={headerRow} onClick={() => editor.chain().focus().toggleHeaderRow().run()} />
+        <TableAction
+          label="Header row"
+          icon={<Table2 size={14} />}
+          active={headerRow}
+          onClick={() => {
+            editor.chain().focus().toggleHeaderRow().run();
+            const updated = tableNode(editor);
+            if (updated && updated.firstChild?.firstChild?.type.name !== "tableHeader") {
+              editor.chain().focus().updateAttributes("table", { repeatHeader: false }).run();
+            }
+          }}
+        />
+        <TableAction
+          label="Repeat header"
+          icon={<Repeat2 size={14} />}
+          active={repeatHeader}
+          disabled={!headerRow && !repeatHeader}
+          hint={headerRow || repeatHeader ? undefined : "turn on Header row first"}
+          onClick={() =>
+            editor.chain().focus().updateAttributes("table", { repeatHeader: !repeatHeader }).run()
+          }
+        />
         <TableAction label="Merge cells" icon={<Merge size={14} />} disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()} />
         <TableAction label="Split cell" icon={<Split size={14} />} disabled={!editor.can().splitCell()} onClick={() => editor.chain().focus().splitCell().run()} />
       </div>

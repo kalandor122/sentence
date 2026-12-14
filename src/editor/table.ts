@@ -323,6 +323,14 @@ export const CaptionTable = Table.extend({
               };
         },
       },
+      // Repeat Header Rows is a table property exported as a longtable, so the
+      // node owns the flag like the caption and border preset.
+      repeatHeader: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-repeat-header"),
+        renderHTML: (attributes) =>
+          attributes.repeatHeader ? { "data-repeat-header": "" } : {},
+      },
     };
   },
 

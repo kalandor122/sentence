@@ -380,6 +380,51 @@ describe("CaptionTable", () => {
     editor.destroy();
   });
 
+  it("keeps the repeat-header flag on the node and in its HTML", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const editor = new Editor({
+      element: host,
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "table",
+            content: [
+              { type: "tableRow", content: [cell(true), cell(true)] },
+              { type: "tableRow", content: [cell(false), cell(false)] },
+            ],
+          },
+        ],
+      },
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    const table = () => editor.view.dom.querySelector("table");
+    expect(table()?.hasAttribute("data-repeat-header")).toBe(false);
+    editor.commands.updateAttributes("table", { repeatHeader: true });
+    expect(table()?.hasAttribute("data-repeat-header")).toBe(true);
+    const html = editor.getHTML();
+    expect(html).toContain("data-repeat-header");
+    const savedDocument = editor.getJSON() as SentenceDocument;
+    const node = savedDocument.content.find((item) => item.type === "table");
+    expect(node?.attrs?.repeatHeader).toBe(true);
+    const exported = documentToLatex(savedDocument, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\begin{longtable}{ll}");
+    expect(exported).toContain("\\endhead");
+    const reloaded = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: html,
+    });
+    expect(
+      (reloaded.getJSON() as SentenceDocument).content.find((item) => item.type === "table")
+        ?.attrs?.repeatHeader,
+    ).toBe(true);
+    editor.destroy();
+    reloaded.destroy();
+    host.remove();
+  });
+
   it("keeps table borders and header shading through a visual edit", () => {
     const source = [
       "\\begin{document}",
