@@ -26,6 +26,8 @@ import {
   Footnote,
   HeadingLabel,
   InlineProjectImage,
+  ListOfFigures,
+  ListOfTables,
   ListResume,
   MathBlock,
   MathInline,
@@ -922,6 +924,8 @@ export default function EditorSurface({
       SectionBreak,
       PageGaps,
       TableOfContents,
+      ListOfFigures,
+      ListOfTables,
       CommentMark,
       FindHighlight,
       RevisionMarks,
@@ -999,9 +1003,9 @@ export default function EditorSurface({
           view.dispatch(transaction);
           return true;
         }
-        if (name === "toc") {
-          // The contents block has no text either. Reusing a following text
-          // block keeps typing at the caret; a contents that ends the document
+        if (name === "toc" || name === "listOfFigures" || name === "listOfTables") {
+          // A contents or reference list has no text either. Reusing a following
+          // text block keeps typing at the caret; one that ends the document
           // grows the paragraph the keystroke needs.
           const position = selection.to;
           const transaction = view.state.tr;

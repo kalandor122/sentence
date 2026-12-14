@@ -89,6 +89,8 @@ function ribbon(
       onInsertCrossReference={noop}
       onInsertLink={noop}
       onInsertToc={noop}
+      onInsertListOfFigures={noop}
+      onInsertListOfTables={noop}
       onInsertPageBreak={noop}
       onInsertBreak={noop}
       onInsertSectionBreak={noop}

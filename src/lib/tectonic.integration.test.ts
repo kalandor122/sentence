@@ -16,7 +16,7 @@ import { DEFAULT_SETTINGS, DEMO_DOCUMENT } from "./defaults";
 import { documentToLatex, latexToDocument } from "./latex";
 import { latexDiff } from "./latexDiff";
 import { PARAGRAPH_STYLES, STYLE_LATEX } from "./textStyles";
-import type { ProjectSettings, SentenceDocument } from "./types";
+import type { DocumentNode, ProjectSettings, SentenceDocument } from "./types";
 
 const enabled = process.env.SENTENCE_TECTONIC_TEST === "1";
 const workspace = resolve(process.cwd());
@@ -44,10 +44,15 @@ const hasPdftohtml = (() => {
 
 function compileFixture(
   fixtureId: string,
-  keepIntermediates = false,
+  extraArgsOrKeepIntermediates: string[] | boolean = false,
 ): { directory: string; pdf: string } {
-  const directory = resolve(testDirectory, fixtureId);
+  // Callers pass either extra arguments or the keep-intermediates flag.
+  const extraArgs = Array.isArray(extraArgsOrKeepIntermediates)
+    ? extraArgsOrKeepIntermediates
+    : [];
+  const keepIntermediates = extraArgsOrKeepIntermediates === true;
   const fixtureDirectory = resolve(workspace, "qa", "fixtures", fixtureId);
+  const directory = resolve(testDirectory, fixtureId);
   mkdirSync(directory, { recursive: true });
   mkdirSync(cache, { recursive: true });
   const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
@@ -73,6 +78,7 @@ function compileFixture(
       "--keep-logs",
       ...(keepIntermediates ? ["--keep-intermediates"] : []),
       "--untrusted",
+      ...extraArgs,
     ],
     {
       cwd: directory,
@@ -710,6 +716,34 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-14 list fixture with one command per list",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-14");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, { ...fixture.settings }).document).toEqual(
+        fixture.document,
+      );
+      // PAR-14 assertion: one list command per enabled list, after the contents.
+      const contents = source.indexOf("\\tableofcontents");
+      const figures = source.indexOf("\\listoffigures");
+      const tables = source.indexOf("\\listoftables");
+      expect(contents).toBeGreaterThanOrEqual(0);
+      expect(source.match(/\\listoffigures/g)).toHaveLength(1);
+      expect(source.match(/\\listoftables/g)).toHaveLength(1);
+      expect(figures).toBeGreaterThan(contents);
+      expect(tables).toBeGreaterThan(figures);
+      compileFixture("PAR-14");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "keeps the hyphenation-off fixture's long word whole",
     () => {
@@ -741,6 +775,71 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(layout.match(/ENDNOTE-FIRST the first note\./g)).toHaveLength(1);
       expect(layout.match(/ENDNOTE-SECOND the second note\./g)).toHaveLength(1);
       expect(layout).toContain("Notes");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "lists every figure and table with page numbers resolved on the second compile",
+    () => {
+      // The first compile writes the .lof/.lot, the second one prints them with
+      // their page numbers: the acceptance line asks for the second PDF.
+      compileFixture("PAR-14", ["--keep-intermediates"]);
+      const { pdf } = compileFixture("PAR-14", ["--keep-intermediates"]);
+      const fixture = JSON.parse(
+        readFileSync(
+          resolve(workspace, "qa", "fixtures", "PAR-14", "sentence.json"),
+          "utf8",
+        ),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      const captioned = (node: DocumentNode) => {
+        const caption = node.attrs?.caption;
+        return typeof caption === "string" && caption.trim() !== "";
+      };
+      const figureCount = fixture.document.content.filter(
+        (node) => node.type === "image" && captioned(node),
+      ).length;
+      const tableCount = fixture.document.content.filter(
+        (node) => node.type === "table" && captioned(node),
+      ).length;
+      expect(figureCount).toBe(2);
+      expect(tableCount).toBe(1);
+
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // The lists print between the contents and the body: slice each one out
+      // and keep the entry lines, which end in their page number after the
+      // leader dots. The heading that follows the slice leaves its section
+      // number at the cut, so only the entry shape counts as an entry.
+      const listEntries = (heading: string, next: string): string[] => {
+        const from = layout.indexOf(heading);
+        const to = layout.indexOf(next, from + heading.length);
+        expect(from).toBeGreaterThanOrEqual(0);
+        expect(to).toBeGreaterThan(from);
+        return layout
+          .slice(from + heading.length, to)
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter((line) => /^\d+\s+\S.*\.\s*\d+$/.test(line));
+      };
+      const figures = listEntries("List of Figures", "List of Tables");
+      const tables = listEntries("List of Tables", "Results");
+      // Entry count equals figure/table count.
+      expect(figures).toHaveLength(figureCount);
+      expect(tables).toHaveLength(tableCount);
+      // Every entry ends with a resolved page number, never a "??".
+      for (const line of [...figures, ...tables]) {
+        expect(line).not.toContain("??");
+        expect(line).toMatch(/\.\s*\d+$/);
+      }
+      expect(figures[0]).toContain("FIGURE ALPHA");
+      expect(figures[1]).toContain("FIGURE BETA");
+      expect(tables[0]).toContain("TABLE GAMMA");
+      // Each caption prints once in its list and once under its float.
+      expect(layout.match(/FIGURE ALPHA/g)).toHaveLength(2);
+      expect(layout.match(/FIGURE BETA/g)).toHaveLength(2);
+      expect(layout.match(/TABLE GAMMA/g)).toHaveLength(2);
     },
     120_000,
   );

@@ -1375,6 +1375,10 @@ function blockToLatex(
       return breakCommand(node) ?? "\\newpage";
     case "toc":
       return "\\tableofcontents";
+    case "listOfFigures":
+      return "\\listoffigures";
+    case "listOfTables":
+      return "\\listoftables";
     case "sectionBreak":
       // A boundary needs the section list to know the new geometry, so
       // documentToLatex emits it; a nested break has no section of its own.
@@ -3278,11 +3282,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -4957,6 +4961,14 @@ export function latexToDocument(
     // generated from those anchors rather than being document content, so the
     // importer reads the anchors and leaves the block out.
     if (/^\\theendnotes$/.test(block)) continue;
+    if (/^\\listoffigures$/.test(block)) {
+      content.push({ type: "listOfFigures" });
+      continue;
+    }
+    if (/^\\listoftables$/.test(block)) {
+      content.push({ type: "listOfTables" });
+      continue;
+    }
     if (/^\\noindent\\rule/.test(block)) {
       content.push({ type: "horizontalRule" });
       continue;

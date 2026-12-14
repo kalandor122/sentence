@@ -7,6 +7,14 @@ import type { ProjectSettings } from "../lib/types";
 import { endnoteNodeView, footnoteNodeView } from "./Footnote";
 import { katexNodeView } from "./KatexMath";
 import {
+  LIST_COMPILE_NOTE,
+  listEmptyText,
+  listEntries,
+  listNodeView,
+  listTitle,
+  type ListKind,
+} from "./ListBlock";
+import {
   TOC_COMPILE_NOTE,
   tocEntries,
   tocNodeView,
@@ -741,6 +749,80 @@ export const TableOfContents = Node.create({
         : ["p", { class: "toc-block-empty" }, "Add headings to see the entries."],
       ["p", { class: "toc-block-note" }, TOC_COMPILE_NOTE],
     ];
+  },
+});
+
+// \listoffigures and \listoftables are placed blocks like the contents, so they
+// share its preview styling: a title, the entries the PDF will print, and the
+// note that the final page numbers come from the compile.
+function referenceListHtml(
+  attribute: string,
+  kind: ListKind,
+  HTMLAttributes: Record<string, unknown>,
+  entries: ReturnType<typeof listEntries>,
+): DOMOutputSpec {
+  return [
+    "div",
+    mergeAttributes(HTMLAttributes, {
+      [attribute]: "",
+      class: "toc-block",
+      contenteditable: "false",
+      "aria-label": `${listTitle(kind)} preview`,
+    }),
+    ["div", { class: "toc-block-title" }, listTitle(kind)],
+    entries.length > 0
+      ? [
+          "ol",
+          { class: "toc-entries" },
+          ...entries.map((entry): DOMOutputSpec => [
+            "li",
+            { class: "toc-entry" },
+            ["span", { class: "toc-entry-number" }, entry.number],
+            ["span", { class: "toc-entry-text" }, entry.text],
+          ]),
+        ]
+      : ["p", { class: "toc-block-empty" }, listEmptyText(kind)],
+    ["p", { class: "toc-block-note" }, LIST_COMPILE_NOTE],
+  ];
+}
+
+export const ListOfFigures = Node.create({
+  name: "listOfFigures",
+  group: "block",
+  atom: true,
+  selectable: true,
+
+  parseHTML() {
+    return [{ tag: "div[data-list-of-figures]" }];
+  },
+
+  addNodeView() {
+    return listNodeView();
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const entries = this.editor ? listEntries(this.editor.state.doc, "figures") : [];
+    return referenceListHtml("data-list-of-figures", "figures", HTMLAttributes, entries);
+  },
+});
+
+export const ListOfTables = Node.create({
+  name: "listOfTables",
+  group: "block",
+  atom: true,
+  selectable: true,
+
+  parseHTML() {
+    return [{ tag: "div[data-list-of-tables]" }];
+  },
+
+  addNodeView() {
+    return listNodeView();
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const entries = this.editor ? listEntries(this.editor.state.doc, "tables") : [];
+    return referenceListHtml("data-list-of-tables", "tables", HTMLAttributes, entries);
   },
 });
 

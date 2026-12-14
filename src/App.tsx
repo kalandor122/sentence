@@ -461,6 +461,8 @@ type PageFurniture =
   | "columnBreak"
   | "continuousBreak"
   | "toc"
+  | "listOfFigures"
+  | "listOfTables"
   | "sectionBreak";
 
 function insertPageFurniture(editor: Editor | null, type: PageFurniture) {
@@ -574,18 +576,22 @@ function currentSectionMargins(
   return sections[index]?.margins ?? settings.margins;
 }
 
-function tocNodePosition(editor: Editor | null): number | null {
+function nodePosition(editor: Editor | null, type: string): number | null {
   if (!editor) return null;
   let position: number | null = null;
   editor.state.doc.descendants((node, pos) => {
     if (position !== null) return false;
-    if (node.type.name === "toc") {
+    if (node.type.name === type) {
       position = pos;
       return false;
     }
     return true;
   });
   return position;
+}
+
+function tocNodePosition(editor: Editor | null): number | null {
+  return nodePosition(editor, "toc");
 }
 
 // A block image inserts at a mid-text caret by splitting the paragraph. Use
@@ -2093,6 +2099,50 @@ export default function App() {
     insertPageFurniture(editor, "toc");
   };
 
+  // Word prints the figure list before the table list, both after the contents.
+  // Placing a new list beside the front matter instead of at the caret keeps
+  // that order in the emitted .tex whichever part of the body the user clicked
+  // from; with no contents or list to anchor on, it lands at the caret.
+  const insertReferenceList = (
+    type: "listOfFigures" | "listOfTables",
+  ): "added" | "existing" | "none" => {
+    if (!editor) return "none";
+    const existing = nodePosition(editor, type);
+    if (existing !== null) {
+      editor.chain().focus().setNodeSelection(existing).scrollIntoView().run();
+      return "existing";
+    }
+    let anchor: number | null = null;
+    let tablesAt: number | null = null;
+    editor.state.doc.forEach((node, offset) => {
+      const name = node.type.name;
+      if (name === "toc" || name === "listOfFigures" || name === "listOfTables") {
+        anchor = offset + node.nodeSize;
+        if (name === "listOfTables") tablesAt = offset;
+      }
+    });
+    const position = type === "listOfFigures" && tablesAt !== null ? tablesAt : anchor;
+    if (position === null) {
+      insertPageFurniture(editor, type);
+      return "added";
+    }
+    editor.chain().focus().insertContentAt(position, { type }).run();
+    caretAfterBlockAtom(editor);
+    return "added";
+  };
+
+  const insertListOfFigures = () => {
+    const result = insertReferenceList("listOfFigures");
+    if (result === "existing") setToast("The document already has a list of figures.");
+    else if (result === "added") setToast("List of figures inserted.");
+  };
+
+  const insertListOfTables = () => {
+    const result = insertReferenceList("listOfTables");
+    if (result === "existing") setToast("The document already has a list of tables.");
+    else if (result === "added") setToast("List of tables inserted.");
+  };
+
   const handleCompile = async () => {
     if (!workspaceRef.current?.path) {
       setToast(isDesktop ? "Save the project before compiling." : "Compilation is available in the desktop application.");
@@ -3038,6 +3088,8 @@ export default function App() {
         onInsertCrossReference={() => setDialog({ kind: "cross-reference" })}
         onInsertLink={openLinkDialog}
         onInsertToc={insertTableOfContents}
+        onInsertListOfFigures={insertListOfFigures}
+        onInsertListOfTables={insertListOfTables}
         onInsertPageBreak={() => insertPageFurniture(editor, "pageBreak")}
         onInsertBreak={(breakType) => insertPageFurniture(editor, breakNodeType(breakType))}
         onInsertSectionBreak={insertSectionBreak}

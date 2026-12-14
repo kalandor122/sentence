@@ -4282,6 +4282,115 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
   });
 
+  it("emits one list command per list after the contents and round-trips them", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "toc" },
+        { type: "listOfFigures" },
+        { type: "listOfTables" },
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "Results" }],
+        },
+        {
+          type: "image",
+          attrs: { src: "assets/images/plot.png", alt: "A plot", caption: "A plot" },
+        },
+        {
+          type: "table",
+          attrs: { caption: "Measurements" },
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Head" }] }],
+                },
+              ],
+            },
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Cell" }] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, { ...settings, includeToc: false });
+    // PAR-14 assertion: one list command per enabled list, after the contents.
+    const contents = latex.indexOf("\\tableofcontents");
+    const figures = latex.indexOf("\\listoffigures");
+    const tables = latex.indexOf("\\listoftables");
+    expect(contents).toBeGreaterThanOrEqual(0);
+    expect(figures).toBeGreaterThan(contents);
+    expect(tables).toBeGreaterThan(figures);
+    expect(latex.match(/\\listoffigures/g)).toHaveLength(1);
+    expect(latex.match(/\\listoftables/g)).toHaveLength(1);
+
+    const parsed = latexToDocument(latex, settings);
+    expect(parsed.document.content.slice(0, 3).map((node) => node.type)).toEqual([
+      "toc",
+      "listOfFigures",
+      "listOfTables",
+    ]);
+    expect(parsed.document.content).toEqual(document.content);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+
+    // Two list commands need no blank line between them: each one is a block
+    // of its own, exactly as \tableofcontents is.
+    const tight = latex.replace(
+      "\\listoffigures\n\n\\listoftables",
+      "\\listoffigures\n\\listoftables",
+    );
+    expect(
+      latexToDocument(tight, settings).document.content.slice(0, 3).map((node) => node.type),
+    ).toEqual(["toc", "listOfFigures", "listOfTables"]);
+  });
+
+  it("prints a placed list after the generated contents and emits only enabled lists", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "listOfFigures" },
+        { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+      ],
+    };
+    const latex = documentToLatex(document, { ...settings, includeToc: true });
+    expect(latex).toContain("\\tableofcontents\\newpage");
+    expect(latex.indexOf("\\listoffigures")).toBeGreaterThan(
+      latex.indexOf("\\tableofcontents"),
+    );
+    // The tables list was not placed, so no \listoftables is written.
+    expect(latex).not.toContain("\\listoftables");
+
+    const parsed = latexToDocument(latex, { ...settings, includeToc: true });
+    expect(parsed.document.content.map((node) => node.type)).toEqual([
+      "listOfFigures",
+      "paragraph",
+    ]);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+
+    // Body text directly above the command, with no blank line between them,
+    // still leaves the list its own block.
+    const adjacent = latex.replace(
+      "\\listoffigures",
+      "Body text above the list.\n\\listoffigures",
+    );
+    expect(
+      latexToDocument(adjacent, { ...settings, includeToc: true }).document.content.map(
+        (node) => node.type,
+      ),
+    ).toEqual(["paragraph", "listOfFigures", "paragraph"]);
+  });
+
   it("emits and round-trips typography settings", () => {
     const mainFontSpec =
       "Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic";

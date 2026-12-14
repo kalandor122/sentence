@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-14 lists of figures and tables",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 0,
+    "columns": "one",
+    "citationStyle": "numeric",
+    "includeToc": true,
+    "pageNumberFormat": "arabic",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "lineNumbers": false,
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      { "type": "listOfFigures" },
+      { "type": "listOfTables" },
+      {
+        "type": "heading",
+        "attrs": { "level": 1 },
+        "content": [{ "type": "text", "text": "Results" }]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "figure.png",
+          "alt": "FIGURE ALPHA",
+          "caption": "FIGURE ALPHA"
+        }
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "src": "figure.png",
+          "alt": "FIGURE BETA",
+          "caption": "FIGURE BETA"
+        }
+      },
+      {
+        "type": "table",
+        "attrs": { "caption": "TABLE GAMMA" },
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Item" }] }]
+              },
+              {
+                "type": "tableHeader",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Value" }] }]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Alpha" }] }]
+              },
+              {
+                "type": "tableCell",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "1" }] }]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "sourceHash": "",
+  "updatedAt": "2026-12-14T00:00:00Z"
+}

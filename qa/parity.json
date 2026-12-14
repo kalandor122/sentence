@@ -232,7 +232,7 @@
       "n": 14,
       "title": "List of figures and tables",
       "batch": "R2",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\listoffigures, \\listoftables",
       "assertion": "one list command per enabled list, after \\tableofcontents",
       "acceptance": "Entry count equals figure/table count; page numbers resolve on the second compile",

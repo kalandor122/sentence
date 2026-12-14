@@ -455,6 +455,8 @@ export function revisionText(document: SentenceDocument): string {
       return `\n[${label}]\n`;
     }
     if (node.type === "toc") return "\n[table of contents]\n";
+    if (node.type === "listOfFigures") return "\n[list of figures]\n";
+    if (node.type === "listOfTables") return "\n[list of tables]\n";
     // A table row is structure, not a paragraph: an inserted row would otherwise
     // preview as a run of bare "¶" placeholders with nothing naming the row the
     // reviewer is accepting or rejecting. Name the row and its cells instead.

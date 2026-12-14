@@ -104,6 +104,8 @@ interface RibbonProps {
   onInsertCrossReference: () => void;
   onInsertLink: () => void;
   onInsertToc: () => void;
+  onInsertListOfFigures: () => void;
+  onInsertListOfTables: () => void;
   onInsertPageBreak: () => void;
   onInsertBreak: (breakType: BreakType) => void;
   onInsertSectionBreak: () => void;
@@ -352,6 +354,8 @@ export default function Ribbon({
   onInsertCrossReference,
   onInsertLink,
   onInsertToc,
+  onInsertListOfFigures,
+  onInsertListOfTables,
   onInsertPageBreak,
   onInsertBreak,
   onInsertSectionBreak,
@@ -941,6 +945,26 @@ export default function Ribbon({
               <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertToc}>
                 <ListTree size={18} />
                 <span>Table of contents</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || inTable}
+                title="A list of the captioned figures, printed after the table of contents."
+                onClick={onInsertListOfFigures}
+              >
+                <Image size={18} />
+                <span>Table of figures</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || inTable}
+                title="A list of the captioned tables, printed after the table of contents."
+                onClick={onInsertListOfTables}
+              >
+                <Table2 size={18} />
+                <span>Table of tables</span>
               </button>
             </RibbonGroup>
           </>
