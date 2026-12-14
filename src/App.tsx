@@ -176,6 +176,7 @@ type DialogState =
   | { kind: "footnote"; initialValue?: string; initialMark?: string; position?: number }
   | { kind: "endnote"; initialValue?: string; position?: number }
   | { kind: "cross-reference"; initialValue?: string; position?: number }
+  | { kind: "index-entry"; initialValue?: string; position?: number }
   | {
       kind: "link";
       initialValue: string;
@@ -1858,7 +1859,7 @@ export default function App() {
   // cross-reference is a marker added after the highlighted text, not a
   // replacement for it (a link, by contrast, marks the selected text itself).
   const insertInlineAtom = (
-    type: "citation" | "footnote" | "endnote" | "crossReference",
+    type: "citation" | "footnote" | "endnote" | "crossReference" | "indexEntry",
     attrs: Record<string, string>,
   ) => {
     if (!editor) return;
@@ -2408,7 +2409,8 @@ export default function App() {
       dialog?.kind === "citation" ||
       dialog?.kind === "footnote" ||
       dialog?.kind === "endnote" ||
-      dialog?.kind === "cross-reference"
+      dialog?.kind === "cross-reference" ||
+      dialog?.kind === "index-entry"
         ? dialog.position
         : undefined;
     if (dialog?.kind === "link" && dialog.revertOnCancel && dialog.range && !linkSubmitted.current && editor) {
@@ -2465,9 +2467,9 @@ export default function App() {
     editor?.commands.focus();
   };
 
-  // Ctrl+K targets the word under the caret, but a citation, cross-reference
-  // or footnote marker is a whole atom with nothing to link. Editing the atom
-  // is the useful meaning of the shortcut there.
+  // Ctrl+K targets the word under the caret, but a citation, cross-reference,
+  // index entry or footnote marker is a whole atom with nothing to link.
+  // Editing the atom is the useful meaning of the shortcut there.
   const openAtomEditor = (): boolean => {
     if (!editor) return false;
     const { selection } = editor.state;
@@ -2481,6 +2483,10 @@ export default function App() {
     }
     if (name === "crossReference") {
       setDialog({ kind: "cross-reference", initialValue: typeof attrs.label === "string" ? attrs.label : "", position });
+      return true;
+    }
+    if (name === "indexEntry") {
+      setDialog({ kind: "index-entry", initialValue: typeof attrs.term === "string" ? attrs.term : "", position });
       return true;
     }
     if (name === "footnote") {
@@ -2617,6 +2623,13 @@ export default function App() {
         warnMissingReference(value);
         break;
       }
+      case "index-entry":
+        if (dialog.position === undefined) {
+          insertInlineAtom("indexEntry", { term: value });
+        } else {
+          updateInlineAtom("indexEntry", dialog.position, { term: value });
+        }
+        break;
       case "link": {
         linkSubmitted.current = true;
         if (!editor) break;
@@ -2682,6 +2695,15 @@ export default function App() {
         return dialog.position === undefined
           ? { title: "Insert cross-reference", label: "Label", placeholder: "fig:architecture" }
           : { title: "Edit cross-reference", label: "Label", placeholder: "fig:architecture", confirmLabel: "Update" };
+      case "index-entry":
+        return dialog.position === undefined
+          ? {
+              title: "Mark index entry",
+              description: "The term is printed in the index at the end of the document when the project compiles.",
+              label: "Term",
+              placeholder: "index term",
+            }
+          : { title: "Edit index entry", label: "Term", placeholder: "index term", confirmLabel: "Update" };
       case "link":
         return dialog.existingLink
           ? { title: "Edit link", label: "Address", placeholder: "https://example.com", confirmLabel: "Update" }
@@ -3161,6 +3183,7 @@ export default function App() {
         onInsertFootnote={() => setDialog({ kind: "footnote" })}
         onInsertEndnote={() => setDialog({ kind: "endnote" })}
         onInsertCrossReference={() => setDialog({ kind: "cross-reference" })}
+        onInsertIndexEntry={() => setDialog({ kind: "index-entry" })}
         onInsertLink={openLinkDialog}
         onInsertToc={insertTableOfContents}
         onInsertListOfFigures={insertListOfFigures}
@@ -3372,6 +3395,7 @@ export default function App() {
                     onEditEndnote={(text, position) => setDialog({ kind: "endnote", initialValue: text, position })}
                     onEditCitation={(key, position) => setDialog({ kind: "citation", initialValue: key, position })}
                     onEditCrossReference={(label, position) => setDialog({ kind: "cross-reference", initialValue: label, position })}
+                    onEditIndexEntry={(term, position) => setDialog({ kind: "index-entry", initialValue: term, position })}
                     onPageCountChange={setVisualPages}
                   />
                 </Suspense>
@@ -3599,7 +3623,8 @@ export default function App() {
           dialog?.kind === "footnote" ||
           dialog?.kind === "endnote" ||
           dialog?.kind === "citation" ||
-          dialog?.kind === "cross-reference"
+          dialog?.kind === "cross-reference" ||
+          dialog?.kind === "index-entry"
             ? dialog.initialValue
             : undefined
         }

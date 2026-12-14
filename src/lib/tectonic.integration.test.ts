@@ -230,6 +230,46 @@ function compileFixture(
   return { directory, pdf };
 }
 
+// Tectonic runs TeX and its own BibTeX, but makeindex is an external tool and
+// is not part of the bundle. The test stands in for it on the fixture's small
+// index: read the \indexentry records the first compile writes to document.idx,
+// sort them and write document.ind for \printindex to read on the second run.
+function runMakeindex(directory: string): void {
+  const idx = readFileSync(resolve(directory, "document.idx"), "utf8");
+  const pagesByTerm = new Map<string, { pages: string[]; encapsulator: string }>();
+  for (const line of idx.split(/\r?\n/)) {
+    const match = line.match(/^\\indexentry\{(.*)\}\{([^{}]*)\}$/);
+    if (!match) continue;
+    // hyperref rewrites every entry as term|hyperpage so the printed page
+    // number becomes a link; makeindex strips the encapsulator from the term
+    // and applies it to the page numbers.
+    let term = match[1];
+    let encapsulator = "";
+    const bar = term.lastIndexOf("|");
+    if (bar >= 0) {
+      encapsulator = term.slice(bar + 1);
+      term = term.slice(0, bar);
+    }
+    const entry = pagesByTerm.get(term) ?? { pages: [], encapsulator };
+    if (!entry.pages.includes(match[2])) entry.pages.push(match[2]);
+    pagesByTerm.set(term, entry);
+  }
+  const terms = [...pagesByTerm.keys()].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
+  const items = terms.map((term) => {
+    const entry = pagesByTerm.get(term);
+    const pages = (entry?.pages ?? [])
+      .map((page) => (entry?.encapsulator ? `\\${entry.encapsulator}{${page}}` : page))
+      .join(", ");
+    return `  \\item ${term}, ${pages}`;
+  });
+  writeFileSync(
+    resolve(directory, "document.ind"),
+    `\\begin{theindex}\n\n${items.join("\n")}\n\n\\end{theindex}\n`,
+  );
+}
+
 // A grey-level histogram of the first page. With antialiasing off, a flat fill
 // is one exact byte value, so counting it tells a shaded paragraph apart from
 // glyph coverage without needing an image library.
@@ -1944,6 +1984,49 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(arabicPages[0]).toMatch(/\b1\s+First page note\./);
       expect(arabicPages[1]).toMatch(/\b1\s+Second page note\./);
       expect(arabicPages[1]).not.toMatch(/\b2\s+Second page note\./);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "compiles the PAR-29 index fixture with page numbers on the second pass",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-29");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-29 assertion: one \index per marked term, \makeindex in the
+      // preamble and exactly one \printindex before \end{document}.
+      expect(source.match(/\\index\{/g)).toHaveLength(3);
+      expect(source.match(/\\makeindex\b/g)).toHaveLength(1);
+      expect(source.match(/\\printindex\b/g)).toHaveLength(1);
+      expect(source.indexOf("\\makeindex")).toBeLessThan(source.indexOf("\\begin{document}"));
+      expect(source.indexOf("\\printindex")).toBeLessThan(source.indexOf("\\end{document}"));
+
+      rmSync(resolve(testDirectory, "PAR-29", "document.ind"), { force: true });
+      // The first compile writes document.idx with the page each term sits on;
+      // makeindex turns it into document.ind; the second compile prints the
+      // index, so the two passes settle the page numbers.
+      const first = compileFixture("PAR-29", ["--keep-intermediates"]);
+      expect(existsSync(resolve(first.directory, "document.idx"))).toBe(true);
+      runMakeindex(first.directory);
+      const { pdf } = compileFixture("PAR-29", ["--keep-intermediates"]);
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const pages = layout.split("\f").filter((page) => page.trim().length > 0);
+      expect(pages).toHaveLength(3);
+      expect(pages[0]).toContain("First term on page one.");
+      expect(pages[1]).toContain("Second term and third term on page two.");
+      // The index prints after the body with the terms in running order and the
+      // page numbers the first compile recorded.
+      expect(pages[2]).toContain("Index");
+      expect(layout).toMatch(/alpha,\s*1[\s\S]*beta,\s*2[\s\S]*gamma,\s*2/);
     },
     120_000,
   );

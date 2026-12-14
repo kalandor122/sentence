@@ -2067,6 +2067,12 @@ button:disabled {
   border-bottom: 1px dotted #829aaa;
 }
 
+.index-entry {
+  color: var(--muted);
+  border-bottom: 1px dotted var(--line-strong);
+  cursor: help;
+}
+
 .page-break {
   position: relative;
   margin: 0 calc(-1 * var(--paper-padding-x, var(--paper-margin, 96px)));

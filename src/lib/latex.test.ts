@@ -10086,3 +10086,106 @@ describe("special characters (PAR-42)", () => {
     expect(parsedImage.content?.[0]?.attrs?.alt).toBe(alt);
   });
 });
+
+describe("index entries and a printed index (PAR-29)", () => {
+  const indexed: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "First term " },
+          { type: "indexEntry", attrs: { term: "alpha" } },
+          { type: "text", text: " and second " },
+          { type: "indexEntry", attrs: { term: "beta" } },
+          { type: "text", text: "." },
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Third term " },
+          { type: "indexEntry", attrs: { term: "gamma" } },
+          { type: "text", text: "." },
+        ],
+      },
+    ],
+  };
+
+  it("emits one \\index per marked term, makeidx and one \\printindex", () => {
+    const latex = documentToLatex(indexed, DEFAULT_SETTINGS);
+    expect(latex.match(/\\index\{/g)).toHaveLength(3);
+    expect(latex).toContain("\\index{alpha}");
+    expect(latex).toContain("\\index{beta}");
+    expect(latex).toContain("\\index{gamma}");
+    expect(latex).toContain("\\usepackage{makeidx}");
+    expect(latex.match(/\\makeindex\b/g)).toHaveLength(1);
+    expect(latex.match(/\\printindex\b/g)).toHaveLength(1);
+    const begin = latex.indexOf("\\begin{document}");
+    const end = latex.indexOf("\\end{document}");
+    expect(latex.indexOf("\\makeindex")).toBeLessThan(begin);
+    expect(latex.indexOf("\\printindex")).toBeGreaterThan(begin);
+    expect(latex.indexOf("\\printindex")).toBeLessThan(end);
+  });
+
+  it("emits no index scaffolding when no term is marked", () => {
+    const latex = documentToLatex(
+      {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "No terms here." }] }],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(latex).not.toContain("\\index{");
+    expect(latex).not.toContain("\\printindex");
+    expect(latex).not.toContain("\\makeindex");
+    expect(latex).not.toContain("makeidx");
+    const emptyTerm = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Blank " },
+              { type: "indexEntry", attrs: { term: "" } },
+            ],
+          },
+        ],
+      },
+      DEFAULT_SETTINGS,
+    );
+    expect(emptyTerm).not.toContain("\\printindex");
+    expect(emptyTerm).not.toContain("\\makeindex");
+  });
+
+  it("round-trips the marked terms through the source", () => {
+    const latex = documentToLatex(indexed, DEFAULT_SETTINGS);
+    const { document: parsed, settings: parsedSettings } = latexToDocument(
+      latex,
+      DEFAULT_SETTINGS,
+    );
+    expect(parsed).toEqual(indexed);
+    expect(parsedSettings.preamble).toBe("");
+    expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toBe(latex);
+  });
+
+  it("escapes and reads back LaTeX specials in a term", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "A " },
+            { type: "indexEntry", attrs: { term: "R&D {100%}" } },
+            { type: "text", text: " point." },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\index{R\\&D \\{100\\%\\}}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+  });
+});

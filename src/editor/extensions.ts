@@ -608,6 +608,45 @@ export const CrossReference = Node.create({
   },
 });
 
+export const IndexEntry = Node.create({
+  name: "indexEntry",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: true,
+
+  addAttributes() {
+    return {
+      term: { default: "" },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: "span[data-index-entry]",
+        getAttrs: (element) => ({
+          term: element.getAttribute("data-term") ?? "",
+        }),
+      },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    const term = stringAttribute({ attrs: HTMLAttributes }, "term");
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-index-entry": "",
+        "data-term": term,
+        class: "index-entry",
+        title: `Index entry: ${term}`,
+      }),
+      `index: ${term}`,
+    ];
+  },
+});
+
 // One node per break type. Keeping them apart means a document's break is its
 // type with no attribute that could be dropped on the way through LaTeX, and
 // the page break keeps the shape documents already use.

@@ -25,6 +25,7 @@ import {
   Endnote,
   Footnote,
   HeadingLabel,
+  IndexEntry,
   InlineProjectImage,
   ListOfFigures,
   ListOfTables,
@@ -97,7 +98,7 @@ import type {
 // so typing must land beside it instead of replacing it. Math is edited in its
 // own dialog too, so a keystroke next to a selected equation continues the
 // sentence instead of silently deleting the formula.
-const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "crossReference", "mathInline"]);
+const PRESERVED_ON_TYPING = new Set(["footnote", "endnote", "citation", "crossReference", "indexEntry", "mathInline"]);
 
 interface EditorSurfaceProps {
   document: SentenceDocument;
@@ -131,6 +132,7 @@ interface EditorSurfaceProps {
   onEditEndnote: (text: string, position: number) => void;
   onEditCitation: (key: string, position: number) => void;
   onEditCrossReference: (label: string, position: number) => void;
+  onEditIndexEntry: (term: string, position: number) => void;
   onPageCountChange: (pages: number) => void;
 }
 
@@ -380,7 +382,7 @@ function lastBlockDocumentBox(
     const candidate = blocks[index];
     const hasText = (candidate.textContent ?? "").trim().length > 0;
     const hasAtom = candidate.querySelector(
-      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-cross-reference]",
+      "img, table, [data-math-inline], [data-math-block], [data-page-break], [data-column-break], [data-continuous-break], [data-section-break], [data-footnote], [data-endnote], [data-citation], [data-cross-reference], [data-index-entry]",
     );
     if (!hasText && !hasAtom && index > 0) continue;
     const box = candidate.getBoundingClientRect();
@@ -496,6 +498,7 @@ export default function EditorSurface({
   onEditEndnote,
   onEditCitation,
   onEditCrossReference,
+  onEditIndexEntry,
   onPageCountChange,
 }: EditorSurfaceProps) {
   const editFootnoteRef = useRef(onEditFootnote);
@@ -514,8 +517,13 @@ export default function EditorSurface({
   useEffect(() => {
     editCrossReferenceRef.current = onEditCrossReference;
   }, [onEditCrossReference]);
-  // Citations, cross-references and notes are atoms with no text to type over,
-  // so they are corrected in their dialog rather than replaced by a keystroke.
+  const editIndexEntryRef = useRef(onEditIndexEntry);
+  useEffect(() => {
+    editIndexEntryRef.current = onEditIndexEntry;
+  }, [onEditIndexEntry]);
+  // Citations, cross-references, index entries and notes are atoms with no text
+  // to type over, so they are corrected in their dialog rather than replaced by
+  // a keystroke.
   const editAtom = (view: Editor["view"], element: HTMLElement): boolean => {
     const position = view.posAtDOM(element, 0);
     const node = view.state.doc.nodeAt(position);
@@ -535,6 +543,10 @@ export default function EditorSurface({
     }
     if (node.type.name === "crossReference") {
       editCrossReferenceRef.current(typeof attrs.label === "string" ? attrs.label : "", position);
+      return true;
+    }
+    if (node.type.name === "indexEntry") {
+      editIndexEntryRef.current(typeof attrs.term === "string" ? attrs.term : "", position);
       return true;
     }
     return false;
@@ -967,6 +979,7 @@ export default function EditorSurface({
       Footnote,
       Endnote,
       CrossReference,
+      IndexEntry,
       HeadingLabel,
       ParagraphStyle,
       ListStyle,
@@ -1044,7 +1057,7 @@ export default function EditorSurface({
       // replace the reference with text.
       handleDoubleClick(view, _position, event) {
         const target = event.target as HTMLElement;
-        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-cross-reference]");
+        const marker = target.closest<HTMLElement>("[data-footnote],[data-endnote],[data-citation],[data-cross-reference],[data-index-entry]");
         if (!marker) return false;
         return editAtom(view, marker);
       },
@@ -1192,7 +1205,8 @@ export default function EditorSurface({
           name !== "footnote" &&
           name !== "endnote" &&
           name !== "citation" &&
-          name !== "crossReference"
+          name !== "crossReference" &&
+          name !== "indexEntry"
         ) {
           return false;
         }
@@ -1205,6 +1219,11 @@ export default function EditorSurface({
         if (name === "crossReference") {
           const label = attrs.label;
           editCrossReferenceRef.current(typeof label === "string" ? label : "", selection.from);
+          return true;
+        }
+        if (name === "indexEntry") {
+          const term = attrs.term;
+          editIndexEntryRef.current(typeof term === "string" ? term : "", selection.from);
           return true;
         }
         const text = attrs.text;

@@ -123,6 +123,7 @@ interface RibbonProps {
   onInsertFootnote: () => void;
   onInsertEndnote: () => void;
   onInsertCrossReference: () => void;
+  onInsertIndexEntry: () => void;
   onInsertLink: () => void;
   onInsertToc: () => void;
   onInsertListOfFigures: () => void;
@@ -382,6 +383,7 @@ export default function Ribbon({
   onInsertFootnote,
   onInsertEndnote,
   onInsertCrossReference,
+  onInsertIndexEntry,
   onInsertLink,
   onInsertToc,
   onInsertListOfFigures,
@@ -1100,6 +1102,18 @@ export default function Ribbon({
               >
                 <Table2 size={18} />
                 <span>Table of tables</span>
+              </button>
+            </RibbonGroup>
+            <RibbonGroup label="Index">
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled}
+                title="Mark the term at the caret for the index printed at the end of the document."
+                onClick={onInsertIndexEntry}
+              >
+                <Hash size={18} />
+                <span>Mark entry</span>
               </button>
             </RibbonGroup>
           </>

@@ -808,6 +808,18 @@ function mathPackages(nodes: DocumentNode[] | undefined): string {
   );
 }
 
+// An index entry writes \index{term} at its anchor. Any entry makes the
+// preamble load makeidx and call \makeindex and puts one \printindex at the
+// document end; a document without entries never gains the package or command.
+function nodesContainIndexEntry(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "indexEntry") {
+      return typeof node.attrs?.term === "string" && node.attrs.term !== "";
+    }
+    return nodesContainIndexEntry(node.content);
+  });
+}
+
 // A \footnote inside a tabular is typeset inside a box, so LaTeX discards the
 // note text and prints only the marker. The footnote package's saved-note
 // environment carries those notes out of the table to the page bottom.
@@ -1621,6 +1633,10 @@ function inlineNodeToLatex(
     const number = attribute(node, "number");
     const marker = number === null ? "" : `[${number}]`;
     return `${protectFragile ? "\\protect" : ""}\\endnote${marker}{${note}}`;
+  }
+  if (node.type === "indexEntry") {
+    const term = attribute(node, "term") ?? "";
+    return term ? `\\index{${escapeLatex(term)}}` : "";
   }
   if (node.type === "crossReference") {
     const command = attribute(node, "command") ?? "ref";
@@ -2994,6 +3010,7 @@ export function documentToLatex(
   const content = document.content ?? [];
   const titleIndex = titleHeadingIndex(content, settings.title);
   const nodes = content.filter((_, index) => index !== titleIndex);
+  const usesIndex = nodesContainIndexEntry(nodes);
   // A blank paragraph at the end is padding, not a pressed Enter: it would
   // only add space before \end{document}. A blank Caption paragraph is a style
   // the user chose, not padding: an empty \captionof still prints its number.
@@ -3370,7 +3387,7 @@ ${justificationPreamble}${typography}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
-${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
+${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
@@ -3382,7 +3399,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${title}
+${preamble ? `${preamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -3393,7 +3410,7 @@ ${settings.includeToc && !documentHasToc(document) ? "\\tableofcontents\\newpage
 
 ${body}
 
-${settings.columns === "two" ? "" : bibliography}${usesEndnotes ? "\n\\theendnotes" : ""}${hasSectionBreaks ? "\n\\restoregeometry" : ""}
+${settings.columns === "two" ? "" : bibliography}${usesEndnotes ? "\n\\theendnotes" : ""}${hasSectionBreaks ? "\n\\restoregeometry" : ""}${usesIndex ? "\n\\printindex" : ""}
 
 \\end{document}
 `;
@@ -4404,6 +4421,21 @@ function parseInline(
       }
     }
 
+    const indexMatch = remainder.match(/^\\index\s*\{/);
+    if (indexMatch) {
+      const open = index + indexMatch[0].length - 1;
+      const close = findMatchingBrace(source, open);
+      if (close > 0) {
+        flush();
+        content.push({
+          type: "indexEntry",
+          attrs: { term: decodeLatexText(source.slice(open + 1, close)) },
+        });
+        index = close + 1;
+        continue;
+      }
+    }
+
     const refMatch = remainder.match(/^\\(ref|eqref|cref|Cref|autoref)\s*\{([^}]*)\}/);
     if (refMatch) {
       flush();
@@ -5036,11 +5068,11 @@ function parseContainerContent(
 // new block: LaTeX treats it that way, so a missing blank line must not turn
 // \section or \begin{table} into escaped literal text.
 const BLOCK_COMMAND_START =
-  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:begin\{[a-zA-Z*]+\}|(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
 // Commands whose whole block is the line itself, so the following line starts a
 // new block as well.
 const BLOCK_COMMAND_LINE =
-  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
+  /^\s*\\(?:(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{|captionof\s*\{[a-zA-Z*]+\}\s*\{|(?:newpage|columnbreak|clearpage)\b|(?:tableofcontents|theendnotes|printindex|listoffigures|listoftables)\b|includegraphics\b|noindent\s*\\rule\b)/;
 
 const HEADING_START = /^\s*\\(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\{/;
 
@@ -7487,15 +7519,16 @@ export function latexToDocument(
     // setup command, not document content, so it never becomes a node. The
     // endnotes block sits just before it, so the two share one block when the
     // document also has notes.
-    if (/^(?:\\theendnotes\s*)?\\restoregeometry$/.test(block)) continue;
+    if (/^(?:\\theendnotes\s*)?\\restoregeometry(?:\s*\\printindex)?$/.test(block)) continue;
     if (/^\\tableofcontents$/.test(block)) {
       content.push({ type: "toc" });
       continue;
     }
-    // \theendnotes prints the notes collected from the \endnote anchors. It is
+    // \theendnotes prints the notes collected from the \endnote anchors and
+    // \printindex prints the index collected from the \index anchors. Both are
     // generated from those anchors rather than being document content, so the
     // importer reads the anchors and leaves the block out.
-    if (/^\\theendnotes$/.test(block)) continue;
+    if (/^(?:\\theendnotes(?:\s*\\printindex)?|\\printindex)$/.test(block)) continue;
     if (/^\\listoffigures$/.test(block)) {
       content.push({ type: "listOfFigures" });
       continue;

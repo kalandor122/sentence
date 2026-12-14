@@ -477,7 +477,7 @@
       "n": 29,
       "title": "Index entries and a printed index",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\index{term} at the anchor, \\printindex before \\end{document}, \\makeindex in the preamble",
       "assertion": "one \\index{\u2026} per marked term; exactly one \\printindex when terms exist, none when the index is empty",
       "acceptance": "3 marked terms compile; pdftotext shows the index with the right page numbers; round-trip keeps the marks; two compiles settle the numbers",

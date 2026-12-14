@@ -73,6 +73,7 @@ const INLINE_NODE_TYPES = new Set([
   "text",
   "citation",
   "crossReference",
+  "indexEntry",
   "footnote",
   "endnote",
   "mathInline",
@@ -354,6 +355,7 @@ function plainNodeText(node: unknown): string {
 export const ATOM_NODE_TYPES = new Set([
   "citation",
   "crossReference",
+  "indexEntry",
   "footnote",
   "endnote",
   "mathInline",
@@ -438,6 +440,10 @@ export function revisionText(document: SentenceDocument): string {
     if (node.type === "crossReference") {
       const label = node.attrs?.label;
       return typeof label === "string" && label ? `ref: ${label}` : "[cross reference]";
+    }
+    if (node.type === "indexEntry") {
+      const term = node.attrs?.term;
+      return typeof term === "string" && term ? `index: ${term}` : "[index entry]";
     }
     if (node.type === "image" || node.type === "inlineImage") {
       const alt = node.attrs?.alt;
