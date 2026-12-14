@@ -817,7 +817,7 @@
       "n": 49,
       "title": "Gutter and mirror margins",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "geometry gutter=<len>, and inner=/outer= with twoside when mirrored",
       "assertion": "gutter only when non-zero; inner/outer iff mirror margins is on, left/right otherwise",
       "acceptance": "the text block shifts by the gutter on every page; mirrored mode alternates the shift between odd and even pages; round-trip keeps both",
