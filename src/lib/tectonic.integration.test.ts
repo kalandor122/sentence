@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, DEMO_DOCUMENT } from "./defaults";
-import { documentToLatex, latexToDocument } from "./latex";
+import { documentToLatex, latexToDocument, unrepresentableLatexFeatures } from "./latex";
 import { latexDiff } from "./latexDiff";
 import { PARAGRAPH_STYLES, STYLE_LATEX } from "./textStyles";
 import type { DocumentNode, ProjectSettings, SentenceDocument } from "./types";
@@ -119,6 +119,19 @@ function pdfOutlineTitles(pdf: string): string[] {
   return [...text.matchAll(/\/Title\s*(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]+>)/g)].map((match) =>
     pdfStringText(match[1]),
   );
+}
+
+// The number of column specs in a tabular specification: top-level column
+// letters and X columns, ignoring the braces of width and modifier arguments.
+function columnSpecCount(spec: string): number {
+  let depth = 0;
+  let count = 0;
+  for (const character of spec) {
+    if (character === "{") depth += 1;
+    else if (character === "}") depth -= 1;
+    else if (depth === 0 && "lcrXpmb".includes(character)) count += 1;
+  }
+  return count;
 }
 
 function compileFixture(
@@ -806,6 +819,32 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-15 column-width fixture with tabularx",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-15");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-15 assertion: a tabularx target width and exactly one spec per
+      // column.
+      expect(source).toContain("\\begin{tabularx}{\\textwidth}");
+      expect(source).toContain("\\usepackage{tabularx}");
+      const spec = source.match(/\\begin\{tabularx\}\{\\textwidth\}\{(.+)\}$/m)?.[1] ?? "";
+      expect(columnSpecCount(spec)).toBe(2);
+      // The generated tabularx spec is the model's own form, not a
+      // hand-written column specification an Apply would have to warn about.
+      expect(unrepresentableLatexFeatures(source)).toEqual([]);
+      compileFixture("PAR-15");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "keeps the hyphenation-off fixture's long word whole",
     () => {
@@ -902,6 +941,36 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(layout.match(/FIGURE ALPHA/g)).toHaveLength(2);
       expect(layout.match(/FIGURE BETA/g)).toHaveLength(2);
       expect(layout.match(/TABLE GAMMA/g)).toHaveLength(2);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "measures the PAR-15 columns at 40 and 60 percent of the text width",
+    () => {
+      const { pdf } = compileFixture("PAR-15");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], { encoding: "utf8" }).stdout;
+      const page = bbox.split(/<page /)[1] ?? "";
+      const pageWidth = Number(page.match(/width="([\d.]+)"/)?.[1]);
+      const wordX = (text: string) => {
+        const match = page.match(new RegExp(`<word xMin="([\\d.]+)"[^>]*>${text}</word>`));
+        return match ? Number(match[1]) : Number.NaN;
+      };
+      const left = wordX("LEFTA");
+      const right = wordX("RIGHTB");
+      expect(left).toBeGreaterThan(0);
+      expect(right).toBeGreaterThan(left);
+      // The table spans the text block (A4 with one-inch margins) and each
+      // column pads its content with 6pt of \tabcolsep on both sides, so the
+      // first column's share is the distance between the two content starts
+      // with two paddings removed.
+      const textWidth = pageWidth - 2 * 72;
+      const tabcolsep = 6;
+      const firstShare = (right - left - 2 * tabcolsep) / (textWidth - 4 * tabcolsep);
+      expect(firstShare).toBeGreaterThan(0.38);
+      expect(firstShare).toBeLessThan(0.42);
+      expect(1 - firstShare).toBeGreaterThan(0.58);
+      expect(1 - firstShare).toBeLessThan(0.62);
     },
     120_000,
   );

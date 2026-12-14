@@ -12,10 +12,23 @@ function captionText(node: { attrs?: Record<string, unknown> }): string {
   return typeof value === "string" ? value : "";
 }
 
+// Column widths are integer percentages set from the table toolbar. The LaTeX
+// export turns them into tabularx ratios; on the page they size the columns so
+// the control has a visible effect.
+function columnWidthRatios(node: { attrs?: Record<string, unknown> }): number[] | null {
+  const value = node.attrs?.columnWidths;
+  if (!Array.isArray(value) || value.length === 0) return null;
+  return value.every((entry) => typeof entry === "number" && entry > 0) ? (value as number[]) : null;
+}
+
 // The resizable table's node view builds its own <table>, so the visible
 // caption has to be added there. It is not editor content: the toolbar field is
 // the only place to change it, which keeps it out of the table's rows.
 class CaptionTableView extends TableView {
+  // A ratio layout replaces the pixel widths the table view computes, so the
+  // view has to take it back off when the widths are cleared.
+  private ratioLayout = false;
+
   constructor(
     node: ProseMirrorNode,
     cellMinWidth: number,
@@ -24,15 +37,43 @@ class CaptionTableView extends TableView {
   ) {
     super(node, cellMinWidth, view, HTMLAttributes);
     const text = captionText(node);
-    if (!text) return;
-    const caption = document.createElement("caption");
-    caption.className = "table-caption";
-    caption.contentEditable = "false";
-    caption.textContent = text;
-    // Column resizing reads the table's first child as the colgroup, so the
-    // caption goes after it. caption-side: top still paints it above the rows,
-    // and the exported HTML keeps the caption first.
-    this.table.insertBefore(caption, this.colgroup.nextSibling);
+    if (text) {
+      const caption = document.createElement("caption");
+      caption.className = "table-caption";
+      caption.contentEditable = "false";
+      caption.textContent = text;
+      // Column resizing reads the table's first child as the colgroup, so the
+      // caption goes after it. caption-side: top still paints it above the rows,
+      // and the exported HTML keeps the caption first.
+      this.table.insertBefore(caption, this.colgroup.nextSibling);
+    }
+    this.applyColumnRatios(node);
+  }
+
+  update(node: ProseMirrorNode): boolean {
+    if (!super.update(node)) return false;
+    this.applyColumnRatios(node);
+    return true;
+  }
+
+  private applyColumnRatios(node: ProseMirrorNode): void {
+    const widths = columnWidthRatios(node);
+    const columns = Array.from(this.colgroup.children) as HTMLTableColElement[];
+    if (!widths || columns.length !== widths.length) {
+      if (!this.ratioLayout) return;
+      this.ratioLayout = false;
+      for (const column of columns) {
+        if (column.style.width.endsWith("%")) column.style.removeProperty("width");
+      }
+      this.table.style.removeProperty("table-layout");
+      return;
+    }
+    widths.forEach((width, index) => {
+      columns[index].style.width = `${width}%`;
+    });
+    this.table.style.width = "100%";
+    this.table.style.tableLayout = "fixed";
+    this.ratioLayout = true;
   }
 }
 
@@ -132,6 +173,28 @@ export const CaptionTable = Table.extend({
         default: "",
         parseHTML: (element) => element.getAttribute("data-label") ?? "",
         renderHTML: (attributes) => (attributes.label ? { "data-label": attributes.label } : {}),
+      },
+      // Column widths ride on the table node like the caption and label: the
+      // schema drops an attribute it does not know, and the next LaTeX export
+      // would silently lose the tabularx ratios.
+      columnWidths: {
+        default: null,
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-column-widths");
+          if (!raw) return null;
+          try {
+            const parsed: unknown = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.every((value) => typeof value === "number")
+              ? parsed
+              : null;
+          } catch {
+            return null;
+          }
+        },
+        renderHTML: (attributes) =>
+          Array.isArray(attributes.columnWidths) && attributes.columnWidths.length > 0
+            ? { "data-column-widths": JSON.stringify(attributes.columnWidths) }
+            : {},
       },
     };
   },

@@ -324,6 +324,60 @@ describe("CaptionTable", () => {
     editor.destroy();
   });
 
+  it("keeps column widths on the node through a visual edit", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabularx}{\\textwidth}{>{\\hsize=0.8\\hsize\\raggedright\\arraybackslash}X>{\\hsize=1.2\\hsize\\raggedright\\arraybackslash}X}",
+      "\\hline",
+      "LEFTA & RIGHTB \\\\",
+      "\\hline",
+      "\\end{tabularx}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const editor = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: parsed,
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    editor.commands.insertContent("edited");
+    const document = editor.getJSON() as SentenceDocument;
+    const table = document.content.find((node) => node.type === "table");
+    expect(table?.attrs?.columnWidths).toEqual([40, 60]);
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\begin{tabularx}{\\textwidth}");
+    editor.destroy();
+  });
+
+  it("keeps column widths in the table's HTML form and sizes the columns", () => {
+    const editor = createSizedEditor(2, 2);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    editor.commands.updateAttributes("table", { columnWidths: [35, 65] });
+    const html = editor.getHTML();
+    expect(html).toContain('data-column-widths="[35,65]"');
+    // The node view sizes the columns so the width control has a visible
+    // effect, and the cleared attribute gives the content widths back.
+    const columns = editor.view.dom.querySelectorAll("colgroup col");
+    expect((columns[0] as HTMLElement).style.width).toBe("35%");
+    expect((columns[1] as HTMLElement).style.width).toBe("65%");
+    editor.commands.updateAttributes("table", { columnWidths: null });
+    const cleared = editor.view.dom.querySelectorAll("colgroup col");
+    expect((cleared[0] as HTMLElement).style.width).toBe("");
+    const reloaded = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: html,
+    });
+    const table = (reloaded.getJSON() as SentenceDocument).content.find(
+      (node) => node.type === "table",
+    );
+    expect(table?.attrs?.columnWidths).toEqual([35, 65]);
+    editor.destroy();
+    reloaded.destroy();
+  });
+
   it("keeps a spanning \\multicolumn header through a visual edit", () => {
     const source = [
       "\\begin{document}",

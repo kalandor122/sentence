@@ -1,3 +1,5 @@
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { selectedRect, TableMap } from "@tiptap/pm/tables";
 import type { Editor } from "@tiptap/react";
 import {
   AlignCenter,
@@ -10,7 +12,7 @@ import {
   Table2,
   Trash2,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import IconButton from "./IconButton";
 
 interface TableToolbarProps {
@@ -18,6 +20,44 @@ interface TableToolbarProps {
 }
 
 type CellAlign = "left" | "center" | "right";
+
+function tableNode(editor: Editor): ProseMirrorNode | null {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === "table") return node;
+  }
+  return null;
+}
+
+// The visual column under the caret. The table map resolves both colspans and
+// rowspans, so a merged cell names the column it starts in.
+function selectedColumn(editor: Editor): number {
+  return selectedRect(editor.state).left;
+}
+
+// Setting one column's width gives the other columns an equal share of what is
+// left, so the percentages always add up to 100 and every value the field
+// accepts is one the exporter can write.
+function widthsAfter(columnCount: number, column: number, percent: number): number[] {
+  const next = Array.from({ length: columnCount }, () => 0);
+  const others = Array.from({ length: columnCount }, (_, index) => index).filter(
+    (index) => index !== column,
+  );
+  next[column] = percent;
+  if (others.length === 0) {
+    next[column] = 100;
+    return next;
+  }
+  const remaining = 100 - percent;
+  const share = Math.floor(remaining / others.length);
+  let extra = remaining - share * others.length;
+  for (const index of others) {
+    next[index] = share + (extra > 0 ? 1 : 0);
+    if (extra > 0) extra -= 1;
+  }
+  return next;
+}
 
 interface TableActionProps {
   label: string;
@@ -49,18 +89,28 @@ function TableAction({ label, icon, disabled, active, hint, onClick }: TableActi
 }
 
 export default function TableToolbar({ editor }: TableToolbarProps) {
-  if (!editor || !editor.isEditable || !editor.isActive("table")) return null;
+  const active = editor !== null && editor.isEditable && editor.isActive("table");
+  const table = active && editor ? tableNode(editor) : null;
+  const columnCount = table ? TableMap.get(table).width : 0;
+  const column = active && editor ? selectedColumn(editor) : 0;
+  const rawWidths = table?.attrs.columnWidths;
+  const columnWidths =
+    Array.isArray(rawWidths) &&
+    rawWidths.length === columnCount &&
+    rawWidths.every((value) => typeof value === "number")
+      ? (rawWidths as number[])
+      : null;
+  const currentWidth = columnWidths?.[column];
+  // The width field is a draft until blur or Enter: committing on each
+  // keystroke would clamp the "4" of "40" to the minimum before the "0" lands.
+  const [widthDraft, setWidthDraft] = useState<string | null>(null);
+  useEffect(() => {
+    setWidthDraft(null);
+  }, [column, currentWidth]);
 
-  const { $from } = editor.state.selection;
-  let table: ReturnType<typeof $from.node> | null = null;
-  for (let depth = $from.depth; depth > 0; depth -= 1) {
-    const node = $from.node(depth);
-    if (node.type.name === "table") {
-      table = node;
-      break;
-    }
-  }
-  const headerRow = table?.firstChild?.firstChild?.type.name === "tableHeader";
+  if (!editor || !active || !table) return null;
+
+  const headerRow = table.firstChild?.firstChild?.type.name === "tableHeader";
   const inHeaderRow = editor.isActive("tableHeader");
   const cellAttributes = editor.getAttributes(editor.isActive("tableHeader") ? "tableHeader" : "tableCell");
   const align: CellAlign =
@@ -69,6 +119,9 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   const caption = typeof currentCaption === "string" ? currentCaption : "";
   const currentLabel = editor.getAttributes("table").label;
   const label = typeof currentLabel === "string" ? currentLabel : "";
+  // Keep every column positive, so the field cannot ask for a ratio the
+  // exporter would reject.
+  const widthBounds = { min: 5, max: Math.max(5, 100 - 5 * (columnCount - 1)) };
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Table tools">
@@ -105,6 +158,54 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
           <AlignRight size={15} />
         </IconButton>
       </div>
+      {columnCount > 1 ? (
+        <div className="table-toolbar-group" role="group" aria-label="Column width">
+          <label className="table-toolbar-caption table-toolbar-width">
+            Width %
+            <input
+              type="number"
+              aria-label="Column width percent"
+              min={widthBounds.min}
+              max={widthBounds.max}
+              step={5}
+              placeholder="Auto"
+              value={widthDraft ?? (currentWidth === undefined ? "" : String(currentWidth))}
+              onChange={(event) => setWidthDraft(event.target.value)}
+              onBlur={(event) => {
+                const value = event.target.value.trim();
+                if (value === "") {
+                  editor.commands.updateAttributes("table", { columnWidths: null });
+                } else {
+                  const percent = Math.min(
+                    widthBounds.max,
+                    Math.max(widthBounds.min, Number.parseInt(value, 10) || widthBounds.min),
+                  );
+                  editor.commands.updateAttributes("table", {
+                    columnWidths: widthsAfter(columnCount, column, percent),
+                  });
+                }
+                setWidthDraft(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                event.currentTarget.blur();
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="table-toolbar-action"
+            title="Size columns to their content"
+            aria-label="Size columns to their content"
+            // Keep the editor selection while a ribbon control is clicked.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => editor.chain().focus().updateAttributes("table", { columnWidths: null }).run()}
+          >
+            Auto
+          </button>
+        </div>
+      ) : null}
       <div className="table-toolbar-group" role="group" aria-label="Table options">
         <label className="table-toolbar-caption">
           Label

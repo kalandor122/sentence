@@ -572,6 +572,17 @@ function wrapWidthFraction(node: DocumentNode): number {
   return WRAP_WIDTHS.includes(value) ? value : DEFAULT_WRAP_WIDTH;
 }
 
+// A table with preferred column widths is written as a tabularx, which needs
+// its package in the preamble. The widths themselves are validated by
+// tableColumnWidths, so a malformed attribute does not load a package the
+// export will not use.
+function nodesContainColumnWidths(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) =>
+    node.type === "table"
+      ? tableColumnWidths(node) !== null
+      : nodesContainColumnWidths(node.content),
+  );
+}
 // The preview renders colour commands inside a formula, so the export has to
 // load xcolor whenever one appears in math as well as in a text mark.
 const MATH_COLOR_COMMAND =
@@ -1278,10 +1289,53 @@ function tableCellToLatex(
   return align === columnAlign ? merged : `\\multicolumn{1}{${align}}{${merged}}`;
 }
 
-function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
-  const rows = (node.content ?? [])
+function tableRows(node: DocumentNode): DocumentNode[][] {
+  return (node.content ?? [])
     .filter((row) => row.type === "tableRow")
     .map((row) => (row.content ?? []).filter((cell) => cell.type === "tableCell" || cell.type === "tableHeader"));
+}
+
+// Word's Cell Size group gives a table's columns a preferred width. A plain
+// tabular has no width to put it in, so a width table becomes a tabularx: every
+// column is an X column and its share of the text width is the \hsize
+// multiplier in the column modifier. The model keeps integer percentages, which
+// also survive a source round trip.
+function tableColumnWidths(node: DocumentNode): number[] | null {
+  const value = node.attrs?.columnWidths;
+  if (!Array.isArray(value)) return null;
+  const columnCount = Math.max(
+    1,
+    ...tableRows(node).map((row) => row.reduce((count, cell) => count + tableCellSpan(cell), 0)),
+  );
+  if (value.length !== columnCount) return null;
+  const widths = value.map((entry) => (typeof entry === "number" ? entry : Number.NaN));
+  if (widths.some((width) => !Number.isFinite(width) || width <= 0)) return null;
+  const total = widths.reduce((sum, width) => sum + width, 0);
+  return widths.map((width) => (width / total) * 100);
+}
+
+function formatHsize(value: number): string {
+  return String(Number(value.toFixed(4)));
+}
+
+// tabularx divides the text width between the X columns, so a column's share is
+// its percentage of that division: two 40/60 columns write 0.8 and 1.2, because
+// each default share is half the text width. The alignment command keeps the
+// cell alignment the tabular form would have written, and \arraybackslash keeps
+// `\\` a row break inside the modifier.
+function tabularxSpec(widths: number[], aligns: Array<LatexColumnAlign | undefined>): string {
+  return widths
+    .map((width, index) => {
+      const align = aligns[index] ?? "l";
+      const alignment =
+        align === "c" ? "\\centering" : align === "r" ? "\\raggedleft" : "\\raggedright";
+      return `>{\\hsize=${formatHsize((width / 100) * widths.length)}\\hsize${alignment}\\arraybackslash}X`;
+    })
+    .join("");
+}
+
+function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
+  const rows = tableRows(node);
   const placedRows = placeTableCells(rows);
   const columnCount = Math.max(
     1,
@@ -1339,16 +1393,19 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     label ? `\\label{${label}}` : "",
   ].filter(Boolean);
   const captionBelow = (settings.tableCaptionPosition ?? "top") === "bottom";
+  const widths = tableColumnWidths(node);
   return [
     `\\begin{table}[${placement}]`,
     "\\centering",
     ...(captionBelow ? [] : captionLines),
     headerRow ? "" : "% Sentence table header: none",
-    `\\begin{tabular}{${columnAligns.join("")}}`,
+    widths
+      ? `\\begin{tabularx}{\\textwidth}{${tabularxSpec(widths, columnAligns)}}`
+      : `\\begin{tabular}{${columnAligns.join("")}}`,
     "\\hline",
     body,
     "\\hline",
-    "\\end{tabular}",
+    widths ? "\\end{tabularx}" : "\\end{tabular}",
     ...(captionBelow ? captionLines : []),
     "\\end{table}",
   ].filter(Boolean).join("\n");
@@ -2245,6 +2302,9 @@ export function documentToLatex(
   // document without keep-with-next must not gain it.
   const usesNeedspace = nodesUseKeepWithNext(content);
   const usesRowSpan = nodesContainRowSpan(content);
+  // A table with preferred column widths is a tabularx, and that environment
+  // has to be loaded before the body.
+  const usesTabularx = nodesContainColumnWidths(content);
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
@@ -2264,7 +2324,7 @@ export function documentToLatex(
 ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
-${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
+${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
@@ -3226,6 +3286,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "table",
   "table*",
   "tabular",
+  "tabularx",
   "verbatim",
 ]);
 
@@ -3998,12 +4059,13 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
 
 // A tabular may hold another tabular (a list inside a cell), so the outer
 // environment ends at its matching \end{tabular}, not at the first one.
+// tabularx nests the same way, so both names count towards the same depth.
 function matchingTabularEnd(block: string, from: number): number {
   let depth = 1;
-  const pattern = /\\begin\{tabular\}|\\end\{tabular\}/g;
+  const pattern = /\\begin\{tabularx?\}|\\end\{tabularx?\}/g;
   pattern.lastIndex = from;
   for (let match = pattern.exec(block); match; match = pattern.exec(block)) {
-    depth += match[0] === "\\begin{tabular}" ? 1 : -1;
+    depth += match[0].startsWith("\\begin") ? 1 : -1;
     if (depth === 0) return match.index;
   }
   return -1;
@@ -4011,11 +4073,27 @@ function matchingTabularEnd(block: string, from: number): number {
 
 // A column spec keeps its braces: p{4cm}, @{} and >{...} all wrap arguments,
 // so stopping at the first } would leave part of the spec in the first cell.
-function tabularContent(block: string): { spec: string; body: string } | null {
-  const begin = block.indexOf("\\begin{tabular}");
-  if (begin < 0) return null;
-  let index = begin + "\\begin{tabular}".length;
+// tabularx puts its target width in a brace group ahead of the column spec.
+function tabularContent(block: string): {
+  environment: "tabular" | "tabularx";
+  spec: string;
+  body: string;
+  start: number;
+  end: number;
+} | null {
+  const begin = block.match(/\\begin\{(tabularx?)\}/);
+  if (!begin) return null;
+  const environment = begin[1] as "tabular" | "tabularx";
+  const start = begin.index ?? 0;
+  let index = start + begin[0].length;
   while (index < block.length && /\s/.test(block[index])) index += 1;
+  if (environment === "tabularx") {
+    const width = columnSpecGroup(block, index);
+    if (!width) return null;
+    index = width.end;
+    // A hand-written source may put the column spec on the next line.
+    while (index < block.length && /\s/.test(block[index])) index += 1;
+  }
   let spec = "";
   if (block[index] === "{") {
     const close = findMatchingBrace(block, index);
@@ -4025,7 +4103,7 @@ function tabularContent(block: string): { spec: string; body: string } | null {
   }
   const end = matchingTabularEnd(block, index);
   if (end < 0) return null;
-  return { spec, body: block.slice(index, end) };
+  return { environment, spec, body: block.slice(index, end), start, end };
 }
 
 function columnSpecGroup(source: string, start: number): { content: string; end: number } | null {
@@ -4084,6 +4162,112 @@ function columnSpecAligns(spec: string): LatexColumnAlign[] {
     index += 1;
   }
   return aligns;
+}
+
+interface TabularxColumn {
+  align: LatexColumnAlign;
+  // The \hsize multiplier: 1 is the default equal share of the text width.
+  multiplier: number;
+  // Only X columns take a width ratio; a fixed l, c, r or p column does not.
+  x: boolean;
+}
+
+// tabularx X columns carry their alignment and width share in a >{...}
+// modifier. Read the modifiers in front of each X so a source round trip keeps
+// both the ratios and the per-column alignment, and count fixed columns so the
+// row-width check still knows how many columns the table declares.
+function tabularxColumnLayout(spec: string): TabularxColumn[] {
+  const columns: TabularxColumn[] = [];
+  let index = 0;
+  let modifier = "";
+  while (index < spec.length) {
+    const character = spec[index];
+    if (character === "\\") {
+      index += 2;
+      continue;
+    }
+    if (character === "{") {
+      const group = columnSpecGroup(spec, index);
+      index = group ? group.end : spec.length;
+      continue;
+    }
+    if (character === ">") {
+      const group = columnSpecGroup(spec, index + 1);
+      if (group) {
+        modifier = group.content;
+        index = group.end;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+    if (character === "X") {
+      const hsize = modifier.match(/\\hsize\s*=\s*([0-9]*\.?[0-9]+)\s*\\hsize/);
+      const multiplier = hsize ? Number(hsize[1]) : 1;
+      columns.push({
+        align: modifier.includes("\\raggedleft")
+          ? "r"
+          : modifier.includes("\\centering")
+            ? "c"
+            : "l",
+        multiplier: Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1,
+        x: true,
+      });
+      modifier = "";
+      index += 1;
+      continue;
+    }
+    if (character === "l" || character === "c" || character === "r") {
+      columns.push({ align: character, multiplier: 1, x: false });
+      modifier = "";
+      index += 1;
+      continue;
+    }
+    // p, m and b are fixed columns: they take a width but no ratio, and they
+    // align to the left edge of that box.
+    if (character === "p" || character === "m" || character === "b") {
+      columns.push({ align: "l", multiplier: 1, x: false });
+      index += 1;
+      const width = columnSpecGroup(spec, index);
+      if (width) index = width.end;
+      modifier = "";
+      continue;
+    }
+    if (character === "*") {
+      index += 1;
+      const count = columnSpecGroup(spec, index);
+      if (!count) continue;
+      index = count.end;
+      const repeated = columnSpecGroup(spec, index);
+      if (!repeated) continue;
+      index = repeated.end;
+      const repeats = Math.min(64, Number.parseInt(count.content, 10) || 0);
+      for (let repeat = 0; repeat < repeats; repeat += 1) {
+        columns.push(...tabularxColumnLayout(repeated.content));
+      }
+      modifier = "";
+      continue;
+    }
+    index += 1;
+  }
+  return columns;
+}
+
+// Ratios come back as integer percentages so the model stays independent of
+// how many columns the table has: 0.8 and 1.2 in two columns are 40 and 60.
+// Largest remainders make the shares add up to exactly 100.
+function percentageShares(multipliers: number[]): number[] {
+  const total = multipliers.reduce((sum, value) => sum + value, 0);
+  const exact = multipliers.map((value) => (value / total) * 100);
+  const shares = exact.map((value) => Math.floor(value));
+  const remainder = 100 - shares.reduce((sum, value) => sum + value, 0);
+  const byFraction = exact
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((left, right) => right.fraction - left.fraction);
+  for (let step = 0; step < remainder; step += 1) {
+    shares[byFraction[step % byFraction.length].index] += 1;
+  }
+  return shares;
 }
 
 function splitTableRow(row: string): string[] {
@@ -5454,7 +5638,7 @@ export function latexToDocument(
       content.push({ type: "horizontalRule" });
       continue;
     }
-    if (/^\\begin\{(?:table|tabular)\}/.test(block)) {
+    if (/^\\begin\{(?:table|tabularx?)\}/.test(block)) {
       const tabular = tabularContent(block);
       // Booktabs and \hline rules are row separators, not cell text: drop them
       // so a hand-written ruled table imports as its rows instead of rows that
@@ -5463,23 +5647,21 @@ export function latexToDocument(
         /\\(?:toprule|midrule|bottomrule|hline|addlinespace|cmidrule)(?![a-zA-Z])(?:\([^)]*\))?(?:\{[^}]*\})?/g,
         "",
       );
-      const columnAligns = columnSpecAligns(tabular?.spec ?? "").map((char) =>
-        char === "c" ? "center" : char === "r" ? "right" : "left",
+      // tabularx keeps each column's alignment and width share in the modifier
+      // ahead of its X, so read the layout from the spec instead of a bare
+      // column letter.
+      const layout = tabular?.environment === "tabularx" ? tabularxColumnLayout(tabular.spec) : null;
+      const columnAligns = (layout ? layout.map((column) => column.align) : columnSpecAligns(tabular?.spec ?? "")).map(
+        (align) => (align === "c" ? "center" : align === "r" ? "right" : "left"),
       );
       // A caption may hold escaped braces such as \{x\}, so a plain [^}]* match
       // would stop before the real closing brace and keep its backslash.
       // The frame around the tabular is where the table's own \caption and
       // \label live: a caption written inside a cell (a picture on a minipage
       // with \captionof) belongs to that picture, not to the table.
-      const tabularStart = block.indexOf("\\begin{tabular}");
-      const tabularEnd =
-        tabularStart >= 0
-          ? matchingTabularEnd(block, tabularStart + "\\begin{tabular}".length)
-          : -1;
-      const tableFrame =
-        tabularStart >= 0 && tabularEnd > tabularStart
-          ? block.slice(0, tabularStart) + block.slice(tabularEnd)
-          : block;
+      const tableFrame = tabular
+        ? block.slice(0, tabular.start) + block.slice(tabular.end)
+        : block;
       const caption = commandArgument(tableFrame, "\\caption");
       // A table's \label names the target of a \ref. It is metadata on the
       // table node, not cell text, so the next Refresh from visual keeps it.
@@ -5533,9 +5715,14 @@ export function latexToDocument(
           return grid;
         });
         const coveredRows: boolean[][] = rowCells.map(() => []);
-        const attrs: Record<string, string> = {};
+        const attrs: Record<string, string | number[]> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
+        // A ratio spec only describes the model when every column is an X: a
+        // fixed l, c, r or p column has a width the percentages cannot express.
+        if (layout && layout.length > 0 && layout.every((column) => column.x)) {
+          attrs.columnWidths = percentageShares(layout.map((column) => column.multiplier));
+        }
         content.push({
           type: "table",
           ...(Object.keys(attrs).length > 0 ? { attrs } : {}),

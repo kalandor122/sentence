@@ -247,7 +247,7 @@
       "n": 15,
       "title": "Table column widths",
       "batch": "R2",
-      "status": "gap",
+      "status": "done",
       "idiom": "tabularx with X ratio columns",
       "assertion": "\\begin{tabularx}{\\textwidth} and exactly one spec per column",
       "acceptance": "40/60 fixture measures 40%/60% of the text width in the PDF",

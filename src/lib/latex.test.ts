@@ -39,6 +39,19 @@ const settings: ProjectSettings = {
   author: "Ada Lovelace",
 };
 
+// The number of column specs in a tabular specification: top-level column
+// letters and X columns, ignoring the braces of width and modifier arguments.
+function columnSpecCount(spec: string): number {
+  let depth = 0;
+  let count = 0;
+  for (const character of spec) {
+    if (character === "{") depth += 1;
+    else if (character === "}") depth -= 1;
+    else if (depth === 0 && "lcrXpmb".includes(character)) count += 1;
+  }
+  return count;
+}
+
 describe("LaTeX generation", () => {
   it("treats a title heading as the title after an image above it", () => {
     const document: SentenceDocument = {
@@ -2687,6 +2700,78 @@ describe("LaTeX generation", () => {
     for (const row of cells) {
       expect(exported).toContain(`${row.join(" & ")} \\\\`);
     }
+  });
+
+  it("writes a table with column widths as tabularx X ratio columns", () => {
+    const cell = (text: string) => ({
+      type: "tableCell",
+      content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          attrs: { columnWidths: [40, 60] },
+          content: [
+            { type: "tableRow", content: [cell("LEFTA"), cell("RIGHTB")] },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{tabularx}");
+    const spec = latex.match(/\\begin\{tabularx\}\{\\textwidth\}\{(.+)\}/)?.[1] ?? "";
+    // Each column is one X whose \hsize is its share of half the text width:
+    // 0.4 * 2 = 0.8 and 0.6 * 2 = 1.2.
+    expect(spec).toBe(
+      ">{\\hsize=0.8\\hsize\\raggedright\\arraybackslash}X>{\\hsize=1.2\\hsize\\raggedright\\arraybackslash}X",
+    );
+    // The assertion: exactly one spec per column.
+    expect(columnSpecCount(spec)).toBe(2);
+    expect(latex).toContain("\\end{tabularx}");
+    expect(latex).not.toContain("\\begin{tabular}{");
+  });
+
+  it("round-trips tabularx column widths and alignment", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabularx}{\\textwidth}{>{\\hsize=0.8\\hsize\\raggedright\\arraybackslash}X>{\\hsize=1.2\\hsize\\centering\\arraybackslash}X}",
+      "\\hline",
+      "LEFTA & RIGHTB \\\\",
+      "\\hline",
+      "\\end{tabularx}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const table = parsed.content[0];
+    expect(table?.attrs?.columnWidths).toEqual([40, 60]);
+    expect(table?.content?.[0]?.content?.[1]?.attrs).toEqual({ align: "center" });
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain(
+      "\\begin{tabularx}{\\textwidth}{>{\\hsize=0.8\\hsize\\raggedright\\arraybackslash}X>{\\hsize=1.2\\hsize\\centering\\arraybackslash}X}",
+    );
+    expect(latexToDocument(exported, DEFAULT_SETTINGS).document).toEqual(parsed);
+  });
+
+  it("reads a plain tabularx X spec as equal column widths", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      // LaTeX allows the column spec on the line after the target width.
+      "\\begin{tabularx}{\\textwidth}",
+      "{XX}",
+      "LEFTA & RIGHTB \\\\",
+      "\\end{tabularx}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(latexToDocument(source, DEFAULT_SETTINGS).document.content[0]?.attrs?.columnWidths).toEqual([
+      50, 50,
+    ]);
   });
 
   it("keeps empty rows in a one-column table through a source round trip", () => {

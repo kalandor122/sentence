@@ -820,6 +820,12 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* The width field holds a percentage, not a caption: a caption-sized field
+   would push the label and caption fields out of the toolbar. */
+.table-toolbar-width input {
+  width: 56px;
+}
+
 .ribbon-group {
   position: relative;
   display: grid;
