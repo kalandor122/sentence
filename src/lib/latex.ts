@@ -518,7 +518,14 @@ function sentenceBoxParagraph(fill: string, frame: string, body: string): Docume
   const widow = plain
     .trim()
     .match(/^\\widowpenalty=10000\\clubpenalty=10000\s*([\s\S]*)$/);
-  const text = (widow ? widow[1] : plain).trim();
+  let text = (widow ? widow[1] : plain).trim();
+  const typographyAttrs: Record<string, string | number> = {};
+  for (;;) {
+    const typography = parseTypographyGroup(text);
+    if (!typography) break;
+    Object.assign(typographyAttrs, typography.attrs);
+    text = typography.body.trim();
+  }
   if (/^\\begin\{/.test(text) || parseHeadingBlock(text) || /\n[ \t]*\n/.test(text)) {
     throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
   }
@@ -533,6 +540,7 @@ function sentenceBoxParagraph(fill: string, frame: string, body: string): Docume
     type: "paragraph",
     attrs: {
       ...attrs,
+      ...typographyAttrs,
       ...(textAlign ? { textAlign } : {}),
       ...(widow || widowGrouped ? { widowOrphanControl: true } : {}),
     },
@@ -2113,6 +2121,163 @@ function containsListLabel(nodes: DocumentNode[] | undefined, inTable = false): 
   });
 }
 
+type SpecialIndentKind = "firstLine" | "hanging";
+
+function nonNegativeNumber(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function formatCmValue(value: number): string {
+  return `${Number(value.toFixed(4))}cm`;
+}
+
+function formatLineSpread(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000;
+  return Number.isInteger(rounded) ? `${rounded}.0` : String(rounded);
+}
+
+function parseCmValue(value: string): number | null {
+  const match = value.trim().match(/^(\d+(?:\.\d+)?)\s*cm$/);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+interface ParagraphIndentation {
+  left: number;
+  right: number;
+  special: SpecialIndentKind | null;
+  by: number;
+  lineSpacing: number | null;
+}
+
+function paragraphIndentation(node: DocumentNode): ParagraphIndentation {
+  const left = nonNegativeNumber(node.attrs?.leftIndent);
+  const right = nonNegativeNumber(node.attrs?.rightIndent);
+  const special =
+    node.attrs?.specialIndent === "firstLine" || node.attrs?.specialIndent === "hanging"
+      ? node.attrs.specialIndent
+      : null;
+  const by = nonNegativeNumber(node.attrs?.specialIndentBy);
+  const rawSpread = Number(node.attrs?.lineSpacing);
+  const lineSpacing =
+    Number.isFinite(rawSpread) && rawSpread > 0 && rawSpread !== 1 ? rawSpread : null;
+  return { left, right, special, by, lineSpacing };
+}
+
+function paragraphAdjustwidth(node: DocumentNode): { left: number; right: number } | null {
+  if (node.type !== "paragraph") return null;
+  const { left, right } = paragraphIndentation(node);
+  return left > 0 || right > 0 ? { left, right } : null;
+}
+
+function adjustwidthBlock(left: number, right: number, body: string): string {
+  return `\\begin{adjustwidth}{${formatCmValue(left)}}{${formatCmValue(right)}}\n${body}\n\\end{adjustwidth}`;
+}
+
+function wrapParagraphTypography(node: DocumentNode, body: string): string {
+  const { special, by, lineSpacing } = paragraphIndentation(node);
+  if (!special && lineSpacing === null) return body;
+  const declarations: string[] = [];
+  if (lineSpacing !== null) {
+    declarations.push(`\\linespread{${formatLineSpread(lineSpacing)}}\\selectfont`);
+  }
+  if (special === "firstLine") {
+    declarations.push(`\\setlength{\\parindent}{${formatCmValue(by)}}`);
+  } else if (special === "hanging") {
+    declarations.push(
+      `\\setlength{\\hangindent}{${formatCmValue(by)}}\\setlength{\\hangafter}{1}`,
+    );
+  }
+  return `{${declarations.join("")}\n${body}\n\\par}`;
+}
+
+function paragraphBodyToLatex(node: DocumentNode, settings: ProjectSettings): string {
+  // A Caption paragraph is a non-floating caption: \captionof prints the
+  // figure number and text without turning the paragraph into a float.
+  const caption = attribute(node, "style") === "caption";
+  // An empty paragraph is a pressed Enter. TeX drops blank lines, so the
+  // visual page would be the only place the gap existed; one baselineskip
+  // of space makes the PDF show it too. An empty caption keeps its style:
+  // an empty \captionof still prints the figure number. A boxed empty
+  // paragraph is a shaded line the user drew, so it keeps one strutted
+  // line inside the box instead of collapsing to the same gap.
+  const box = paragraphBoxTokens(node);
+  if (isBlankParagraph(node) && !caption) {
+    return box
+      ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n\\mbox{\\strut}\n\\end{sentencebox}`
+      : "\\vspace{\\baselineskip}";
+  }
+  const dropCap = dropCapToLatex(node, settings);
+  const text = dropCap
+    ? `${dropCap.prefix}${dropCap.body}`
+    : caption
+      ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
+      : inlineContent(node.content, settings);
+  const styled = wrapParagraphTypography(node, text);
+  const aligned = wrapAlignment(node, styled, settings, widowOrphanPenalties(node));
+  const body = box
+    ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n${aligned}\n\\end{sentencebox}`
+    : aligned;
+  // The \nopagebreak follows the paragraph itself, so Space after stays
+  // after the penalty: a break is forbidden between the two paragraphs,
+  // and the importer still reads the trailing \vspace as this paragraph's.
+  return withKeepWithNext(node, body);
+}
+
+function paragraphToLatex(node: DocumentNode, settings: ProjectSettings): string {
+  // Word-style per-paragraph spacing: \vspace* blocks between paragraphs.
+  const before = Number(node.attrs?.spaceBefore) || 0;
+  const after = Number(node.attrs?.spaceAfter) || 0;
+  const out: string[] = [];
+  if (before > 0) out.push(`\\vspace*{${before.toFixed(1)}pt}`, "");
+  out.push(paragraphBodyToLatex(node, settings));
+  if (after > 0) out.push("", `\\vspace*{${after.toFixed(1)}pt}`);
+  return out.join("\n");
+}
+
+// Spacing before the first and after the last paragraph in an adjustwidth run
+// sits outside the environment, where it stays vertical glue as usual; spacing
+// between paragraphs inside the run stays between them.
+function adjustwidthRunToLatex(paragraphs: DocumentNode[], settings: ProjectSettings): string {
+  const first = paragraphs[0];
+  const last = paragraphs[paragraphs.length - 1];
+  const inner = paragraphs
+    .map((paragraph, index) => {
+      const before = Number(paragraph.attrs?.spaceBefore) || 0;
+      const after = Number(paragraph.attrs?.spaceAfter) || 0;
+      const parts: string[] = [];
+      if (index > 0 && before > 0) parts.push(`\\vspace*{${before.toFixed(1)}pt}`, "");
+      parts.push(paragraphBodyToLatex(paragraph, settings));
+      if (index < paragraphs.length - 1 && after > 0) {
+        parts.push("", `\\vspace*{${after.toFixed(1)}pt}`);
+      }
+      return parts.join("\n");
+    })
+    .join("\n\n");
+  const left = paragraphIndentation(first).left;
+  const right = paragraphIndentation(first).right;
+  const out: string[] = [];
+  const before = Number(first.attrs?.spaceBefore) || 0;
+  const after = Number(last.attrs?.spaceAfter) || 0;
+  if (before > 0) out.push(`\\vspace*{${before.toFixed(1)}pt}`, "");
+  out.push(adjustwidthBlock(left, right, inner));
+  if (after > 0) out.push("", `\\vspace*{${after.toFixed(1)}pt}`);
+  return out.join("\n");
+}
+
+function nodesContainAdjustwidth(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "table") return false;
+    if (node.type === "paragraph") {
+      const { left, right } = paragraphIndentation(node);
+      return left > 0 || right > 0;
+    }
+    return nodesContainAdjustwidth(node.content);
+  });
+}
+
 // `nested` marks a block inside a list, a quote or another container: a figure
 // there cannot become a wrapfigure, so the plain float is written instead.
 function blockToLatex(
@@ -2126,42 +2291,9 @@ function blockToLatex(
       // Kept verbatim: this is LaTeX Sentence does not model, printed as-is.
       return verbatimText(node.content);
     case "paragraph": {
-      // A Caption paragraph is a non-floating caption: \captionof prints the
-      // figure number and text without turning the paragraph into a float.
-      const caption = attribute(node, "style") === "caption";
-      // An empty paragraph is a pressed Enter. TeX drops blank lines, so the
-      // visual page would be the only place the gap existed; one baselineskip
-      // of space makes the PDF show it too. An empty caption keeps its style:
-      // an empty \captionof still prints the figure number. A boxed empty
-      // paragraph is a shaded line the user drew, so it keeps one strutted
-      // line inside the box instead of collapsing to the same gap.
-      const box = paragraphBoxTokens(node);
-      if (isBlankParagraph(node) && !caption) {
-        return box
-          ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n\\mbox{\\strut}\n\\end{sentencebox}`
-          : "\\vspace{\\baselineskip}";
-      }
-      const dropCap = dropCapToLatex(node, settings);
-      const text = dropCap
-        ? `${dropCap.prefix}${dropCap.body}`
-        : caption
-          ? `${STYLE_LATEX.caption}{${inlineContent(node.content, settings)}}`
-          : inlineContent(node.content, settings);
-      const aligned = wrapAlignment(node, text, settings, widowOrphanPenalties(node));
-      const body = box
-        ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n${aligned}\n\\end{sentencebox}`
-        : aligned;
-      // Word-style per-paragraph spacing: space* blocks between paragraphs.
-      const before = Number(node.attrs?.spaceBefore) || 0;
-      const after = Number(node.attrs?.spaceAfter) || 0;
-      const out: string[] = [];
-      if (before > 0) out.push(`\\vspace*{${before.toFixed(1)}pt}`, "");
-      // The \nopagebreak follows the paragraph itself, so Space after stays
-      // after the penalty: a break is forbidden between the two paragraphs,
-      // and the importer still reads the trailing \vspace as this paragraph's.
-      out.push(withKeepWithNext(node, body));
-      if (after > 0) out.push("", `\\vspace*{${after.toFixed(1)}pt}`);
-      return out.join("\n");
+      const rendered = paragraphToLatex(node, settings);
+      const adjust = paragraphAdjustwidth(node);
+      return adjust ? adjustwidthBlock(adjust.left, adjust.right, rendered) : rendered;
     }
     case "heading": {
       const level = Number(node.attrs?.level ?? 1);
@@ -2758,44 +2890,75 @@ export function documentToLatex(
   const restartLineNumbers =
     lineNumbers && settings.lineNumberRestart === "eachSection";
   type BodyChunk = { kind: "text" | "boundary" | "fullWidth"; latex: string };
-  const bodyChunks: BodyChunk[] = bodyNodes
-    .map((node, index): BodyChunk => {
-      if (node.type === "sectionBreak") {
-        hasSectionBreaks = true;
-        sectionIndex += 1;
-        sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
-        return { kind: "boundary", latex: `\\newgeometry{${marginGeometry(sectionMargins)}}` };
+  let bodyChunks: BodyChunk[] = [];
+  for (let index = 0; index < bodyNodes.length; index += 1) {
+    const node = bodyNodes[index];
+    if (node.type === "sectionBreak") {
+      hasSectionBreaks = true;
+      sectionIndex += 1;
+      sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
+      bodyChunks.push({
+        kind: "boundary",
+        latex: `\\newgeometry{${marginGeometry(sectionMargins)}}`,
+      });
+      continue;
+    }
+    // Consecutive paragraphs with the same Left/Right indent share one
+    // adjustwidth block, so a run of indented paragraphs stays one contiguous
+    // indented passage instead of an environment per paragraph.
+    const adjust = paragraphAdjustwidth(node);
+    if (adjust) {
+      let end = index + 1;
+      while (end < bodyNodes.length) {
+        const next = bodyNodes[end];
+        const nextAdjust = paragraphAdjustwidth(next);
+        if (
+          !nextAdjust ||
+          nextAdjust.left !== adjust.left ||
+          nextAdjust.right !== adjust.right
+        ) {
+          break;
+        }
+        end += 1;
       }
-      // The reset stands in its own block before the heading, where lineno
-      // restarts the count for the heading line itself. The blank line keeps
-      // it separate even when the heading is wrapped in an alignment group, so
-      // the importer can drop it and the heading still parses alone.
-      const reset =
-        restartLineNumbers &&
-        node.type === "heading" &&
-        Number(node.attrs?.level ?? 1) <= 1
-          ? "\\linenumbers*\n\n"
-          : "";
-      const part = reset + blockToLatex(node, settings);
-      // A break also needs the box when another break follows it, wherever it
-      // sits: the page it starts would otherwise stay empty and TeX drops it,
-      // so the blank sheet the editor draws never reaches the PDF.
-      const filler =
-        shipsPage(node) &&
-        ((!bibliography && !usesEndnotes) || index < firstTrailingBreak) &&
-        followedByPageBreak(bodyNodes, index, shipsPage)
-          ? "\n\n\\mbox{}"
-          : "";
-      // multicols rejects every float, a starred figure included. The
-      // full-width figure is written between two column environments instead,
-      // where it spans the page as it did under the class option.
-      const spansColumns =
-        settings.columns === "two" &&
-        node.type === "image" &&
-        attribute(node, "env") === "figure*";
-      return { kind: spansColumns ? "fullWidth" : "text", latex: part + filler };
-    })
-    .filter((chunk) => chunk.latex.trim().length > 0);
+      const inner = bodyNodes.slice(index, end);
+      bodyChunks.push({
+        kind: "text",
+        latex: adjustwidthRunToLatex(inner, settings),
+      });
+      index = end - 1;
+      continue;
+    }
+    // The reset stands in its own block before the heading, where lineno
+    // restarts the count for the heading line itself. The blank line keeps
+    // it separate even when the heading is wrapped in an alignment group, so
+    // the importer can drop it and the heading still parses alone.
+    const reset =
+      restartLineNumbers &&
+      node.type === "heading" &&
+      Number(node.attrs?.level ?? 1) <= 1
+        ? "\\linenumbers*\n\n"
+        : "";
+    const part = reset + blockToLatex(node, settings);
+    // A break also needs the box when another break follows it, wherever it
+    // sits: the page it starts would otherwise stay empty and TeX drops it,
+    // so the blank sheet the editor draws never reaches the PDF.
+    const filler =
+      shipsPage(node) &&
+      ((!bibliography && !usesEndnotes) || index < firstTrailingBreak) &&
+      followedByPageBreak(bodyNodes, index, shipsPage)
+        ? "\n\n\\mbox{}"
+        : "";
+    // multicols rejects every float, a starred figure included. The
+    // full-width figure is written between two column environments instead,
+    // where it spans the page as it did under the class option.
+    const spansColumns =
+      settings.columns === "two" &&
+      node.type === "image" &&
+      attribute(node, "env") === "figure*";
+    bodyChunks.push({ kind: spansColumns ? "fullWidth" : "text", latex: part + filler });
+  }
+  bodyChunks = bodyChunks.filter((chunk) => chunk.latex.trim().length > 0);
   if (settings.columns === "two" && bibliography) {
     bodyChunks.push({ kind: "text", latex: bibliography });
   }
@@ -2981,6 +3144,7 @@ export function documentToLatex(
   // A table with preferred column widths is a tabularx, and that environment
   // has to be loaded before the body.
   const usesTabularx = nodesContainColumnWidths(content);
+  const usesAdjustwidth = nodesContainAdjustwidth(content);
   const shadedHeader = nodesContainHeaderShade(content);
   // A chosen bullet or number format is an enumitem label=, so the package is
   // only written when a list actually carries one. A list that outgrows
@@ -3008,7 +3172,7 @@ export function documentToLatex(
 ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
-${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}\\usepackage{booktabs}
+${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
@@ -5908,6 +6072,21 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
     lineNumberChange = true;
   }
   if (lineNumberChange) features.push("a mid-document line numbering change");
+  // Paragraph indents are centimetres in the visual model. An adjustwidth
+  // dimension in any other unit (or a hand-written parindent/hangindent that
+  // is not a clean centimetre value) would be silently rounded away, so report
+  // it.
+  const adjustwidthBlocks = [
+    ...numberedBody.matchAll(/\\begin\{adjustwidth\}\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g),
+  ];
+  const hasHandWrittenIndent =
+    adjustwidthBlocks.some(
+      (match) => parseCmValue(match[1]) === null || parseCmValue(match[2]) === null,
+    ) ||
+    [...numberedBody.matchAll(/\\setlength\{\\(?:parindent|hangindent)\}\{([^{}]*)\}/g)].some(
+      (match) => parseCmValue(match[1]) === null,
+    );
+  if (hasHandWrittenIndent) features.push("a hand-written paragraph indent");
   const hasComment = masked.split(/\r?\n/).some((line) => {
     for (let index = 0; index < line.length; index += 1) {
       if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
@@ -6014,6 +6193,69 @@ function parseCaptionParagraph(source: string): DocumentNode | null {
     attrs: { style: "caption" },
     ...(content.length > 0 ? { content } : {}),
   };
+}
+
+interface ParsedTypographyGroup {
+  body: string;
+  attrs: Record<string, string | number>;
+}
+
+// Per-paragraph typography is written as one braced group with the declarations
+// on its opening line: {\linespread{1.5}\selectfont\setlength{\parindent}{1cm}
+// ... \par}. Only peel a group whose leading tokens are those declarations, so
+// alignment and widow/orphan groups keep their own branches.
+function parseTypographyGroup(source: string): ParsedTypographyGroup | null {
+  const trimmed = source.trim();
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("\\par}")) return null;
+  const close = findMatchingBrace(trimmed, 0);
+  if (close !== trimmed.length - 1) return null;
+  let rest = trimmed.slice(1, -5);
+  const attrs: Record<string, string | number> = {};
+  let matched = false;
+  for (;;) {
+    rest = rest.replace(/^\s+/, "");
+    const spread = rest.match(/^\\linespread\{([^{}]*)\}\\selectfont/);
+    if (spread) {
+      const value = Number(spread[1]);
+      if (Number.isFinite(value) && value > 0 && value !== 1) attrs.lineSpacing = value;
+      rest = rest.slice(spread[0].length);
+      matched = true;
+      continue;
+    }
+    const parindent = rest.match(/^\\setlength\{\\parindent\}\{([^{}]*)\}/);
+    if (parindent) {
+      const value = parseCmValue(parindent[1]);
+      if (value !== null) {
+        attrs.specialIndent = "firstLine";
+        attrs.specialIndentBy = value;
+      }
+      rest = rest.slice(parindent[0].length);
+      matched = true;
+      continue;
+    }
+    const hangindent = rest.match(/^\\setlength\{\\hangindent\}\{([^{}]*)\}/);
+    if (hangindent) {
+      const value = parseCmValue(hangindent[1]);
+      if (value !== null) {
+        attrs.specialIndent = "hanging";
+        attrs.specialIndentBy = value;
+      }
+      rest = rest.slice(hangindent[0].length);
+      matched = true;
+      continue;
+    }
+    const hangafter = rest.match(/^\\setlength\{\\hangafter\}\{([^{}]*)\}/);
+    if (hangafter) {
+      rest = rest.slice(hangafter[0].length);
+      matched = true;
+      continue;
+    }
+    break;
+  }
+  if (!matched) return null;
+  const body = rest.trim();
+  if (!body) return null;
+  return { body, attrs };
 }
 
 export function latexToDocument(
@@ -6401,6 +6643,34 @@ export function latexToDocument(
       }
       continue;
     }
+    // changepage's adjustwidth wraps a run of paragraphs with the same Left and
+    // Right indents. The inner blocks are ordinary paragraphs (possibly with
+    // their own typography groups), so parse them through the same importer and
+    // stamp the indent on the paragraphs that come back.
+    const adjustwidth = block.match(
+      /^\\begin\{adjustwidth\}\s*\{([^{}]*)\}\s*\{([^{}]*)\}\s*([\s\S]*?)\s*\\end\{adjustwidth\}$/,
+    );
+    if (adjustwidth) {
+      const left = parseCmValue(adjustwidth[1]);
+      const right = parseCmValue(adjustwidth[2]);
+      const innerDocument = latexToDocument(
+        `\\documentclass{article}\n\\begin{document}\n${adjustwidth[3]}\n\\end{document}\n`,
+        settings,
+        tolerant,
+      ).document;
+      const indentAttrs: Record<string, number> = {};
+      if (left !== null && left > 0) indentAttrs.leftIndent = left;
+      if (right !== null && right > 0) indentAttrs.rightIndent = right;
+      const innerContent = innerDocument.content ?? [];
+      if (Object.keys(indentAttrs).length > 0) {
+        for (const node of innerContent) {
+          if (node.type !== "paragraph") continue;
+          node.attrs = { ...(node.attrs ?? {}), ...indentAttrs };
+        }
+      }
+      content.push(...innerContent);
+      continue;
+    }
     // A boxed paragraph is the sentencebox environment, written with the two
     // colour tokens that say whether the fill, the frame or both print.
     const boxed = block.match(
@@ -6429,8 +6699,11 @@ export function latexToDocument(
         .trim()
         .match(/^\\widowpenalty=10000\\clubpenalty=10000\s*([\s\S]*)$/);
       const inner = (widowAligned ? widowAligned[1] : aligned[2]).trim();
-      assertSupportedEnvironment(inner);
-      const innerMath = mathBlockFromSource(inner, textAlign);
+      const typography = parseTypographyGroup(inner);
+      const innerBody = typography ? typography.body : inner;
+      const typographyAttrs = typography?.attrs ?? {};
+      assertSupportedEnvironment(innerBody);
+      const innerMath = mathBlockFromSource(innerBody, textAlign);
       if (innerMath) {
         if (boxAttrs) {
           throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
@@ -6438,7 +6711,7 @@ export function latexToDocument(
         content.push(innerMath);
         continue;
       }
-      const innerHeading = parseHeadingBlock(inner);
+      const innerHeading = parseHeadingBlock(innerBody);
       if (innerHeading) {
         if (boxAttrs) {
           throw new Error("Invalid LaTeX: sentencebox can only wrap a paragraph.");
@@ -6457,12 +6730,13 @@ export function latexToDocument(
           content: parseInline(innerHeading.title).content,
         });
       } else {
-        const innerCaption = parseCaptionParagraph(inner);
+        const innerCaption = parseCaptionParagraph(innerBody);
         if (innerCaption) {
           content.push({
             ...innerCaption,
             attrs: {
               ...innerCaption.attrs,
+              ...typographyAttrs,
               textAlign,
               ...(widowAligned ? { widowOrphanControl: true } : {}),
               ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
@@ -6470,7 +6744,10 @@ export function latexToDocument(
             },
           });
         } else {
-          const alignedParagraph = paragraphFromSource(inner, { textAlign });
+          const alignedParagraph = paragraphFromSource(innerBody, {
+            textAlign,
+            ...typographyAttrs,
+          });
           content.push({
             ...alignedParagraph,
             attrs: {
@@ -6491,7 +6768,10 @@ export function latexToDocument(
     );
     if (widowGrouped) {
       const inner = widowGrouped[1].trim();
-      const innerHeading = parseHeadingBlock(inner);
+      const typography = parseTypographyGroup(inner);
+      const innerBody = typography ? typography.body : inner;
+      const typographyAttrs = typography?.attrs ?? {};
+      const innerHeading = parseHeadingBlock(innerBody);
       if (innerHeading) {
         content.push({
           type: "heading",
@@ -6506,18 +6786,19 @@ export function latexToDocument(
           content: parseInline(innerHeading.title).content,
         });
       } else {
-        const innerCaption = parseCaptionParagraph(inner);
+        const innerCaption = parseCaptionParagraph(innerBody);
         if (innerCaption) {
           content.push({
             ...innerCaption,
             attrs: {
               ...innerCaption.attrs,
+              ...typographyAttrs,
               widowOrphanControl: true,
               ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
             },
           });
         } else {
-          const widowParagraph = paragraphFromSource(inner);
+          const widowParagraph = paragraphFromSource(innerBody, typographyAttrs);
           content.push({
             ...widowParagraph,
             attrs: {
@@ -6532,6 +6813,33 @@ export function latexToDocument(
     }
     if (boxed) {
       content.push(sentenceBoxParagraph(boxed[1], boxed[2], boxed[3]));
+      continue;
+    }
+    const unattachedTypography = parseTypographyGroup(unboxed);
+    if (unattachedTypography) {
+      const typographyCaption = parseCaptionParagraph(unattachedTypography.body);
+      if (typographyCaption) {
+        content.push({
+          ...typographyCaption,
+          attrs: {
+            ...typographyCaption.attrs,
+            ...unattachedTypography.attrs,
+            ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+          },
+        });
+      } else {
+        const styledParagraph = paragraphFromSource(
+          unattachedTypography.body,
+          unattachedTypography.attrs,
+        );
+        content.push({
+          ...styledParagraph,
+          attrs: {
+            ...(styledParagraph.attrs ?? {}),
+            ...(keepWithNextBlocks.has(blockIndex) ? { keepWithNext: true } : {}),
+          },
+        });
+      }
       continue;
     }
     const heading = parseHeadingBlock(unboxed);

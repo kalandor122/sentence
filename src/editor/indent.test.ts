@@ -4,10 +4,14 @@ import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
 import { changeIndent, nestListItem } from "./indent";
+import { ParagraphSpacing } from "./paragraphSpacing";
 import { CaptionTable } from "./table";
 
 function paragraphEditor() {
-  const editor = new Editor({ extensions: [StarterKit], content: "<p>Alpha beta</p>" });
+  const editor = new Editor({
+    extensions: [StarterKit, ParagraphSpacing],
+    content: "<p>Alpha beta</p>",
+  });
   editor.commands.setTextSelection(1);
   return editor;
 }
@@ -30,21 +34,22 @@ function selectEnd(editor: Editor, text: string) {
 }
 
 describe("changeIndent", () => {
-  it("indents a paragraph once and never nests quote inside quote", () => {
+  it("steps a paragraph's left indent by Word's half inch instead of wrapping a quote", () => {
     const editor = paragraphEditor();
     expect(changeIndent(editor, false)).toBe(true);
-    const once = editor.getHTML();
-    expect(once.match(/<blockquote>/g)).toHaveLength(1);
-    expect(changeIndent(editor, false)).toBe(false);
-    expect(editor.getHTML()).toBe(once);
+    expect(editor.getHTML()).not.toContain("<blockquote>");
+    expect(editor.state.doc.firstChild?.attrs.leftIndent).toBe(1.27);
+    expect(changeIndent(editor, false)).toBe(true);
+    expect(editor.state.doc.firstChild?.attrs.leftIndent).toBe(2.54);
     editor.destroy();
   });
 
-  it("outdents a quoted paragraph and stops at the margin", () => {
+  it("outdents by the half-inch step and stops at the margin", () => {
     const editor = paragraphEditor();
+    expect(changeIndent(editor, true)).toBe(false);
     expect(changeIndent(editor, false)).toBe(true);
     expect(changeIndent(editor, true)).toBe(true);
-    expect(editor.isActive("blockquote")).toBe(false);
+    expect(editor.state.doc.firstChild?.attrs.leftIndent ?? null).toBeNull();
     expect(editor.state.doc.firstChild?.textContent).toBe("Alpha beta");
     expect(changeIndent(editor, true)).toBe(false);
     editor.destroy();

@@ -248,3 +248,75 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
     expect(documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS)).toBe(before);
   });
 });
+
+describe("Paragraph dialog: Indents and Spacing tab", () => {
+  it("groups Indentation, Spacing and Alignment in Word's order and gates dependent controls", async () => {
+    await mount(ribbon(makeEditor(), "Home"));
+    await click(launcher("Paragraph settings"));
+    const panel = dialog();
+
+    const titles = [...panel.querySelectorAll(".dialog-section-title")].map(
+      (heading) => heading.textContent,
+    );
+    expect(titles).toEqual(["Indentation", "Spacing", "Alignment"]);
+
+    const by = field(panel, "By (cm)") as HTMLInputElement;
+    const at = field(panel, "At") as HTMLInputElement;
+    expect(by.disabled).toBe(true);
+    expect(at.disabled).toBe(true);
+
+    await change(field(panel, "Special"), "firstLine");
+    expect(by.disabled).toBe(false);
+    await change(field(panel, "Line spacing"), "multiple");
+    expect(at.disabled).toBe(false);
+
+    await press("Escape");
+  });
+
+  it("writes the full tab through the paragraph attributes and round-trips the .tex", async () => {
+    const editor = makeEditor();
+    editor.commands.selectAll();
+    await mount(ribbon(editor, "Home"));
+    await click(launcher("Paragraph settings"));
+    const panel = dialog();
+    await change(field(panel, "Left (cm)"), "2");
+    await change(field(panel, "Special"), "firstLine");
+    await change(field(panel, "By (cm)"), "1");
+    await change(field(panel, "Line spacing"), "1.5");
+    await click(button(panel, "OK"));
+
+    const attrs = editor.getJSON().content?.[0]?.attrs;
+    expect(attrs).toMatchObject({
+      leftIndent: 2,
+      specialIndent: "firstLine",
+      specialIndentBy: 1,
+      lineSpacing: 1.5,
+    });
+    const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{changepage}");
+    expect(latex).toContain("\\begin{adjustwidth}{2cm}{0cm}");
+    expect(latex).toContain("{\\linespread{1.5}\\selectfont\\setlength{\\parindent}{1cm}");
+  });
+
+  it("writes only the changed field on OK and leaves the .tex untouched on Cancel", async () => {
+    const editor = makeEditor();
+    editor.commands.selectAll();
+    setParagraphSpacing(editor, { leftIndent: 2 });
+    const before = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+
+    await mount(ribbon(editor, "Home"));
+    await click(launcher("Paragraph settings"));
+    await change(field(dialog(), "Right (cm)"), "1.5");
+    await click(button(dialog(), "Cancel"));
+    expect(documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS)).toBe(before);
+
+    await click(launcher("Paragraph settings"));
+    await change(field(dialog(), "Right (cm)"), "1.5");
+    await click(button(dialog(), "OK"));
+    const attrs = editor.getJSON().content?.[0]?.attrs;
+    expect(attrs?.leftIndent).toBe(2);
+    expect(attrs?.rightIndent).toBe(1.5);
+    expect(attrs?.specialIndent ?? null).toBeNull();
+    expect(attrs?.lineSpacing ?? null).toBeNull();
+  });
+});

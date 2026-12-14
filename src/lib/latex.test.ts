@@ -9038,3 +9038,266 @@ describe("editable style definitions (PAR-27)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+
+describe("Paragraph dialog: indents and spacing", () => {
+  const paragraph = (text: string, attrs?: Record<string, JSONValue>): DocumentNode => ({
+    type: "paragraph",
+    ...(attrs ? { attrs } : {}),
+    content: [{ type: "text", text }],
+  });
+  const documentOf = (content: DocumentNode[]): SentenceDocument => ({
+    type: "doc",
+    content,
+  });
+
+  it("keeps a plain paragraph byte-identical to the golden export", () => {
+    const latex = documentToLatex(
+      documentOf([paragraph("Plain paragraph.")]),
+      DEFAULT_SETTINGS,
+    );
+    expect(latex).toBe(String.raw`\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{lmroman10}
+\setsansfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-oblique, BoldItalicFont=*-boldoblique]{lmsans10}
+\setmonofont[Extension=.otf, UprightFont=*-regular, BoldFont=*-regular, ItalicFont=*-italic, BoldItalicFont=*-italic]{lmmono10}
+\newfontfamily\sentenceTimes[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyretermes}
+\newfontfamily\sentenceArial[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyreheros}
+\newfontfamily\sentenceCourier[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyrecursor}
+\newfontfamily\sentencePalatino[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyrepagella}
+\setlength{\parskip}{10.0pt plus 2pt}
+\setlength{\parindent}{1.5em}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{ulem}
+\usepackage[numbers]{natbib}
+
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Untitled document}}
+\usepackage{fancyhdr}
+\usepackage[margin=1in]{geometry}
+\providecommand{\keywords}[1]{\par\noindent\textbf{Keywords:} #1\par}
+
+\pagestyle{fancy}
+\fancyhf{}
+
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\title{Untitled document}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+
+
+
+
+Plain paragraph.
+
+
+
+\end{document}
+`);
+  });
+
+  it("loads changepage only when a paragraph has a left or right indent", () => {
+    const plain = documentToLatex(documentOf([paragraph("Body.")]), DEFAULT_SETTINGS);
+    expect(plain).not.toContain("\\usepackage{changepage}");
+    const indented = documentToLatex(
+      documentOf([paragraph("Body.", { leftIndent: 2 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(indented).toContain("\\usepackage{changepage}");
+    expect(indented).toContain("\\begin{adjustwidth}{2cm}{0cm}");
+    expect(indented).toContain("\\end{adjustwidth}");
+  });
+
+  it("groups consecutive paragraphs with the same indent into one adjustwidth block", () => {
+    const latex = documentToLatex(
+      documentOf([
+        paragraph("One.", { leftIndent: 2 }),
+        paragraph("Two.", { leftIndent: 2 }),
+        paragraph("Plain."),
+        paragraph("Right.", { rightIndent: 1.5 }),
+        paragraph("Both.", { leftIndent: 2, rightIndent: 1.5 }),
+      ]),
+      DEFAULT_SETTINGS,
+    );
+    expect((latex.match(/\\begin\{adjustwidth\}/g) ?? []).length).toBe(3);
+    expect(latex).toContain(
+      "\\begin{adjustwidth}{2cm}{0cm}\nOne.\n\nTwo.\n\\end{adjustwidth}",
+    );
+    expect(latex).toContain("\\begin{adjustwidth}{0cm}{1.5cm}\nRight.\n\\end{adjustwidth}");
+    expect(latex).toContain(
+      "\\begin{adjustwidth}{2cm}{1.5cm}\nBoth.\n\\end{adjustwidth}",
+    );
+  });
+
+  it("scopes first-line and hanging indents inside the paragraph group", () => {
+    const first = documentToLatex(
+      documentOf([paragraph("First.", { specialIndent: "firstLine", specialIndentBy: 1 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(first).toContain("{\\setlength{\\parindent}{1cm}\nFirst.\n\\par}");
+    expect(first).not.toContain("adjustwidth");
+
+    const hanging = documentToLatex(
+      documentOf([paragraph("Hang.", { specialIndent: "hanging", specialIndentBy: 1 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(hanging).toContain(
+      "{\\setlength{\\hangindent}{1cm}\\setlength{\\hangafter}{1}\nHang.\n\\par}",
+    );
+
+    const insideIndent = documentToLatex(
+      documentOf([
+        paragraph("Both.", {
+          leftIndent: 2,
+          specialIndent: "hanging",
+          specialIndentBy: 1,
+        }),
+      ]),
+      DEFAULT_SETTINGS,
+    );
+    expect(insideIndent).toContain(
+      "\\begin{adjustwidth}{2cm}{0cm}\n{\\setlength{\\hangindent}{1cm}\\setlength{\\hangafter}{1}\nBoth.\n\\par}\n\\end{adjustwidth}",
+    );
+  });
+
+  it("writes per-paragraph line spacing with linespread and omits Single", () => {
+    const oneFifteen = documentToLatex(
+      documentOf([paragraph("A.", { lineSpacing: 1.15 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(oneFifteen).toContain("{\\linespread{1.15}\\selectfont\nA.\n\\par}");
+
+    const double = documentToLatex(
+      documentOf([paragraph("B.", { lineSpacing: 2 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(double).toContain("{\\linespread{2.0}\\selectfont\nB.\n\\par}");
+
+    const multiple = documentToLatex(
+      documentOf([paragraph("C.", { lineSpacing: 1.35 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(multiple).toContain("{\\linespread{1.35}\\selectfont\nC.\n\\par}");
+
+    const single = documentToLatex(
+      documentOf([paragraph("D.", { lineSpacing: 1 })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(single).not.toContain("\\linespread");
+    const unset = documentToLatex(
+      documentOf([paragraph("D.")]),
+      DEFAULT_SETTINGS,
+    );
+    expect(unset).toBe(single);
+  });
+
+  it("keeps space before and after once with an indent and line spacing wrapper", () => {
+    const latex = documentToLatex(
+      documentOf([
+        paragraph("Spaced.", {
+          leftIndent: 2,
+          specialIndent: "firstLine",
+          specialIndentBy: 1,
+          lineSpacing: 1.5,
+          spaceBefore: 12,
+          spaceAfter: 18,
+        }),
+      ]),
+      DEFAULT_SETTINGS,
+    );
+    expect((latex.match(/\\vspace\*\{12\.0pt\}/g) ?? []).length).toBe(1);
+    expect((latex.match(/\\vspace\*\{18\.0pt\}/g) ?? []).length).toBe(1);
+    expect(latex).toContain(
+      "{\\linespread{1.5}\\selectfont\\setlength{\\parindent}{1cm}\nSpaced.\n\\par}",
+    );
+  });
+
+  it("round-trips every Special mode, indent side and line spacing", () => {
+    const cases: SentenceDocument[] = [
+      documentOf([paragraph("First.", { specialIndent: "firstLine", specialIndentBy: 1 })]),
+      documentOf([paragraph("Hang.", { specialIndent: "hanging", specialIndentBy: 1.2 })]),
+      documentOf([paragraph("Left.", { leftIndent: 2 })]),
+      documentOf([paragraph("Right.", { rightIndent: 1.5 })]),
+      documentOf([paragraph("Both.", { leftIndent: 2, rightIndent: 1 })]),
+      documentOf([
+        paragraph("Indent and special.", {
+          leftIndent: 2,
+          rightIndent: 1,
+          specialIndent: "firstLine",
+          specialIndentBy: 1,
+        }),
+      ]),
+      documentOf([paragraph("One fifteen.", { lineSpacing: 1.15 })]),
+      documentOf([paragraph("Double.", { lineSpacing: 2 })]),
+      documentOf([
+        paragraph("Centered styled.", {
+          textAlign: "center",
+          lineSpacing: 1.15,
+          specialIndent: "firstLine",
+          specialIndentBy: 1,
+        }),
+      ]),
+      documentOf([
+        paragraph("Boxed and indented.", {
+          leftIndent: 2,
+          shaded: true,
+          lineSpacing: 1.5,
+        }),
+      ]),
+      documentOf([
+        paragraph("Indented with hanging.", {
+          leftIndent: 2,
+          rightIndent: 1,
+          specialIndent: "hanging",
+          specialIndentBy: 1,
+        }),
+        paragraph("Plain in the middle."),
+        paragraph("Another indent.", { leftIndent: 2, rightIndent: 1 }),
+      ]),
+      documentOf([
+        paragraph("Shared one.", { leftIndent: 2 }),
+        paragraph("Shared two.", { leftIndent: 2 }),
+        paragraph("Other side.", { rightIndent: 1 }),
+      ]),
+      documentOf([
+        paragraph("Spaced and indented.", {
+          leftIndent: 2,
+          specialIndent: "firstLine",
+          specialIndentBy: 1,
+          spaceBefore: 12,
+          spaceAfter: 18,
+        }),
+      ]),
+    ];
+    for (const document of cases) {
+      const latex = documentToLatex(document, DEFAULT_SETTINGS);
+      expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(document);
+      expect(latexToDocument(latex, DEFAULT_SETTINGS, true).document).toEqual(document);
+    }
+  });
+
+  it("reports a hand-written non-centimetre indent through unrepresentableLatexFeatures", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{adjustwidth}{2.5em}{0cm}",
+      "Text.",
+      "\\end{adjustwidth}",
+      "\\end{document}",
+    ].join("\n");
+    expect(unrepresentableLatexFeatures(source)).toContain(
+      "a hand-written paragraph indent",
+    );
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.type).toBe("paragraph");
+    expect(parsed.content[0]?.content?.[0]?.text).toBe("Text.");
+  });
+});
+

@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode, ResolvedPos } from "@tiptap/pm/model";
 import { liftListItemKeepingSiblings, liftTopLevelOrderedItem } from "./listToggle";
+import { INDENT_STEP_CM, stepParagraphLeftIndent } from "./paragraphSpacing";
 
 // LaTeX defines four list levels (enumi-enumiv, itemi-itemiv) and refuses a
 // fifth with "Too deeply nested.", so the source could never compile. Stop
@@ -34,10 +35,10 @@ function deepestListItem($pos: ResolvedPos): ProseMirrorNode | null {
   return null;
 }
 
-// Indentation reuses the structures LaTeX already understands: nested list
-// items and quote environments. Tables and verbatim blocks keep their own
-// layout and must not be wrapped or lifted. A block that is already indented
-// stays put: wrapping it again would nest one quote inside the next.
+// Lists still indent through nesting. A plain paragraph steps its Left indent
+// by Word's half-inch (1.27cm) through the same paragraph attribute the
+// Paragraph dialog edits, instead of wrapping the text in a quote. Tables and
+// verbatim blocks keep their own layout and must not be wrapped or lifted.
 export function changeIndent(editor: Editor, outdent: boolean): boolean {
   if (!editor.isEditable || editor.isActive("table") || editor.isActive("codeBlock")) return false;
   const chain = editor.chain().focus();
@@ -54,9 +55,7 @@ export function changeIndent(editor: Editor, outdent: boolean): boolean {
     if (item && listItemDepth($from) + deepestNestedItem(item) >= MAX_LIST_DEPTH) return false;
     return chain.sinkListItem("listItem").run();
   }
-  if (outdent) return editor.isActive("blockquote") ? chain.lift("blockquote").run() : false;
-  if (editor.isActive("blockquote")) return false;
-  return chain.wrapIn("blockquote").run();
+  return stepParagraphLeftIndent(editor, outdent ? -INDENT_STEP_CM : INDENT_STEP_CM);
 }
 
 // Tab is the list key, so a caret inside a list item always consumes it. The
