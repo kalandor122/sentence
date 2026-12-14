@@ -2584,6 +2584,65 @@ function parseCmValue(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
+function formatPtValue(value: number): string {
+  return `${Number(value.toFixed(6))}pt`;
+}
+
+function parsePtValue(value: string): number | null {
+  const match = value.trim().match(/^(\d+(?:\.\d+)?|\.\d+)\s*pt$/);
+  if (!match) return null;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+// The last top-level \setlength{\<register>}{<length>} in a preamble. A
+// declaration inside a macro body belongs to the macro, so brace groups are
+// walked past rather than matched, and the last declaration wins as in TeX.
+function lastSetlengthArgument(preamble: string, register: string): string | null {
+  let value: string | null = null;
+  let depth = 0;
+  for (let index = 0; index < preamble.length; index += 1) {
+    const char = preamble[index];
+    if (char === "\\") {
+      if (
+        depth === 0 &&
+        preamble.startsWith("\\setlength", index) &&
+        !/[a-zA-Z]/.test(preamble[index + 10] ?? "")
+      ) {
+        let cursor = index + 10;
+        while (cursor < preamble.length && /\s/.test(preamble[cursor])) cursor += 1;
+        if (preamble[cursor] === "{") {
+          const registerClose = findMatchingBrace(preamble, cursor);
+          if (registerClose > cursor) {
+            const name = preamble.slice(cursor + 1, registerClose).trim();
+            cursor = registerClose + 1;
+            while (cursor < preamble.length && /\s/.test(preamble[cursor])) cursor += 1;
+            if (name === `\\${register}` && preamble[cursor] === "{") {
+              const argumentClose = findMatchingBrace(preamble, cursor);
+              if (argumentClose > cursor) {
+                value = preamble.slice(cursor + 1, argumentClose);
+                index = argumentClose;
+                continue;
+              }
+            }
+          }
+        }
+      }
+      if (/[a-zA-Z]/.test(preamble[index + 1] ?? "")) {
+        let cursor = index + 1;
+        while (cursor < preamble.length && /[a-zA-Z]/.test(preamble[cursor])) cursor += 1;
+        index = cursor - 1;
+      } else {
+        index += 1;
+      }
+      continue;
+    }
+    if (char === "{") depth += 1;
+    else if (char === "}") depth = Math.max(0, depth - 1);
+  }
+  return value;
+}
+
 interface ParagraphIndentation {
   left: number;
   right: number;
@@ -3040,10 +3099,15 @@ function naturalImageSize(node: DocumentNode): { width: number; height: number }
 // LaTeX length instead, which also keeps a figure from growing past the page.
 const BP_PER_CSS_PX = 0.75;
 
-// A two-column layout splits the text block into two columns with a 10pt
-// \columnsep between them, so a graphic that fits the single-column text block
-// can still be wider than the column it is printed in and run across both.
-const COLUMN_SEP_CSS_PX = (10 * 96) / 72;
+// A two-column layout splits the text block into two columns with \columnsep
+// between them (10pt by default), so a graphic that fits the single-column
+// text block can still be wider than the column it is printed in and run
+// across both.
+function columnSepCssPx(settings: ProjectSettings): number {
+  const value = Number(settings.columnGap);
+  const points = Number.isFinite(value) && value >= 0 ? value : 10;
+  return (points * 96) / 72;
+}
 
 // A table column pads its content with \tabcolsep on both sides, and every
 // column of the tabular contributes that padding. A graphic pinned to the text
@@ -3083,7 +3147,10 @@ function imageOptions(
   // one of the columns, not the whole page. A wrapped figure is narrower still:
   // its box is the chosen fraction of the text block.
   const maxWidth =
-    widthLimit ?? (settings.columns === "two" ? (textWidth - COLUMN_SEP_CSS_PX) / 2 : textWidth);
+    widthLimit ??
+    (settings.columns === "two"
+      ? (textWidth - columnSepCssPx(settings)) / 2
+      : textWidth);
   const maxHeight = inline ? 1.5 * geometry.fontSize : geometry.contentHeight;
   if (size.width <= maxWidth && size.height <= maxHeight) {
     return `width=${(size.width * BP_PER_CSS_PX).toFixed(2)}bp`;
@@ -4051,6 +4118,23 @@ export function documentToLatex(
     settings.columns !== "two" && containsBreakType(content, "column")
       ? "\\def\\columnbreak{\\newpage}\n"
       : "";
+  // The separator rule and gap are multicols settings: a one-column document
+  // has no columns to separate, so it writes neither even when a stale setting
+  // is still on. A rule that is off and LaTeX's own 10pt gap write nothing, so
+  // a document without the feature keeps the exact source it always exported.
+  const columnRuleOn = settings.columns === "two" && settings.columnRule === true;
+  const columnRuleWidthValue = Number(settings.columnRuleWidth);
+  const columnRuleWidth =
+    Number.isFinite(columnRuleWidthValue) && columnRuleWidthValue > 0
+      ? columnRuleWidthValue
+      : 0.5;
+  const columnGapValue = Number(settings.columnGap);
+  const columnGap =
+    Number.isFinite(columnGapValue) && columnGapValue >= 0 ? columnGapValue : 10;
+  const columnSetupPreamble =
+    settings.columns === "two"
+      ? `${columnRuleOn ? `\\setlength{\\columnseprule}{${formatPtValue(columnRuleWidth)}}\n` : ""}${columnGap !== 10 ? `\\setlength{\\columnsep}{${formatPtValue(columnGap)}}\n` : ""}`
+      : "";
   const oddSectionStartPreamble = usesOddSectionStart ? ODD_START_PREAMBLE : "";
   const mathPreamble = mathPackages(content);
   const dateFormats = dateFieldFormats(content);
@@ -4075,7 +4159,7 @@ ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettr
 ${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor || watermarkOn ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
-${watermarkPreamble}${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${geometryOptionsFor(firstSectionMargins, headerDistance, footerDistance)}]{geometry}
+${watermarkPreamble}${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}${columnSetupPreamble}\\usepackage[${geometryOptionsFor(firstSectionMargins, headerDistance, footerDistance)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
 \\pagestyle{fancy}
@@ -4274,6 +4358,18 @@ function extractCustomPreamble(
     // caption numbering; any other counter setup in the project preamble is
     // the project's own.
     if (/^\\setcounter\b/.test(text)) {
+      custom.push(line.trimEnd());
+      continue;
+    }
+    // The column rule and gap are multicols setup the model holds. The
+    // exporter's exact generated lines were consumed above; any other spelling
+    // with a point length is still the same setting in a two-column document,
+    // while another unit or a one-column document keeps the project's line.
+    const columnLength = text.match(
+      /^\\setlength\s*\{\s*\\(columnseprule|columnsep)\s*\}\s*\{([^{}]*)\}$/,
+    );
+    if (columnLength) {
+      if (settings.columns === "two" && parsePtValue(columnLength[2]) !== null) continue;
       custom.push(line.trimEnd());
       continue;
     }
@@ -8344,6 +8440,28 @@ export function latexToDocument(
   // last page ragged, which the model cannot hold, so only {2} counts here.
   if (/\\begin\{multicols\}\{2\}/.test(stripBodyComments(maskVerbatim(body)))) {
     settings.columns = "two";
+  }
+  // The column rule and gap are preamble declarations inside a two-column
+  // document. A source without them keeps LaTeX's defaults (no rule, 10pt gap),
+  // clearing any stale fallback setting; another unit is kept in the project
+  // preamble by extractCustomPreamble rather than rounded into a setting.
+  const columnPreamble = stripBodyComments(preambleSource(latex));
+  const columnRuleArgument = lastSetlengthArgument(columnPreamble, "columnseprule");
+  const columnGapArgument = lastSetlengthArgument(columnPreamble, "columnsep");
+  const parsedColumnRule =
+    columnRuleArgument !== null ? parsePtValue(columnRuleArgument) : null;
+  const parsedColumnGap = columnGapArgument !== null ? parsePtValue(columnGapArgument) : null;
+  if (settings.columns === "two" && parsedColumnRule !== null && parsedColumnRule > 0) {
+    settings.columnRule = true;
+    settings.columnRuleWidth = parsedColumnRule;
+  } else {
+    settings.columnRule = false;
+    settings.columnRuleWidth = 0.5;
+  }
+  if (settings.columns === "two" && parsedColumnGap !== null) {
+    settings.columnGap = parsedColumnGap;
+  } else {
+    settings.columnGap = 10;
   }
   // Page numbering is document-wide in the visual model, apart from a section
   // start that restarts it: the first format and leading counter the body

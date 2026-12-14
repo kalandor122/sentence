@@ -294,6 +294,15 @@ export interface ProjectSettings {
   paragraphSpaceAfter: number;
   columns: "one" | "two";
   /**
+   * Vertical rule between the columns of a two-column (multicols) document.
+   * Off writes nothing, so a document without the rule keeps its exact source.
+   */
+  columnRule: boolean;
+  /** Width of the column separator rule, in points. */
+  columnRuleWidth: number;
+  /** Gap between the columns, in points; 10 is LaTeX's own \columnsep default. */
+  columnGap: number;
+  /**
    * Page background colour token. Absent or "default" is white paper and
    * writes no colour command at all.
    */

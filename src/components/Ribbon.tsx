@@ -39,6 +39,7 @@ import {
   Quote,
   Redo2,
   SeparatorHorizontal,
+  SeparatorVertical,
   Sigma,
   SpellCheck,
   SquareSplitHorizontal,
@@ -980,6 +981,54 @@ export default function Ribbon({
               <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
               <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
               <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
+            </RibbonGroup>
+            <RibbonGroup label="Columns">
+              <IconButton
+                label="Column separator rule"
+                active={settings.columnRule ?? false}
+                disabled={settings.columns !== "two"}
+                onClick={() => onSettingsChange({ columnRule: !(settings.columnRule ?? false) })}
+              >
+                <SeparatorVertical size={18} />
+              </IconButton>
+              <label className="ribbon-field">
+                Width
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Column rule width"
+                  title="Width of the vertical rule between columns, in points."
+                  min={0.1}
+                  max={10}
+                  step={0.1}
+                  disabled={settings.columns !== "two" || !(settings.columnRule ?? false)}
+                  value={settings.columnRuleWidth ?? 0.5}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      columnRuleWidth: Math.max(0.1, Math.min(10, Number(event.target.value) || 0.5)),
+                    })
+                  }
+                />
+              </label>
+              <label className="ribbon-field">
+                Gap
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Column gap"
+                  title="Distance between columns in points; LaTeX's default is 10 pt."
+                  min={0}
+                  max={200}
+                  step={0.5}
+                  disabled={settings.columns !== "two"}
+                  value={settings.columnGap ?? 10}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      columnGap: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
+                    })
+                  }
+                />
+              </label>
             </RibbonGroup>
             <RibbonGroup label="Background">
               <label className="ribbon-field">

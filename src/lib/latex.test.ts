@@ -11936,3 +11936,147 @@ describe("tab stops with alignment and leaders (PAR-51)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+
+describe("column separator rule (PAR-50)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Left." }] },
+      { type: "columnBreak" },
+      { type: "paragraph", content: [{ type: "text", text: "Right." }] },
+    ],
+  };
+  const twoColumns: ProjectSettings = { ...DEFAULT_SETTINGS, columns: "two" };
+
+  it("writes nothing when the rule is off and stays byte-identical", () => {
+    const plain = documentToLatex(document, twoColumns);
+    expect(plain).not.toContain("\\setlength{\\columnseprule}");
+    expect(plain).not.toContain("\\setlength{\\columnsep}");
+    // A saved width with the rule off writes nothing either.
+    expect(
+      documentToLatex(document, { ...twoColumns, columnRule: false, columnRuleWidth: 3 }),
+    ).toBe(plain);
+    // A project saved before these settings existed exports the same source.
+    const legacy = { ...twoColumns } as Partial<ProjectSettings>;
+    delete legacy.columnRule;
+    delete legacy.columnRuleWidth;
+    delete legacy.columnGap;
+    expect(documentToLatex(document, legacy as ProjectSettings)).toBe(plain);
+    // One column has no multicols columns, so stale settings never leak in.
+    const oneColumn = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      columns: "one",
+      columnRule: true,
+      columnRuleWidth: 2,
+      columnGap: 25,
+    });
+    expect(oneColumn).not.toContain("columnseprule");
+    expect(oneColumn).not.toContain("\\setlength{\\columnsep}");
+    expect(oneColumn).not.toContain("multicol");
+  });
+
+  it("writes the rule at its chosen width and the gap when changed, inside multicols", () => {
+    const latex = documentToLatex(document, {
+      ...twoColumns,
+      columnRule: true,
+      columnRuleWidth: 1.5,
+      columnGap: 20,
+    });
+    // PAR-50 assertion: exactly one columnseprule carrying the chosen width,
+    // inside a multicols document, and columnsep only for a changed gap.
+    expect(latex.match(/\\setlength\{\\columnseprule\}/g)).toHaveLength(1);
+    expect(latex).toContain("\\setlength{\\columnseprule}{1.5pt}");
+    expect(latex.match(/\\setlength\{\\columnsep\}/g)).toHaveLength(1);
+    expect(latex).toContain("\\setlength{\\columnsep}{20pt}");
+    expect(latex.indexOf("\\usepackage{multicol}")).toBeGreaterThan(-1);
+    expect(latex.indexOf("\\setlength{\\columnseprule}")).toBeGreaterThan(
+      latex.indexOf("\\usepackage{multicol}"),
+    );
+    expect(latex.indexOf("\\setlength{\\columnseprule}")).toBeLessThan(
+      latex.indexOf("\\begin{document}"),
+    );
+    const noRule = documentToLatex(document, {
+      ...twoColumns,
+      columnRule: false,
+      columnRuleWidth: 2,
+    });
+    expect(noRule).not.toContain("columnseprule");
+    expect(noRule).not.toContain("\\setlength{\\columnsep}");
+    const gapOnly = documentToLatex(document, { ...twoColumns, columnGap: 18 });
+    expect(gapOnly).toContain("\\setlength{\\columnsep}{18pt}");
+    expect(gapOnly).not.toContain("columnseprule");
+  });
+
+  it("round-trips the rule, width and gap through the source", () => {
+    const configured: ProjectSettings = {
+      ...twoColumns,
+      columnRule: true,
+      columnRuleWidth: 1.25,
+      columnGap: 16.5,
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.columnRule).toBe(true);
+    expect(parsed.settings.columnRuleWidth).toBe(1.25);
+    expect(parsed.settings.columnGap).toBe(16.5);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reads a hand-written rule and clears stale fallback settings", () => {
+    const wrap = (lines: string) =>
+      `\\documentclass{article}\n\\usepackage{multicol}\n${lines}\\begin{document}\n\\begin{multicols}{2}\nBody.\n\\end{multicols}\n\\end{document}\n`;
+    const parsed = latexToDocument(
+      wrap("\\setlength{\\columnseprule}{0.8pt}\n\\setlength{\\columnsep}{14pt}\n"),
+      { ...DEFAULT_SETTINGS, columns: "two", columnRule: true, columnRuleWidth: 4, columnGap: 30 },
+    );
+    expect(parsed.settings.columnRule).toBe(true);
+    expect(parsed.settings.columnRuleWidth).toBe(0.8);
+    expect(parsed.settings.columnGap).toBe(14);
+    expect(parsed.settings.preamble).toBe("");
+    const reexported = documentToLatex(parsed.document, parsed.settings);
+    expect(reexported).toContain("\\setlength{\\columnseprule}{0.8pt}");
+    expect(reexported).toContain("\\setlength{\\columnsep}{14pt}");
+    const plain = latexToDocument(wrap(""), {
+      ...DEFAULT_SETTINGS,
+      columns: "two",
+      columnRule: true,
+      columnRuleWidth: 4,
+      columnGap: 30,
+    });
+    expect(plain.settings.columnRule).toBe(false);
+    expect(plain.settings.columnRuleWidth).toBe(0.5);
+    expect(plain.settings.columnGap).toBe(10);
+    expect(documentToLatex(plain.document, plain.settings)).not.toContain("columnsep");
+    // A hand-written length in another unit stays project preamble instead of
+    // being rounded into the point setting.
+    const em = latexToDocument(wrap("\\setlength{\\columnsep}{2em}\n"), DEFAULT_SETTINGS);
+    expect(em.settings.columnGap).toBe(10);
+    expect(em.settings.preamble).toContain("\\setlength{\\columnsep}{2em}");
+  });
+
+  it("keeps the committed PAR-50 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-50");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-50 assertion: one columnseprule carrying the chosen width, in a
+    // multicols document, and no columnsep for the default gap.
+    expect(tex.match(/\\begin\{multicols\}\{2\}/g)).toHaveLength(1);
+    expect(tex.match(/\\setlength\{\\columnseprule\}/g)).toHaveLength(1);
+    expect(tex).toContain("\\setlength{\\columnseprule}{1.5pt}");
+    expect(tex).not.toContain("\\setlength{\\columnsep}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, { ...saved.settings, columnRule: false });
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.columnRule).toBe(true);
+    expect(parsed.settings.columnRuleWidth).toBe(1.5);
+    expect(parsed.settings.columnGap).toBe(10);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

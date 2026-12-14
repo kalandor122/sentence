@@ -834,7 +834,7 @@
       "n": 50,
       "title": "Column separator rule",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "\\setlength{\\columnseprule}{<len>} inside a multicols document, \\setlength{\\columnsep} for a changed gap",
       "assertion": "columnseprule only when the rule is on, carrying the chosen width, and only in a multicols document",
       "acceptance": "a vertical rule appears between the columns at the chosen width; a rule-off fixture is byte-identical; round-trip stable",
