@@ -494,7 +494,7 @@
       "n": 30,
       "title": "Table of contents depth and title",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\setcounter{tocdepth}{n} and \\renewcommand{\\contentsname}{\u2026}",
       "assertion": "tocdepth emitted only when the depth is not the class default; contentsname only when the title is edited",
       "acceptance": "depth 1 lists only Heading 1 entries in the PDF outline; renaming changes the printed heading; round-trip preserves both",

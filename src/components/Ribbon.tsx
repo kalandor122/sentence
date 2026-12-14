@@ -107,6 +107,7 @@ import {
   type TextColorOption,
 } from "../lib/textStyles";
 import { nextTabIndex } from "../lib/tabKeys";
+import { defaultTocDepth } from "../lib/latex";
 import { MAX_ZOOM_PERCENT, MIN_ZOOM_PERCENT, clampZoomPercent } from "../lib/zoom";
 
 const TABS: RibbonTab[] = ["File", "Home", "Insert", "Layout", "References", "Review", "Paper", "View", "Git"];
@@ -1633,6 +1634,35 @@ export default function Ribbon({
                 <Table2 size={18} />
                 <span>Table of tables</span>
               </button>
+              <label className="ribbon-field">
+                Levels
+                <select
+                  className="ribbon-select"
+                  aria-label="Contents depth"
+                  title="How many heading levels the table of contents lists."
+                  value={settings.tocDepth ?? defaultTocDepth(settings.documentClass)}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    onSettingsChange({ tocDepth: Number(event.target.value) as 1 | 2 | 3 })
+                  }
+                >
+                  <option value={1}>1</option>
+                  <option value={2}>2</option>
+                  <option value={3}>3</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Title
+                <input
+                  className="ribbon-select label-select"
+                  aria-label="Contents title"
+                  title="The heading printed above the table of contents."
+                  value={settings.tocTitle ?? ""}
+                  placeholder="Contents"
+                  disabled={disabled}
+                  onChange={(event) => onSettingsChange({ tocTitle: event.target.value })}
+                />
+              </label>
             </RibbonGroup>
             <RibbonGroup label="Index">
               <button

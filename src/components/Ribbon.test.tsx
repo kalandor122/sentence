@@ -65,6 +65,7 @@ function ribbon(
   handlers: {
     onSettingsChange?: (patch: Partial<ProjectSettings>) => void;
     onSectionMarginsChange?: (margins: ProjectSettings["margins"]) => void;
+    settings?: ProjectSettings;
     onSectionPageNumberStartChange?: (start: number | null) => void;
     sectionPageNumbering?: { index: number; start: number | null } | null;
     onSectionStartChange?: (start: SectionStart) => void;
@@ -85,7 +86,7 @@ function ribbon(
       editor={editor}
       activeTab={activeTab}
       mode="visual"
-      settings={DEFAULT_SETTINGS}
+      settings={handlers.settings ?? DEFAULT_SETTINGS}
       sectionMargins="normal"
       sectionPageNumbering={handlers.sectionPageNumbering ?? null}
       sectionStart={handlers.sectionStart ?? "nextPage"}
@@ -653,5 +654,31 @@ describe("formatting marks toggle (PAR-69)", () => {
       '[aria-label="Show formatting marks"]',
     );
     expect(viewButton?.getAttribute("aria-pressed")).toBe("false");
+  });
+});
+
+describe("table of contents depth and title controls (PAR-30)", () => {
+  it("edits the contents depth and title from the References tab", async () => {
+    const onSettingsChange = vi.fn();
+    await mount(ribbon(null, "References", { onSettingsChange }));
+    const depth = document.querySelector<HTMLSelectElement>('[aria-label="Contents depth"]');
+    expect(depth?.value).toBe("3");
+    await change(depth!, "1");
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ tocDepth: 1 });
+    const title = document.querySelector<HTMLInputElement>('[aria-label="Contents title"]');
+    expect(title?.value).toBe("");
+    await change(title!, "Contents of Paper");
+    expect(onSettingsChange).toHaveBeenLastCalledWith({ tocTitle: "Contents of Paper" });
+  });
+
+  it("shows the untouched class default for a report", async () => {
+    await mount(
+      ribbon(null, "References", {
+        settings: { ...DEFAULT_SETTINGS, documentClass: "report" },
+      }),
+    );
+    expect(
+      document.querySelector<HTMLSelectElement>('[aria-label="Contents depth"]')?.value,
+    ).toBe("2");
   });
 });

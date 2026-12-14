@@ -2519,4 +2519,48 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+  it.skipIf(!enabled)(
+    "compiles the PAR-30 contents fixture with depth and title",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-30");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-30 assertion: tocdepth only when it differs from the class default,
+      // contentsname only when the title is edited.
+      expect(source.match(/\\setcounter\{tocdepth\}\{1\}/g)).toHaveLength(1);
+      expect(source.match(/\\renewcommand\{\\contentsname\}\{PAR30 TOC\}/g)).toHaveLength(1);
+      const { directory, pdf } = compileFixture("PAR-30", true);
+      // PDF outline: depth 1 lists only the Heading 1 entry.
+      const titles = pdfOutlineTitles(pdf);
+      expect(titles).toContain("PAR30FIRST");
+      expect(titles).not.toContain("PAR30SECOND");
+      const outline = readFileSync(resolve(directory, "document.out"), "utf8");
+      const bookmarks = outline
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("\\BOOKMARK"));
+      expect(bookmarks).toHaveLength(1);
+      if (hasPdftotext) {
+        const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+          encoding: "utf8",
+        }).stdout;
+        const pages = layout.split("\f").filter((page) => page.trim());
+        expect(pages.length).toBeGreaterThanOrEqual(2);
+        // Renaming changes the printed heading; depth 1 keeps the subsection
+        // off the contents page while the body still prints both headings.
+        expect(pages[0]).toContain("PAR30 TOC");
+        expect(pages[0]).toContain("PAR30FIRST");
+        expect(pages[0]).not.toContain("PAR30SECOND");
+        expect(pages[0]).not.toMatch(/\bContents\b/);
+        expect(pages[1]).toContain("PAR30FIRST");
+        expect(pages[1]).toContain("PAR30SECOND");
+      }
+    },
+    120_000,
+  );
 });

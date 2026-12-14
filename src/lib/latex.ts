@@ -4019,6 +4019,14 @@ function marginsFromGeometry(
   return parseGeometryOptions(options)?.margins ?? null;
 }
 
+// The class's own \setcounter{tocdepth}. article lists sections through
+// subsubsections; report and book stop at subsections. Word's "Show levels"
+// starts at three, and a command is written only when the chosen depth differs
+// from the class's.
+export function defaultTocDepth(documentClass: ProjectSettings["documentClass"]): 2 | 3 {
+  return documentClass === "report" || documentClass === "book" ? 2 : 3;
+}
+
 // A document-level \tableofcontents prints one contents page. Projects keep
 // the generated one in settings and a placed one as a block, so export has to
 // refuse to print both.
@@ -4532,6 +4540,19 @@ function buildDocumentToLatex(
     ? `\\keywords{${escapeLatex(settings.keywords.trim())}}`
     : "";
   const pdfMetadata = pdfMetadataCommands(settings);
+  // Word's contents depth and title: the class prints its own number of
+  // levels and the heading "Contents", so both commands appear only when the
+  // project moves away from that default.
+  const tocDepth =
+    settings.tocDepth === undefined ||
+    settings.tocDepth === defaultTocDepth(settings.documentClass)
+      ? ""
+      : `\\setcounter{tocdepth}{${settings.tocDepth}}\n`;
+  const tocTitle = (settings.tocTitle ?? "").replace(/[\r\n]+/g, " ").trim();
+  const contentsName = tocTitle
+    ? `\\renewcommand{\\contentsname}{${escapeLatex(tocTitle)}}\n`
+    : "";
+  const tocSetup = `${tocDepth}${contentsName}`;
   const arxivComments = [
     settings.primaryCategory.trim()
       ? `% arXiv primary category: ${metadataComment(settings.primaryCategory)}`
@@ -4750,7 +4771,7 @@ ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : "
 ${header}
 ${footer}
 ${firstPageStyle}\\renewcommand{\\headrulewidth}{0pt}
-${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${restoreToday ? "\\let\\today\\sentenceToday\n" : ""}${dateFieldStylesPreamble ? `${dateFieldStylesPreamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}${pageColorCommand ? `\n${pageColorCommand}` : ""}
+${oddSectionStartPreamble}${preamble ? `${preamble}\n` : ""}${restoreToday ? "\\let\\today\\sentenceToday\n" : ""}${dateFieldStylesPreamble ? `${dateFieldStylesPreamble}\n` : ""}${footnoteFormatCommand ? `${footnoteFormatCommand}\n` : ""}${captionSetups.length > 0 ? `${captionSetups.join("\n")}\n` : ""}${captionNumbers.length > 0 ? `${captionNumbers.join("\n")}\n` : ""}${headingStylesPreamble ? `${headingStylesPreamble}\n` : ""}${tocSetup}${columnBreakPreamble}${usesIndex ? "\\makeindex\n" : ""}${title}${pageColorCommand ? `\n${pageColorCommand}` : ""}
 
 \\begin{document}
 ${pageNumbering ? `${pageNumbering}\n` : ""}${title ? "\\maketitle" : ""}
@@ -4965,6 +4986,13 @@ function extractCustomPreamble(
     // lineno travels on the generated \usepackage line, so a switch typed on a
     // line of its own is the same page setup the settings already hold.
     if (settings.lineNumbers && /^\\(?:linenumbers\*?|nolinenumbers)$/.test(text)) continue;
+    // \setcounter is shared by counters the model does not own (secnumdepth,
+    // footnote, ...); only the exporter's own tocdepth line was consumed above
+    // by exact text, so keep any other counter declaration as project LaTeX.
+    if (/^\\setcounter\b/.test(text)) {
+      custom.push(line.trimEnd());
+      continue;
+    }
     const packages = text.match(/^\\usepackage(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (packages) {
       const names = packages[2].split(",").map((name) => name.trim()).filter(Boolean);
@@ -9109,6 +9137,46 @@ function parseTypographyGroup(source: string): ParsedTypographyGroup | null {
   return { body, attrs };
 }
 
+// Word's contents setup is two preamble commands. Only top-level commands are
+// read: one inside a macro body belongs to that macro and stays project LaTeX.
+// Comments and verbatim are masked before scanning so a commented command is
+// not mistaken for the document's setting.
+function parseTocSetup(latex: string): { depth: 1 | 2 | 3 | null; title: string } {
+  const source = preambleSource(latex);
+  if (!source.trim()) return { depth: null, title: "" };
+  const masked = maskCommentsAndVerbatim(source);
+  const topLevel = (index: number): boolean => {
+    let depth = 0;
+    for (let cursor = 0; cursor < index; cursor += 1) {
+      const character = masked[cursor];
+      if (character === "\\") {
+        cursor += 1;
+        continue;
+      }
+      if (character === "{") depth += 1;
+      else if (character === "}") depth -= 1;
+    }
+    return depth === 0;
+  };
+  let depth: 1 | 2 | 3 | null = null;
+  for (const match of masked.matchAll(/\\setcounter\s*\{tocdepth\}\s*\{(-?\d+)\}/g)) {
+    if (!topLevel(match.index ?? 0)) continue;
+    const value = Number(match[1]);
+    if (value >= 1 && value <= 3) depth = value as 1 | 2 | 3;
+  }
+  let title = "";
+  for (const match of masked.matchAll(
+    /\\renewcommand\*?\s*\{?\s*\\contentsname\s*\}?\s*\{/g,
+  )) {
+    if (!topLevel(match.index ?? 0)) continue;
+    const open = (match.index ?? 0) + match[0].length - 1;
+    const close = findMatchingBrace(masked, open);
+    if (close < 0) continue;
+    title = decodeLatexText(source.slice(open + 1, close)).replace(/[\r\n]+/g, " ").trim();
+  }
+  return { depth, title };
+}
+
 export function latexToDocument(
   latex: string,
   fallbackSettings: ProjectSettings,
@@ -9487,6 +9555,21 @@ export function latexToDocument(
   const sourcePageColor = pageColorFromPreamble(latex);
   if (sourcePageColor !== null) settings.pageColor = sourcePageColor;
   else if (settings.pageColor !== undefined) settings.pageColor = "default";
+  // Word's contents depth and title are preamble commands. A source without
+  // them keeps the class's own contents, which is the default the model leaves
+  // unset; reading them before extractCustomPreamble keeps the generated lines
+  // out of the project preamble.
+  const tocSetup = parseTocSetup(latex);
+  if (tocSetup.depth !== null && tocSetup.depth !== defaultTocDepth(settings.documentClass)) {
+    settings.tocDepth = tocSetup.depth;
+  } else {
+    delete settings.tocDepth;
+  }
+  if (tocSetup.title) {
+    settings.tocTitle = tocSetup.title;
+  } else {
+    delete settings.tocTitle;
+  }
   // Only macros from the user's own preamble lines may be expanded; the
   // generated preamble is Sentence's, not the project's.
   const macros = preambleMacros(

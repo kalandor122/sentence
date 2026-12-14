@@ -362,6 +362,14 @@ export interface ProjectSettings {
   /** How citations and the bibliography are set: numeric [1], IEEE, APA, Harvard, MLA or Chicago. */
   citationStyle: "numeric" | "apa" | "harvard" | "ieee" | "mla" | "chicago";
   includeToc: boolean;
+  /**
+   * Word's "Show levels": the deepest heading level the contents lists.
+   * Absent keeps the document class's own default (3 for article, 2 for
+   * report and book), so switching the class keeps the class's own contents.
+   */
+  tocDepth?: 1 | 2 | 3;
+  /** Heading printed above the contents; empty keeps the class's "Contents". */
+  tocTitle?: string;
   /** Page number format: 1, 2 (arabic) or i, ii (roman). */
   pageNumberFormat: PageNumberFormat;
   /** Footnote marker format; arabic is LaTeX's own default. */

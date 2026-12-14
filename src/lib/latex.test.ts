@@ -14557,3 +14557,136 @@ describe("printing the document (PAR-70)", () => {
     expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
   });
 });
+
+describe("table of contents depth and title (PAR-30)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "First" }] },
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Second" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+    ],
+  };
+  const defaults: ProjectSettings = {
+    ...DEFAULT_SETTINGS,
+    title: "",
+    includeToc: true,
+  };
+  const defaultSource = documentToLatex(document, defaults);
+
+  it("leaves tocdepth and contentsname out of the class defaults", () => {
+    expect(defaultSource).not.toContain("\\setcounter{tocdepth}");
+    expect(defaultSource).not.toContain("\\contentsname");
+    // Setting the class default explicitly is still the default.
+    expect(documentToLatex(document, { ...defaults, tocDepth: 3 })).toBe(defaultSource);
+    expect(
+      documentToLatex(document, { ...defaults, documentClass: "report", tocDepth: 2 }),
+    ).not.toContain("\\setcounter{tocdepth}");
+  });
+
+  it("writes tocdepth only when the depth differs from the class default", () => {
+    const article = documentToLatex(document, { ...defaults, tocDepth: 1 });
+    expect(article.match(/\\setcounter\{tocdepth\}\{1\}/g)).toHaveLength(1);
+    expect(article.indexOf("\\setcounter{tocdepth}{1}")).toBeLessThan(
+      article.indexOf("\\begin{document}"),
+    );
+    // The class default differs per class: article 3, report/book 2.
+    const report = documentToLatex(document, {
+      ...defaults,
+      documentClass: "report",
+      tocDepth: 1,
+    });
+    expect(report.match(/\\setcounter\{tocdepth\}\{1\}/g)).toHaveLength(1);
+    expect(
+      documentToLatex(document, { ...defaults, documentClass: "book", tocDepth: 2 }),
+    ).not.toContain("\\setcounter{tocdepth}");
+    expect(
+      documentToLatex(document, { ...defaults, documentClass: "report", tocDepth: 3 }),
+    ).toContain("\\setcounter{tocdepth}{3}");
+  });
+
+  it("writes contentsname only when the title is edited", () => {
+    expect(defaultSource).not.toContain("\\contentsname");
+    const renamed = documentToLatex(document, { ...defaults, tocTitle: "Table of Contents" });
+    expect(renamed.match(/\\renewcommand\{\\contentsname\}\{Table of Contents\}/g)).toHaveLength(1);
+    expect(renamed.indexOf("\\renewcommand{\\contentsname}")).toBeLessThan(
+      renamed.indexOf("\\begin{document}"),
+    );
+  });
+
+  it("round-trips depth and title as settings, not project preamble", () => {
+    const configured: ProjectSettings = {
+      ...defaults,
+      tocDepth: 1,
+      tocTitle: "Contents & Index",
+    };
+    const latex = documentToLatex(document, configured);
+    expect(latex).toContain("\\renewcommand{\\contentsname}{Contents \\& Index}");
+    const parsed = latexToDocument(latex, defaults);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.tocDepth).toBe(1);
+    expect(parsed.settings.tocTitle).toBe("Contents & Index");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+    // Clearing both settings restores the byte-identical default source.
+    const reverted = { ...parsed.settings };
+    delete reverted.tocDepth;
+    delete reverted.tocTitle;
+    expect(documentToLatex(parsed.document, reverted)).toBe(defaultSource);
+  });
+
+  it("reads hand-written commands and keeps other counters in the preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\setcounter{tocdepth}{1}",
+      "\\renewcommand{\\contentsname}{List of Sections}",
+      "\\setcounter{secnumdepth}{2}",
+      "% \\setcounter{tocdepth}{2}",
+      "% \\renewcommand{\\contentsname}{Commented Out}",
+      "\\begin{document}",
+      "\\tableofcontents\\newpage",
+      "\\section{First}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, defaults);
+    expect(parsed.settings.tocDepth).toBe(1);
+    expect(parsed.settings.tocTitle).toBe("List of Sections");
+    expect(parsed.settings.preamble).toContain("\\setcounter{secnumdepth}{2}");
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported.match(/\\setcounter\{tocdepth\}\{1\}/g)).toHaveLength(1);
+    expect(exported.match(/\\renewcommand\{\\contentsname\}\{List of Sections\}/g)).toHaveLength(1);
+    expect(exported.match(/\\setcounter\{secnumdepth\}\{2\}/g)).toHaveLength(1);
+  });
+
+  it("keeps the committed PAR-30 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-30");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-30 assertion: tocdepth only when it differs from the class default,
+    // contentsname only when the title is edited.
+    expect(tex.match(/\\setcounter\{tocdepth\}\{1\}/g)).toHaveLength(1);
+    expect(tex.match(/\\renewcommand\{\\contentsname\}\{PAR30 TOC\}/g)).toHaveLength(1);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    // The parser now fills the main-branch defaults (language, footnote and
+    // caption numbering) and leaves styles undefined when there is no style
+    // block; the PAR-30 fixture predates those settings.
+    expect(parsed.settings).toEqual({
+      ...saved.settings,
+      language: "english",
+      footnoteNumberFormat: "arabic",
+      footnoteNumberRestart: "continuous",
+      figureNumberFormat: "arabic",
+      figureNumberStart: 1,
+      tableNumberFormat: "arabic",
+      tableNumberStart: 1,
+      styles: undefined,
+    });
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});
