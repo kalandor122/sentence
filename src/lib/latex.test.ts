@@ -9301,3 +9301,75 @@ Plain paragraph.
   });
 });
 
+describe("editor table gridlines are visual only", () => {
+  it("keeps a small table's exported LaTeX unchanged for every border style", () => {
+    const paragraph = (text: string): DocumentNode => ({
+      type: "paragraph",
+      content: [{ type: "text", text }],
+    });
+    const documentOf = (content: DocumentNode[]): SentenceDocument => ({
+      type: "doc",
+      content,
+    });
+    const table = (borders?: string): DocumentNode => ({
+      type: "table",
+      ...(borders ? { attrs: { borders } } : {}),
+      content: [
+        {
+          type: "tableRow",
+          content: [
+            { type: "tableHeader", content: [paragraph("H1")] },
+            { type: "tableHeader", content: [paragraph("H2")] },
+          ],
+        },
+        {
+          type: "tableRow",
+          content: [
+            { type: "tableCell", content: [paragraph("A")] },
+            { type: "tableCell", content: [paragraph("B")] },
+          ],
+        },
+      ],
+    });
+    const lines = String.raw`\begin{table}[htbp]
+\centering
+\begin{tabular}{ll}
+\hline
+H1 & H2 \\
+A & B \\
+\hline
+\end{tabular}
+\end{table}`;
+    const booktabs = String.raw`\begin{table}[htbp]
+\centering
+\begin{tabular}{ll}
+\toprule
+H1 & H2 \\
+\midrule
+A & B \\
+\bottomrule
+\end{tabular}
+\end{table}`;
+    const none = String.raw`\begin{table}[htbp]
+\centering
+\begin{tabular}{ll}
+H1 & H2 \\
+A & B \\
+\end{tabular}
+\end{table}`;
+    const cases: Array<[string | undefined, string]> = [
+      [undefined, lines],
+      ["lines", lines],
+      ["booktabs", booktabs],
+      ["none", none],
+    ];
+    for (const [borders, expected] of cases) {
+      const latex = documentToLatex(documentOf([table(borders)]), DEFAULT_SETTINGS);
+      expect(latex).toContain(expected);
+      // The CSS grid lines live only in the editor stylesheet; the export
+      // keeps exactly the table's own rules and no gridline markup or package.
+      expect(latex).not.toContain("changepage");
+      expect(latex).not.toContain("\\begin{adjustwidth}");
+    }
+  });
+});

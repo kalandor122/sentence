@@ -1861,12 +1861,18 @@ button:disabled {
   text-align: left;
 }
 
-.sentence-editor th,
-.sentence-editor td {
+.sentence-editor table th,
+.sentence-editor table td {
   min-width: 0;
   padding: 0 var(--paper-table-colsep, 8px);
-  border: 0;
+  /* Editor-only grid lines: the compiled table keeps its own preset rules. */
+  border: 1px solid var(--line);
   vertical-align: baseline;
+}
+
+.sentence-editor table tr:first-child > th,
+.sentence-editor table tr:first-child > td {
+  border-color: var(--line-strong);
 }
 
 /* booktabs' \toprule and \bottomrule are 0.08em, heavier than the 0.05em
