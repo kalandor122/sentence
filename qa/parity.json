@@ -630,7 +630,7 @@
       "n": 38,
       "title": "Header and footer link-to-previous across sections",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "emit \\fancyhead only for sections whose header differs from the previous one; linked sections inherit",
       "assertion": "at most one header set per linked chain; an unlinked section re-emits its own",
       "acceptance": "3 sections with only section 2 unlinked show a different header on 2 and inherit on 3; round-trip keeps the link flags",
