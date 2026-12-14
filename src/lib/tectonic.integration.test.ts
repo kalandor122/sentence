@@ -53,6 +53,10 @@ const hasPdfimages = (() => {
   const probe = spawnSync("pdfimages", ["-v"], { encoding: "utf8" });
   return probe.error === undefined && probe.status === 0;
 })();
+const hasPdfinfo = (() => {
+  const probe = spawnSync("pdfinfo", ["-v"], { encoding: "utf8" });
+  return probe.error === undefined && probe.status === 0;
+})();
 
 function compileSource(
   name: string,
@@ -1775,6 +1779,31 @@ describe("bundled Tectonic PDF pipeline", () => {
           expect(mathGlyphs.length).toBeGreaterThan(0);
         }
       }
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdfinfo)(
+    "writes the document properties into the PDF info dictionary",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-25");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-25 assertion: one \hypersetup block, no duplicate keys.
+      expect(source.match(/\\hypersetup/g)).toHaveLength(1);
+      const { pdf } = compileFixture("PAR-25");
+      const info = spawnSync("pdfinfo", [pdf], { encoding: "utf8" }).stdout;
+      const field = (name: string) =>
+        info.match(new RegExp(`^${name}:\\s+(.+)$`, "m"))?.[1].trim();
+      expect(field("Title")).toBe(fixture.settings.title);
+      expect(field("Author")).toBe("Ada Lovelace; Grace Hopper");
+      expect(field("Keywords")).toBe(fixture.settings.keywords);
     },
     120_000,
   );

@@ -8694,3 +8694,225 @@ describe("comparing a document with a baseline", () => {
     expect(diff.source).toContain("\\documentclass[11pt,a4paper]{article}");
   });
 });
+
+describe("PDF metadata (PAR-25)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Body." }] }],
+  };
+  const configured: ProjectSettings = {
+    ...DEFAULT_SETTINGS,
+    title: "A paper of record",
+    author: "Ada Lovelace\nGrace Hopper",
+    keywords: "typesetting, reproducibility",
+  };
+
+  it("writes one hypersetup block with the three document properties", () => {
+    const latex = documentToLatex(document, {
+      ...configured,
+      title: "A 50% & paper",
+    });
+    expect(latex.match(/\\hypersetup/g)).toHaveLength(1);
+    expect(latex).toContain(
+      "\\hypersetup{pdftitle={A 50\\% \\& paper},pdfauthor={Ada Lovelace; Grace Hopper},pdfkeywords={typesetting, reproducibility}}",
+    );
+    // Each key appears once: hyperref would take a second value silently, so a
+    // duplicate is a property the panel cannot show.
+    for (const key of ["pdftitle", "pdfauthor", "pdfkeywords"]) {
+      expect(latex.match(new RegExp(`${key}=`, "g"))).toHaveLength(1);
+    }
+  });
+
+  it("writes no block when the properties are empty", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      title: "",
+      author: "",
+      keywords: "",
+    });
+    expect(latex).not.toContain("\\hypersetup");
+    // Hyperref is still loaded: links need it even without metadata.
+    expect(latex).toContain("\\usepackage[hidelinks]{hyperref}");
+  });
+
+  it("writes only the properties that are set", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      title: "",
+      keywords: "",
+      author: "Ada Lovelace",
+    });
+    expect(latex).toContain("\\hypersetup{pdfauthor={Ada Lovelace}}");
+  });
+
+  it("round-trips the three properties", () => {
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.title).toBe("A paper of record");
+    expect(parsed.settings.author).toBe("Ada Lovelace\nGrace Hopper");
+    expect(parsed.settings.keywords).toBe("typesetting, reproducibility");
+    // A second export is byte-identical, so save and load do not drift.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reads the properties from a source that has no typeset commands", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage{hyperref}",
+      "\\hypersetup{pdftitle={A 50\\% \\& paper \\textasciitilde{} draft},pdfauthor={Ada Lovelace; Grace Hopper},pdfkeywords={typesetting, reproducibility}}",
+      "\\begin{document}",
+      "Body.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    // Escaped text decodes like the typeset commands do, and the keywords
+    // value keeps its own commas.
+    expect(parsed.settings.title).toBe("A 50% & paper ~ draft");
+    expect(parsed.settings.author).toBe("Ada Lovelace\nGrace Hopper");
+    expect(parsed.settings.keywords).toBe("typesetting, reproducibility");
+  });
+
+  it("lets the typeset commands win over the info dictionary", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\hypersetup{pdftitle={Info title},pdfauthor={Info Author},pdfkeywords={info}}",
+      "\\title{Typeset title}",
+      "\\author{Typeset Author}",
+      "\\begin{document}",
+      "\\maketitle",
+      "\\keywords{typeset}",
+      "Body.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.title).toBe("Typeset title");
+    expect(parsed.settings.author).toBe("Typeset Author");
+    expect(parsed.settings.keywords).toBe("typeset");
+  });
+
+  it("moves a metadata command set after begin document into settings", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage{hyperref}",
+      "\\begin{document}",
+      "\\hypersetup{pdftitle={A paper of record}}",
+      "",
+      "Body.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.title).toBe("A paper of record");
+    // The command is the panel's spelling now, not a block in the body.
+    expect(documentPlainText(parsed.document)).toBe("Body.");
+    expect(JSON.stringify(parsed.document)).not.toContain("hypersetup");
+  });
+
+  it("moves a multi-line metadata block out of the preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\hypersetup{",
+      "  pdftitle={A paper of record},",
+      "  pdfauthor={Ada Lovelace}",
+      "}",
+      "\\begin{document}",
+      "Body.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.title).toBe("A paper of record");
+    expect(parsed.settings.author).toBe("Ada Lovelace");
+    expect(parsed.settings.preamble).toBe("");
+    // The regenerated source carries one block, not the source's plus ours.
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported.match(/\\hypersetup/g)).toHaveLength(1);
+  });
+
+  it("keeps hyperref options that the panel does not own", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\hypersetup{colorlinks=true,pdftitle={Info title}}",
+      "\\begin{document}",
+      "Body.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    // The metadata key moves into settings; the hyperref option stays with the
+    // project, spelled as the source had it.
+    expect(parsed.settings.title).toBe("Info title");
+    expect(parsed.settings.preamble).toContain("\\hypersetup{colorlinks=true}");
+    expect(parsed.settings.preamble).not.toContain("pdftitle");
+    // Re-exporting carries one pdftitle: the panel's, not the project's too.
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported.match(/pdftitle=/g)).toHaveLength(1);
+  });
+
+  it("ignores a metadata command that is commented out", () => {
+    const source = [
+      "\\documentclass{article}",
+      "% \\hypersetup{pdftitle={Draft title}}",
+      "\\begin{document}",
+      "% \\hypersetup{pdftitle={Draft body title}}",
+      "Body.",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.title).toBe(DEFAULT_SETTINGS.title);
+    // The comments are still project text, not commands to move around.
+    expect(parsed.settings.preamble).toContain("% \\hypersetup{pdftitle={Draft title}}");
+  });
+
+  it("leaves a verbatim sample that shows the command alone", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{verbatim}",
+      "\\hypersetup{pdftitle={Code sample}}",
+      "\\end{verbatim}",
+      "\\end{document}",
+      "",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.title).toBe(DEFAULT_SETTINGS.title);
+    expect(JSON.stringify(parsed.document)).toContain("pdftitle={Code sample}");
+  });
+
+  it("round-trips keywords that hold braces and reserved characters", () => {
+    const keywordList = "k, {v} & 50%";
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      keywords: keywordList,
+    });
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.keywords).toBe(keywordList);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-25 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-25");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-25 assertion: one \hypersetup block, no duplicate keys.
+    expect(tex.match(/\\hypersetup/g)).toHaveLength(1);
+    const line = tex.split("\n").find((candidate) => candidate.includes("\\hypersetup")) ?? "";
+    for (const key of ["pdftitle", "pdfauthor", "pdfkeywords"]) {
+      expect(line.match(new RegExp(`${key}=`, "g"))).toHaveLength(1);
+    }
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings).toEqual(saved.settings);
+    // The fixture survives a save and load with no drift at all.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

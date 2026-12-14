@@ -405,7 +405,7 @@
       "n": 25,
       "title": "Document properties to PDF metadata",
       "batch": "R3",
-      "status": "partial",
+      "status": "done",
       "idiom": "hyperref pdftitle/pdfauthor/pdfkeywords, \\hypersetup",
       "assertion": "one \\hypersetup block, no duplicate keys",
       "acceptance": "pdfinfo shows title/author/keywords matching the settings panel",

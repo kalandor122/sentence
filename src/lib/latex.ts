@@ -922,6 +922,146 @@ function metadataComment(value: string): string {
   return value.replace(/[\r\n]+/g, " ").trim();
 }
 
+// The three keys the document properties panel owns in the PDF info
+// dictionary. Everything else a \hypersetup may carry (link colours, bookmarks)
+// belongs to the project's own preamble and is never generated or read here.
+const PDF_METADATA_KEYS = ["pdftitle", "pdfauthor", "pdfkeywords"] as const;
+
+// A PDF info value is a plain string, not typeset material: the exporter writes
+// it on one line, so a line break in the panel reads as the space the PDF would
+// show anyway.
+function pdfMetadataText(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+// The metadata author is the names only: \author's \and separators, affiliations
+// and the contact line are typeset material hyperref would quote literally. The
+// names come from the same lines \author is built from and are joined by "; ",
+// so a name that contains a comma stays one author.
+function pdfMetadataAuthor(author: string): string {
+  return author
+    .split(/\r?\n|;/)
+    .map(pdfMetadataText)
+    .filter(Boolean)
+    .join("; ");
+}
+
+// One \hypersetup block, one pair per property, and only for the properties
+// that are set: hyperref merges every \hypersetup call anyway, but a single
+// block keeps the source free of duplicate keys and readable as settings.
+function pdfMetadataCommands(settings: ProjectSettings): string {
+  const title = pdfMetadataText(settings.title);
+  const author = pdfMetadataAuthor(settings.author);
+  const keywords = pdfMetadataText(settings.keywords);
+  const pairs = [
+    title ? `pdftitle={${escapeLatex(title)}}` : "",
+    author ? `pdfauthor={${escapeLatex(author)}}` : "",
+    keywords ? `pdfkeywords={${escapeLatex(keywords)}}` : "",
+  ].filter(Boolean);
+  return pairs.length > 0 ? `\\hypersetup{${pairs.join(",")}}` : "";
+}
+
+interface HyperSetupPair {
+  key: string;
+  value: string;
+  // The pair's own text in the argument, so a project block that keeps its
+  // options keeps them exactly as typed.
+  start: number;
+  end: number;
+}
+
+// \hypersetup carries comma-separated key=value pairs. A value may be braced
+// and nest further braces (the exporter's escaped text nests, e.g.
+// \textasciitilde{}), and it may hold commas of its own (keywords), so the
+// pairs are scanned brace-aware rather than split on commas.
+function hyperSetupPairs(argument: string): HyperSetupPair[] {
+  const pairs: HyperSetupPair[] = [];
+  let index = 0;
+  while (index < argument.length) {
+    if (/[\s,]/.test(argument[index])) {
+      index += 1;
+      continue;
+    }
+    const key = /^[a-zA-Z]+/.exec(argument.slice(index));
+    const equals = key ? /^\s*=/.exec(argument.slice(index + key[0].length)) : null;
+    if (!key || !equals) {
+      index += key ? key[0].length : 1;
+      continue;
+    }
+    let valueStart = index + key[0].length + equals[0].length;
+    while (/\s/.test(argument[valueStart] ?? "")) valueStart += 1;
+    let valueEnd: number;
+    let value: string;
+    if (argument[valueStart] === "{") {
+      const close = findMatchingBrace(argument, valueStart);
+      if (close < 0) break;
+      value = argument.slice(valueStart + 1, close);
+      valueEnd = close + 1;
+    } else {
+      const comma = argument.indexOf(",", valueStart);
+      valueEnd = comma < 0 ? argument.length : comma;
+      value = argument.slice(valueStart, valueEnd).trim();
+    }
+    pairs.push({ key: key[0], value, start: index, end: valueEnd });
+    index = valueEnd;
+  }
+  return pairs;
+}
+
+function isPdfMetadataKey(key: string): boolean {
+  return PDF_METADATA_KEYS.some((name) => name === key);
+}
+
+// A \hypersetup in a comment or in a verbatim sample is text about LaTeX, not
+// a command: mask both before scanning. The mask keeps every offset (and the
+// newlines) so a match still points into the source.
+function maskCommentsAndVerbatim(latex: string): string {
+  return maskVerbatim(latex)
+    .split(/(\r?\n)/)
+    .map((line) =>
+      /^\r?\n$/.test(line)
+        ? line
+        : stripLatexComment(line).padEnd(line.length, " "),
+    )
+    .join("");
+}
+
+// Move the three document properties out of every \hypersetup in the source:
+// their values go to settings and the exporter writes them back as one block,
+// so a project block that also sets hyperref options keeps only those options
+// and the export can never carry two pdftitles. Later calls win, as they do in
+// hyperref, so a source that sets a property twice reads as its final value.
+function extractPdfMetadata(latex: string): {
+  latex: string;
+  values: Map<string, string>;
+} {
+  const values = new Map<string, string>();
+  const masked = maskCommentsAndVerbatim(latex);
+  let result = "";
+  let index = 0;
+  for (const match of masked.matchAll(/\\hypersetup\s*\{/g)) {
+    const start = match.index ?? 0;
+    const open = start + match[0].length - 1;
+    const close = findMatchingBrace(masked, open);
+    if (close < 0) continue;
+    const argument = latex.slice(open + 1, close);
+    const pairs = hyperSetupPairs(argument);
+    const metadata = pairs.filter((pair) => isPdfMetadataKey(pair.key));
+    if (metadata.length === 0) continue;
+    for (const pair of metadata) values.set(pair.key, pair.value);
+    const kept = pairs.filter((pair) => !isPdfMetadataKey(pair.key));
+    result += latex.slice(index, start);
+    result +=
+      kept.length > 0
+        ? `\\hypersetup{${kept
+            .map((pair) => argument.slice(pair.start, pair.end))
+            .join(",")}}`
+        : "";
+    index = close + 1;
+  }
+  return { latex: result + latex.slice(index), values };
+}
+
 function attribute(node: DocumentNode, name: string): string | null {
   const value = node.attrs?.[name];
   return typeof value === "string" ? value : null;
@@ -2542,6 +2682,7 @@ export function documentToLatex(
   const keywords = settings.keywords.trim()
     ? `\\keywords{${escapeLatex(settings.keywords.trim())}}`
     : "";
+  const pdfMetadata = pdfMetadataCommands(settings);
   const arxivComments = [
     settings.primaryCategory.trim()
       ? `% arXiv primary category: ${metadataComment(settings.primaryCategory)}`
@@ -2643,7 +2784,7 @@ ${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafe
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
-${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
+${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
@@ -2807,6 +2948,15 @@ function extractCustomPreamble(
     const defined = text.match(definedName);
     if (defined) {
       if (!generatedCommands.has(defined[1])) custom.push(line.trimEnd());
+      continue;
+    }
+    // The metadata keys were moved into settings before the preamble was
+    // compared, so any \hypersetup left here sets hyperref options of the
+    // project's own (link colours, bookmarks). That is the project's LaTeX,
+    // not a duplicate of the generated block, so it stays even though the
+    // command name is generated.
+    if (text.startsWith("\\hypersetup")) {
+      custom.push(line.trimEnd());
       continue;
     }
     const command = text.match(/^\\([a-zA-Z]+)/);
@@ -3105,6 +3255,35 @@ function commandArgument(source: string, command: string): string | null {
     if (depth === 0) return source.slice(open + 1, index);
   }
   return null;
+}
+
+// The argument of a command that is always braced, read with balanced braces.
+// A [^}]* run would end at an escaped \} and cut a value such as a keyword list
+// in half; the regex only finds the calls, the brace scan reads them.
+function bracedCommandArgument(source: string, command: string): string | null {
+  const pattern = new RegExp(`\\\\${command}\\s*\\{`, "g");
+  for (const match of source.matchAll(pattern)) {
+    const open = (match.index ?? 0) + match[0].length - 1;
+    const close = findMatchingBrace(source, open);
+    if (close > open) return source.slice(open + 1, close);
+  }
+  return null;
+}
+
+// Remove every call of a command together with its balanced argument.
+function stripBracedCommand(source: string, command: string): string {
+  const pattern = new RegExp(`\\\\${command}\\s*\\{`, "g");
+  let result = "";
+  let index = 0;
+  for (const match of source.matchAll(pattern)) {
+    const start = match.index ?? 0;
+    const open = start + match[0].length - 1;
+    const close = findMatchingBrace(source, open);
+    if (close < 0) continue;
+    result += source.slice(index, start);
+    index = close + 1;
+  }
+  return result + source.slice(index);
 }
 
 function findMatchingBrace(source: string, openIndex: number): number {
@@ -5605,6 +5784,11 @@ export function latexToDocument(
   // strictly first and only falls back to this when the file is foreign.
   tolerant = false,
 ): { document: SentenceDocument; settings: ProjectSettings } {
+  // The properties in the PDF info dictionary move into settings first, so
+  // every later step (preamble, body, round trip) sees a source that no longer
+  // spells them and the exporter can write them back as one block.
+  const pdfMetadata = extractPdfMetadata(latex);
+  latex = pdfMetadata.latex;
   const settings = { ...fallbackSettings };
   const titleValue = commandArgument(latex, "\\title");
   const authorValue = commandArgument(latex, "\\author");
@@ -5612,7 +5796,7 @@ export function latexToDocument(
   const abstractMatch = latex.match(
     /\\begin\{abstract\}([\s\S]*?)\\end\{abstract\}/,
   );
-  const keywordsMatch = latex.match(/\\keywords\{([^}]*)\}/);
+  const keywordsArgument = bracedCommandArgument(latex, "keywords");
   const primaryCategoryMatch = latex.match(
     /% arXiv primary category:\s*(.+)/i,
   );
@@ -5668,11 +5852,26 @@ export function latexToDocument(
   // The X-of-Y footer nests braces (\pageref{LastPage}), so its argument is
   // read with the balanced-brace helper rather than a single [^}]* run.
   const footerArgument = commandArgument(latex, "\\fancyfoot[C]");
+  // A source may carry the properties only in the PDF info dictionary (a paper
+  // that sets \hypersetup{pdftitle=...} and nothing else). The typeset command
+  // wins when both are present: that is what the page shows.
+  const pdfTitle = pdfMetadata.values.get("pdftitle");
+  const pdfAuthor = pdfMetadata.values.get("pdfauthor");
+  const pdfKeywords = pdfMetadata.values.get("pdfkeywords");
   if (titleValue !== null) settings.title = decodeLatexText(titleValue.trim());
+  else if (pdfTitle !== undefined) {
+    settings.title = decodeLatexText(pdfTitle.trim());
+  }
   if (authorValue !== null) {
     settings.author = authorValue
       .split("\\\\")[0]
       .split(/\\and/)
+      .map((name) => decodeLatexText(name).trim())
+      .filter(Boolean)
+      .join("\n");
+  } else if (pdfAuthor !== undefined) {
+    settings.author = pdfAuthor
+      .split(";")
       .map((name) => decodeLatexText(name).trim())
       .filter(Boolean)
       .join("\n");
@@ -5684,7 +5883,10 @@ export function latexToDocument(
       .map((paragraph) => decodeLatexText(paragraph).trim())
       .join("\n\n");
   }
-  if (keywordsMatch) settings.keywords = decodeLatexText(keywordsMatch[1]);
+  if (keywordsArgument !== null) settings.keywords = decodeLatexText(keywordsArgument);
+  else if (pdfKeywords !== undefined) {
+    settings.keywords = decodeLatexText(pdfKeywords.trim());
+  }
   if (primaryCategoryMatch) settings.primaryCategory = primaryCategoryMatch[1].trim();
   if (crossListMatch) settings.crossListCategories = crossListMatch[1].trim();
   if (arxivCommentMatch) settings.arxivComment = arxivCommentMatch[1].trim();
@@ -5869,9 +6071,9 @@ export function latexToDocument(
   for (const command of ["title", "author", "date", "thanks", "affiliation", "email"]) {
     source = stripCommandArgument(source, command);
   }
+  source = stripBracedCommand(source, "keywords");
   source = source
     .replace(/\\begin\{abstract\}[\s\S]*?\\end\{abstract\}/g, "")
-    .replace(/\\keywords\{[^}]*\}/g, "")
     .replace(/\\maketitle/g, "")
     .replace(/\\pagenumbering\s*\{[a-zA-Z]+\}\s*/g, "")
     .replace(/\\setcounter\s*\{page\}\s*\{-?\d+\}\s*/g, "")
