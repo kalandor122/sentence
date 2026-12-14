@@ -4698,6 +4698,37 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain("\\caption{Results \\& discussion}");
   });
 
+  it("prints a custom caption label and keeps it apart from the label anchor", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          attrs: { caption: "tábla teszt", captionLabel: "Táblázat", label: "tab:x" },
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "H" }] }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\captionsetup{name={Táblázat}}");
+    expect(latex).toContain("\\caption{tábla teszt}");
+    expect(latex).toContain("\\label{tab:x}");
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed.content[0]?.attrs?.captionLabel).toBe("Táblázat");
+    expect(parsed.content[0]?.attrs?.caption).toBe("tábla teszt");
+    expect(documentToLatex(parsed, settings)).toContain("\\captionsetup{name={Táblázat}}");
+  });
+
   it("keeps escaped braces in a table caption through LaTeX", () => {
     const document: SentenceDocument = {
       type: "doc",

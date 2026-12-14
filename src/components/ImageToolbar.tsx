@@ -41,6 +41,8 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
   const caption = typeof currentCaption === "string" ? currentCaption : "";
   const currentLabel = editor.getAttributes("image").label;
   const label = typeof currentLabel === "string" ? currentLabel : "";
+  const currentCaptionLabel = attributes.captionLabel;
+  const captionLabel = typeof currentCaptionLabel === "string" ? currentCaptionLabel : "";
   const currentWrap = attributes.wrap;
   const wrap = currentWrap === "left" || currentWrap === "right" ? currentWrap : "";
   const currentWidth = Number(attributes.wrapWidth);
@@ -131,7 +133,18 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
         <label className="table-toolbar-caption">
           Label
           <input
-            aria-label="Figure label"
+            aria-label="Figure caption label"
+            title="The word printed before the number, e.g. Figure or Ábra. Empty keeps the class default."
+            value={captionLabel}
+            placeholder="Figure"
+            onChange={(event) => editor.commands.updateAttributes("image", { captionLabel: event.target.value })}
+          />
+        </label>
+        <label className="table-toolbar-caption">
+          Ref key
+          <input
+            aria-label="Figure reference key"
+            title="The \\label cross-reference key. Not printed in the PDF."
             value={label}
             placeholder="fig:architecture"
             onChange={(event) => editor.commands.updateAttributes("image", { label: event.target.value })}

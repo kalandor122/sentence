@@ -231,6 +231,15 @@ export const CaptionTable = Table.extend({
             ? { "data-column-widths": JSON.stringify(attributes.columnWidths) }
             : {},
       },
+      // The printed caption word ("Table", "Táblázat"): the caption package's
+      // `name` option. Empty keeps the class's own word. Distinct from `label`,
+      // which is the \label anchor and never prints.
+      captionLabel: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-caption-label") ?? "",
+        renderHTML: (attributes) =>
+          attributes.captionLabel ? { "data-caption-label": attributes.captionLabel } : {},
+      },
       // The border preset and the header shade are table design, held on the
       // table node so the LaTeX export and the page preview agree. "lines" is
       // the default the exporter writes, so it needs no DOM attribute.

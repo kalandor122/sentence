@@ -121,6 +121,8 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   const caption = typeof currentCaption === "string" ? currentCaption : "";
   const currentLabel = editor.getAttributes("table").label;
   const label = typeof currentLabel === "string" ? currentLabel : "";
+  const currentCaptionLabel = editor.getAttributes("table").captionLabel;
+  const captionLabel = typeof currentCaptionLabel === "string" ? currentCaptionLabel : "";
   // Keep every column positive, so the field cannot ask for a ratio the
   // exporter would reject.
   const widthBounds = { min: 5, max: Math.max(5, 100 - 5 * (columnCount - 1)) };
@@ -240,7 +242,18 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         <label className="table-toolbar-caption">
           Label
           <input
-            aria-label="Table label"
+            aria-label="Table caption label"
+            title="The word printed before the number, e.g. Table or Táblázat. Empty keeps the class default."
+            value={captionLabel}
+            placeholder="Table"
+            onChange={(event) => editor.commands.updateAttributes("table", { captionLabel: event.target.value })}
+          />
+        </label>
+        <label className="table-toolbar-caption">
+          Ref key
+          <input
+            aria-label="Table reference key"
+            title="The \\label cross-reference key. Not printed in the PDF."
             value={label}
             placeholder="tab:results"
             onChange={(event) => editor.commands.updateAttributes("table", { label: event.target.value })}

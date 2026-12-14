@@ -2187,7 +2187,14 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // The caption package cannot move a caption, so the \caption sits after the
   // rows when the setting puts it below them. The label follows the caption so
   // it keeps pointing at the table's own number.
+  // Word's caption "Label" is the printed word before the number ("Table",
+  // "Figure", or a custom one); LaTeX's \label is an invisible cross-reference
+  // anchor and must never be printed. A custom printed label is the caption
+  // package's `name` option, scoped to this float so other floats keep the
+  // class default.
+  const printedLabel = (attribute(node, "captionLabel") ?? "").trim();
   const captionLines = [
+    caption && printedLabel ? `\\captionsetup{name={${escapeLatex(printedLabel)}}}` : "",
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
     label ? `\\label{${label}}` : "",
   ].filter(Boolean);
@@ -2951,7 +2958,14 @@ function imageToLatex(
   // The caption package's position option does not move the caption, so a
   // caption set above the picture is written before the graphic. The label
   // travels with the caption that numbers the float.
+  // Word's caption "Label" is the printed word before the number ("Table",
+  // "Figure", or a custom one); LaTeX's \label is an invisible cross-reference
+  // anchor and must never be printed. A custom printed label is the caption
+  // package's `name` option, scoped to this float so other floats keep the
+  // class default.
+  const printedLabel = (attribute(node, "captionLabel") ?? "").trim();
   const captionLines = [
+    caption && printedLabel ? `\\captionsetup{name={${escapeLatex(printedLabel)}}}` : "",
     caption ? `\\caption{${escapeLatex(caption)}}` : "",
     label ? `\\label{${label}}` : "",
   ].filter(Boolean);
@@ -5387,6 +5401,7 @@ function figureImageNode(source: string): DocumentNode {
   // A \label inside the float is the figure's own reference target; keeping it
   // on the image node means the next export still writes it after the caption.
   const label = source.match(/\\label\{([^{}]*)\}/)?.[1];
+  const printedLabel = source.match(/\\captionsetup\{name=\{([^{}]*)\}\}/)?.[1];
   const wrap = parsedWrapFigure(source);
   const begin = source.match(/\\begin\{(figure\*?)\}(?:\[([^\]]*)\])?/);
   const env = begin?.[1] === "figure*" ? "figure*" : undefined;
@@ -5403,6 +5418,7 @@ function figureImageNode(source: string): DocumentNode {
       alt: altText || captionText,
       caption: captionText,
       ...(label ? { label: latexReferenceTarget(label) } : {}),
+      ...(printedLabel ? { captionLabel: decodeLatexText(printedLabel) } : {}),
       ...(wrap ? { wrap: wrap.side, wrapWidth: wrap.width } : {}),
       ...(env ? { env } : {}),
       ...(inLine ? { placement: "inline" } : {}),
@@ -8401,6 +8417,7 @@ export function latexToDocument(
       // A table's \label names the target of a \ref. It is metadata on the
       // table node, not cell text, so the next Refresh from visual keeps it.
       const label = tableFrame.match(/\\label\{([^{}]*)\}/)?.[1];
+      const printedLabel = tableFrame.match(/\\captionsetup\{name=\{([^{}]*)\}\}/)?.[1];
       const headerless = /% Sentence table header:\s*(?:none|off|false)/i.test(block);
       // A row break may carry an optional vertical-space argument such as
       // \\[4pt]; it is row spacing, not cell text, so it ends the row too.
@@ -8453,6 +8470,7 @@ export function latexToDocument(
         const attrs: Record<string, string | boolean | number[]> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
+        if (printedLabel) attrs.captionLabel = decodeLatexText(printedLabel);
         // A ratio spec only describes the model when every column is an X: a
         // fixed l, c, r or p column has a width the percentages cannot express.
         if (layout && layout.length > 0 && layout.every((column) => column.x)) {

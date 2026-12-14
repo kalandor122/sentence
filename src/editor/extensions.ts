@@ -169,6 +169,15 @@ export const ProjectImage = Image.extend({
         renderHTML: (attributes) =>
           attributes.label ? { "data-label": attributes.label } : {},
       },
+      // The printed caption word ("Figure", "Ábra"): the caption package's
+      // `name` option. Empty keeps the class default. Different from `label`,
+      // which is the \label anchor and never prints.
+      captionLabel: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-caption-label") ?? "",
+        renderHTML: (attributes) =>
+          attributes.captionLabel ? { "data-caption-label": attributes.captionLabel } : {},
+      },
       // The file's own pixel size, measured when it is inserted. The LaTeX
       // export prints the image at that size instead of guessing a width.
       naturalWidth: {
