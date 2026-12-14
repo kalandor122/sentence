@@ -3085,6 +3085,15 @@ const SENTENCE_BOX_PREAMBLE = `\\usepackage{framed}
 }
 `;
 
+const WATERMARK_COLORS: ProjectSettings["watermarkColor"][] = [
+  "gray",
+  "lightgray",
+  "red",
+  "blue",
+  "green",
+  "black",
+];
+
 const MARGIN_GEOMETRY: Record<ProjectSettings["margins"], string> = {
   narrow: "margin=0.75in",
   normal: "margin=1in",
@@ -3380,6 +3389,24 @@ export function documentToLatex(
   const pageField = pageNumberXOfY
     ? "\\thepage\\ of \\pageref{LastPage}"
     : "\\thepage";
+  // A non-empty text turns the watermark on; an empty one writes neither the
+  // package nor its setup lines, so a project without a watermark keeps the
+  // exact source it always exported.
+  const watermark = typeof settings.watermark === "string" ? settings.watermark : "";
+  const watermarkOn = watermark.trim().length > 0;
+  const watermarkScaleValue = Number(settings.watermarkScale);
+  const watermarkScale =
+    Number.isFinite(watermarkScaleValue) && watermarkScaleValue > 0
+      ? watermarkScaleValue
+      : 1;
+  const watermarkColor = WATERMARK_COLORS.includes(settings.watermarkColor)
+    ? settings.watermarkColor
+    : "gray";
+  // draftwatermark's own color.sty has no named gray, so the watermark loads
+  // xcolor (ahead of it in the preamble) and sets the named colour.
+  const watermarkPreamble = watermarkOn
+    ? `\\usepackage{draftwatermark}\n\\SetWatermarkText{${escapeLatex(watermark)}}\n\\SetWatermarkScale{${watermarkScale}}\n\\SetWatermarkColor{${watermarkColor}}\n`
+    : "";
   type BodyChunk = { kind: "text" | "boundary" | "fullWidth"; latex: string };
   let bodyChunks: BodyChunk[] = [];
   for (let index = 0; index < bodyNodes.length; index += 1) {
@@ -3739,9 +3766,9 @@ ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrap
 ${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
-${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
+${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor || watermarkOn ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
-${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
+${watermarkPreamble}${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
 ${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
 \\pagestyle{fancy}
@@ -7537,6 +7564,36 @@ export function latexToDocument(
   settings.lineNumberRestart = lineNumberSwitches.some((match) => match[1])
     ? "eachSection"
     : "continuous";
+
+  // The watermark is a preamble package plus its setup commands. Loading the
+  // package without \SetWatermarkText still prints the package's DRAFT
+  // default, so the package alone turns the setting on. Reading it before
+  // extractCustomPreamble keeps the generated lines out of the project
+  // preamble.
+  const watermarkPreambleSource = stripBodyComments(preambleSource(latex));
+  const watermarkText = bracedCommandArgument(watermarkPreambleSource, "SetWatermarkText");
+  const watermarkScaleArgument = bracedCommandArgument(watermarkPreambleSource, "SetWatermarkScale");
+  const watermarkColorArgument = bracedCommandArgument(watermarkPreambleSource, "SetWatermarkColor");
+  const watermarkPackage = /\\usepackage(?:\[[^\]]*\])?\{[^}]*\bdraftwatermark\b[^}]*\}/.test(
+    watermarkPreambleSource,
+  );
+  if (watermarkText !== null || watermarkPackage) {
+    settings.watermark = watermarkText !== null ? decodeLatexText(watermarkText) : "DRAFT";
+  } else {
+    settings.watermark = "";
+  }
+  const parsedWatermarkScale =
+    watermarkScaleArgument !== null ? Number(watermarkScaleArgument.trim()) : NaN;
+  settings.watermarkScale =
+    Number.isFinite(parsedWatermarkScale) && parsedWatermarkScale > 0
+      ? parsedWatermarkScale
+      : 1;
+  const parsedWatermarkColor = watermarkColorArgument?.trim() ?? "";
+  settings.watermarkColor = WATERMARK_COLORS.includes(
+    parsedWatermarkColor as ProjectSettings["watermarkColor"],
+  )
+    ? (parsedWatermarkColor as ProjectSettings["watermarkColor"])
+    : "gray";
 
   // The exported family is a package (Times: newtxtext+newtxmath, Palatino:
   // newpxtext+newpxmath), because the package also brings the matching math

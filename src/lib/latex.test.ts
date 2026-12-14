@@ -11207,3 +11207,156 @@ describe("date and time field (PAR-43)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
+
+describe("watermark (PAR-46)", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Body." }] }],
+  };
+
+  it("writes nothing and stays byte-identical when off", () => {
+    const plain = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(plain).not.toContain("draftwatermark");
+    expect(plain).not.toContain("\\SetWatermarkText");
+    expect(plain).not.toContain("\\SetWatermarkScale");
+    expect(plain).not.toContain("\\SetWatermarkColor");
+    // The default, an explicit empty text and clearing a configured watermark
+    // all produce the same source the exporter wrote before the feature.
+    expect(plain).toBe(documentToLatex(document, { ...DEFAULT_SETTINGS, watermark: "" }));
+    const configured = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      watermark: "CONFIDENTIAL",
+    });
+    expect(
+      documentToLatex(document, {
+        ...DEFAULT_SETTINGS,
+        watermark: "",
+        watermarkScale: 2,
+        watermarkColor: "red",
+      }),
+    ).toBe(plain);
+    expect(configured).not.toBe(plain);
+  });
+
+  it("writes the package and exactly one setup line each when on", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      watermark: "CONFIDENTIAL",
+      watermarkScale: 1.5,
+      watermarkColor: "red",
+    });
+    expect(latex.match(/\\usepackage(?:\[[^\]]*\])?\{draftwatermark\}/g)).toHaveLength(1);
+    expect(latex.match(/\\SetWatermarkText\{/g)).toHaveLength(1);
+    expect(latex.match(/\\SetWatermarkScale\{/g)).toHaveLength(1);
+    expect(latex.match(/\\SetWatermarkColor\{/g)).toHaveLength(1);
+    expect(latex).toContain("\\SetWatermarkText{CONFIDENTIAL}");
+    expect(latex).toContain("\\SetWatermarkScale{1.5}");
+    expect(latex).toContain("\\SetWatermarkColor{red}");
+    // draftwatermark loads color, which has no named gray; xcolor comes first.
+    expect(latex.match(/\\usepackage(?:\[[^\]]*\])?\{xcolor\}/g)).toHaveLength(1);
+    expect(latex.indexOf("\\usepackage{xcolor}")).toBeLessThan(
+      latex.indexOf("\\usepackage{draftwatermark}"),
+    );
+    // The setup commands live in the preamble, before the body.
+    expect(latex.indexOf("\\SetWatermarkText{CONFIDENTIAL}")).toBeLessThan(
+      latex.indexOf("\\begin{document}"),
+    );
+  });
+
+  it("does not double-load xcolor when the document already needs it", () => {
+    const colored: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              marks: [{ type: "color", attrs: { color: "#ff0000" } }],
+              text: "Red body.",
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(colored, {
+      ...DEFAULT_SETTINGS,
+      watermark: "DRAFT",
+    });
+    expect(latex.match(/\\usepackage(?:\[[^\]]*\])?\{xcolor\}/g)).toHaveLength(1);
+    expect(latex).toContain("\\usepackage{draftwatermark}");
+  });
+
+  it("round-trips the text, scale and colour", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      watermark: "DRAFT 50% & {copy}",
+      watermarkScale: 1.25,
+      watermarkColor: "blue",
+    };
+    const latex = documentToLatex(document, configured);
+    expect(latex).toContain("\\SetWatermarkText{DRAFT 50\\% \\& \\{copy\\}}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.watermark).toBe("DRAFT 50% & {copy}");
+    expect(parsed.settings.watermarkScale).toBe(1.25);
+    expect(parsed.settings.watermarkColor).toBe("blue");
+    expect(parsed.settings.preamble).toBe("");
+    // A second export is byte-identical, so save and load do not drift.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reads a hand-written watermark and clears a stale fallback setting", () => {
+    const wrap = (lines: string) =>
+      `\\documentclass{article}\n${lines}\\begin{document}\nBody.\n\\end{document}\n`;
+    const parsed = latexToDocument(
+      wrap(
+        "\\usepackage{draftwatermark}\n\\SetWatermarkText{HAND}\n\\SetWatermarkScale{2}\n\\SetWatermarkColor{green}\n",
+      ),
+      { ...DEFAULT_SETTINGS, watermark: "STALE" },
+    );
+    expect(parsed.settings.watermark).toBe("HAND");
+    expect(parsed.settings.watermarkScale).toBe(2);
+    expect(parsed.settings.watermarkColor).toBe("green");
+    expect(parsed.settings.preamble).toBe("");
+    const reexported = documentToLatex(parsed.document, parsed.settings);
+    expect(reexported).toContain("\\usepackage{draftwatermark}");
+    expect(reexported).toContain("\\SetWatermarkText{HAND}");
+    expect(reexported).toContain("\\SetWatermarkScale{2}");
+    expect(reexported).toContain("\\SetWatermarkColor{green}");
+    expect(reexported).not.toContain("STALE");
+    const plain = latexToDocument(wrap(""), { ...DEFAULT_SETTINGS, watermark: "STALE" });
+    expect(plain.settings.watermark).toBe("");
+    expect(plain.settings.watermarkScale).toBe(1);
+    expect(plain.settings.watermarkColor).toBe("gray");
+    // Loading the package alone still prints the package's DRAFT default.
+    const packageOnly = latexToDocument(
+      wrap("\\usepackage{draftwatermark}\n"),
+      DEFAULT_SETTINGS,
+    );
+    expect(packageOnly.settings.watermark).toBe("DRAFT");
+    expect(documentToLatex(packageOnly.document, packageOnly.settings)).toContain(
+      "\\SetWatermarkText{DRAFT}",
+    );
+  });
+
+  it("keeps the committed PAR-46 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-46");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // The row assertion: the package plus exactly one \SetWatermarkText.
+    expect(tex.match(/\\usepackage(?:\[[^\]]*\])?\{draftwatermark\}/g)).toHaveLength(1);
+    expect(tex.match(/\\SetWatermarkText\{/g)).toHaveLength(1);
+    const parsed = latexToDocument(tex, { ...saved.settings, watermark: "" });
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.watermark).toBe("CONFIDENTIAL");
+    expect(parsed.settings.watermarkScale).toBe(1.5);
+    expect(parsed.settings.watermarkColor).toBe("red");
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+});

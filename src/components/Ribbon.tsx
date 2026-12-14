@@ -109,6 +109,15 @@ const LANGUAGE_OPTIONS: { value: ProjectSettings["language"]; label: string }[] 
   { value: "norsk", label: "Norwegian" },
 ];
 
+const WATERMARK_COLORS: { value: ProjectSettings["watermarkColor"]; label: string }[] = [
+  { value: "gray", label: "Gray" },
+  { value: "lightgray", label: "Light gray" },
+  { value: "red", label: "Red" },
+  { value: "blue", label: "Blue" },
+  { value: "green", label: "Green" },
+  { value: "black", label: "Black" },
+];
+
 interface RibbonProps {
   editor: Editor | null;
   activeTab: RibbonTab;
@@ -434,6 +443,7 @@ export default function Ribbon({
   const [styleDialogKey, setStyleDialogKey] = useState<EditableParagraphStyle>("heading-1");
   const disabled = !editor;
   const noteTotals = useMemo(() => noteCounts(editor), [editor, editorVersion]);
+  const watermarkOn = (settings.watermark ?? "").trim().length > 0;
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
   // there rather than inserting a block that would vanish from the PDF. A table
@@ -1091,6 +1101,58 @@ export default function Ribbon({
               <IconButton label="Document properties" active={inspectorOpen} onClick={onToggleInspector}>
                 <PanelRight size={18} />
               </IconButton>
+            </RibbonGroup>
+            <RibbonGroup label="Watermark">
+              <label className="ribbon-field">
+                Text
+                <input
+                  className="ribbon-select label-select"
+                  aria-label="Watermark text"
+                  title="Text printed diagonally on every page; clear it to remove the watermark."
+                  placeholder="None"
+                  value={settings.watermark ?? ""}
+                  onChange={(event) => onSettingsChange({ watermark: event.target.value })}
+                />
+              </label>
+              <label className="ribbon-field">
+                Scale
+                <input
+                  type="number"
+                  className="ribbon-select size-select"
+                  aria-label="Watermark scale"
+                  title="Watermark size relative to the default 1x."
+                  min={0.1}
+                  max={5}
+                  step={0.1}
+                  disabled={!watermarkOn}
+                  value={settings.watermarkScale ?? 1}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      watermarkScale: Math.max(0.1, Math.min(5, Number(event.target.value) || 1)),
+                    })
+                  }
+                />
+              </label>
+              <label className="ribbon-field">
+                Colour
+                <select
+                  className="ribbon-select"
+                  aria-label="Watermark colour"
+                  disabled={!watermarkOn}
+                  value={settings.watermarkColor ?? "gray"}
+                  onChange={(event) =>
+                    onSettingsChange({
+                      watermarkColor: event.target.value as ProjectSettings["watermarkColor"],
+                    })
+                  }
+                >
+                  {WATERMARK_COLORS.map((color) => (
+                    <option key={color.value} value={color.value}>
+                      {color.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </RibbonGroup>
           </>
         ) : null}

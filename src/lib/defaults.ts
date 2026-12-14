@@ -48,6 +48,9 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   mirrorMargins: false,
   lineNumbers: false,
   lineNumberRestart: "continuous",
+  watermark: "",
+  watermarkScale: 1,
+  watermarkColor: "gray",
   spellcheck: true,
   preamble: "",
 };

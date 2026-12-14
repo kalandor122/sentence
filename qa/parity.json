@@ -766,7 +766,7 @@
       "n": 46,
       "title": "Watermark",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "\\usepackage{draftwatermark} with \\SetWatermarkText/Scale/Colour from the settings",
       "assertion": "the package plus exactly one \\SetWatermarkText when on; neither when off",
       "acceptance": "the text prints diagonally on every page; turning it off is byte-identical to today's export; round-trip keeps the text",

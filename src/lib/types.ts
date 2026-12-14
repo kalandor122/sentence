@@ -138,6 +138,12 @@ export type CaptionNumberFormat =
 export type LineNumberRestart = "continuous" | "eachSection";
 
 /**
+ * The named colours a watermark can print in. The exporter loads xcolor for
+ * the watermark, because draftwatermark's own color package has no `gray`.
+ */
+export type WatermarkColor = "gray" | "lightgray" | "red" | "blue" | "green" | "black";
+
+/**
  * The glyph a bullet list prints, one of Word's standard bullet styles. The
  * visual model keeps the four a paper uses; the LaTeX export spells each as an
  * enumitem `label=` (disc is LaTeX's own default and needs no option).
@@ -310,6 +316,15 @@ export interface ProjectSettings {
   lineNumbers: boolean;
   /** Line numbers run continuously or restart at 1 at each section boundary. */
   lineNumberRestart: LineNumberRestart;
+  /**
+   * Watermark text printed diagonally on every page by draftwatermark; empty
+   * turns the watermark off and leaves the preamble untouched.
+   */
+  watermark: string;
+  /** Watermark size relative to draftwatermark's 1x default. */
+  watermarkScale: number;
+  /** Named xcolor colour the watermark prints in. */
+  watermarkColor: WatermarkColor;
   /**
    * Modify Style: one definition per gallery heading that differs from the
    * class's own. A document without entries emits no titlesec at all, so an
