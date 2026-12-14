@@ -562,7 +562,7 @@
       "n": 34,
       "title": "Convert footnotes to endnotes and back",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "rewrite the anchor: \\footnote \u2194 \\endnote, with one \\theendnotes while endnotes exist",
       "assertion": "no \\footnote remains after convert-to-endnote (and vice versa); one \\theendnotes when endnotes exist",
       "acceptance": "3 footnotes move to the end page and leave 0 \footnote; undo restores; round-trip stable",

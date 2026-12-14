@@ -8,6 +8,7 @@ import {
   breakNodeType,
   citationSearchKey,
   completeLinkAddress,
+  convertNotes,
   countWords,
   displayMathSourceAttributes,
   documentEquationLabels,
@@ -9065,6 +9066,153 @@ describe("endnotes", () => {
     expect(tex.indexOf("\\theendnotes")).toBeLessThan(tex.indexOf("\\end{document}"));
     expect(tex).not.toContain("\\footnote");
     // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+  });
+});
+
+describe("converting footnotes and endnotes (PAR-34)", () => {
+  const documentWithFootnotes: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "First claim." },
+          { type: "footnote", attrs: { text: "First note." } },
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Second claim." },
+          { type: "footnote", attrs: { text: "Second note." } },
+        ],
+      },
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "Third claim." },
+          { type: "footnote", attrs: { text: "Third note." } },
+        ],
+      },
+    ],
+  };
+
+  it("moves three footnotes to the end with one notes block and no footnote left", () => {
+    const converted = convertNotes(documentWithFootnotes, "endnote");
+    expect(converted).not.toBe(documentWithFootnotes);
+    // The source document is not mutated.
+    expect(documentWithFootnotes.content[0]?.content?.[1]?.type).toBe("footnote");
+    expect(converted.content.every((node) => node.content?.[1]?.type === "endnote")).toBe(true);
+
+    const latex = documentToLatex(converted, settings);
+    // PAR-34 assertion: no \footnote remains, each anchor is \endnote, and one
+    // \theendnotes prints them at the document end.
+    expect(latex.match(/\\endnote\{/g)).toHaveLength(3);
+    expect(latex).not.toContain("\\footnote");
+    expect(latex.match(/\\theendnotes/g)).toHaveLength(1);
+    expect(latex.match(/\\usepackage\{endnotes\}/g)).toHaveLength(1);
+    const notesBlock = latex.indexOf("\\theendnotes");
+    expect(notesBlock).toBeGreaterThan(latex.indexOf("\\endnote{Third note.}"));
+    expect(notesBlock).toBeLessThan(latex.indexOf("\\end{document}"));
+
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(converted);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("converts endnotes back to footnotes and removes the endnotes block", () => {
+    const endnotes = convertNotes(documentWithFootnotes, "endnote");
+    const back = convertNotes(endnotes, "footnote");
+    expect(back).toEqual(documentWithFootnotes);
+
+    const latex = documentToLatex(back, settings);
+    expect(latex.match(/\\footnote\{/g)).toHaveLength(3);
+    expect(latex).not.toContain("\\endnote");
+    expect(latex).not.toContain("\\theendnotes");
+    expect(latex).not.toContain("\\usepackage{endnotes}");
+
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(documentWithFootnotes);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("keeps pinned numbers and converts notes nested in blocks", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [
+            { type: "text", text: "Heading" },
+            { type: "footnote", attrs: { text: "Pinned note.", number: "2" } },
+          ],
+        },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [
+                    { type: "text", text: "Item" },
+                    { type: "footnote", attrs: { text: "Nested note." } },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const converted = convertNotes(document, "endnote");
+    expect(converted.content[1]?.content?.[0]?.content?.[0]?.content?.[1]?.type).toBe(
+      "endnote",
+    );
+    const latex = documentToLatex(converted, settings);
+    expect(latex).toContain("\\protect\\endnote[2]{Pinned note.}");
+    expect(latex).toContain("\\endnote{Nested note.}");
+    expect(latex).not.toContain("\\footnote");
+    expect(latex.match(/\\theendnotes/g)).toHaveLength(1);
+    expect(latexToDocument(latex, settings).document).toEqual(converted);
+  });
+
+  it("returns the same document when there is nothing to convert", () => {
+    const plain: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Plain body." }] }],
+    };
+    expect(convertNotes(plain, "endnote")).toBe(plain);
+    expect(convertNotes(plain, "footnote")).toBe(plain);
+    const endnotes = convertNotes(documentWithFootnotes, "endnote");
+    expect(convertNotes(endnotes, "endnote")).toBe(endnotes);
+  });
+
+  it("keeps the committed PAR-34 fixture in step with the converter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-34");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    const body = tex.slice(tex.indexOf("\\begin{document}"));
+    expect(body.match(/\\endnote\{/g)).toHaveLength(3);
+    expect(body.match(/\\theendnotes/g)).toHaveLength(1);
+    expect(body).not.toContain("\\footnote");
+    // The fixture's endnotes convert back to footnotes and forward again to
+    // the same model and source, so both directions round-trip.
+    const footnotes = convertNotes(saved.document, "footnote");
+    const footnoteLatex = documentToLatex(footnotes, saved.settings);
+    expect(footnoteLatex.match(/\\footnote\{/g)).toHaveLength(3);
+    expect(footnoteLatex).not.toContain("\\endnote");
+    expect(convertNotes(footnotes, "endnote")).toEqual(saved.document);
+    expect(documentToLatex(convertNotes(footnotes, "endnote"), saved.settings)).toBe(tex);
     expect(unrepresentableLatexFeatures(tex)).toEqual([]);
     const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
     expect(parsed.document).toEqual(saved.document);

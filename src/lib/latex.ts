@@ -7846,6 +7846,39 @@ export function latexToDocument(
   return { document, settings };
 }
 
+// Converting footnotes to endnotes and back rewrites only the inline anchor.
+// Both kinds share the same attributes (text and an optional pinned number),
+// and the exporter derives the \endnote command and the single \theendnotes
+// block from the node type. A recursive pass reaches notes inside headings,
+// lists and tables as well as notes in top-level paragraphs.
+export function convertNotes(
+  document: SentenceDocument,
+  target: "footnote" | "endnote",
+): SentenceDocument {
+  const source = target === "endnote" ? "footnote" : "endnote";
+  let converted = false;
+  const visit = (node: DocumentNode): DocumentNode => {
+    let content = node.content;
+    let contentChanged = false;
+    if (node.content) {
+      const mapped = node.content.map(visit);
+      contentChanged = mapped.some((child, index) => child !== node.content?.[index]);
+      if (contentChanged) content = mapped;
+    }
+    if (node.type === source) {
+      converted = true;
+      return contentChanged
+        ? { ...node, type: target, content: content ?? [] }
+        : { ...node, type: target };
+    }
+    if (!contentChanged) return node;
+    return { ...node, content: content ?? [] };
+  };
+  const content = (document.content ?? []).map(visit);
+  if (!converted) return document;
+  return { ...document, content };
+}
+
 export function documentPlainText(document: SentenceDocument): string {
   const visit = (node: DocumentNode): string => {
     if (node.text) return node.text;

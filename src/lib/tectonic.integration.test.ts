@@ -1039,6 +1039,35 @@ describe("bundled Tectonic PDF pipeline", () => {
   );
 
   it.skipIf(!enabled)(
+    "compiles the PAR-34 converted-endnotes fixture with one notes block at the end",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-34");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-34 assertion: the three footnotes became \endnote anchors, no
+      // \footnote remains, and exactly one \theendnotes prints them at the end.
+      const body = source.slice(source.indexOf("\\begin{document}"));
+      expect(body.match(/\\endnote\{/g)).toHaveLength(3);
+      expect(body.match(/\\theendnotes/g)).toHaveLength(1);
+      expect(body).not.toContain("\\footnote");
+      expect(body.indexOf("\\theendnotes")).toBeGreaterThan(
+        body.indexOf("\\endnote{PAR34 note gamma.}"),
+      );
+      expect(body.indexOf("\\theendnotes")).toBeLessThan(
+        body.indexOf("\\end{document}"),
+      );
+      compileFixture("PAR-34");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
     "compiles the PAR-14 list fixture with one command per list",
     () => {
       const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-14");
@@ -1161,6 +1190,36 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(secondNote).toBeGreaterThan(firstNote);
       expect(layout.match(/ENDNOTE-FIRST the first note\./g)).toHaveLength(1);
       expect(layout.match(/ENDNOTE-SECOND the second note\./g)).toHaveLength(1);
+      expect(layout).toContain("Notes");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints the PAR-34 converted footnotes after the body at the document end",
+    () => {
+      const { pdf } = compileFixture("PAR-34");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const bodyEnd = Math.max(
+        layout.indexOf("PAR34 body one."),
+        layout.indexOf("PAR34 body two."),
+        layout.indexOf("PAR34 body three."),
+      );
+      const notes = [
+        "PAR34 note alpha.",
+        "PAR34 note beta.",
+        "PAR34 note gamma.",
+      ].map((note) => layout.indexOf(note));
+      expect(bodyEnd).toBeGreaterThanOrEqual(0);
+      // All three converted notes print at the end, after the body, in anchor
+      // order and exactly once each.
+      for (const index of notes) expect(index).toBeGreaterThan(bodyEnd);
+      expect(notes).toEqual([...notes].sort((left, right) => left - right));
+      expect(layout.match(/PAR34 note alpha\./g)).toHaveLength(1);
+      expect(layout.match(/PAR34 note beta\./g)).toHaveLength(1);
+      expect(layout.match(/PAR34 note gamma\./g)).toHaveLength(1);
       expect(layout).toContain("Notes");
     },
     120_000,

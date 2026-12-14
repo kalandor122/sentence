@@ -1,11 +1,12 @@
 import type { Editor } from "@tiptap/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter,
   AlignJustify,
   AlignLeft,
   AlignRight,
   ArrowDownRight,
+  ArrowRightLeft,
   Baseline,
   Bold,
   BookMarked,
@@ -66,6 +67,7 @@ import DropCapControl from "./DropCapControl";
 import ListFormatControl from "./ListFormatControl";
 import SpecialCharacterControl from "./SpecialCharacterControl";
 import { changeIndent } from "../editor/indent";
+import { convertNotesInEditor, noteCounts } from "../editor/convertNotes";
 import { isListActive, toggleList } from "../editor/listToggle";
 import { selectionHasText } from "../editor/selection";
 import type {
@@ -403,7 +405,6 @@ export default function Ribbon({
   onExportHtml,
   onExportMarkdown,
 }: RibbonProps) {
-  void editorVersion;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [breakType, setBreakType] = useState<BreakType>("page");
   const [paragraphDialogOpen, setParagraphDialogOpen] = useState(false);
@@ -411,6 +412,7 @@ export default function Ribbon({
   const [styleDialogOpen, setStyleDialogOpen] = useState(false);
   const [styleDialogKey, setStyleDialogKey] = useState<EditableParagraphStyle>("heading-1");
   const disabled = !editor;
+  const noteTotals = useMemo(() => noteCounts(editor), [editor, editorVersion]);
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
   // there rather than inserting a block that would vanish from the PDF. A table
@@ -789,6 +791,26 @@ export default function Ribbon({
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertEndnote}>
                 <NotebookText size={18} />
                 <span>Endnote</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || noteTotals.footnote === 0}
+                title="Convert every footnote to an endnote"
+                onClick={() => editor && convertNotesInEditor(editor, "endnote")}
+              >
+                <ArrowRightLeft size={18} />
+                <span>Footnotes to endnotes</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || noteTotals.endnote === 0}
+                title="Convert every endnote to a footnote"
+                onClick={() => editor && convertNotesInEditor(editor, "footnote")}
+              >
+                <ArrowRightLeft size={18} />
+                <span>Endnotes to footnotes</span>
               </button>
             </RibbonGroup>
             <RibbonGroup label="Pages">
