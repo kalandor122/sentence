@@ -4485,6 +4485,33 @@ button:disabled {
   background: var(--accent-soft);
 }
 
+/* Symbol palette popover: one button per Unicode symbol. */
+.symbol-palette {
+  display: inline-flex;
+}
+
+.symbol-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.symbol-choice {
+  min-width: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.symbol-choice:hover {
+  background: var(--chrome-strong);
+}
+
 /* Zotero import (Bibliography dialog) */
 .zotero-panel {
   display: grid;

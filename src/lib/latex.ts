@@ -88,6 +88,73 @@ function escapeLatexLiteral(value: string): string {
     .replace(/\u00a0/g, "~");
 }
 
+export interface TextSymbol {
+  symbol: string;
+  command: string;
+  name: string;
+}
+
+// Word's Insert > Symbol palette. Each entry is a Unicode character the visual
+// editor stores and the LaTeX text command the exporter writes in its place;
+// the parser reads the same table back, so a palette symbol round-trips. A
+// character the table does not name is written as UTF-8 and reaches the font
+// unchanged.
+export const TEXT_SYMBOLS: readonly TextSymbol[] = [
+  { symbol: "\u2192", command: "\\textrightarrow", name: "Right arrow" },
+  { symbol: "\u2190", command: "\\textleftarrow", name: "Left arrow" },
+  { symbol: "\u2191", command: "\\textuparrow", name: "Up arrow" },
+  { symbol: "\u2193", command: "\\textdownarrow", name: "Down arrow" },
+  { symbol: "\u00b1", command: "\\textpm", name: "Plus-minus" },
+  { symbol: "\u00d7", command: "\\texttimes", name: "Multiplication sign" },
+  { symbol: "\u00f7", command: "\\textdiv", name: "Division sign" },
+  { symbol: "\u2212", command: "\\textminus", name: "Minus sign" },
+  { symbol: "\u00b0", command: "\\textdegree", name: "Degree sign" },
+  { symbol: "\u00a9", command: "\\textcopyright", name: "Copyright sign" },
+  { symbol: "\u00ae", command: "\\textregistered", name: "Registered sign" },
+  { symbol: "\u2122", command: "\\texttrademark", name: "Trademark sign" },
+  { symbol: "\u00a7", command: "\\textsection", name: "Section sign" },
+  { symbol: "\u00b6", command: "\\textparagraph", name: "Pilcrow sign" },
+  { symbol: "\u2022", command: "\\textbullet", name: "Bullet" },
+  { symbol: "\u2020", command: "\\textdagger", name: "Dagger" },
+  { symbol: "\u2021", command: "\\textdaggerdbl", name: "Double dagger" },
+  { symbol: "\u00b7", command: "\\textperiodcentered", name: "Middle dot" },
+  { symbol: "\u2018", command: "\\textquoteleft", name: "Left single quotation mark" },
+  { symbol: "\u2019", command: "\\textquoteright", name: "Right single quotation mark" },
+  { symbol: "\u201c", command: "\\textquotedblleft", name: "Left double quotation mark" },
+  { symbol: "\u201d", command: "\\textquotedblright", name: "Right double quotation mark" },
+  { symbol: "\u00a3", command: "\\textsterling", name: "Pound sign" },
+  { symbol: "\u20ac", command: "\\texteuro", name: "Euro sign" },
+  { symbol: "\u00a5", command: "\\textyen", name: "Yen sign" },
+  { symbol: "\u00a2", command: "\\textcent", name: "Cent sign" },
+];
+
+const TEXT_SYMBOL_ESCAPES: Record<string, string> = Object.fromEntries(
+  TEXT_SYMBOLS.map(({ symbol, command }) => [symbol, `${command}{}`]),
+);
+
+const TEXT_SYMBOL_PATTERN = new RegExp(
+  Object.keys(TEXT_SYMBOL_ESCAPES)
+    .map((symbol) => symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|"),
+  "g",
+);
+
+const TEXT_SYMBOL_BY_COMMAND: Record<string, string> = Object.fromEntries(
+  TEXT_SYMBOLS.map(({ symbol, command }) => [command.slice(1), symbol]),
+);
+
+// A trailing `{}` ends the control word without printing anything; the parser
+// accepts the command with or without it.
+const TEXT_SYMBOL_COMMAND_PATTERN = new RegExp(
+  `\\\\(?:${TEXT_SYMBOLS.map(({ command }) => command.slice(1)).join("|")})(?![a-zA-Z])(?:\\{\\})?`,
+  "g",
+);
+
+function decodeTextSymbol(match: string): string {
+  const name = match.slice(1).replace(/\{\}$/, "");
+  return TEXT_SYMBOL_BY_COMMAND[name] ?? match;
+}
+
 // A non-breaking space is a typed `~` in LaTeX; a visible tilde stays the
 // escaped `\textasciitilde{}`. The escape pass runs first so the `~` it inserts
 // for a non-breaking space is not escaped again.
@@ -120,7 +187,7 @@ export function escapeLatex(value: string): string {
     const plain = value.slice(lastIndex);
     append(plain, plain.startsWith("-"), plain.endsWith("-"));
   }
-  return rendered;
+  return rendered.replace(TEXT_SYMBOL_PATTERN, (character) => TEXT_SYMBOL_ESCAPES[character]);
 }
 
 // An address goes into \href's first argument, which hyperref reads as a URL,
@@ -3933,6 +4000,12 @@ const LATEX_TEXT_COMMANDS: Record<string, string> = {
   textcent: "\u00a2",
 };
 
+// The symbol palette's commands print the same characters the exporter writes
+// for them, so a chosen symbol reads back from the source as itself.
+for (const { symbol, command } of TEXT_SYMBOLS) {
+  LATEX_TEXT_COMMANDS[command.slice(1)] = symbol;
+}
+
 // Commands \escapeLatex uses for characters that cannot appear bare in LaTeX.
 // decodeLatexVerbatim reads them back after the inline buffer is flushed.
 const ESCAPED_CHARACTER_COMMANDS = new Set([
@@ -4064,7 +4137,11 @@ function decodeLatexText(value: string, punctuation = true): string {
   // optional label; it prints a plain bracket, so it reads back as one.
   const unguarded = value.replace(/\{\[\}/g, "[");
   const decoded = punctuation ? decodeLatexPunctuation(unguarded) : unguarded;
-  return decodeLatexVerbatim(decoded.replace(/~/g, "\u00a0"));
+  return decodeLatexVerbatim(
+    decoded
+      .replace(/~/g, "\u00a0")
+      .replace(TEXT_SYMBOL_COMMAND_PATTERN, decodeTextSymbol),
+  );
 }
 
 // A source footnote is TeX: the braces of a group are grouping and never print,

@@ -461,6 +461,50 @@ describe("bundled Tectonic PDF pipeline", () => {
   );
 
   it.skipIf(!enabled)(
+    "compiles the PAR-41 symbol palette fixture with text-mode commands",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-41");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-41 assertion: the five palette symbols emit their LaTeX commands and
+      // a glyph outside the table stays literal UTF-8, never a mangled escape.
+      for (const command of [
+        "\\textrightarrow{}",
+        "\\textleftarrow{}",
+        "\\textpm{}",
+        "\\texttimes{}",
+        "\\textdiv{}",
+      ]) {
+        expect(source).toContain(command);
+      }
+      expect(source).toContain("literal é stay intact.");
+      expect(source).not.toContain("\\textbackslash");
+      compileFixture("PAR-41");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "prints the PAR-41 palette symbols and literal glyph intact",
+    () => {
+      const { pdf } = compileFixture("PAR-41");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      expect(layout).toContain(
+        "PAR41 symbols → ← ± × ÷ and literal é stay intact.",
+      );
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
     "compiles the PAR-20 list-label fixture with enumitem",
     () => {
       const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-20");

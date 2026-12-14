@@ -487,3 +487,24 @@ describe("Section start control (PAR-40)", () => {
     expect(onSectionStartChange).toHaveBeenCalledWith("even");
   });
 });
+
+describe("Insert ▸ Symbol palette (PAR-41)", () => {
+  it("inserts a chosen symbol and exports its LaTeX command", async () => {
+    const editor = makeEditor();
+    await mount(ribbon(editor, "Insert"));
+    const trigger = launcher("Symbols palette");
+    await click(trigger);
+    const panel = dialog();
+    const choice = panel.querySelector<HTMLButtonElement>(
+      '[aria-label="Insert right arrow"]',
+    );
+    expect(choice?.textContent).toBe("→");
+    expect(choice?.title).toContain("\\textrightarrow");
+    await click(choice);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(editor.getText()).toContain("→");
+    expect(
+      documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
+    ).toContain("\\textrightarrow{}");
+  });
+});

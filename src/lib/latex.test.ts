@@ -22,6 +22,7 @@ import {
   latexToDocument,
   normalizeLinkAddress,
   restoreImageSources,
+  TEXT_SYMBOLS,
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
 } from "./latex";
@@ -138,6 +139,71 @@ describe("LaTeX generation", () => {
     expect(exported).toContain("\\section{Writing LaTeX with Sentence}");
     expect(exported).toContain("A café typed with TeX and … more, ça va.");
     expect(exported).not.toContain("\\textbackslash{}");
+  });
+
+  it("writes palette symbols as LaTeX text commands and reads them back", () => {
+    const symbols = ["→", "←", "±", "×", "÷"];
+    const commands = [
+      "\\textrightarrow{}",
+      "\\textleftarrow{}",
+      "\\textpm{}",
+      "\\texttimes{}",
+      "\\textdiv{}",
+    ];
+    symbols.forEach((symbol, index) => {
+      expect(escapeLatex(symbol)).toBe(commands[index]);
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: `PAR41 ${symbols.join(" ")} intact.` },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "PAR41 \\textrightarrow{} \\textleftarrow{} \\textpm{} \\texttimes{} \\textdiv{} intact.",
+    );
+    expect(latexToDocument(latex, settings).document).toEqual(document);
+  });
+
+  it("passes an unknown glyph through as UTF-8", () => {
+    expect(escapeLatex("☃")).toBe("☃");
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "PAR41 ☃ snowman stays." }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("PAR41 ☃ snowman stays.");
+    expect(latex).not.toContain("textbackslash");
+    expect(latexToDocument(latex, settings).document).toEqual(document);
+  });
+
+  it("round-trips every symbol in the palette table", () => {
+    for (const { symbol, command } of TEXT_SYMBOLS) {
+      expect(escapeLatex(symbol)).toBe(`${command}{}`);
+      const document: SentenceDocument = {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [{ type: "text", text: `x${symbol}y` }],
+          },
+        ],
+      };
+      const latex = documentToLatex(document, settings);
+      expect(latex).toContain(`x${command}{}y`);
+      expect(latexToDocument(latex, settings).document).toEqual(document);
+    }
   });
 
   it("keeps a tilde in a link URL part of the address", () => {

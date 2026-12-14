@@ -681,7 +681,7 @@
       "n": 41,
       "title": "Symbol palette",
       "batch": "R5",
-      "status": "open",
+      "status": "done",
       "idiom": "a unicode \u2192 LaTeX command table (\u2192 \\textrightarrow, \u00b1 \\textpm, \u2026); unknown points pass through as UTF-8",
       "assertion": "a chosen symbol emits its command or the literal character, never a mangled escape",
       "acceptance": "5 palette symbols round-trip and compile with the text intact; an unknown glyph falls back to the literal character",

@@ -66,6 +66,7 @@ import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
 import ListFormatControl from "./ListFormatControl";
 import SpecialCharacterControl from "./SpecialCharacterControl";
+import SymbolPalette from "./SymbolPalette";
 import { changeIndent } from "../editor/indent";
 import { convertNotesInEditor, noteCounts } from "../editor/convertNotes";
 import { isListActive, toggleList } from "../editor/listToggle";
@@ -799,6 +800,9 @@ export default function Ribbon({
             </RibbonGroup>
             <RibbonGroup label="Special characters">
               <SpecialCharacterControl editor={editor} disabled={disabled} />
+            </RibbonGroup>
+            <RibbonGroup label="Symbols">
+              <SymbolPalette editor={editor} disabled={disabled} />
             </RibbonGroup>
             <RibbonGroup label="References">
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCitation}>
