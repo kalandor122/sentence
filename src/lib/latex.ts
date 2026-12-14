@@ -8,6 +8,7 @@ import type {
   ProjectSettings,
   SectionSetup,
   SentenceDocument,
+  TableBorders,
 } from "./types";
 import {
   COLOR_BY_LATEX,
@@ -723,6 +724,20 @@ function nodesContainRowSpan(nodes: DocumentNode[] | undefined): boolean {
   );
 }
 
+// The named colour a shaded header row is painted with. It is defined in the
+// generated preamble, so a document never carries a raw hex value in its body.
+const TABLE_HEADER_SHADE = "sentenceTableHeader";
+
+function tableHeaderShaded(node: DocumentNode): boolean {
+  return node.attrs?.headerShade === true;
+}
+
+function nodesContainHeaderShade(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) =>
+    node.type === "table" ? tableHeaderShaded(node) : nodesContainHeaderShade(node.content),
+  );
+}
+
 // \captionof comes from the caption package, so only a picture captioned
 // inside a table cell makes the export load it.
 function hasCaptionedImageInCell(nodes: DocumentNode[] | undefined): boolean {
@@ -1157,6 +1172,14 @@ function cellAlign(cell: DocumentNode): LatexColumnAlign {
   return align === "center" ? "c" : align === "right" ? "r" : "l";
 }
 
+// The rules a table draws are a model choice, not a fixed frame: plain \hline
+// lines (the default), booktabs' weighted rules, or none. Anything an imported
+// source spells with a rule command is read back as one of these three.
+function tableBorders(node: DocumentNode): TableBorders {
+  const value = attribute(node, "borders");
+  return value === "booktabs" || value === "none" ? value : "lines";
+}
+
 // LaTeX has no display-math environment that a tabular cell can hold: both
 // \[...\] and equation fail there with "Missing $ inserted". A block equation
 // in a cell is written as inline math in display style instead, and the
@@ -1356,32 +1379,48 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     }
   }
   for (let index = 0; index < columnCount; index += 1) columnAligns[index] ??= "l";
-  const body = placedRows
-    .map((placed) => {
-      let column = 0;
-      const cells: string[] = [];
-      for (const { cell, column: cellColumn } of placed) {
-        // Columns a \multirow above covers keep their place in this row with an
-        // empty cell, so the cells that follow stay under their own columns.
-        while (column < cellColumn) {
-          cells.push("");
-          column += 1;
-        }
-        cells.push(
-          tableCellToLatex(cell, columnAligns[cellColumn] ?? "l", settings, columnCount),
-        );
-        column += tableCellSpan(cell);
+  // A header row changes the first row's cell type, which LaTeX itself cannot
+  // express. Mark the header-less case so a source round trip keeps it off.
+  const headerRow = rows[0]?.[0]?.type === "tableHeader";
+  const borders = tableBorders(node);
+  const shaded = tableHeaderShaded(node);
+  // \rowcolor belongs to the row it opens, so it goes before the first cell.
+  // The model only shades the header row, which is always row 1.
+  const renderedRows = placedRows.map((placed, rowIndex) => {
+    let column = 0;
+    const cells: string[] = [];
+    for (const { cell, column: cellColumn } of placed) {
+      // Columns a \multirow above covers keep their place in this row with an
+      // empty cell, so the cells that follow stay under their own columns.
+      while (column < cellColumn) {
+        cells.push("");
+        column += 1;
       }
-      return `${cells.join(" & ")} \\\\`;
-    })
-    .join("\n");
+      cells.push(
+        tableCellToLatex(cell, columnAligns[cellColumn] ?? "l", settings, columnCount),
+      );
+      column += tableCellSpan(cell);
+    }
+    return `${rowIndex === 0 && shaded ? `\\rowcolor{${TABLE_HEADER_SHADE}} ` : ""}${cells.join(" & ")} \\\\`;
+  });
+  // Booktabs weights its top and bottom rules heavier than the midrule, which
+  // is the "rule weights visible" part of the table design. A header-only table
+  // has nothing under the header to separate, so the midrule is left out.
+  const rowLines: string[] = [];
+  if (borders === "booktabs") rowLines.push("\\toprule");
+  else if (borders === "lines") rowLines.push("\\hline");
+  renderedRows.forEach((row, rowIndex) => {
+    rowLines.push(row);
+    if (borders === "booktabs" && headerRow && rowIndex === 0 && renderedRows.length > 1) {
+      rowLines.push("\\midrule");
+    }
+  });
+  if (borders === "booktabs") rowLines.push("\\bottomrule");
+  else if (borders === "lines") rowLines.push("\\hline");
   const caption = attribute(node, "caption");
   // A hand-written \label is the target a \ref points at, so it has to follow
   // the caption out again or the reference is left dangling.
   const label = latexReferenceTarget(attribute(node, "label") ?? "");
-  // A header row changes the first row's cell type, which LaTeX itself cannot
-  // express. Mark the header-less case so a source round trip keeps it off.
-  const headerRow = rows[0]?.[0]?.type === "tableHeader";
   // multicols drops floats with "Floats and marginpars not allowed inside
   // multicols", so a two-column table is pinned where it sits with float's [H].
   const placement = settings.columns === "two" ? "H" : "htbp";
@@ -1402,9 +1441,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     widths
       ? `\\begin{tabularx}{\\textwidth}{${tabularxSpec(widths, columnAligns)}}`
       : `\\begin{tabular}{${columnAligns.join("")}}`,
-    "\\hline",
-    body,
-    "\\hline",
+    ...rowLines,
     widths ? "\\end{tabularx}" : "\\end{tabular}",
     ...(captionBelow ? captionLines : []),
     "\\end{table}",
@@ -2305,6 +2342,7 @@ export function documentToLatex(
   // A table with preferred column widths is a tabularx, and that environment
   // has to be loaded before the body.
   const usesTabularx = nodesContainColumnWidths(content);
+  const shadedHeader = nodesContainHeaderShade(content);
   // [H] is float's placement and is only written for two columns, where
   // multicols would otherwise drop a figure or table instead of printing it.
   const usesFloatPlacement =
@@ -2328,7 +2366,7 @@ ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrap
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
-${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
+${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor ? "\\usepackage{xcolor}\n" : ""}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
@@ -2399,7 +2437,10 @@ function extractCustomPreamble(
       continue;
     }
     const command = text.match(/^\\([a-zA-Z]+)/);
-    if (command) generatedCommands.add(command[1]);
+    // \definecolor names a colour rather than defining a command: only the
+    // exact generated header-shade line is Sentence's, and other colour
+    // definitions in the project preamble must survive regeneration.
+    if (command && command[1] !== "definecolor") generatedCommands.add(command[1]);
   }
 
   const custom: string[] = [];
@@ -4767,6 +4808,16 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
       break;
     }
   }
+  // The visual model holds one header shade, spelled with the exporter's named
+  // token. A row colour written some other way has no setting, so an Apply
+  // would recolour it or drop it.
+  if (
+    [...masked.matchAll(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g)].some(
+      (match) => match[1].trim() !== TABLE_HEADER_SHADE,
+    )
+  ) {
+    features.push("a hand-written row colour");
+  }
   if (/\\caption\s*\[/.test(stripBodyComments(masked))) {
     features.push("the optional short caption");
   }
@@ -5640,13 +5691,29 @@ export function latexToDocument(
     }
     if (/^\\begin\{(?:table|tabularx?)\}/.test(block)) {
       const tabular = tabularContent(block);
+      const rawBody = tabular?.body ?? block;
       // Booktabs and \hline rules are row separators, not cell text: drop them
       // so a hand-written ruled table imports as its rows instead of rows that
-      // begin with the rule name.
-      const tabularBody = (tabular?.body ?? block).replace(
-        /\\(?:toprule|midrule|bottomrule|hline|addlinespace|cmidrule)(?![a-zA-Z])(?:\([^)]*\))?(?:\{[^}]*\})?/g,
-        "",
-      );
+      // begin with the rule name. Which rule family the source uses is the
+      // table's border style; a table with none is borderless, not re-ruled on
+      // the next export.
+      const sourceBorders: TableBorders = /\\(?:toprule|midrule|bottomrule|addlinespace|cmidrule)(?![a-zA-Z])/.test(rawBody)
+        ? "booktabs"
+        : /\\hline(?![a-zA-Z])/.test(rawBody)
+          ? "lines"
+          : "none";
+      // \rowcolor opens the row it is written on, so it is row shading, not
+      // cell text. The model holds one shade: the header row's.
+      const firstRowBreak = rawBody.search(/\\\\/);
+      const headerShade = [
+        ...rawBody.matchAll(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g),
+      ].some((match) => firstRowBreak < 0 || (match.index ?? 0) < firstRowBreak);
+      const tabularBody = rawBody
+        .replace(
+          /\\(?:toprule|midrule|bottomrule|hline|addlinespace|cmidrule)(?![a-zA-Z])(?:\([^)]*\))?(?:\{[^}]*\})?/g,
+          "",
+        )
+        .replace(/\\rowcolor\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, "");
       // tabularx keeps each column's alignment and width share in the modifier
       // ahead of its X, so read the layout from the spec instead of a bare
       // column letter.
@@ -5715,7 +5782,7 @@ export function latexToDocument(
           return grid;
         });
         const coveredRows: boolean[][] = rowCells.map(() => []);
-        const attrs: Record<string, string | number[]> = {};
+        const attrs: Record<string, string | boolean | number[]> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
         // A ratio spec only describes the model when every column is an X: a
@@ -5723,6 +5790,10 @@ export function latexToDocument(
         if (layout && layout.length > 0 && layout.every((column) => column.x)) {
           attrs.columnWidths = percentageShares(layout.map((column) => column.multiplier));
         }
+        // Plain \hline is the exporter's default, so it stays an absent
+        // attribute; the other styles ride on the table node.
+        if (sourceBorders !== "lines") attrs.borders = sourceBorders;
+        if (headerShade) attrs.headerShade = true;
         content.push({
           type: "table",
           ...(Object.keys(attrs).length > 0 ? { attrs } : {}),

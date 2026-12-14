@@ -810,7 +810,14 @@ button:disabled {
 
 .table-toolbar-caption select {
   width: auto;
+  height: 25px;
+  padding: 0 6px;
   padding-right: 2px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: 11px;
 }
 
 /* A refused control states why instead of disappearing. */
@@ -1794,8 +1801,8 @@ button:disabled {
 
 .sentence-editor table {
   /* A \begin{tabular} in a table float is centred and sized by its content, and
-     booktabs rules are horizontal only. No grid, no header fill: the PDF has
-     neither, and a bordered grid makes the page look like a spreadsheet. */
+     every border preset is horizontal only. The default "lines" preset is the
+     plain \hline pair, so no grid and no header fill. */
   width: auto;
   min-width: 50%;
   max-width: 100%;
@@ -1817,16 +1824,34 @@ button:disabled {
   vertical-align: baseline;
 }
 
-/* booktabs' \midrule under the header row. */
-.sentence-editor tr:first-child > th,
-.sentence-editor tr:first-child > td {
+/* booktabs' \toprule and \bottomrule are 0.08em, heavier than the 0.05em
+   \midrule under the header row; the source pane's rules carry the same
+   weights so the page shows which preset is on. */
+.sentence-editor table[data-borders="booktabs"] {
+  border-top-width: calc(var(--paper-table-rule, 0.53px) * 1.6);
+  border-bottom-width: calc(var(--paper-table-rule, 0.53px) * 1.6);
+}
+
+.sentence-editor table[data-borders="booktabs"] tr:first-child > th,
+.sentence-editor table[data-borders="booktabs"] tr:first-child > td {
   border-bottom: var(--paper-table-rule, 0.53px) solid #1b1b1b;
+}
+
+.sentence-editor table[data-borders="none"] {
+  border-top: 0;
+  border-bottom: 0;
 }
 
 .sentence-editor th {
   background: transparent;
   font-weight: 700;
   text-align: left;
+}
+
+/* \rowcolor{sentenceTableHeader} is gray 0.90, the value --canvas holds. */
+.sentence-editor table[data-header-shade] tr:first-child > th,
+.sentence-editor table[data-header-shade] tr:first-child > td {
+  background: var(--canvas);
 }
 
 .sentence-editor .table-caption {

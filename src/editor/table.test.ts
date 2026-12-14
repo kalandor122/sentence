@@ -293,6 +293,56 @@ describe("CaptionTable", () => {
     reloaded.destroy();
   });
 
+  it("renders the border preset and header shade on the table", () => {
+    const editor = createSizedEditor(2, 2);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    const table = () => editor.view.dom.querySelector("table");
+    // "lines" is the exporter's default, so neither attribute is written until
+    // the model asks for something else.
+    expect(table()?.hasAttribute("data-borders")).toBe(false);
+    expect(table()?.hasAttribute("data-header-shade")).toBe(false);
+    editor.commands.updateAttributes("table", { borders: "booktabs", headerShade: true });
+    expect(table()?.getAttribute("data-borders")).toBe("booktabs");
+    expect(table()?.hasAttribute("data-header-shade")).toBe(true);
+    editor.commands.updateAttributes("table", { borders: "lines", headerShade: false });
+    expect(table()?.hasAttribute("data-borders")).toBe(false);
+    expect(table()?.hasAttribute("data-header-shade")).toBe(false);
+    editor.destroy();
+  });
+
+  it("keeps table borders and header shading through a visual edit", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "\\toprule",
+      "\\rowcolor{sentenceTableHeader} Name & Value \\\\",
+      "\\midrule",
+      "alpha & 1 \\\\",
+      "\\bottomrule",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const editor = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: parsed,
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[2]);
+    editor.commands.insertContent("edited ");
+    const document = editor.getJSON() as SentenceDocument;
+    const table = document.content.find((node) => node.type === "table");
+    expect(table?.attrs?.borders).toBe("booktabs");
+    expect(table?.attrs?.headerShade).toBe(true);
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\toprule");
+    expect(exported).toContain("\\rowcolor{sentenceTableHeader} Name & Value \\\\");
+    expect(exported).toContain("\\midrule\nedited alpha & 1 \\\\");
+    editor.destroy();
+  });
+
   it("keeps a table label on the node through a visual edit", () => {
     const source = [
       "\\begin{document}",

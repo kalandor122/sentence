@@ -278,7 +278,7 @@
       "n": 17,
       "title": "Table borders and header-row shading",
       "batch": "R2",
-      "status": "gap",
+      "status": "done",
       "idiom": "booktabs rules and/or \\rowcolor from a token",
       "assertion": "rules per model; \\rowcolor only for shaded rows",
       "acceptance": "Header row shaded, rule weights visible, round-trip stable",

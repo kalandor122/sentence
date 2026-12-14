@@ -196,6 +196,26 @@ export const CaptionTable = Table.extend({
             ? { "data-column-widths": JSON.stringify(attributes.columnWidths) }
             : {},
       },
+      // The border preset and the header shade are table design, held on the
+      // table node so the LaTeX export and the page preview agree. "lines" is
+      // the default the exporter writes, so it needs no DOM attribute.
+      borders: {
+        default: "lines",
+        parseHTML: (element) => {
+          const value = element.getAttribute("data-borders");
+          return value === "booktabs" || value === "none" ? value : "lines";
+        },
+        renderHTML: (attributes) =>
+          attributes.borders && attributes.borders !== "lines"
+            ? { "data-borders": attributes.borders }
+            : {},
+      },
+      headerShade: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-header-shade"),
+        renderHTML: (attributes) =>
+          attributes.headerShade ? { "data-header-shade": "" } : {},
+      },
     };
   },
 

@@ -52,6 +52,26 @@ function columnSpecCount(spec: string): number {
   return count;
 }
 
+function tableCellText(type: "tableHeader" | "tableCell", text: string): DocumentNode {
+  return { type, content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
+}
+
+function tableWithRows(
+  attrs: Record<string, string | boolean>,
+  rows: string[][],
+): DocumentNode {
+  return {
+    type: "table",
+    attrs,
+    content: rows.map((row, rowIndex) => ({
+      type: "tableRow",
+      content: row.map((text) =>
+        tableCellText(rowIndex === 0 ? "tableHeader" : "tableCell", text),
+      ),
+    })),
+  };
+}
+
 describe("LaTeX generation", () => {
   it("treats a title heading as the title after an image above it", () => {
     const document: SentenceDocument = {
@@ -2960,6 +2980,180 @@ describe("LaTeX generation", () => {
     expect(documentToLatex(parsed, settings)).toContain("\\shortstack[l]{one\\\\two}");
   });
 
+  it("emits booktabs rules for a table whose model asks for them", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { borders: "booktabs" },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\begin{tabular}{ll}\n\\toprule\nName & Value \\\\\n\\midrule\nalpha & 1 \\\\\n\\bottomrule\n\\end{tabular}",
+    );
+    // Booktabs replaces the plain \hline pair instead of adding to it.
+    expect(latex).not.toContain("\\hline");
+  });
+
+  it("shades only the header row, with a named colour token", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { headerShade: true },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\usepackage[table]{xcolor}");
+    expect(latex).toContain("\\definecolor{sentenceTableHeader}{gray}{0.90}");
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect(body.match(/\\rowcolor\{sentenceTableHeader\}/g)).toHaveLength(1);
+    expect(body).toContain("\\rowcolor{sentenceTableHeader} Name & Value \\\\\n");
+    expect(body).toContain("alpha & 1 \\\\");
+    expect(body).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it("round-trips table borders and header shading through the source", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { borders: "booktabs", headerShade: true },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+        tableWithRows(
+          { borders: "none" },
+          [
+            ["Key", "Count"],
+            ["beta", "2"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    const roundTripped = latexToDocument(latex, settings);
+    expect(roundTripped.document).toEqual(document);
+    // The shade token and its package are generated preamble, not project
+    // preamble: they must not accumulate on the next regeneration.
+    expect(roundTripped.settings.preamble).toBe("");
+  });
+
+  it("keeps a project's own colour definitions beside the shade token", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { headerShade: true },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+      ],
+    };
+    const latex = documentToLatex(document, {
+      ...settings,
+      preamble: "\\definecolor{brand}{HTML}{123456}",
+    });
+    expect(latex).toContain("\\definecolor{brand}{HTML}{123456}");
+    const roundTripped = latexToDocument(latex, settings);
+    expect(roundTripped.settings.preamble).toContain("\\definecolor{brand}{HTML}{123456}");
+  });
+
+  it("imports hand-written booktabs rules and a shaded header row", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "\\toprule",
+      "\\rowcolor{sentenceTableHeader} H1 & H2 \\\\",
+      "\\midrule",
+      "A & 1 \\\\",
+      "\\bottomrule",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const table = parsed.content[0];
+    expect(table?.attrs).toEqual({ borders: "booktabs", headerShade: true });
+    expect(table?.content?.[0]?.content?.map((cell) => cell.type)).toEqual([
+      "tableHeader",
+      "tableHeader",
+    ]);
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain(
+      "\\toprule\n\\rowcolor{sentenceTableHeader} H1 & H2 \\\\\n\\midrule\nA & 1 \\\\\n\\bottomrule",
+    );
+    expect(exported).not.toContain("textbackslash");
+  });
+
+  it("keeps an unruled table unruled through a source round trip", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "A & B \\\\",
+      "C & D \\\\",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const table = parsed.content[0];
+    expect(table?.attrs).toEqual({ borders: "none" });
+    const exported = documentToLatex(parsed, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\begin{tabular}{ll}\nA & B \\\\\nC & D \\\\\n\\end{tabular}");
+    expect(exported).not.toContain("\\hline");
+  });
+
+  it("reports a hand-written row colour the visual model cannot hold", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{tabular}{ll}",
+      "\\rowcolor[gray]{0.8} A & B \\\\",
+      "C & D \\\\",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(unrepresentableLatexFeatures(source)).toContain("a hand-written row colour");
+    // The exporter's own token is the model's spelling, not a hand-written one.
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        tableWithRows(
+          { headerShade: true },
+          [
+            ["Name", "Value"],
+            ["alpha", "1"],
+          ],
+        ),
+      ],
+    };
+    expect(unrepresentableLatexFeatures(documentToLatex(document, settings))).not.toContain(
+      "a hand-written row colour",
+    );
+  });
+
   it("imports a single-row tabular that has no row break at all", () => {
     const source = [
       "\\begin{document}",
@@ -3493,8 +3687,10 @@ describe("LaTeX generation", () => {
       ["ZXBOOK", "55"],
     ]);
     const exported = documentToLatex(parsed, settings);
-    expect(exported).toContain("\\begin{tabular}{ll}");
-    expect(exported).toContain("Name & Value \\\\\nZXBOOK & 55 \\\\");
+    expect(exported).toContain("\\begin{tabular}{ll}\n\\toprule");
+    // The rules are table design now, so the header and body rows keep their
+    // booktabs separators instead of being flattened onto adjacent lines.
+    expect(exported).toContain("Name & Value \\\\\n\\midrule\nZXBOOK & 55 \\\\\n\\bottomrule");
     expect(exported).not.toContain("\\textbackslash{}toprule");
     expect(exported).not.toContain("\\textbackslash{}midrule");
   });

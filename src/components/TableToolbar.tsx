@@ -7,12 +7,14 @@ import {
   AlignRight,
   Columns3,
   Merge,
+  PaintBucket,
   Rows3,
   Split,
   Table2,
   Trash2,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
+import type { TableBorders } from "../lib/types";
 import IconButton from "./IconButton";
 
 interface TableToolbarProps {
@@ -122,6 +124,10 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   // Keep every column positive, so the field cannot ask for a ratio the
   // exporter would reject.
   const widthBounds = { min: 5, max: Math.max(5, 100 - 5 * (columnCount - 1)) };
+  const currentBorders = editor.getAttributes("table").borders;
+  const borders: TableBorders =
+    currentBorders === "booktabs" || currentBorders === "none" ? currentBorders : "lines";
+  const headerShade = editor.getAttributes("table").headerShade === true;
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Table tools">
@@ -146,6 +152,30 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         <TableAction label="Header row" icon={<Table2 size={14} />} active={headerRow} onClick={() => editor.chain().focus().toggleHeaderRow().run()} />
         <TableAction label="Merge cells" icon={<Merge size={14} />} disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()} />
         <TableAction label="Split cell" icon={<Split size={14} />} disabled={!editor.can().splitCell()} onClick={() => editor.chain().focus().splitCell().run()} />
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Table design">
+        <label className="table-toolbar-caption">
+          Borders
+          <select
+            aria-label="Table borders"
+            value={borders}
+            onChange={(event) =>
+              editor.commands.updateAttributes("table", { borders: event.target.value })
+            }
+          >
+            <option value="lines">Top and bottom</option>
+            <option value="booktabs">Booktabs rules</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <TableAction
+          label="Shade header"
+          icon={<PaintBucket size={14} />}
+          active={headerShade}
+          onClick={() =>
+            editor.chain().focus().updateAttributes("table", { headerShade: !headerShade }).run()
+          }
+        />
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Cell alignment">
         <IconButton label="Align cell left" compact active={align === "left"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("align", "left").run()}>

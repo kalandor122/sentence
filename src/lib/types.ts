@@ -60,6 +60,13 @@ export type LineNumberRestart = "continuous" | "eachSection";
  */
 export type BreakType = "page" | "column" | "continuous";
 
+/**
+ * How a table draws its horizontal rules. "lines" is the plain \hline pair the
+ * exporter has always written, "booktabs" the weighted \toprule/\midrule/
+ * \bottomrule set that prints thin and thick rules, and "none" no rules at all.
+ */
+export type TableBorders = "lines" | "booktabs" | "none";
+
 export interface SentenceDocument {
   type: "doc";
   content: DocumentNode[];
