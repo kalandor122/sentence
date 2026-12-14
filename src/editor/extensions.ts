@@ -460,10 +460,30 @@ export const Footnote = Node.create({
 
   addAttributes() {
     return {
-      text: { default: "" },
+      text: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-text") ?? "",
+        renderHTML: (attributes) => ({ "data-text": attributes.text ?? "" }),
+      },
       // `\footnote[2]{...}` pins the marker to an explicit number. It stays
       // null for an ordinary footnote, which follows the running counter.
-      number: { default: null },
+      number: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-number"),
+        renderHTML: (attributes) =>
+          attributes.number ? { "data-number": attributes.number } : {},
+      },
+      // A custom mark is typed by the author (for example `*` or `5`) and is
+      // written with \footnotemark/\footnotetext so it does not advance the
+      // automatic footnote counter. Reading it through parseHTML keeps a
+      // numeric mark as the string the exporter expects instead of turning it
+      // into a number.
+      mark: {
+        default: null,
+        parseHTML: (element) => element.getAttribute("data-mark"),
+        renderHTML: (attributes) =>
+          attributes.mark ? { "data-mark": attributes.mark } : {},
+      },
     };
   },
 
@@ -472,30 +492,21 @@ export const Footnote = Node.create({
   },
 
   parseHTML() {
-    return [
-      {
-        tag: "sup[data-footnote]",
-        getAttrs: (element) => ({
-          text: element.getAttribute("data-text") ?? "",
-          number: element.getAttribute("data-number"),
-        }),
-      },
-    ];
+    return [{ tag: "sup[data-footnote]" }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    const text = stringAttribute({ attrs: HTMLAttributes }, "text");
-    const number = stringAttribute({ attrs: HTMLAttributes }, "number");
+    const text = stringAttribute({ attrs: HTMLAttributes }, "data-text");
+    const number = stringAttribute({ attrs: HTMLAttributes }, "data-number");
+    const mark = stringAttribute({ attrs: HTMLAttributes }, "data-mark");
     return [
       "sup",
       mergeAttributes(HTMLAttributes, {
         "data-footnote": "",
-        "data-text": text,
-        ...(number ? { "data-number": number } : {}),
         class: "footnote",
         title: text,
       }),
-      number || "1",
+      mark || number || "1",
     ];
   },
 });

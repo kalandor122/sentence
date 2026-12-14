@@ -1588,12 +1588,27 @@ function inlineNodeToLatex(
     // not implicit formula delimiters; imported dollar math is rewritten to
     // the explicit \(...\) form by footnoteTextFromLatex below.
     const note = footnoteNoteToLatex(attribute(node, "text") ?? "", settings);
+    const protect = protectFragile ? "\\protect" : "";
+    // A custom mark must not advance the automatic footnote counter, so it is
+    // written as LaTeX's \footnotemark/\footnotetext pair instead of
+    // \footnote. The optional argument of both commands carries the mark.
+    const mark = attribute(node, "mark");
+    if (mark !== null && mark !== "") {
+      if (/^(?:0|[1-9]\d*)$/.test(mark)) {
+        return `${protect}\\footnotemark[${mark}]${protect}\\footnotetext[${mark}]{${note}}`;
+      }
+      // \footnotemark's optional argument is read as a counter value, so a
+      // symbol mark redefines \thefootnote locally around the same pair and
+      // pins the counter slot at 0, leaving the running counter untouched.
+      const symbol = escapeLatex(mark);
+      return `{${protect}\\renewcommand{\\thefootnote}{${symbol}}${protect}\\footnotemark[0]}{${protect}\\renewcommand{\\thefootnote}{${symbol}}${protect}\\footnotetext[0]{${note}}}`;
+    }
     // `\footnote[2]{...}` pins the marker to an explicit number instead of
     // using the running counter, so the optional argument has to travel
     // with the note or the source round trip would renumber it.
     const number = attribute(node, "number");
     const marker = number === null ? "" : `[${number}]`;
-    return `${protectFragile ? "\\protect" : ""}\\footnote${marker}{${note}}`;
+    return `${protect}\\footnote${marker}{${note}}`;
   }
   if (node.type === "endnote") {
     if (skipNotes) return "";
@@ -3999,6 +4014,55 @@ function findMatchingBrace(source: string, openIndex: number): number {
   return -1;
 }
 
+// A symbol mark (one that is not a plain counter value) is exported as two
+// local \thefootnote redefinitions around the \footnotemark/\footnotetext
+// pair. Read the exporter's own two-group spelling back into one footnote so
+// its mark survives a round trip instead of hitting the unsupported-command
+// error on \renewcommand.
+function parseCustomMarkFootnoteGroup(
+  source: string,
+  index: number,
+): { mark: string; text: string; end: number } | null {
+  const prefix = /^\{\s*(?:\\protect\s*)?\\renewcommand\{\\thefootnote\}\{/.exec(
+    source.slice(index),
+  );
+  if (!prefix) return null;
+  const markOpen = index + prefix[0].length - 1;
+  const markClose = findMatchingBrace(source, markOpen);
+  if (markClose < 0) return null;
+  const firstTail = /^\s*(?:\\protect\s*)?\\footnotemark\[0\]\}/.exec(
+    source.slice(markClose + 1),
+  );
+  if (!firstTail) return null;
+  let cursor = markClose + 1 + firstTail[0].length;
+  const secondPrefix = /^\{\s*(?:\\protect\s*)?\\renewcommand\{\\thefootnote\}\{/.exec(
+    source.slice(cursor),
+  );
+  if (!secondPrefix) return null;
+  const secondMarkOpen = cursor + secondPrefix[0].length - 1;
+  const secondMarkClose = findMatchingBrace(source, secondMarkOpen);
+  if (secondMarkClose < 0) return null;
+  const secondTail = /^\s*(?:\\protect\s*)?\\footnotetext\[0\]\{/.exec(
+    source.slice(secondMarkClose + 1),
+  );
+  if (!secondTail) return null;
+  const bodyOpen = secondMarkClose + 1 + secondTail[0].length - 1;
+  const bodyClose = findMatchingBrace(source, bodyOpen);
+  if (bodyClose < 0) return null;
+  const end = bodyClose + 1;
+  if (source[end] !== "}") return null;
+  const firstMark = source.slice(markOpen + 1, markClose);
+  const secondMark = source.slice(secondMarkOpen + 1, secondMarkClose);
+  if (firstMark !== secondMark) return null;
+  const mark = decodeLatexVerbatim(firstMark);
+  if (!mark) return null;
+  return {
+    mark,
+    text: footnoteTextFromLatex(source.slice(bodyOpen + 1, bodyClose)),
+    end: end + 1,
+  };
+}
+
 // Replace brace groups with spaces, keeping line breaks. A declaration written
 // inside a macro body belongs to that macro, so reading a preamble-level layout
 // declaration must not look into the groups (and the generated-line comparison
@@ -4076,6 +4140,19 @@ function parseInline(
 
   while (index < source.length) {
     const remainder = source.slice(index);
+
+    if (!literalCommands) {
+      const customMark = parseCustomMarkFootnoteGroup(source, index);
+      if (customMark) {
+        flush();
+        content.push({
+          type: "footnote",
+          attrs: { text: customMark.text, mark: customMark.mark },
+        });
+        index = customMark.end;
+        continue;
+      }
+    }
 
     // A brace group is TeX grouping, not text: `The {NASA} study` prints
     // without braces. Reading it as literal characters would export it as
@@ -4266,6 +4343,29 @@ function parseInline(
       });
       index += urlMatch[0].length;
       continue;
+    }
+
+    // A custom-mark footnote is a \footnotemark/\footnotetext pair; both
+    // commands must carry the same mark or the source cannot be one node.
+    const markPairMatch = remainder.match(
+      /^(?:\\protect\s*)?\\footnotemark\[([^\]]*)\][ \t\r\n]*(?:\\protect\s*)?\\footnotetext\[([^\]]*)\]\{/,
+    );
+    if (markPairMatch && markPairMatch[1] === markPairMatch[2]) {
+      const open = index + markPairMatch[0].length - 1;
+      const close = findMatchingBrace(source, open);
+      const mark = decodeLatexVerbatim(markPairMatch[1]);
+      if (close > 0 && mark) {
+        flush();
+        content.push({
+          type: "footnote",
+          attrs: {
+            text: footnoteTextFromLatex(source.slice(open + 1, close)),
+            mark,
+          },
+        });
+        index = close + 1;
+        continue;
+      }
     }
 
     const footnoteMatch = remainder.match(/^(?:\\protect\s*)?\\footnote(?:\[([^\]]*)\])?\{/);
@@ -6476,12 +6576,35 @@ function documentBody(latex: string): { body: string; startLine: number } {
 function noteFreeHeadingSource(source: string): string {
   let text = source;
   for (;;) {
-    const match = /(?:\\protect\s*)?\\(?:footnote|endnote)(?:\[[^\]]*\])?\{/.exec(text);
-    if (!match) return text;
-    const open = (match.index ?? 0) + match[0].length - 1;
-    const close = findMatchingBrace(text, open);
-    if (close < 0) return text;
-    text = text.slice(0, match.index) + text.slice(close + 1);
+    const note = /(?:\\protect\s*)?\\(?:footnote|endnote)(?:\[[^\]]*\])?\{/.exec(text);
+    const pair =
+      /(?:\\protect\s*)?\\footnotemark\[[^\]]*\][ \t\r\n]*(?:\\protect\s*)?\\footnotetext\[[^\]]*\]\{/.exec(
+        text,
+      );
+    const wrapper = /\{\s*(?:\\protect\s*)?\\renewcommand\{\\thefootnote\}\{/.exec(text);
+    const start = Math.min(
+      note?.index ?? Infinity,
+      pair?.index ?? Infinity,
+      wrapper?.index ?? Infinity,
+    );
+    if (!Number.isFinite(start)) return text;
+    let end: number;
+    if (note && note.index === start) {
+      const open = start + note[0].length - 1;
+      const close = findMatchingBrace(text, open);
+      if (close < 0) return text;
+      end = close + 1;
+    } else if (pair && pair.index === start) {
+      const open = start + pair[0].length - 1;
+      const close = findMatchingBrace(text, open);
+      if (close < 0) return text;
+      end = close + 1;
+    } else {
+      const parsed = parseCustomMarkFootnoteGroup(text, start);
+      if (!parsed) return text;
+      end = parsed.end;
+    }
+    text = text.slice(0, start) + text.slice(end);
   }
 }
 

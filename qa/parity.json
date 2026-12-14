@@ -545,7 +545,7 @@
       "n": 33,
       "title": "Custom footnote mark",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\footnotemark[n] + \\footnotetext[n]{\u2026} with the author's mark",
       "assertion": "custom-mark footnotes emit the \\footnotemark/\\footnotetext pair, never \\footnote{\u2026}",
       "acceptance": "the mark renders as typed; the next automatic footnote keeps its own numbering; round-trip keeps the mark",

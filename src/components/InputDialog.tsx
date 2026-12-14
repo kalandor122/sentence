@@ -8,6 +8,11 @@ interface InputDialogProps {
   label: string;
   initialValue?: string;
   placeholder?: string;
+  // Optional second field, used for a footnote's custom mark. It is trimmed;
+  // when the field is shown but left blank, onSubmit receives an empty string.
+  secondaryLabel?: string;
+  secondaryPlaceholder?: string;
+  initialSecondaryValue?: string;
   suggestions?: string[];
   confirmLabel?: string;
   multiline?: boolean;
@@ -15,7 +20,7 @@ interface InputDialogProps {
   removeLabel?: string;
   onRemove?: () => void;
   onClose: () => void;
-  onSubmit: (value: string) => void;
+  onSubmit: (value: string, secondaryValue?: string) => void;
 }
 
 export default function InputDialog({
@@ -25,6 +30,9 @@ export default function InputDialog({
   label,
   initialValue = "",
   placeholder,
+  secondaryLabel,
+  secondaryPlaceholder,
+  initialSecondaryValue = "",
   suggestions,
   confirmLabel = "Insert",
   multiline = false,
@@ -35,6 +43,7 @@ export default function InputDialog({
   onSubmit,
 }: InputDialogProps) {
   const [value, setValue] = useState(initialValue);
+  const [secondary, setSecondary] = useState(initialSecondaryValue);
   const [error, setError] = useState<string | null>(null);
   const suggestionsId = useId();
   const hasSuggestions = Boolean(suggestions && suggestions.length > 0);
@@ -42,9 +51,10 @@ export default function InputDialog({
   useEffect(() => {
     if (open) {
       setValue(initialValue);
+      setSecondary(initialSecondaryValue);
       setError(null);
     }
-  }, [initialValue, open]);
+  }, [initialSecondaryValue, initialValue, open]);
 
   const change = (next: string) => {
     setValue(next);
@@ -58,7 +68,7 @@ export default function InputDialog({
       setError(message);
       return;
     }
-    onSubmit(value.trim());
+    onSubmit(value.trim(), secondaryLabel ? secondary.trim() : undefined);
     onClose();
   };
 
@@ -114,6 +124,22 @@ export default function InputDialog({
         )}
         {error ? <span className="dialog-field-error" id="input-dialog-error" role="alert">{error}</span> : null}
       </label>
+      {secondaryLabel ? (
+        <label className="dialog-field">
+          <span>{secondaryLabel}</span>
+          <input
+            value={secondary}
+            placeholder={secondaryPlaceholder}
+            onChange={(event) => setSecondary(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                submit();
+              }
+            }}
+          />
+        </label>
+      ) : null}
       {hasSuggestions ? (
         <datalist id={suggestionsId}>
           {suggestions?.map((suggestion) => <option key={suggestion} value={suggestion} />)}

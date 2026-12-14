@@ -6,6 +6,7 @@ import {
   Citation,
   CommentMark,
   CrossReference,
+  Footnote,
   HeadingLabel,
   MathBlock,
   MathInline,
@@ -408,6 +409,36 @@ describe("ProjectImage", () => {
     const image = reloaded.getJSON().content?.[0];
     expect(image?.attrs?.placement).toBe("inline");
     expect(image?.attrs?.widthFraction).toBe(0.5);
+    editor.destroy();
+    reloaded.destroy();
+  });
+});
+
+describe("Footnote", () => {
+  it("keeps a custom mark through the editor and an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, Footnote],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Custom" },
+              { type: "footnote", attrs: { text: "Custom mark note.", mark: "5" } },
+            ],
+          },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-mark="5"');
+    expect(html).toContain(">5</sup>");
+
+    const reloaded = new Editor({ extensions: [StarterKit, Footnote], content: html });
+    const note = reloaded.state.doc.firstChild?.child(1);
+    expect(note?.attrs.text).toBe("Custom mark note.");
+    expect(note?.attrs.mark).toBe("5");
     editor.destroy();
     reloaded.destroy();
   });

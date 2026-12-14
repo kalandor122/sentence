@@ -173,7 +173,7 @@ interface WorkspaceTab extends WorkspaceTabInfo {
 
 type DialogState =
   | { kind: "citation"; initialValue?: string; position?: number }
-  | { kind: "footnote"; initialValue?: string; position?: number }
+  | { kind: "footnote"; initialValue?: string; initialMark?: string; position?: number }
   | { kind: "endnote"; initialValue?: string; position?: number }
   | { kind: "cross-reference"; initialValue?: string; position?: number }
   | {
@@ -2484,7 +2484,12 @@ export default function App() {
       return true;
     }
     if (name === "footnote") {
-      setDialog({ kind: "footnote", initialValue: typeof attrs.text === "string" ? attrs.text : "", position });
+      setDialog({
+        kind: "footnote",
+        initialValue: typeof attrs.text === "string" ? attrs.text : "",
+        initialMark: typeof attrs.mark === "string" ? attrs.mark : undefined,
+        position,
+      });
       return true;
     }
     if (name === "endnote") {
@@ -2551,12 +2556,12 @@ export default function App() {
     return null;
   };
 
-  const handleDialogSubmit = (value: string) => {
+  const handleDialogSubmit = (value: string, secondaryValue?: string) => {
     if (!dialog) return;
     // An inline atom has no text to edit in place, so its dialog rewrites the
     // node's attribute. Leave the caret after the atom so typing continues the
     // line instead of landing before the marker.
-    const updateInlineAtom = (nodeName: string, position: number, attrs: Record<string, string>) => {
+    const updateInlineAtom = (nodeName: string, position: number, attrs: Record<string, string | null>) => {
       if (!editor || editor.state.doc.nodeAt(position)?.type.name !== nodeName) return;
       editor
         .chain()
@@ -2577,11 +2582,14 @@ export default function App() {
         break;
       case "footnote": {
         const position = dialog.position;
+        const mark = (secondaryValue ?? "").trim();
         if (position === undefined) {
-          insertInlineAtom("footnote", { text: value });
+          insertInlineAtom("footnote", mark ? { text: value, mark } : { text: value });
           break;
         }
-        updateInlineAtom("footnote", position, { text: value });
+        // A cleared mark field returns the note to the automatic counter, so
+        // the attribute is explicitly nulled instead of left at its old value.
+        updateInlineAtom("footnote", position, { text: value, mark: mark || null });
         break;
       }
       case "endnote": {
@@ -3352,7 +3360,15 @@ export default function App() {
                     onEditMath={(latex, display, environment, numbered, label) =>
                       setMathEditor({ display, environment, latex, numbered, label, editing: true })
                     }
-                    onEditFootnote={(text, position) => setDialog({ kind: "footnote", initialValue: text, position })}
+                    onEditFootnote={(text, position) => {
+                      const attrs = editor?.state.doc.nodeAt(position)?.attrs;
+                      setDialog({
+                        kind: "footnote",
+                        initialValue: text,
+                        initialMark: typeof attrs?.mark === "string" ? attrs.mark : undefined,
+                        position,
+                      });
+                    }}
                     onEditEndnote={(text, position) => setDialog({ kind: "endnote", initialValue: text, position })}
                     onEditCitation={(key, position) => setDialog({ kind: "citation", initialValue: key, position })}
                     onEditCrossReference={(label, position) => setDialog({ kind: "cross-reference", initialValue: label, position })}
@@ -3588,6 +3604,11 @@ export default function App() {
             : undefined
         }
         placeholder={"placeholder" in dialogProps ? dialogProps.placeholder : undefined}
+        secondaryLabel={dialog?.kind === "footnote" ? "Custom mark" : undefined}
+        secondaryPlaceholder={
+          dialog?.kind === "footnote" ? "Leave blank for automatic numbering" : undefined
+        }
+        initialSecondaryValue={dialog?.kind === "footnote" ? dialog.initialMark : undefined}
         suggestions={dialog?.kind === "cross-reference" ? documentLabels(workspace.document) : undefined}
         multiline={"multiline" in dialogProps ? dialogProps.multiline : false}
         confirmLabel={"confirmLabel" in dialogProps ? dialogProps.confirmLabel : "Insert"}

@@ -464,6 +464,82 @@ describe("LaTeX generation", () => {
     expect(latex).not.toContain("textbackslash");
   });
 
+  it("emits a custom-mark footnote as a footnotemark/footnotetext pair, never a footnote", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "First" },
+            { type: "footnote", attrs: { text: "First automatic note." } },
+            { type: "text", text: " custom" },
+            { type: "footnote", attrs: { text: "Custom mark note.", mark: "5" } },
+            { type: "text", text: " next" },
+            { type: "footnote", attrs: { text: "Next automatic note." } },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("custom\\footnotemark[5]\\footnotetext[5]{Custom mark note.} next");
+    expect(latex).not.toContain("\\footnote{Custom mark note.}");
+    expect(latex).toContain("First\\footnote{First automatic note.}");
+    expect(latex).toContain("next\\footnote{Next automatic note.}");
+
+    const parsed = latexToDocument(latex, settings).document;
+    const notes = parsed.content[0]?.content?.filter((node) => node.type === "footnote");
+    expect(notes?.map((node) => node.attrs)).toEqual([
+      { text: "First automatic note." },
+      { text: "Custom mark note.", mark: "5" },
+      { text: "Next automatic note." },
+    ]);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("imports a custom-mark footnote pair and round-trips its mark", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "Custom \\footnotemark[5]\\footnotetext[5]{manual mark note} end.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs).toEqual({ text: "manual mark note", mark: "5" });
+
+    const latex = documentToLatex(parsed, settings);
+    expect(latex).toContain("Custom \\footnotemark[5]\\footnotetext[5]{manual mark note} end.");
+    expect(latex).not.toContain("\\footnote{manual mark note}");
+    expect(latex).not.toContain("textbackslash");
+  });
+
+  it("round-trips a non-numeric custom mark without advancing the counter", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Star " },
+            { type: "footnote", attrs: { text: "Star note.", mark: "*" } },
+            { type: "text", text: " end." },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "{\\renewcommand{\\thefootnote}{*}\\footnotemark[0]}{\\renewcommand{\\thefootnote}{*}\\footnotetext[0]{Star note.}}",
+    );
+    expect(latex).not.toContain("\\footnote{Star note.}");
+
+    const parsed = latexToDocument(latex, settings).document;
+    const note = parsed.content[0]?.content?.find((node) => node.type === "footnote");
+    expect(note?.attrs).toEqual({ text: "Star note.", mark: "*" });
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
   it("drops grouping braces in imported footnotes instead of printing them", () => {
     const source = [
       "\\documentclass{article}",

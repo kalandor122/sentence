@@ -228,7 +228,10 @@ function serializeInline(
         case "footnote": {
           const note = attribute(node, "text");
           const number = attribute(node, "number");
-          const marker = number ? ` data-number="${escapeHtml(number)}"` : "";
+          const mark = attribute(node, "mark");
+          const marker =
+            (number ? ` data-number="${escapeHtml(number)}"` : "") +
+            (mark ? ` data-mark="${escapeHtml(mark)}"` : "");
           return mode === "html"
             ? `<span class="footnote"${marker} data-note="${escapeHtml(note)}">[note: ${escapeHtml(note)}]</span>`
             : `[note: ${escapeMarkdownText(note)}]`;
@@ -687,11 +690,13 @@ function inlineNodesFromHtml(children: HtmlChild[]): DocumentNode[] {
     if (child.attrs.class === "footnote") {
       flush();
       const number = child.attrs["data-number"];
+      const mark = child.attrs["data-mark"];
       nodes.push({
         type: "footnote",
         attrs: {
           text: child.attrs["data-note"] ?? "",
           ...(number ? { number } : {}),
+          ...(mark ? { mark } : {}),
         },
       });
       return;
