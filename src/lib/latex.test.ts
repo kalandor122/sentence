@@ -5091,6 +5091,182 @@ describe("LaTeX generation", () => {
     );
   });
 
+  // PAR-28: the wrap is a wrapfigure with the chosen side and width; an image
+  // without a side keeps the plain float the exporter has always written.
+  it("wraps a figure around the text only when the toggle is on", () => {
+    const wrapped = (wrap: string, wrapWidth: number): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/probe.png",
+            naturalWidth: 200,
+            naturalHeight: 150,
+            caption: "Probe caption",
+            wrap,
+            wrapWidth,
+          },
+        },
+      ],
+    });
+    const right = documentToLatex(wrapped("right", 0.4), settings);
+    expect(right).toContain("\\usepackage{wrapfig}");
+    expect(right).toContain("\\begin{wrapfigure}{r}{0.4\\textwidth}");
+    // The caption lives inside the float, between the graphic and \end.
+    expect(right.indexOf("\\includegraphics")).toBeLessThan(
+      right.indexOf("\\caption{Probe caption}"),
+    );
+    expect(right.indexOf("\\caption{Probe caption}")).toBeLessThan(
+      right.indexOf("\\end{wrapfigure}"),
+    );
+    expect(right).not.toContain("\\begin{figure}");
+
+    const left = documentToLatex(wrapped("left", 0.33), settings);
+    expect(left).toContain("\\begin{wrapfigure}{l}{0.33\\textwidth}");
+    expect(left).not.toContain("\\begin{wrapfigure}{r}");
+  });
+
+  it("keeps an unwrapped figure byte-identical to the plain float", () => {
+    const attrs = {
+      path: "assets/images/probe.png",
+      naturalWidth: 200,
+      naturalHeight: 150,
+      caption: "Probe caption",
+    };
+    const plain: SentenceDocument = { type: "doc", content: [{ type: "image", attrs }] };
+    // Turning the control off leaves the old float behind, byte for byte: a
+    // figure without a side writes no wrap markup at all.
+    const off: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "image", attrs: { ...attrs, wrap: "", wrapWidth: 0.4 } }],
+    };
+    const latex = documentToLatex(plain, settings);
+    expect(documentToLatex(off, settings)).toBe(latex);
+    expect(latex).not.toContain("wrapfig");
+    expect(latex).toContain(
+      [
+        "\\begin{figure}[htbp]",
+        "\\centering",
+        "\\includegraphics[width=150.00bp]{assets/images/probe.png}",
+        "\\caption{Probe caption}",
+        "\\end{figure}",
+      ].join("\n"),
+    );
+  });
+
+  it("round-trips a wrapped figure's side and width", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/probe.png",
+            src: "assets/images/probe.png",
+            alt: "probe",
+            naturalWidth: 200,
+            naturalHeight: 150,
+            caption: "Probe caption",
+            wrap: "left",
+            wrapWidth: 0.5,
+          },
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    const image = parsed.document.content?.[0];
+    expect(image?.attrs).toMatchObject({
+      src: "assets/images/probe.png",
+      caption: "Probe caption",
+      wrap: "left",
+      wrapWidth: 0.5,
+    });
+    // Carrying the measured size back over the source sync keeps the export on
+    // the same bytes; the LaTeX itself has no place for pixel dimensions.
+    const restored = restoreImageSources(parsed.document, document);
+    expect(documentToLatex(restored, settings)).toBe(latex);
+  });
+
+  it("keeps a plain figure in a two-column document even with a wrap set", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/probe.png",
+            naturalWidth: 200,
+            naturalHeight: 150,
+            wrap: "right",
+            wrapWidth: 0.4,
+          },
+        },
+      ],
+    };
+    // multicols rejects floats, so the columns path keeps the pinned plain
+    // figure and never loads wrapfig.
+    const latex = documentToLatex(document, { ...settings, columns: "two" });
+    expect(latex).not.toContain("wrapfig");
+    expect(latex).toContain("\\begin{figure}[H]");
+  });
+
+  it("keeps a wrapped figure plain inside a list or a quote", () => {
+    const image: DocumentNode = {
+      type: "image",
+      attrs: {
+        path: "assets/images/probe.png",
+        naturalWidth: 200,
+        naturalHeight: 150,
+        wrap: "right",
+        wrapWidth: 0.4,
+      },
+    };
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                { type: "paragraph", content: [{ type: "text", text: "Item." }] },
+                image,
+              ],
+            },
+          ],
+        },
+        { type: "blockquote", content: [image] },
+      ],
+    };
+    // wrapfig cannot break a list or a quote, so a figure stored there keeps
+    // the plain float and the package line stays out of the preamble.
+    const latex = documentToLatex(document, settings);
+    expect(latex).not.toContain("wrapfig");
+    expect((latex.match(/\\begin\{figure\}/g) ?? []).length).toBe(2);
+  });
+
+  it("keeps a hand-written wrapfigure the model cannot spell verbatim", () => {
+    const block = (opening: string) =>
+      [
+        `\\begin{wrapfigure}${opening}`,
+        "\\includegraphics{assets/images/probe.png}",
+        "\\caption{Probe}",
+        "\\end{wrapfigure}",
+      ].join("\n");
+    // The line count and overhang of wrapfig's full form, and a width the
+    // control cannot show, have no model to land on: the block is kept as
+    // written instead of being silently rewritten to the exporter's shape.
+    for (const opening of ["[12]{r}[2pt]{0.4\\textwidth}", "{r}{0.9\\textwidth}"]) {
+      const source = ["\\begin{document}", block(opening), "\\end{document}"].join("\n");
+      const parsed = latexToDocument(source, DEFAULT_SETTINGS, true).document;
+      expect(parsed.content?.[0]?.type).toBe("rawLatex");
+      expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toContain(block(opening));
+    }
+  });
+
   it("keeps an inline image inside a heading and its title intact", () => {
     const document: SentenceDocument = {
       type: "doc",
@@ -5455,6 +5631,26 @@ describe("hand-written LaTeX the visual model cannot represent", () => {
       ],
     };
     expect(unrepresentableLatexFeatures(documentToLatex(document, settings))).toEqual([]);
+  });
+
+  it("reports a hand-written wrapped figure inside a two-column layout", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{multicols}{2}",
+      "Before.",
+      "\\begin{wrapfigure}{r}{0.4\\textwidth}",
+      "\\includegraphics{assets/images/probe.png}",
+      "\\caption{Probe}",
+      "\\end{wrapfigure}",
+      "After.",
+      "\\end{multicols}",
+      "\\end{document}",
+    ].join("\n");
+    // multicols rejects floats, so the exporter has to fall back to a plain
+    // pinned figure; that layout change is reported instead of done quietly.
+    expect(unrepresentableLatexFeatures(source)).toEqual([
+      "a wrapped figure inside a two-column layout",
+    ]);
   });
 });
 

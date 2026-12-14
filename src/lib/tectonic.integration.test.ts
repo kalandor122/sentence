@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -59,6 +60,10 @@ function compileFixture(
     }
     copyFileSync(resolve(fixtureDirectory, entry.name), resolve(directory, entry.name));
   }
+  // A fixture with a figure carries its assets beside the source; Tectonic
+  // resolves \includegraphics relative to the document.
+  const assets = resolve(fixtureDirectory, "assets");
+  if (existsSync(assets)) cpSync(assets, resolve(directory, "assets"), { recursive: true });
   const result = spawnSync(
     engine,
     [
@@ -375,6 +380,29 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-28 wrapped-figure fixture",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-28");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      // PAR-28 assertion: the toggle on carries the chosen side and width, and
+      // the caption sits inside the float.
+      expect(source).toContain("\\usepackage{wrapfig}");
+      expect(source).toContain("\\begin{wrapfigure}{r}{0.4\\textwidth}");
+      expect(source.indexOf("\\caption{")).toBeLessThan(source.indexOf("\\end{wrapfigure}"));
+      const parsed = latexToDocument(source, fixture.settings).document;
+      expect(parsed.content?.[1]?.attrs).toMatchObject({ wrap: "right", wrapWidth: 0.4 });
+      compileFixture("PAR-28");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "numbers a continued list 3 and 4 after an intervening paragraph",
     () => {
@@ -518,6 +546,77 @@ describe("bundled Tectonic PDF pipeline", () => {
       // latexdiff's palette: additions blue, deletions red (struck through).
       expect(xml).toContain('color="#0000ff"');
       expect(xml).toContain('color="#ff0000"');
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "sets body text beside the PAR-28 figure and back to the full measure",
+    () => {
+      const { pdf } = compileFixture("PAR-28");
+      const bbox = spawnSync("pdftotext", ["-bbox", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const page = bbox.split(/<page /).slice(1)[0];
+      const width = Number(page.match(/width="([\d.]+)"/)?.[1]);
+      const words = [
+        ...page.matchAll(
+          /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g,
+        ),
+      ].map((match) => ({
+        text: match[5],
+        xMin: Number(match[1]),
+        yMin: Number(match[2]),
+        xMax: Number(match[3]),
+        yMax: Number(match[4]),
+      }));
+      // Group into text lines; every word on a line shares its top edge.
+      const lines = new Map<string, typeof words>();
+      for (const word of words) {
+        const key = word.yMin.toFixed(2);
+        lines.set(key, [...(lines.get(key) ?? []), word]);
+      }
+      const captionWord = words.find((word) => word.text === "WrapProbe");
+      expect(captionWord, "the fixture's caption is missing").toBeDefined();
+      const captionLine = lines.get(captionWord!.yMin.toFixed(2)) ?? [];
+      const captionXMin = Math.min(...captionLine.map((word) => word.xMin));
+      // The float sits in the right wrap box: at least half the page wide.
+      expect(captionXMin).toBeGreaterThan(width / 2);
+      const textRight = width - 72; // A4 with the fixture's 1in margins.
+      const beside = [...lines.values()].filter((line) => {
+        const top = Math.min(...line.map((word) => word.yMin));
+        const bottom = Math.max(...line.map((word) => word.yMax));
+        const right = Math.max(...line.map((word) => word.xMax));
+        // Body lines above the caption that stop at the wrap box are text
+        // sharing the figure's vertical band, not text printed past it.
+        return bottom < captionWord!.yMin && right < captionXMin - 5;
+      });
+      expect(beside.length).toBeGreaterThanOrEqual(8);
+      const bandTop = Math.min(...beside.map((line) => Math.min(...line.map((word) => word.yMin))));
+      // The wrapped lines span more than a picture's height, so they are
+      // genuinely running beside the figure rather than one accidental line.
+      expect(captionWord!.yMin - bandTop).toBeGreaterThan(100);
+      // At least one body line sits in the same vertical band as the caption
+      // and stops at the wrap box: text and figure share the band.
+      const captionBottom = Math.max(...captionLine.map((word) => word.yMax));
+      const sharesBand = [...lines.values()].some((line) => {
+        const top = Math.min(...line.map((word) => word.yMin));
+        const bottom = Math.max(...line.map((word) => word.yMax));
+        return top < captionBottom && bottom > captionWord!.yMin &&
+          Math.max(...line.map((word) => word.xMax)) < captionXMin - 5;
+      });
+      expect(sharesBand).toBe(true);
+      // Reflow starts at the ordinary left margin.
+      for (const line of beside) {
+        expect(Math.min(...line.map((word) => word.xMin))).toBeLessThan(95);
+      }
+      // Below the float the paragraph returns to the full text measure.
+      const released = [...lines.values()].find((line) => {
+        const top = Math.min(...line.map((word) => word.yMin));
+        return top > captionWord!.yMax && top < captionWord!.yMax + 200 &&
+          Math.max(...line.map((word) => word.xMax)) > textRight - 5;
+      });
+      expect(released, "the paragraph never returns to the full measure").toBeDefined();
     },
     120_000,
   );

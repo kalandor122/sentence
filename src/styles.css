@@ -795,7 +795,8 @@ button:disabled {
   white-space: nowrap;
 }
 
-.table-toolbar-caption input {
+.table-toolbar-caption input,
+.table-toolbar-caption select {
   width: 150px;
   height: 25px;
   padding: 0 6px;
@@ -805,6 +806,18 @@ button:disabled {
   border-radius: 4px;
   font-size: 11px;
   user-select: text;
+}
+
+.table-toolbar-caption select {
+  width: auto;
+  padding-right: 2px;
+}
+
+/* A refused control states why instead of disappearing. */
+.table-toolbar-note {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
 }
 
 .ribbon-group {

@@ -459,7 +459,7 @@ export default function Ribbon({
       </nav>
 
       <TableToolbar editor={editor} />
-      <ImageToolbar editor={editor} />
+      <ImageToolbar editor={editor} columns={settings.columns} />
       <ListToolbar editor={editor} />
 
       <div

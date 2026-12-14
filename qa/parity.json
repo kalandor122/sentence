@@ -458,7 +458,7 @@
       "n": 28,
       "title": "Wrap text around a figure",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "wrapfig: \\begin{wrapfigure}{r}{0.4\\textwidth} with the caption inside it",
       "assertion": "wrapfigure appears only with the toggle on, carrying the chosen side and width; an unwrapped image still emits a plain figure",
       "acceptance": "compiled PDF puts body text in the same vertical band as the figure and reflows the paragraph around it; the toggle-off fixture is byte-identical to today; the control is refused inside multicols with a stated reason",

@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-28 figure wrap",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 10,
+    "columns": "one",
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "lineNumbers": false,
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "A short opening line gives the wrap figure a paragraph of its own to follow."
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "attrs": {
+          "path": "assets/images/wrap-probe.png",
+          "alt": "wrap probe",
+          "caption": "WrapProbe caption inside the wrap figure.",
+          "naturalWidth": 200,
+          "naturalHeight": 150,
+          "wrap": "right",
+          "wrapWidth": 0.4
+        }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "WrapBody starts the paragraph that the wrapped figure shortens. These lines run beside the picture for as long as the picture is tall, so every one of them ends well before the right margin and the words stay clear of the caption underneath. Once the figure's box is behind the text the paragraph returns to the full measure of the text block, and its closing lines reach the ordinary right margin again. A wrapped figure therefore reflows the prose around it instead of leaving a hole in the page. The remaining lines have the whole text block to themselves, so they set at the ordinary measure and the right edge of the paragraph lines up with the margin once more. Only after the figure's box has passed do the final lines stretch across the whole text block from margin to margin, exactly as they would without a picture in the paragraph. WrapTail closes the sample paragraph."
+          }
+        ]
+      }
+    ]
+  }
+}

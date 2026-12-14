@@ -174,6 +174,25 @@ export const ProjectImage = Image.extend({
         renderHTML: (attributes) =>
           attributes.naturalHeight ? { "data-natural-height": attributes.naturalHeight } : {},
       },
+      // The side the wrapfigure sits on; empty means the figure is a plain
+      // float. The width is the wrap box as a fraction of \textwidth.
+      wrap: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-wrap") ?? "",
+        renderHTML: (attributes) =>
+          attributes.wrap === "left" || attributes.wrap === "right"
+            ? { "data-wrap": attributes.wrap }
+            : {},
+      },
+      wrapWidth: {
+        default: null,
+        parseHTML: (element) => {
+          const value = Number(element.getAttribute("data-wrap-width"));
+          return Number.isFinite(value) && value > 0 ? value : null;
+        },
+        renderHTML: (attributes) =>
+          attributes.wrapWidth ? { "data-wrap-width": attributes.wrapWidth } : {},
+      },
     };
   },
 

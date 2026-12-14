@@ -452,6 +452,33 @@ function containsPinnedFloat(nodes: DocumentNode[] | undefined): boolean {
   );
 }
 
+// wrapfig wraps the following paragraph around the figure. multicols rejects
+// every float and wrapfig cannot work inside a list, a quote or a table cell,
+// so the wrap only exists on a top-level figure in a one-column document; the
+// UI refuses the control elsewhere and the export writes a plain figure there.
+function containsWrapFigure(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some(
+    (node) => node.type === "image" && wrapSide(node) !== null,
+  );
+}
+
+function wrapSide(node: DocumentNode): "left" | "right" | null {
+  const wrap = attribute(node, "wrap");
+  return wrap === "left" || wrap === "right" ? wrap : null;
+}
+
+// The wrap box widths the model and the toolbar share, as fractions of
+// \textwidth. A stored value outside this set is a broken document and falls
+// back to the 0.4 the parity sheet chose.
+export const WRAP_WIDTHS: readonly number[] = [0.25, 0.33, 0.4, 0.5];
+
+const DEFAULT_WRAP_WIDTH = 0.4;
+
+function wrapWidthFraction(node: DocumentNode): number {
+  const value = Number(node.attrs?.wrapWidth);
+  return WRAP_WIDTHS.includes(value) ? value : DEFAULT_WRAP_WIDTH;
+}
+
 // The preview renders colour commands inside a formula, so the export has to
 // load xcolor whenever one appears in math as well as in a text mark.
 const MATH_COLOR_COMMAND =
@@ -1216,7 +1243,14 @@ function dropCapToLatex(
   };
 }
 
-function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth = 0): string {
+// `nested` marks a block inside a list, a quote or another container: a figure
+// there cannot become a wrapfigure, so the plain float is written instead.
+function blockToLatex(
+  node: DocumentNode,
+  settings: ProjectSettings,
+  enumDepth = 0,
+  nested = false,
+): string {
   switch (node.type) {
     case "rawLatex":
       // Kept verbatim: this is LaTeX Sentence does not model, printed as-is.
@@ -1300,7 +1334,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       const close = open.replace("\\begin", "\\end");
       return [
         open,
-        ...(node.content ?? []).map((child) => blockToLatex(child, settings, enumDepth)),
+        ...(node.content ?? []).map((child) => blockToLatex(child, settings, enumDepth, true)),
         close,
       ].join("\n");
     }
@@ -1309,7 +1343,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
     case "horizontalRule":
       return "\\noindent\\rule{\\linewidth}{0.4pt}";
     case "image":
-      return imageToLatex(node, settings);
+      return imageToLatex(node, settings, nested);
     case "table":
       return tableToLatex(node, settings);
     case "mathBlock": {
@@ -1349,7 +1383,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
       return applyMarks(node.text ?? "", node.marks);
     default:
       return (node.content ?? [])
-        .map((child) => blockToLatex(child, settings, enumDepth))
+        .map((child) => blockToLatex(child, settings, enumDepth, nested))
         .filter(Boolean)
         .join("\n\n");
   }
@@ -1357,7 +1391,7 @@ function blockToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth =
 
 function listItemToLatex(node: DocumentNode, settings: ProjectSettings, enumDepth: number): string {
   const blocks = (node.content ?? [])
-    .map((child) => ({ type: child.type, latex: blockToLatex(child, settings, enumDepth) }))
+    .map((child) => ({ type: child.type, latex: blockToLatex(child, settings, enumDepth, true) }))
     .filter((block) => block.latex);
   // Two paragraphs in one item are two paragraphs in the PDF. A single newline
   // is just a space to LaTeX, so the blank line that ends a paragraph is needed
@@ -1407,15 +1441,17 @@ function imageOptions(
   settings: ProjectSettings,
   inline: boolean,
   columns = 0,
+  widthLimit?: number,
 ): string | null {
   const size = naturalImageSize(node);
   if (!size) return null;
   const geometry = pageGeometry(settings);
   const textWidth = geometry.width - 2 * geometry.margin;
   // An image sits in the text block, and in a two-column document that block is
-  // one of the columns, not the whole page.
+  // one of the columns, not the whole page. A wrapped figure is narrower still:
+  // its box is the chosen fraction of the text block.
   const maxWidth =
-    settings.columns === "two" ? (textWidth - COLUMN_SEP_CSS_PX) / 2 : textWidth;
+    widthLimit ?? (settings.columns === "two" ? (textWidth - COLUMN_SEP_CSS_PX) / 2 : textWidth);
   const maxHeight = inline ? 1.5 * geometry.fontSize : geometry.contentHeight;
   if (size.width <= maxWidth && size.height <= maxHeight) {
     return `width=${(size.width * BP_PER_CSS_PX).toFixed(2)}bp`;
@@ -1426,13 +1462,42 @@ function imageOptions(
     : `width=${width},height=\\textheight,keepaspectratio`;
 }
 
-function imageToLatex(node: DocumentNode, settings: ProjectSettings): string {
+function imageToLatex(
+  node: DocumentNode,
+  settings: ProjectSettings,
+  nested = false,
+): string {
   const src = attribute(node, "path") ?? attribute(node, "src") ?? "";
   const alt = attribute(node, "alt") ?? "";
   // Only an explicit caption becomes \caption. Alt text names the image but is
   // not a caption the user ever wrote, so it must not reach the PDF.
   const caption = attribute(node, "caption") ?? "";
   const filename = imageSourcePath(src, alt);
+  // A wrapped figure is a wrapfigure float, caption and all. multicols drops
+  // floats and wrapfig cannot break a list, a quote or a table cell, so the
+  // wrap is only honoured for a top-level figure in one column; elsewhere the
+  // exporter keeps the plain figure it already writes.
+  const wrap = !nested && settings.columns === "one" ? wrapSide(node) : null;
+  if (wrap) {
+    const fraction = wrapWidthFraction(node);
+    const geometry = pageGeometry(settings);
+    const textWidth = geometry.width - 2 * geometry.margin;
+    // wrapfig sets \linewidth to the wrap box, so an image too wide for it is
+    // pinned to \linewidth there instead of running over the text beside it.
+    const options = imageOptions(node, settings, false, 0, textWidth * fraction);
+    const graphics = options
+      ? `\\includegraphics[${options}]{${escapeLatex(filename)}}`
+      : `\\includegraphics{${escapeLatex(filename)}}`;
+    return [
+      `\\begin{wrapfigure}{${wrap === "left" ? "l" : "r"}}{${fraction}\\textwidth}`,
+      "\\centering",
+      alt ? `${graphics}% Sentence alt: ${metadataComment(alt)}` : graphics,
+      caption ? `\\caption{${escapeLatex(caption)}}` : "",
+      "\\end{wrapfigure}",
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   const options = imageOptions(node, settings, false);
   const graphics = options
     ? `\\includegraphics[${options}]{${escapeLatex(filename)}}`
@@ -1907,7 +1972,7 @@ export function documentToLatex(
 ${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
-${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
+${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings)}
 ${hyphenationPreamble}
@@ -2948,6 +3013,22 @@ export function displayMathSourceAttributes(
 const FIGURE_BLOCK_BODY =
   /\\begin\{figure\*?\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}[\s\S]*?\\end\{figure\*?\}/;
 
+// A wrapped figure is the exporter's own spelling: the side, one of the wrap
+// widths the toolbar offers, and a caption inside the environment. A
+// hand-written wrapfigure that says more (a line count, an overhang, another
+// unit or a width the control cannot show) has no model to land on and is kept
+// verbatim instead of being rewritten to a different shape.
+const WRAP_FIGURE_BODY =
+  /^\\begin\{wrapfigure\}\{([lr])\}\{([\d.]+)\\textwidth\}[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}[\s\S]*?\\end\{wrapfigure\}$/;
+
+function parsedWrapFigure(source: string): { side: "left" | "right"; width: number } | null {
+  const match = source.match(WRAP_FIGURE_BODY);
+  if (!match) return null;
+  const width = Number(match[2]);
+  if (!WRAP_WIDTHS.includes(width)) return null;
+  return { side: match[1] === "l" ? "left" : "right", width };
+}
+
 // A figure's caption is the only text LaTeX carries for it, so it doubles as the
 // alt text unless an explicit alt comment says otherwise.
 function figureImageNode(source: string): DocumentNode {
@@ -2959,6 +3040,7 @@ function figureImageNode(source: string): DocumentNode {
   // A \label inside the float is the figure's own reference target; keeping it
   // on the image node means the next export still writes it after the caption.
   const label = source.match(/\\label\{([^{}]*)\}/)?.[1];
+  const wrap = parsedWrapFigure(source);
   return {
     type: "image",
     attrs: {
@@ -2966,7 +3048,9 @@ function figureImageNode(source: string): DocumentNode {
       alt: altText || captionText,
       caption: captionText,
       ...(label ? { label: latexReferenceTarget(label) } : {}),
-      ...(source.includes("\\begin{figure*}") ? { env: "figure*" } : {}),
+      ...(wrap
+        ? { wrap: wrap.side, wrapWidth: wrap.width }
+        : source.includes("\\begin{figure*}") ? { env: "figure*" } : {}),
     },
   };
 }
@@ -4232,6 +4316,16 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   if (/\\begin\{multicols\*?\}\{\d+\}\s*\[/.test(stripBodyComments(masked))) {
     features.push("a multicols local title");
   }
+  // multicols drops every float, so the exporter never writes a wrapfigure
+  // into the columns. A hand-written one comes back as a plain pinned figure,
+  // which is a layout change worth reporting rather than doing silently.
+  const classOptions = latex.match(/\\documentclass(?:\[([^\]]*)\])?/)?.[1] ?? "";
+  if (
+    (multicols.length > 0 || /\btwocolumn\b/.test(classOptions)) &&
+    /\\begin\{wrapfigure\}/.test(stripBodyComments(masked))
+  ) {
+    features.push("a wrapped figure inside a two-column layout");
+  }
   // The visual model holds one document-wide page number format. Upper-case
   // roman and the letter formats have no setting, and a switch after the text
   // has started (roman front matter followed by arabic body, or a lone command
@@ -4806,6 +4900,17 @@ export function latexToDocument(
         type: "codeBlock",
         content: [{ type: "text", text: verbatim[1] }],
       });
+      continue;
+    }
+    // A wrapped figure is a block image with a side and a width. A wrapfigure
+    // the model cannot spell stays verbatim: reading it as paragraph text would
+    // escape its \begin and silently delete the figure.
+    if (/^\\begin\{wrapfigure\}/.test(block)) {
+      if (parsedWrapFigure(block)) {
+        content.push(figureImageNode(block));
+      } else {
+        content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
+      }
       continue;
     }
     // Only standalone figures are block images. An \includegraphics inside a

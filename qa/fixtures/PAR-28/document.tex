@@ -1,0 +1,51 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{lmroman10}
+\setsansfont[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-oblique, BoldItalicFont=*-boldoblique]{lmsans10}
+\setmonofont[Extension=.otf, UprightFont=*-regular, BoldFont=*-regular, ItalicFont=*-italic, BoldItalicFont=*-italic]{lmmono10}
+\newfontfamily\sentenceTimes[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyretermes}
+\newfontfamily\sentenceArial[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyreheros}
+\newfontfamily\sentenceCourier[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyrecursor}
+\newfontfamily\sentencePalatino[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]{texgyrepagella}
+\setlength{\parskip}{10.0pt plus 2pt}
+\setlength{\parindent}{1.5em}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{wrapfig}
+\usepackage{booktabs}
+\usepackage{ulem}
+\usepackage[numbers]{natbib}
+
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[margin=1in]{geometry}
+\providecommand{\keywords}[1]{\par\noindent\textbf{Keywords:} #1\par}
+
+\pagestyle{fancy}
+\fancyhf{}
+
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+
+\begin{document}
+
+
+
+
+
+
+A short opening line gives the wrap figure a paragraph of its own to follow.
+
+\begin{wrapfigure}{r}{0.4\textwidth}
+\centering
+\includegraphics[width=150.00bp]{assets/images/wrap-probe.png}% Sentence alt: wrap probe
+\caption{WrapProbe caption inside the wrap figure.}
+\end{wrapfigure}
+
+WrapBody starts the paragraph that the wrapped figure shortens. These lines run beside the picture for as long as the picture is tall, so every one of them ends well before the right margin and the words stay clear of the caption underneath. Once the figure's box is behind the text the paragraph returns to the full measure of the text block, and its closing lines reach the ordinary right margin again. A wrapped figure therefore reflows the prose around it instead of leaving a hole in the page. The remaining lines have the whole text block to themselves, so they set at the ordinary measure and the right edge of the paragraph lines up with the margin once more. Only after the figure's box has passed do the final lines stretch across the whole text block from margin to margin, exactly as they would without a picture in the paragraph. WrapTail closes the sample paragraph.
+
+
+
+\end{document}
