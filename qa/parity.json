@@ -422,7 +422,7 @@
       "title": "Group dialog launchers (corner arrow)",
       "batch": "R3",
       "status": "done",
-      "idiom": "no LaTeX idiom of its own — the dialogs edit settings that already map to LaTeX",
+      "idiom": "no LaTeX idiom of its own \u2014 the dialogs edit settings that already map to LaTeX",
       "assertion": "opening a launcher dialog and cancelling changes nothing in the emitted .tex",
       "acceptance": "Paragraph and Layout groups expose a launcher; it opens role=dialog with focus trapped and Esc to close; 'space before' set there yields the same .tex as the inline control; cancel is a no-op",
       "fixture": "qa/fixtures/PAR-26",
@@ -470,7 +470,735 @@
         "src/lib/types.ts"
       ],
       "blocked_by": [],
-      "note": "wrapfig is fragile near page breaks, lists and minipages — the UI must say so and refuse it in the multicols path instead of falling back silently"
+      "note": "wrapfig is fragile near page breaks, lists and minipages \u2014 the UI must say so and refuse it in the multicols path instead of falling back silently"
+    },
+    {
+      "id": "PAR-29",
+      "n": 29,
+      "title": "Index entries and a printed index",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\index{term} at the anchor, \\printindex before \\end{document}, \\makeindex in the preamble",
+      "assertion": "one \\index{\u2026} per marked term; exactly one \\printindex when terms exist, none when the index is empty",
+      "acceptance": "3 marked terms compile; pdftotext shows the index with the right page numbers; round-trip keeps the marks; two compiles settle the numbers",
+      "fixture": "qa/fixtures/PAR-29",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-30",
+      "n": 30,
+      "title": "Table of contents depth and title",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\setcounter{tocdepth}{n} and \\renewcommand{\\contentsname}{\u2026}",
+      "assertion": "tocdepth emitted only when the depth is not the class default; contentsname only when the title is edited",
+      "acceptance": "depth 1 lists only Heading 1 entries in the PDF outline; renaming changes the printed heading; round-trip preserves both",
+      "fixture": "qa/fixtures/PAR-30",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-31",
+      "n": 31,
+      "title": "Caption number format per class",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\renewcommand{\\thefigure}{\\Roman{figure}} (same for table) and \\setcounter{figure}{n} for a start value",
+      "assertion": "one \\renewcommand per class whose format is not arabic, carrying the chosen format",
+      "acceptance": "figure numbered IV with roman format; table numbering independent; round-trip keeps the format",
+      "fixture": "qa/fixtures/PAR-31",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-32",
+      "n": 32,
+      "title": "Footnote numbering format and restart",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\renewcommand{\\thefootnote}{\\alph{footnote}} + footmisc's perpage for restart-per-page",
+      "assertion": "format command only when the format is not arabic; perpage only when the restart scope is per page",
+      "acceptance": "page 2 footnotes restart at 1 under per-page restart; letters render as a; round-trip stable",
+      "fixture": "qa/fixtures/PAR-32",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-33",
+      "n": 33,
+      "title": "Custom footnote mark",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\footnotemark[n] + \\footnotetext[n]{\u2026} with the author's mark",
+      "assertion": "custom-mark footnotes emit the \\footnotemark/\\footnotetext pair, never \\footnote{\u2026}",
+      "acceptance": "the mark renders as typed; the next automatic footnote keeps its own numbering; round-trip keeps the mark",
+      "fixture": "qa/fixtures/PAR-33",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-34",
+      "n": 34,
+      "title": "Convert footnotes to endnotes and back",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "rewrite the anchor: \\footnote \u2194 \\endnote, with one \\theendnotes while endnotes exist",
+      "assertion": "no \\footnote remains after convert-to-endnote (and vice versa); one \\theendnotes when endnotes exist",
+      "acceptance": "3 footnotes move to the end page and leave 0 \footnote; undo restores; round-trip stable",
+      "fixture": "qa/fixtures/PAR-34",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-35",
+      "n": 35,
+      "title": "Numbered equations and equation cross-references",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\begin{equation}\u2026\\label{eq:key}\\end{equation} and \\eqref{eq:key}",
+      "assertion": "numbered math uses the equation env with a label; references emit \\eqref against an existing label",
+      "acceptance": "inserting an equation before a reference renumbers on recompile; the maths still renders; round-trip keeps labels",
+      "fixture": "qa/fixtures/PAR-35",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-36",
+      "n": 36,
+      "title": "Bookmarks and internal links",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\hypertarget{bm:key}{} at the anchor + \\hyperlink{bm:key}{text}",
+      "assertion": "\\hypertarget for every bookmark, \\hyperlink only where a link points, target always emitted before its first use",
+      "acceptance": "the link jumps to the anchor in the PDF; a document without bookmarks exports byte-identically; round-trip keeps both",
+      "fixture": "qa/fixtures/PAR-36",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-37",
+      "n": 37,
+      "title": "The rest of the bibliography styles",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\usepackage[style=<name>,backend=biber]{biblatex} mapped from citationStyle",
+      "assertion": "the style in the preamble equals the chosen style; no manual \\bibitem once biblatex is loaded",
+      "acceptance": "IEEE renders numeric brackets, APA renders author-year; switching style changes only the preamble; round-trip keeps citations",
+      "fixture": "qa/fixtures/PAR-37",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-38",
+      "n": 38,
+      "title": "Header and footer link-to-previous across sections",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "emit \\fancyhead only for sections whose header differs from the previous one; linked sections inherit",
+      "assertion": "at most one header set per linked chain; an unlinked section re-emits its own",
+      "acceptance": "3 sections with only section 2 unlinked show a different header on 2 and inherit on 3; round-trip keeps the link flags",
+      "fixture": "qa/fixtures/PAR-38",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-39",
+      "n": 39,
+      "title": "Page numbering across sections",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\setcounter{page}{n} at a section start only when that section restarts numbering",
+      "assertion": "\\setcounter{page} only on restarting sections, with the configured value",
+      "acceptance": "section 2 restarts at 1 while section 1 ends at 2; a continuing section keeps counting; round-trip stable",
+      "fixture": "qa/fixtures/PAR-39",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-40",
+      "n": 40,
+      "title": "Section starts on odd or even pages",
+      "batch": "R4",
+      "status": "open",
+      "idiom": "\\cleardoublepage for an odd start, \\newpage for next-page, \\clearpage for continuous",
+      "assertion": "the exact command for the chosen start type; \\cleardoublepage only where the blank page is wanted",
+      "acceptance": "an odd-start section lands on an odd PDF page (blank inserted when needed) and the blank carries no header; round-trip keeps the setting",
+      "fixture": "qa/fixtures/PAR-40",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-41",
+      "n": 41,
+      "title": "Symbol palette",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "a unicode \u2192 LaTeX command table (\u2192 \\textrightarrow, \u00b1 \\textpm, \u2026); unknown points pass through as UTF-8",
+      "assertion": "a chosen symbol emits its command or the literal character, never a mangled escape",
+      "acceptance": "5 palette symbols round-trip and compile with the text intact; an unknown glyph falls back to the literal character",
+      "fixture": "qa/fixtures/PAR-41",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-42",
+      "n": 42,
+      "title": "Special characters",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "em dash ---, en dash --, non-breaking space ~, non-breaking hyphen \\mbox{-}, optional hyphen \\-",
+      "assertion": "each special character maps to its documented sequence; a real en dash never exports as two hyphens",
+      "acceptance": "a paragraph carrying all four compiles; pdftotext shows the dash characters; round-trip restores the same characters",
+      "fixture": "qa/fixtures/PAR-42",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-43",
+      "n": 43,
+      "title": "Date and time field",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "\\today for the default format, datetime2's \\DTMnow with a format string otherwise",
+      "assertion": "\\today for the default; one \\DTMnow with the chosen format when a format is set",
+      "acceptance": "the PDF shows the current date in the chosen format and updates on recompile; round-trip keeps the format, not the literal date",
+      "fixture": "qa/fixtures/PAR-43",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-44",
+      "n": 44,
+      "title": "Insert text from another project file",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "\\input{relative/path.tex} at the anchor, path relative to the project root and traversal-checked",
+      "assertion": "one \\input per include, the path exists inside the project, no absolute paths",
+      "acceptance": "the child's text appears in the PDF at the anchor; editing the child changes the parent on recompile; round-trip keeps the include",
+      "fixture": "qa/fixtures/PAR-44",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-45",
+      "n": 45,
+      "title": "Page background colour",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "\\pagecolor{token} with \\nopagecolor to clear, colour from the design tokens",
+      "assertion": "one \\pagecolor with a token name when set; no colour command at all when unset",
+      "acceptance": "every page renders tinted; clearing returns white pages; changing the token recolours without touching the body",
+      "fixture": "qa/fixtures/PAR-45",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-46",
+      "n": 46,
+      "title": "Watermark",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "\\usepackage{draftwatermark} with \\SetWatermarkText/Scale/Colour from the settings",
+      "assertion": "the package plus exactly one \\SetWatermarkText when on; neither when off",
+      "acceptance": "the text prints diagonally on every page; turning it off is byte-identical to today's export; round-trip keeps the text",
+      "fixture": "qa/fixtures/PAR-46",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-47",
+      "n": 47,
+      "title": "Document language",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "\\usepackage[<lang>]{babel}, omitted only when the language is the class default",
+      "assertion": "the babel option equals the chosen language; hyphenation follows it",
+      "acceptance": "a German fixture hyphenates German words in the PDF and carries babel german; round-trip keeps the language",
+      "fixture": "qa/fixtures/PAR-47",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-48",
+      "n": 48,
+      "title": "Header and footer distance from the edge",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "geometry headheight, headsep and footskip derived from the two distances",
+      "assertion": "headsep/footskip emitted only when changed from the default, with values matching the settings",
+      "acceptance": "raising the header distance moves the header up by the delta while the body stays put; round-trip stable",
+      "fixture": "qa/fixtures/PAR-48",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-49",
+      "n": 49,
+      "title": "Gutter and mirror margins",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "geometry gutter=<len>, and inner=/outer= with twoside when mirrored",
+      "assertion": "gutter only when non-zero; inner/outer iff mirror margins is on, left/right otherwise",
+      "acceptance": "the text block shifts by the gutter on every page; mirrored mode alternates the shift between odd and even pages; round-trip keeps both",
+      "fixture": "qa/fixtures/PAR-49",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-50",
+      "n": 50,
+      "title": "Column separator rule",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "\\setlength{\\columnseprule}{<len>} inside a multicols document, \\setlength{\\columnsep} for a changed gap",
+      "assertion": "columnseprule only when the rule is on, carrying the chosen width, and only in a multicols document",
+      "acceptance": "a vertical rule appears between the columns at the chosen width; a rule-off fixture is byte-identical; round-trip stable",
+      "fixture": "qa/fixtures/PAR-50",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-51",
+      "n": 51,
+      "title": "Tab stops with alignment and leaders",
+      "batch": "R5",
+      "status": "open",
+      "idiom": "a tabbing environment with \\= stops and \\> advances, \\hspace{\\fill} for a leader",
+      "assertion": "one tabbing env per paragraph with stops, stop count equal to the configured stops",
+      "acceptance": "two stops (left at 2 cm, right at 8 cm with a dot leader) align in the PDF; round-trip keeps the stop positions",
+      "fixture": "qa/fixtures/PAR-51",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-52",
+      "n": 52,
+      "title": "Repeat a table's header row across pages",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "longtable with \\endfirsthead/\\endhead/\\endfoot instead of tabularx for that table",
+      "assertion": "a repeat-header table uses longtable with \\endhead; tables without the flag keep tabularx",
+      "acceptance": "a 60-row fixture repeats the header on page 2; an unflagged table stays byte-identical; round-trip keeps the flag",
+      "fixture": "qa/fixtures/PAR-52",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-53",
+      "n": 53,
+      "title": "Cell vertical alignment",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "array's m{\u2026}/b{\u2026} column types (with \\multirow where cells span)",
+      "assertion": "the column spec carries m/b for centred/bottom cells; top stays p{\u2026} or l/c/r",
+      "acceptance": "a tall row with a centred cell is vertically centred in the PDF bbox; round-trip keeps the alignment",
+      "fixture": "qa/fixtures/PAR-53",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-54",
+      "n": 54,
+      "title": "Cell padding and row height",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "\\setlength{\\tabcolsep}{<len>} and \\renewcommand{\\arraystretch}{<f>} inside the table's group",
+      "assertion": "padding/stretch emitted inside the group only, absent at their defaults",
+      "acceptance": "a padding change widens the table by twice the padding in the PDF; row height scales; defaults are byte-identical",
+      "fixture": "qa/fixtures/PAR-54",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-55",
+      "n": 55,
+      "title": "Table horizontal alignment",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "a center/flushleft/flushright wrapper (or \\centering inside the float)",
+      "assertion": "the wrapper for the chosen alignment; left alignment emits nothing extra",
+      "acceptance": "a narrow table sits centre/left/right of the text block (bbox x); round-trip keeps the choice",
+      "fixture": "qa/fixtures/PAR-55",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-56",
+      "n": 56,
+      "title": "Convert a table to text and back",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "table \u2192 one paragraph per row with tabs; text \u2192 tabular from tab-separated lines with LaTeX escaping",
+      "assertion": "converting to text removes the tabular entirely; converting back restores the same cell count",
+      "acceptance": "a 3x3 table round-trips through text and back with identical content and an identical PDF",
+      "fixture": "qa/fixtures/PAR-56",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-57",
+      "n": 57,
+      "title": "Table notes",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "threeparttable with \\begin{tablenotes}\\item \u2026",
+      "assertion": "threeparttable loaded only when notes exist, notes inside tablenotes",
+      "acceptance": "a note prints under the table at the note size; a table without notes is byte-identical; round-trip keeps notes",
+      "fixture": "qa/fixtures/PAR-57",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-58",
+      "n": 58,
+      "title": "List indentation and label alignment",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "enumitem leftmargin/labelsep/labelwidth/align=left per level",
+      "assertion": "options only for levels whose indent differs from the default",
+      "acceptance": "an indented list's label x-position moves by the configured amount; round-trip keeps per-level values",
+      "fixture": "qa/fixtures/PAR-58",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-59",
+      "n": 59,
+      "title": "Numbering start value and multilevel format",
+      "batch": "R6",
+      "status": "open",
+      "idiom": "[start=n] on enumerate and a nested enumerate with label= per level",
+      "assertion": "start= only when the value is not 1; one nested enumerate per level with its label",
+      "acceptance": "a list starting at 5 renders 5,6,7; a two-level list renders 1.1 style; round-trip preserves both",
+      "fixture": "qa/fixtures/PAR-59",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-60",
+      "n": 60,
+      "title": "Picture crop",
+      "batch": "R7",
+      "status": "open",
+      "idiom": "\\includegraphics[trim=<l> <b> <r> <t>,clip]{\u2026}",
+      "assertion": "trim/clip only when the crop rectangle is not the whole image",
+      "acceptance": "cropping 20% left and 10% top removes that band in the PDF and keeps the aspect ratio; round-trip keeps the rectangle",
+      "fixture": "qa/fixtures/PAR-60",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/ImageToolbar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-61",
+      "n": 61,
+      "title": "Picture rotation",
+      "batch": "R7",
+      "status": "open",
+      "idiom": "\\includegraphics[angle=90]{\u2026} with origin kept for the anchor",
+      "assertion": "angle only when rotated; 0 or 360 emit nothing",
+      "acceptance": "a 90\u00b0 picture renders landscape with its bounding box swapped; round-trip keeps the angle",
+      "fixture": "qa/fixtures/PAR-61",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/ImageToolbar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-62",
+      "n": 62,
+      "title": "Picture border",
+      "batch": "R7",
+      "status": "open",
+      "idiom": "\\fbox{\\includegraphics[\u2026]{\\\u2026}} or an adjustbox frame using a token colour and width",
+      "assertion": "the frame wrapper only when a border is set, width and colour from tokens",
+      "acceptance": "a 1 pt border is visible around the image; no border is byte-identical; round-trip keeps the border settings",
+      "fixture": "qa/fixtures/PAR-62",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/ImageToolbar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-63",
+      "n": 63,
+      "title": "Accept or reject all revisions",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "no export idiom \u2014 the editor applies or discards tracked edits and the .tex equals the accepted text",
+      "assertion": "after Accept All the export contains none of the rejected text; after Reject All it equals the pre-edit export",
+      "acceptance": "a document with 4 insertions and 2 deletions is clean after accept; reject restores a byte-identical .tex; the revision model is empty",
+      "fixture": "qa/fixtures/PAR-63",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/editor/revisions.ts",
+        "src/components/Sidebar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-64",
+      "n": 64,
+      "title": "Comment replies and resolved threads",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "model-only (sentence.json); the export carries no comment markup",
+      "assertion": "export byte-identical with and without replies and resolved flags",
+      "acceptance": "a reply nests under its thread and a resolved thread leaves the margin; the export is unchanged; round-trip keeps replies",
+      "fixture": "qa/fixtures/PAR-64",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/editor/commentReveal.ts",
+        "src/components/Sidebar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-65",
+      "n": 65,
+      "title": "Word count and document statistics",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "none \u2014 computed from the model, compiles nothing",
+      "assertion": "export unchanged when the dialog opens",
+      "acceptance": "words/characters/pages match pdftotext for a fixture (>=99% word match); reading time shown; no .tex change",
+      "fixture": "qa/fixtures/PAR-65",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/StatusBar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-66",
+      "n": 66,
+      "title": "Find and replace with options",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "none \u2014 a text operation through the editor",
+      "assertion": "the export reflects the replaced text exactly, with no leftover matches",
+      "acceptance": "replace-all with match case replaces only matching case; whole-word skips substrings; undo restores a byte-identical .tex",
+      "fixture": "qa/fixtures/PAR-66",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/FindBar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-67",
+      "n": 67,
+      "title": "Zoom presets",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "none \u2014 view state only",
+      "assertion": "export byte-identical at every zoom level",
+      "acceptance": "page width, whole page, 100% and a custom zoom render the sheet at the expected scale and the caret stays aligned with the text",
+      "fixture": "qa/fixtures/PAR-67",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/StatusBar.tsx",
+        "src/styles.css"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-68",
+      "n": 68,
+      "title": "Navigation pane from headings",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "none \u2014 built from the table-of-contents model, no separate export",
+      "assertion": "export byte-identical",
+      "acceptance": "the pane lists every heading in document order with its level; clicking scrolls to it; a new heading appears immediately",
+      "fixture": "qa/fixtures/PAR-68",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/Sidebar.tsx"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-69",
+      "n": 69,
+      "title": "Formatting marks",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "none \u2014 decorations only",
+      "assertion": "export byte-identical with the marks on",
+      "acceptance": "paragraph marks, spaces and tabs show as decorations; toggling off restores the clean view; no .tex change",
+      "fixture": "qa/fixtures/PAR-69",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/editor/extensions.ts"
+      ],
+      "blocked_by": []
+    },
+    {
+      "id": "PAR-70",
+      "n": 70,
+      "title": "Print the document",
+      "batch": "R8",
+      "status": "open",
+      "idiom": "none of its own \u2014 compile with Tectonic, then hand the current PDF to the system printer",
+      "assertion": "printing produces no .tex change and never prints a stale build",
+      "acceptance": "File \u25b8 Print opens the system dialog with the current PDF; cancelling leaves the tree clean; a stale build recompiles first",
+      "fixture": "qa/fixtures/PAR-70",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/types.ts",
+        "src/components/Ribbon.tsx",
+        "src/components/TopBar.tsx"
+      ],
+      "blocked_by": []
     }
   ],
   "deferred": [
