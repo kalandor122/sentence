@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-22 line numbers restart each section",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 0,
+    "columns": "one",
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "lineNumbers": true,
+    "lineNumberRestart": "eachSection",
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "heading",
+        "attrs": { "level": 1 },
+        "content": [{ "type": "text", "text": "First" }]
+      },
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "Alpha one." }]
+      },
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "Alpha two." }]
+      },
+      {
+        "type": "heading",
+        "attrs": { "level": 1 },
+        "content": [{ "type": "text", "text": "Second" }]
+      },
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "Beta one." }]
+      },
+      {
+        "type": "paragraph",
+        "content": [{ "type": "text", "text": "Beta two." }]
+      }
+    ]
+  },
+  "sourceHash": "",
+  "updatedAt": "2026-12-14T00:00:00Z"
+}

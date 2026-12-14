@@ -6633,3 +6633,212 @@ describe("endnotes", () => {
     expect(parsed.document).toEqual(saved.document);
   });
 });
+
+describe("line numbering", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      {
+        type: "heading",
+        attrs: { level: 1 },
+        content: [{ type: "text", text: "First" }],
+      },
+      { type: "paragraph", content: [{ type: "text", text: "Alpha." }] },
+      {
+        type: "heading",
+        attrs: { level: 1 },
+        content: [{ type: "text", text: "Second" }],
+      },
+      { type: "paragraph", content: [{ type: "text", text: "Beta." }] },
+    ],
+  };
+  const wrap = (body: string, preamble = "\\usepackage{lineno}\n") =>
+    `\\documentclass{article}\n${preamble}\\begin{document}\n${body}\n\\end{document}\n`;
+
+  it("writes no line numbering for the defaults", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("lineno");
+    expect(latex).not.toContain("\\linenumbers");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.lineNumbers).toBe(false);
+    expect(parsed.settings.lineNumberRestart).toBe("continuous");
+  });
+
+  it("numbers continuously through the document unless a restart is asked for", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      lineNumbers: true,
+    });
+    expect(latex).toContain("\\usepackage{lineno}\\linenumbers\n");
+    // Continuous numbering is one preamble switch: the body never resets it.
+    expect(latex.slice(latex.indexOf("\\begin{document}"))).not.toContain(
+      "\\linenumbers",
+    );
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.lineNumbers).toBe(true);
+    expect(parsed.settings.lineNumberRestart).toBe("continuous");
+  });
+
+  it("restarts the count at each section boundary", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      lineNumbers: true,
+      lineNumberRestart: "eachSection",
+    });
+    // The starred form resets lineno's counter; the plain form would resume.
+    expect(latex).toContain("\\usepackage{lineno}\\linenumbers*");
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    // A reset stands before every \section, so section 2 starts again at 1.
+    expect(body.match(/\\linenumbers\*\n\n\\section\{/g)).toHaveLength(2);
+    expect(body.indexOf("\\linenumbers*")).toBeLessThan(
+      body.indexOf("\\section{First}"),
+    );
+  });
+
+  it("keeps the reset outside an aligned heading's group", () => {
+    const centered: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1, textAlign: "center" },
+          content: [{ type: "text", text: "First" }],
+        },
+        {
+          type: "heading",
+          attrs: { level: 1, textAlign: "center" },
+          content: [{ type: "text", text: "Second" }],
+        },
+      ],
+    };
+    const latex = documentToLatex(centered, {
+      ...DEFAULT_SETTINGS,
+      lineNumbers: true,
+      lineNumberRestart: "eachSection",
+    });
+    // The heading's alignment group is opaque to the block parser, so the
+    // reset has to be a block of its own to stay importable.
+    expect(latex).toContain("\\linenumbers*\n\n{\\centering\n\\section{First}");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).document).toEqual(centered);
+  });
+
+  it("does not restart at a subsection", () => {
+    const nested: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "First" }],
+        },
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: "Detail" }],
+        },
+        { type: "paragraph", content: [{ type: "text", text: "Alpha." }] },
+      ],
+    };
+    const latex = documentToLatex(nested, {
+      ...DEFAULT_SETTINGS,
+      lineNumbers: true,
+      lineNumberRestart: "eachSection",
+    });
+    expect(
+      latex.slice(latex.indexOf("\\begin{document}")).match(/\\linenumbers\*/g),
+    ).toHaveLength(1);
+  });
+
+  it("round-trips the restart setting", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      lineNumbers: true,
+      lineNumberRestart: "eachSection",
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.lineNumbers).toBe(true);
+    expect(parsed.settings.lineNumberRestart).toBe("eachSection");
+    // A second export is byte-identical, so a save/load cycle does not drift.
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("reads a hand-written lineno switch", () => {
+    const continuous = latexToDocument(
+      wrap("\\linenumbers\n\nText."),
+      DEFAULT_SETTINGS,
+    );
+    expect(continuous.settings.lineNumbers).toBe(true);
+    expect(continuous.settings.lineNumberRestart).toBe("continuous");
+    // The switch is page setup, not text.
+    expect(documentPlainText(continuous.document)).toBe("Text.");
+    const restarting = latexToDocument(
+      wrap("Preamble.\n\n\\linenumbers*\n\nText."),
+      DEFAULT_SETTINGS,
+    );
+    expect(restarting.settings.lineNumbers).toBe(true);
+    expect(restarting.settings.lineNumberRestart).toBe("eachSection");
+    expect(documentPlainText(restarting.document)).toBe("Preamble.\n\nText.");
+    // Loading lineno without switching it on is not numbering.
+    const off = latexToDocument(wrap("Text.", ""), DEFAULT_SETTINGS);
+    expect(off.settings.lineNumbers).toBe(false);
+  });
+
+  it("reports line numbering the visual model cannot hold", () => {
+    expect(
+      unrepresentableLatexFeatures(
+        wrap(
+          "One.\n\n\\nolinenumbers\n\nTwo.",
+          "\\usepackage{lineno}\\linenumbers\n",
+        ),
+      ),
+    ).toContain("a mid-document line numbering change");
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("Text.", "\\usepackage{lineno}\n\\linenumbers\n\\nolinenumbers\n"),
+      ),
+    ).toContain("a mid-document line numbering change");
+    expect(
+      unrepresentableLatexFeatures(wrap("One.\n\n\\linenumbers\n\nTwo.")),
+    ).toContain("a mid-document line numbering change");
+    // The exporter's own per-section reset is not a hand-written switch.
+    expect(
+      unrepresentableLatexFeatures(
+        documentToLatex(document, {
+          ...DEFAULT_SETTINGS,
+          lineNumbers: true,
+          lineNumberRestart: "eachSection",
+        }),
+      ),
+    ).toEqual([]);
+    // Verbatim shows the command as typed, so it is code, not page setup.
+    expect(
+      unrepresentableLatexFeatures(
+        wrap("\\begin{verbatim}\n\\nolinenumbers\n\\end{verbatim}"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps the committed PAR-22 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-22");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // Acceptance line: section 2 opens with a reset, so its first line is 1.
+    const second = tex.indexOf("\\section{Second}");
+    expect(second).toBeGreaterThan(-1);
+    expect(tex.slice(0, second)).toMatch(/\\linenumbers\*\n\n$/);
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.lineNumbers).toBe(true);
+    expect(parsed.settings.lineNumberRestart).toBe("eachSection");
+  });
+});

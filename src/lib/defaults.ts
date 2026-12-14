@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   differentFirstPage: false,
   mirrorMargins: false,
   lineNumbers: false,
+  lineNumberRestart: "continuous",
   spellcheck: true,
   preamble: "",
 };

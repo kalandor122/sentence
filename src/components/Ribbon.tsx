@@ -790,6 +790,19 @@ export default function Ribbon({
               <IconButton label="Toggle line numbers" active={settings.lineNumbers} onClick={() => onSettingsChange({ lineNumbers: !settings.lineNumbers })}>
                 <ListOrdered size={18} />
               </IconButton>
+              <label className="ribbon-field">
+                Numbering
+                <select
+                  aria-label="Line number restart"
+                  title="Continuous numbers run through the document; restart each section goes back to 1 at every section."
+                  value={settings.lineNumberRestart ?? "continuous"}
+                  disabled={!settings.lineNumbers}
+                  onChange={(event) => onSettingsChange({ lineNumberRestart: event.target.value as ProjectSettings["lineNumberRestart"] })}
+                >
+                  <option value="continuous">Continuous</option>
+                  <option value="eachSection">Restart each section</option>
+                </select>
+              </label>
               <IconButton label="Document properties" active={inspectorOpen} onClick={onToggleInspector}>
                 <PanelRight size={18} />
               </IconButton>

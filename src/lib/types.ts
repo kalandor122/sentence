@@ -46,6 +46,13 @@ export type PageNumberFormat = "arabic" | "roman";
 export type CaptionPosition = "top" | "bottom";
 
 /**
+ * Word's line-numbering scope: numbers run straight through the document, or
+ * restart at 1 at every section boundary. `lineno` spells the restart with
+ * `\linenumbers*`, whose starred form resets the counter.
+ */
+export type LineNumberRestart = "continuous" | "eachSection";
+
+/**
  * The break a pageBreak-family node asks for: a new page, the next column of a
  * two-column layout, or a new page after flushing pending floats. The document
  * stores each as its own node type (`pageBreak`, `columnBreak`,
@@ -122,6 +129,8 @@ export interface ProjectSettings {
    */
   mirrorMargins: boolean;
   lineNumbers: boolean;
+  /** Line numbers run continuously or restart at 1 at each section boundary. */
+  lineNumberRestart: LineNumberRestart;
   spellcheck: boolean;
   // Preamble lines the visual model does not own (packages, macro and
   // environment definitions typed in the LaTeX source). Kept verbatim so a

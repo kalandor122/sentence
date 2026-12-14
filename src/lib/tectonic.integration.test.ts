@@ -702,4 +702,57 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-22 line-number fixture with per-section restarts",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-22");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-22 assertion: every section boundary resets the count.
+      expect(source).toContain("\\usepackage{lineno}\\linenumbers*");
+      expect(
+        source
+          .slice(source.indexOf("\\begin{document}"))
+          .match(/\\linenumbers\*\n\n\\section\{/g),
+      ).toHaveLength(2);
+      compileFixture("PAR-22");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "restarts line numbers at 1 on the second section",
+    () => {
+      const { pdf } = compileFixture("PAR-22");
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      const pages = layout.split("\f").filter((page) => page.trim());
+      expect(pages).toHaveLength(1);
+      // One physical line per paragraph: line number, then the text. The
+      // heading of each section prints 1 beside it, so section 2 restarts.
+      const lines = pages[0]
+        .split(/\r?\n/)
+        .map((line) => line.replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+      expect(lines.find((line) => line.endsWith("First"))).toBe("1 1 First");
+      expect(lines.find((line) => line.endsWith("Second"))).toBe("1 2 Second");
+      // The section's own text continues from 2 rather than from the count the
+      // previous section left behind.
+      expect(lines.find((line) => line.endsWith("Alpha one."))).toBe(
+        "2 Alpha one.",
+      );
+      expect(lines.find((line) => line.endsWith("Beta one."))).toBe(
+        "2 Beta one.",
+      );
+    },
+    120_000,
+  );
 });

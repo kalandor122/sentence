@@ -1686,6 +1686,12 @@ export function documentToLatex(
   let sectionMargins = firstSectionMargins;
   let sectionIndex = 0;
   let hasSectionBreaks = false;
+  // Word's "Restart each section": the count goes back to 1 at every section
+  // boundary. lineno's starred \linenumbers form is the reset; the plain form
+  // runs continuously. A level-1 heading is the model's section boundary.
+  const lineNumbers = settings.lineNumbers === true;
+  const restartLineNumbers =
+    lineNumbers && settings.lineNumberRestart === "eachSection";
   type BodyChunk = { kind: "text" | "boundary" | "fullWidth"; latex: string };
   const bodyChunks: BodyChunk[] = bodyNodes
     .map((node, index): BodyChunk => {
@@ -1695,7 +1701,17 @@ export function documentToLatex(
         sectionMargins = document.sections?.[sectionIndex]?.margins ?? sectionMargins;
         return { kind: "boundary", latex: `\\newgeometry{${marginGeometry(sectionMargins)}}` };
       }
-      const part = blockToLatex(node, settings);
+      // The reset stands in its own block before the heading, where lineno
+      // restarts the count for the heading line itself. The blank line keeps
+      // it separate even when the heading is wrapped in an alignment group, so
+      // the importer can drop it and the heading still parses alone.
+      const reset =
+        restartLineNumbers &&
+        node.type === "heading" &&
+        Number(node.attrs?.level ?? 1) <= 1
+          ? "\\linenumbers*\n\n"
+          : "";
+      const part = reset + blockToLatex(node, settings);
       // A break also needs the box when another break follows it, wherever it
       // sits: the page it starts would otherwise stay empty and TeX drops it,
       // so the blank sheet the editor draws never reaches the PDF.
@@ -1899,7 +1915,7 @@ ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
-${settings.lineNumbers ? "\\usepackage{lineno}\\linenumbers" : ""}
+${lineNumbers ? `\\usepackage{lineno}\\linenumbers${restartLineNumbers ? "*" : ""}` : ""}
 \\pagestyle{fancy}
 \\fancyhf{}
 ${header}
@@ -2018,6 +2034,9 @@ function extractCustomPreamble(
       custom.push(line.trimEnd());
       continue;
     }
+    // lineno travels on the generated \usepackage line, so a switch typed on a
+    // line of its own is the same page setup the settings already hold.
+    if (settings.lineNumbers && /^\\(?:linenumbers\*?|nolinenumbers)$/.test(text)) continue;
     const packages = text.match(/^\\usepackage(?:\[([^\]]*)\])?\{([^}]*)\}/);
     if (packages) {
       const names = packages[2].split(",").map((name) => name.trim()).filter(Boolean);
@@ -4230,6 +4249,40 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   } else if (pageNumberings.length > 0 && !numberingStartsBody) {
     features.push("a mid-document page numbering change");
   }
+  // Line numbers are document-wide. The only per-region scope the model holds
+  // is "restart each section", which the exporter spells as a starred
+  // \linenumbers in its own block right before a \section. A \nolinenumbers
+  // that switches a region off, or a reset anywhere else, has no setting and
+  // would be flattened into the whole-document switch.
+  const switchPattern = /\\linenumbers(\*)?|\\nolinenumbers/g;
+  let numberingOn = false;
+  let lineNumberChange = false;
+  const preambleLineNumbers = stripBodyComments(maskVerbatim(preambleSource(latex)));
+  for (const match of preambleLineNumbers.matchAll(switchPattern)) {
+    if (match[0] === "\\nolinenumbers") {
+      if (numberingOn) lineNumberChange = true;
+      numberingOn = false;
+    } else {
+      numberingOn = true;
+    }
+  }
+  const lineNumberBody = stripBodyComments(masked);
+  for (const match of lineNumberBody.matchAll(switchPattern)) {
+    const rest = lineNumberBody.slice((match.index ?? 0) + match[0].length);
+    if (
+      match[1] === "*" &&
+      numberingOn &&
+      // An aligned heading is wrapped in a group, so the reset's block may be
+      // followed by {\centering ... \section{...}\par} rather than the command.
+      /^\s*(?:\{\s*\\(?:centering|raggedright|raggedleft)\s+)?\\section\*?(?:\[[^\]]*\])?\{/.test(
+        rest,
+      )
+    ) {
+      continue;
+    }
+    lineNumberChange = true;
+  }
+  if (lineNumberChange) features.push("a mid-document line numbering change");
   const hasComment = masked.split(/\r?\n/).some((line) => {
     for (let index = 0; index < line.length; index += 1) {
       if (line[index] !== "%" || precedingBackslashes(line, index) % 2 === 1) continue;
@@ -4477,6 +4530,20 @@ export function latexToDocument(
     settings.citationStyle = "numeric";
   }
 
+  // Line numbering is document-wide. lineno's plain \linenumbers runs the
+  // count straight through the document; the starred form resets it, which is
+  // how the exporter spells "restart each section". Any starred switch means
+  // the source restarts somewhere, which is the closest setting the model
+  // holds. Reading this before extractCustomPreamble keeps the generated
+  // lineno line out of the project preamble.
+  const lineNumberSwitches = [
+    ...stripBodyComments(maskVerbatim(latex)).matchAll(/\\linenumbers(\*)?/g),
+  ];
+  settings.lineNumbers = lineNumberSwitches.length > 0;
+  settings.lineNumberRestart = lineNumberSwitches.some((match) => match[1])
+    ? "eachSection"
+    : "continuous";
+
   const setMainFontMatch = latex.match(/\\setmainfont(?:\[[^\]]*\])?\{([^}]*)\}/);
   if (setMainFontMatch) {
     settings.fontFamily =
@@ -4628,6 +4695,10 @@ export function latexToDocument(
       content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
       continue;
     }
+    // A line-numbering switch is page setup the settings already hold, not a
+    // paragraph: the exporter writes one before each section when numbering
+    // restarts, so it must be dropped rather than read as text.
+    if (/^\\(?:linenumbers\*?|nolinenumbers)$/.test(block)) continue;
     if (/^\\vspace\*?\{\\baselineskip\}$/.test(block)) {
       content.push({ type: "paragraph" });
       continue;
