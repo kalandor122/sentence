@@ -511,7 +511,7 @@
       "n": 31,
       "title": "Caption number format per class",
       "batch": "R4",
-      "status": "open",
+      "status": "done",
       "idiom": "\\renewcommand{\\thefigure}{\\Roman{figure}} (same for table) and \\setcounter{figure}{n} for a start value",
       "assertion": "one \\renewcommand per class whose format is not arabic, carrying the chosen format",
       "acceptance": "figure numbered IV with roman format; table numbering independent; round-trip keeps the format",
