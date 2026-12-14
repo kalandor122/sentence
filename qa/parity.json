@@ -388,7 +388,7 @@
       "n": 24,
       "title": "Compare with a baseline version",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "latexdiff out-of-band -> .sentence/review/diff.tex",
       "assertion": "clean .tex contains no \\DIFadd/\\DIFdel; diff file exists only after the action",
       "acceptance": "Diff PDF shows insertions and deletions; clean export is byte-identical after the diff run",
