@@ -1701,6 +1701,18 @@ export function documentToLatex(
     .join("\n");
 
   const typography = typographyPackages(settings);
+  // Word's Layout ▸ Hyphenation. Automatic is TeX's own behaviour plus
+  // microtype's finer spacing; none uses an infinite penalty, because TeX has
+  // no "off" switch. The two lines are mutually exclusive, so a source carries
+  // only the one its setting asks for.
+  const hyphenationPreamble =
+    (settings.hyphenation ?? "auto") === "none"
+      ? "\\hyphenpenalty=10000\n\\exhyphenpenalty=10000"
+      : "\\usepackage{microtype}";
+  // The declaration stands before typography: \raggedright zeroes \parindent,
+  // and Word keeps the first-line indent when text is flush left.
+  const justificationPreamble =
+    (settings.justification ?? "justify") === "left" ? "\\raggedright\n" : "";
   const usesColor =
     containsMark(content, "color") ||
     containsMark(content, "highlight") ||
@@ -1725,13 +1737,13 @@ export function documentToLatex(
   const mathPreamble = mathPackages(content);
   const preamble = settings.preamble.trim();
   return `${arxivComments ? `% Prepared for arXiv\n${arxivComments}\n` : ""}\\documentclass[${settings.fontSize},${settings.paperSize}]{${settings.documentClass}}
-${typography}
+${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${mathPreamble}\\usepackage{graphicx}
 ${usesCaptionOf ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}\\usepackage{booktabs}
 ${usesEnumitem ? "\\usepackage{enumitem}\n" : ""}\\usepackage{ulem}
 ${citationPackage(settings)}
-\\usepackage{microtype}
+${hyphenationPreamble}
 ${usesColor ? "\\usepackage{xcolor}\n" : ""}\\usepackage[hidelinks]{hyperref}
 ${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}\\usepackage{fancyhdr}
 ${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}\\usepackage[${marginGeometry(firstSectionMargins)}]{geometry}
@@ -1807,12 +1819,24 @@ function extractCustomPreamble(
   }
 
   const custom: string[] = [];
-  for (const line of source.split(/\r?\n/)) {
+  const sourceLines = source.split(/\r?\n/);
+  // A generated-looking line inside a macro body belongs to the macro, so a
+  // line that lies entirely inside a brace group must not consume the
+  // generated line of the same spelling.
+  const maskedLines = maskBraceGroups(source).split(/\r?\n/);
+  for (const [index, line] of sourceLines.entries()) {
     const text = line.trim();
     if (!text) continue;
+    const insideGroup = (maskedLines[index] ?? "").trim() === "";
     const count = generatedLines.get(text) ?? 0;
-    if (count > 0) {
+    if (count > 0 && !insideGroup) {
       generatedLines.set(text, count - 1);
+      continue;
+    }
+    // A line inside a multi-line macro or environment body belongs to the
+    // project, even when it spells a generated command.
+    if (insideGroup) {
+      custom.push(line.trimEnd());
       continue;
     }
     // Before multicols, a two-column document was the class option plus this
@@ -2143,6 +2167,30 @@ function findMatchingBrace(source: string, openIndex: number): number {
     }
   }
   return -1;
+}
+
+// Replace brace groups with spaces, keeping line breaks. A declaration written
+// inside a macro body belongs to that macro, so reading a preamble-level layout
+// declaration must not look into the groups (and the generated-line comparison
+// that preserves the preamble must not consume the macro's line).
+function maskBraceGroups(source: string): string {
+  let masked = "";
+  let index = 0;
+  while (index < source.length) {
+    if (source[index] !== "{" || source[index - 1] === "\\") {
+      masked += source[index];
+      index += 1;
+      continue;
+    }
+    const close = findMatchingBrace(source, index);
+    if (close < 0) {
+      masked += source.slice(index);
+      break;
+    }
+    masked += source.slice(index, close + 1).replace(/[^\n]/g, " ");
+    index = close + 1;
+  }
+  return masked;
 }
 
 function parseStyleGroup(inner: string): { mark: DocumentMark; body: string } | null {
@@ -4041,6 +4089,26 @@ export function latexToDocument(
   const parskip = latex.match(/\\setlength\{\\parskip\}\{([\d.]+)pt/);
   settings.paragraphSpaceAfter = parskip ? Number(parskip[1]) : 10;
   settings.paragraphSpaceBefore = 0;
+  // Hyphenation and justification are document-wide, and the exporter writes
+  // them as preamble declarations. A declaration inside a macro body is the
+  // macro's, not the document's: masking brace groups keeps it out of both the
+  // setting and the generated-line comparison that preserves the preamble. A
+  // source without them is TeX's own default: automatic hyphenation and
+  // justified text.
+  const layoutPreamble = maskBraceGroups(
+    preambleSource(latex)
+      .split(/\r?\n/)
+      .map(stripLatexComment)
+      .join("\n"),
+  );
+  const hyphenPenalty = layoutPreamble.match(/\\hyphenpenalty\s*=?\s*(\d+)/);
+  settings.hyphenation =
+    hyphenPenalty && Number(hyphenPenalty[1]) >= 10000 ? "none" : "auto";
+  settings.justification = layoutPreamble
+    .split(/\r?\n/)
+    .some((line) => line.trim() === "\\raggedright")
+    ? "left"
+    : "justify";
   // Only macros from the user's own preamble lines may be expanded; the
   // generated preamble is Sentence's, not the project's.
   const macros = preambleMacros(

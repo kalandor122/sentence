@@ -716,6 +716,32 @@ export default function Ribbon({
               <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
               <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
             </RibbonGroup>
+            <RibbonGroup label="Hyphenation">
+              <label className="ribbon-field">
+                Hyphenate
+                <select
+                  aria-label="Hyphenation"
+                  title="Automatic lets TeX break long words; None forbids hyphenation."
+                  value={settings.hyphenation ?? "auto"}
+                  onChange={(event) => onSettingsChange({ hyphenation: event.target.value as ProjectSettings["hyphenation"] })}
+                >
+                  <option value="auto">Automatic</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+              <label className="ribbon-field">
+                Justify
+                <select
+                  aria-label="Justification"
+                  title="Justified stretches lines to the margin; Ragged right leaves the right edge uneven."
+                  value={settings.justification ?? "justify"}
+                  onChange={(event) => onSettingsChange({ justification: event.target.value as ProjectSettings["justification"] })}
+                >
+                  <option value="justify">Justified</option>
+                  <option value="left">Ragged right</option>
+                </select>
+              </label>
+            </RibbonGroup>
             <RibbonGroup label="Breaks">
               <label className="ribbon-field">
                 Type

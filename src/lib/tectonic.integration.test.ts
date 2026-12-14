@@ -301,6 +301,45 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  it.skipIf(!enabled)(
+    "compiles the PAR-21 hyphenation-off fixture",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-21");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      // PAR-21 assertion: the penalty lines and no microtype when hyphenation
+      // is off; ragged right where the justification setting asks for it.
+      expect(source).toContain("\\hyphenpenalty=10000");
+      expect(source).toContain("\\exhyphenpenalty=10000");
+      expect(source).not.toContain("\\usepackage{microtype}");
+      expect(source).toContain("\\raggedright");
+      const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+      expect(parsed.settings.hyphenation).toBe("none");
+      expect(parsed.settings.justification).toBe("left");
+      compileFixture("PAR-21");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "keeps the hyphenation-off fixture's long word whole",
+    () => {
+      const { pdf } = compileFixture("PAR-21");
+      const text = spawnSync("pdftotext", [pdf, "-"], { encoding: "utf8" }).stdout;
+      // The probe is wider than the text block, so a hyphenated break is the
+      // only way it could fit; with the penalty set, the whole token survives.
+      const longWord = "electroencephalographically".repeat(4);
+      expect(text).toContain(longWord);
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "fills the left column before the column break",
     () => {

@@ -5695,3 +5695,171 @@ describe("page numbering", () => {
     expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
   });
 });
+
+describe("hyphenation and justification", () => {
+  const document: SentenceDocument = {
+    type: "doc",
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "A hyphenation probe." }] },
+    ],
+  };
+  const longWord = "electroencephalographically".repeat(4);
+
+  it("leaves the defaults to TeX: microtype and justified text", () => {
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\usepackage{microtype}");
+    expect(latex).not.toContain("\\hyphenpenalty");
+    expect(latex).not.toContain("\\exhyphenpenalty");
+    expect(latex).not.toContain("\\raggedright");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.hyphenation).toBe("auto");
+    expect(parsed.settings.justification).toBe("justify");
+  });
+
+  it("forbids hyphenation with an infinite penalty and drops microtype", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      hyphenation: "none",
+    });
+    expect(latex).toContain("\\hyphenpenalty=10000");
+    expect(latex).toContain("\\exhyphenpenalty=10000");
+    // microtype belongs to automatic hyphenation; turning hyphenation off
+    // swaps it for the penalties instead of writing both.
+    expect(latex).not.toContain("\\usepackage{microtype}");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).settings.hyphenation).toBe(
+      "none",
+    );
+  });
+
+  it("sets ragged right before the paragraph indent it would zero", () => {
+    const latex = documentToLatex(document, {
+      ...DEFAULT_SETTINGS,
+      justification: "left",
+    });
+    const ragged = latex.indexOf("\\raggedright");
+    expect(ragged).toBeGreaterThan(latex.indexOf("\\documentclass"));
+    // \raggedright zeroes \parindent, so the declaration must stand before the
+    // indent setting or flush-left text silently loses its first-line indent.
+    expect(ragged).toBeLessThan(latex.indexOf("\\setlength{\\parindent}"));
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.justification).toBe("left");
+    expect(parsed.document).toEqual(document);
+  });
+
+  it("does not read a per-paragraph alignment as the document setting", () => {
+    const flushLeft: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: { textAlign: "left" },
+          content: [{ type: "text", text: "One flush-left paragraph." }],
+        },
+      ],
+    };
+    const latex = documentToLatex(flushLeft, DEFAULT_SETTINGS);
+    expect(latex).toContain("{\\raggedright");
+    expect(latexToDocument(latex, DEFAULT_SETTINGS).settings.justification).toBe(
+      "justify",
+    );
+  });
+
+  it("reads a hand-written declaration from the preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\raggedright",
+      "\\hyphenpenalty=10000",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.hyphenation).toBe("none");
+    expect(parsed.settings.justification).toBe("left");
+    expect(documentPlainText(parsed.document)).toBe("Text.");
+  });
+
+  it("keeps the declaration a macro body holds out of the document setting", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\newcommand{\\flushpara}{%",
+      "\\raggedright",
+      "}",
+      "\\newcommand{\\nohyph}{\\hyphenpenalty=10000}",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.justification).toBe("justify");
+    expect(parsed.settings.hyphenation).toBe("auto");
+    // The macro's own lines survive the generated-line comparison, so an
+    // Apply does not delete half of a hand-written definition.
+    const latex = documentToLatex(parsed.document, parsed.settings);
+    expect(latex).toContain("\\newcommand{\\flushpara}{%\n\\raggedright\n}");
+    expect(latex).toContain("\\newcommand{\\nohyph}{\\hyphenpenalty=10000}");
+  });
+
+  it("keeps a macro body's declaration when the document sets it too", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\newcommand{\\flushpara}{%",
+      "\\raggedright",
+      "}",
+      "\\newcommand{\\nohyph}{\\hyphenpenalty=10000}",
+      // The generated declarations come after the macros, so a line-based
+      // comparison would consume the macro body instead of these.
+      "\\raggedright",
+      "\\hyphenpenalty=10000",
+      "\\begin{document}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.justification).toBe("left");
+    expect(parsed.settings.hyphenation).toBe("none");
+    const latex = documentToLatex(parsed.document, parsed.settings);
+    expect(latex).toContain("\\newcommand{\\flushpara}{%\n\\raggedright\n}");
+    expect(latex).toContain("\\newcommand{\\nohyph}{\\hyphenpenalty=10000}");
+    // One generated declaration plus the macro's own line; a second top-level
+    // copy would mean the macro body line was dropped instead of the setting.
+    expect((latex.match(/^\\hyphenpenalty=10000$/gm) ?? []).length).toBe(1);
+    expect((latex.match(/^\\raggedright$/gm) ?? []).length).toBe(2);
+  });
+
+  it("round-trips both layout settings byte for byte", () => {
+    const configured: ProjectSettings = {
+      ...DEFAULT_SETTINGS,
+      hyphenation: "none",
+      justification: "left",
+    };
+    const latex = documentToLatex(document, configured);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.settings.hyphenation).toBe("none");
+    expect(parsed.settings.justification).toBe("left");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-21 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-21");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\hyphenpenalty=10000");
+    expect(tex).not.toContain("\\usepackage{microtype}");
+    expect(tex).toContain("\\raggedright");
+    // The exporter's own spelling never looks hand-written to the importer.
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.hyphenation).toBe("none");
+    expect(parsed.settings.justification).toBe("left");
+    // The fixture's single paragraph is the long probe the PDF test reads.
+    expect(documentPlainText(parsed.document)).toBe(
+      `HYPHTEST ${longWord} ENDHYPHTEST`,
+    );
+  });
+});

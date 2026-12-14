@@ -75,6 +75,16 @@ export interface ProjectSettings {
   margins: "normal" | "narrow" | "wide";
   fontFamily: "default" | "times" | "palatino";
   lineSpacing: "single" | "onehalf" | "double";
+  /**
+   * Word's Layout ▸ Hyphenation. Automatic lets TeX break words and loads
+   * microtype; none forbids breaks with an infinite penalty.
+   */
+  hyphenation: "auto" | "none";
+  /**
+   * Document-wide paragraph alignment. "left" sets ragged right; centered and
+   * right-aligned paragraphs keep their own alignment.
+   */
+  justification: "justify" | "left";
   paragraphSpacing: "indent" | "gap";
   /** Space before a paragraph, in points (Word-style). */
   paragraphSpaceBefore: number;

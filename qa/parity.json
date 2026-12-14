@@ -340,7 +340,7 @@
       "n": 21,
       "title": "Hyphenation and justification control",
       "batch": "R3",
-      "status": "gap",
+      "status": "done",
       "idiom": "\\hyphenpenalty, \\raggedright, microtype when available",
       "assertion": "penalty/microtype lines only when the setting is on",
       "acceptance": "No hyphenation in a hyphenation-off fixture; ragged right where set",
