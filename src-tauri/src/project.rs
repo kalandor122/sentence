@@ -120,7 +120,7 @@ fn read_snapshot(path: &Path) -> Result<ProjectSnapshot, String> {
 }
 
 fn init_project_metadata(path: &Path) -> Result<(), String> {
-    let gitignore = "*.pdf\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.blg\n*.synctex.gz\n.sentence/build/\n.sentence/autosave/\n.sentence/tex-cache/\n";
+    let gitignore = "*.pdf\n*.aux\n*.log\n*.out\n*.toc\n*.bbl\n*.blg\n*.synctex.gz\n.sentence/build/\n.sentence/autosave/\n.sentence/tex-cache/\n.sentence/review/\n";
     fs::write(path.join(".gitignore"), gitignore).map_err(|error| error.to_string())?;
     fs::create_dir_all(path.join(SENTENCE_DIR).join("build")).map_err(|error| error.to_string())?;
     fs::create_dir_all(path.join(SENTENCE_DIR).join("autosave"))

@@ -3,6 +3,8 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   ArxivPackageResult,
   CommentThread,
+  CompareResult,
+  CompareSources,
   CompileResult,
   GitAuthor,
   GitState,
@@ -92,6 +94,32 @@ export async function saveProject(
 export async function compileProject(path: string): Promise<CompileResult> {
   if (!isDesktop) return desktopOnly();
   return invoke<CompileResult>("compile_project", { path });
+}
+
+export async function chooseBaselineSource(): Promise<string | null> {
+  if (!isDesktop) return null;
+  const selected = await open({
+    title: "Choose a baseline LaTeX file",
+    multiple: false,
+    filters: [{ name: "LaTeX source", extensions: ["tex"] }],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function readCompareSources(
+  path: string,
+  baseline: string,
+): Promise<CompareSources> {
+  if (!isDesktop) return desktopOnly();
+  return invoke<CompareSources>("read_compare_sources", { path, baseline });
+}
+
+export async function compareProject(
+  path: string,
+  diffSource: string,
+): Promise<CompareResult> {
+  if (!isDesktop) return desktopOnly();
+  return invoke<CompareResult>("compare_project", { path, diffSource });
 }
 
 export async function importImage(

@@ -45,6 +45,7 @@ import {
   FileArchive,
   FileCheck2,
   FileCode2,
+  FileDiff,
   FileText,
   FileType2,
 } from "lucide-react";
@@ -109,6 +110,7 @@ interface RibbonProps {
   onOpenGit: () => void;
   onToggleInspector: () => void;
   onCompile: () => void;
+  onCompare: () => void;
   onExportArxiv: () => void;
   onExportLatex: () => void;
   onExportHtml: () => void;
@@ -346,6 +348,7 @@ export default function Ribbon({
   onOpenGit,
   onToggleInspector,
   onCompile,
+  onCompare,
   onExportArxiv,
   onExportLatex,
   onExportHtml,
@@ -930,6 +933,17 @@ export default function Ribbon({
               >
                 <SpellCheck size={17} />
                 <span>{settings.spellcheck ? "Spelling on" : "Spelling off"}</span>
+              </button>
+            </RibbonGroup>
+            <RibbonGroup label="Compare">
+              <button
+                type="button"
+                className="ribbon-command wide"
+                title="Compare the saved document with a baseline LaTeX file"
+                onClick={onCompare}
+              >
+                <FileDiff size={18} />
+                <span>Compare</span>
               </button>
             </RibbonGroup>
           </>

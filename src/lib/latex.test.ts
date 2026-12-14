@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
+import { latexDiff } from "./latexDiff";
 import {
   appendCitationKeys,
   breakNodeType,
@@ -6840,5 +6841,187 @@ describe("line numbering", () => {
     expect(parsed.document).toEqual(saved.document);
     expect(parsed.settings.lineNumbers).toBe(true);
     expect(parsed.settings.lineNumberRestart).toBe("eachSection");
+  });
+});
+
+describe("comparing a document with a baseline", () => {
+  const root = resolve(process.cwd(), "qa", "fixtures", "PAR-24");
+  const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+    document: SentenceDocument;
+    settings: ProjectSettings;
+  };
+  const clean = readFileSync(resolve(root, "document.tex"), "utf8");
+  const baseline = readFileSync(resolve(root, "baseline.tex"), "utf8");
+
+  it("keeps the committed PAR-24 fixture in step with the exporter", () => {
+    expect(documentToLatex(saved.document, saved.settings)).toBe(clean);
+    const parsed = latexToDocument(clean, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+  });
+
+  it("marks insertions and deletions only in the out-of-band source", () => {
+    const diff = latexDiff(baseline, clean);
+    // The comparison carries latexdiff's markup...
+    expect(diff.source).toContain("\\DIFadd{compared}");
+    expect(diff.source).toContain("\\DIFdel{baseline}");
+    expect(diff.source).toContain("\\DIFadd{revised}");
+    expect(diff.source).toContain("\\DIFdel{original}");
+    expect(diff.additions).toBe(2);
+    expect(diff.deletions).toBe(2);
+    // ...and the clean export stays byte-identical: running the comparison is
+    // not an edit to the document.
+    expect(clean).not.toMatch(/\\DIF(?:add|del)\b/);
+    expect(documentToLatex(saved.document, saved.settings)).toBe(clean);
+    // A comparison is a standalone source, so it declares the markup commands
+    // it uses rather than assuming the document loaded colour.
+    expect(diff.source).toContain("\\providecommand{\\DIFadd}");
+    expect(diff.source).toContain("\\providecommand{\\DIFdel}");
+    expect(diff.source).toContain("\\usepackage{xcolor}");
+    expect(diff.source).toContain("\\begin{document}");
+    // ulem is already in the generated preamble; loading it again with the
+    // normalem option would clash, so the comparison must not redeclare it.
+    expect(diff.source.match(/\\usepackage(?:\[[^\]]*\])?\{ulem\}/g)).toHaveLength(1);
+  });
+
+  it("declares the markup packages a bare preamble does not have", () => {
+    const bare = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "PAR24 Old wording.",
+      "\\end{document}",
+    ].join("\n");
+    const diff = latexDiff(bare, bare.replace("Old wording.", "New wording."));
+    expect(diff.source).toContain("\\usepackage{xcolor}");
+    expect(diff.source).toContain("\\usepackage[normalem]{ulem}");
+  });
+
+  it("writes no markup when the two versions match", () => {
+    const diff = latexDiff(clean, clean);
+    expect(diff.additions).toBe(0);
+    expect(diff.deletions).toBe(0);
+    expect(diff.source).not.toMatch(/\\DIF(?:add|del)\{/);
+  });
+
+  it("marks only the words that changed", () => {
+    const diff = latexDiff(baseline, clean);
+    expect(diff.source).toContain(
+      "PAR24 The \\DIFdel{baseline} \\DIFadd{compared} sentence keeps the \\DIFdel{original} \\DIFadd{revised} wording.",
+    );
+  });
+
+  it("does not wrap structural commands in the markup", () => {
+    const before = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\section{Introduction}",
+      "Text.",
+      "\\end{document}",
+    ].join("\n");
+    const diff = latexDiff(before, before.replace("Introduction", "Background"));
+    // A sectioning command is not a macro argument: wrapping it would not
+    // compile, so the heading change stays unmarked rather than broken.
+    expect(diff.source).not.toContain("\\DIFdel{\\section");
+    expect(diff.source).not.toContain("\\DIFadd{\\section");
+  });
+
+  it("marks a changed equation with maths-safe deletion markup", () => {
+    const before = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{equation}",
+      "x = 1",
+      "\\end{equation}",
+      "\\end{document}",
+    ].join("\n");
+    const diff = latexDiff(before, before.replace("x = 1", "x = 2"));
+    expect(diff.source).toContain("\\DIFdel{1}");
+    expect(diff.source).toContain("\\DIFadd{2}");
+    // \\sout is text-mode only; the deletion keeps its colour in maths.
+    expect(diff.source).toContain("\\ifmmode");
+  });
+
+  it("leaves table rows and verbatim blocks free of markup", () => {
+    const table = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{tabular}{ll}",
+      "A & B \\\\",
+      "\\end{tabular}",
+      "\\end{document}",
+    ].join("\n");
+    const tableDiff = latexDiff(table, table.replace("A & B", "A & C"));
+    // The alignment tab stays outside the markup.
+    expect(tableDiff.source).not.toContain("\\DIFadd{A &");
+    expect(tableDiff.source).not.toContain("\\DIFdel{A &");
+
+    const verbatim = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{verbatim}",
+      "code old",
+      "\\end{verbatim}",
+      "\\end{document}",
+    ].join("\n");
+    const verbatimDiff = latexDiff(verbatim, verbatim.replace("code old", "code new"));
+    expect(verbatimDiff.source).not.toMatch(/\\DIF(?:add|del)\{code/);
+  });
+
+  it("keeps the current environment when its kind changes", () => {
+    const before = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "\\begin{itemize}",
+      "\\item One",
+      "\\end{itemize}",
+      "\\end{document}",
+    ].join("\n");
+    const after = before.replace(/itemize/g, "enumerate");
+    const diff = latexDiff(before, after);
+    // Printing the baseline environment beside the current one would leave
+    // mismatched \\begin/\\end pairs, so only the current list survives.
+    expect(diff.source).not.toContain("\\begin{itemize}");
+    expect(diff.source).not.toContain("\\end{itemize}");
+    expect(diff.source.match(/\\begin\{enumerate\}/g)).toHaveLength(1);
+    expect(diff.source.match(/\\end\{enumerate\}/g)).toHaveLength(1);
+  });
+
+  it("does not mark words with characters that are invalid in text mode", () => {
+    const before = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "A foo_bar token.",
+      "\\end{document}",
+    ].join("\n");
+    const diff = latexDiff(before, before.replace("foo_bar", "foo_baz"));
+    expect(diff.source).not.toMatch(/\\DIF(?:add|del)\{foo_/);
+    expect(diff.source).toContain("foo_baz");
+    expect(diff.additions).toBe(0);
+    expect(diff.deletions).toBe(0);
+  });
+
+  it("counts only the words the markup actually marks", () => {
+    const before = [
+      "\\documentclass{article}",
+      "\\begin{document}",
+      "% old note",
+      "\\end{document}",
+    ].join("\n");
+    const diff = latexDiff(before, before.replace("% old note", "% new note"));
+    expect(diff.source).not.toMatch(/\\DIF(?:add|del)\{/);
+    expect(diff.additions).toBe(0);
+    expect(diff.deletions).toBe(0);
+  });
+
+  it("takes the preamble from the current document, not the baseline", () => {
+    const baselineWithOldPreamble = [
+      "\\documentclass{article}",
+      "\\usepackage{ancientpackage}",
+      "\\begin{document}",
+      "PAR24 old text.",
+      "\\end{document}",
+    ].join("\n");
+    const diff = latexDiff(baselineWithOldPreamble, clean);
+    expect(diff.source).not.toContain("ancientpackage");
+    expect(diff.source).toContain("\\documentclass[11pt,a4paper]{article}");
   });
 });

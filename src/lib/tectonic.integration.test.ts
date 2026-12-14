@@ -13,6 +13,7 @@ import { inflateSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, DEMO_DOCUMENT } from "./defaults";
 import { documentToLatex, latexToDocument } from "./latex";
+import { latexDiff } from "./latexDiff";
 import { PARAGRAPH_STYLES, STYLE_LATEX } from "./textStyles";
 import type { ProjectSettings, SentenceDocument } from "./types";
 
@@ -33,6 +34,10 @@ const engine = resolve(workspace, "src-tauri", "binaries", engineName);
 const cache = resolve(workspace, ".tools", "tectonic-cache");
 const hasPdftotext = (() => {
   const probe = spawnSync("pdftotext", ["-v"], { encoding: "utf8" });
+  return probe.error === undefined && probe.status === 0;
+})();
+const hasPdftohtml = (() => {
+  const probe = spawnSync("pdftohtml", ["-v"], { encoding: "utf8" });
   return probe.error === undefined && probe.status === 0;
 })();
 
@@ -293,6 +298,65 @@ describe("bundled Tectonic PDF pipeline", () => {
     120_000,
   );
 
+  function compileComparison(): { project: string; pdf: string; source: string } {
+    const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-24");
+    const clean = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+    const baseline = readFileSync(resolve(fixtureDirectory, "baseline.tex"), "utf8");
+    const diff = latexDiff(baseline, clean);
+    // Mirror the layout compare_project uses: document.tex at the project
+    // root, the comparison under .sentence/review/, and Tectonic started from
+    // the project root with the nested input path. Running the engine from the
+    // review directory instead would hide a broken input path (the bug this
+    // test exists to prevent).
+    const project = resolve(testDirectory, "PAR-24-project");
+    const review = resolve(project, ".sentence", "review");
+    mkdirSync(review, { recursive: true });
+    writeFileSync(resolve(project, "document.tex"), clean);
+    writeFileSync(resolve(review, "diff.tex"), diff.source);
+    const result = spawnSync(
+      engine,
+      [
+        ".sentence/review/diff.tex",
+        "--outdir",
+        ".sentence/review",
+        "--keep-logs",
+        "--untrusted",
+      ],
+      {
+        cwd: project,
+        env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+        encoding: "utf8",
+        timeout: 120_000,
+      },
+    );
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+    const pdf = resolve(review, "diff.pdf");
+    expect(existsSync(pdf)).toBe(true);
+    // The comparison is out-of-band: the clean source is byte-identical
+    // after the run, and carries none of the markup.
+    expect(readFileSync(resolve(project, "document.tex"), "utf8")).toBe(clean);
+    expect(clean).not.toMatch(/\\DIF(?:add|del)\b/);
+    return { project, pdf, source: diff.source };
+  }
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-24 clean fixture and its comparison",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-24");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      compileFixture("PAR-24");
+      const comparison = compileComparison();
+      expect(comparison.source).toContain("\\DIFadd{compared}");
+      expect(comparison.source).toContain("\\DIFdel{baseline}");
+    },
+    120_000,
+  );
+
   it.skipIf(!enabled || !hasPdftotext)(
     "numbers a continued list 3 and 4 after an intervening paragraph",
     () => {
@@ -308,6 +372,23 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(layout).toMatch(/^\s*3\.\s+Gamma/m);
       expect(layout).toMatch(/^\s*4\.\s+Delta/m);
       expect(layout).not.toMatch(/^\s*1\.\s+Gamma/m);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "shows the insertion and the deletion in the comparison PDF",
+    () => {
+      const { pdf } = compileComparison();
+      const layout = spawnSync("pdftotext", ["-layout", pdf, "-"], {
+        encoding: "utf8",
+      }).stdout;
+      // Both the deleted baseline wording and the inserted current wording
+      // reach the page: the markup renders instead of being dropped.
+      expect(layout).toContain("baseline");
+      expect(layout).toContain("compared");
+      expect(layout).toContain("original");
+      expect(layout).toContain("revised");
     },
     120_000,
   );
@@ -347,6 +428,78 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(tableCaption).not.toBeNull();
       expect(tableCaption?.page).toBe(rows?.page);
       expect(tableCaption?.y).toBeGreaterThan(rows?.y ?? 0);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
+    "compiles a comparison whose heading and equation changed",
+    () => {
+      const current = [
+        "\\documentclass{article}",
+        "\\usepackage{amsmath}",
+        "\\usepackage{ulem}",
+        "\\begin{document}",
+        "\\section{Background}",
+        "\\begin{equation}",
+        "x = 2",
+        "\\end{equation}",
+        "\\begin{tabular}{ll}",
+        "A & C \\\\",
+        "\\end{tabular}",
+        "\\begin{enumerate}",
+        "\\item One",
+        "\\end{enumerate}",
+        "\\end{document}",
+      ].join("\n");
+      const baseline = current
+        .replace("\\section{Background}", "\\section{Introduction}")
+        .replace("x = 2", "x = 1")
+        .replace("A & C", "A & B")
+        .replace(/enumerate/g, "itemize");
+      const diff = latexDiff(baseline, current);
+      // A sectioning command stays outside the markup; a maths token gets the
+      // colour but not the text-mode strike-through.
+      expect(diff.source).not.toContain("\\DIFadd{\\section");
+      expect(diff.source).toContain("\\DIFdel{1}");
+      expect(diff.source).toContain("\\DIFadd{2}");
+      const project = resolve(testDirectory, "PAR-24-structural");
+      const review = resolve(project, ".sentence", "review");
+      mkdirSync(review, { recursive: true });
+      writeFileSync(resolve(project, "document.tex"), current);
+      writeFileSync(resolve(review, "diff.tex"), diff.source);
+      const result = spawnSync(
+        engine,
+        [
+          ".sentence/review/diff.tex",
+          "--outdir",
+          ".sentence/review",
+          "--keep-logs",
+          "--untrusted",
+        ],
+        {
+          cwd: project,
+          env: { ...process.env, TECTONIC_CACHE_DIR: cache },
+          encoding: "utf8",
+          timeout: 120_000,
+        },
+      );
+      expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+      expect(existsSync(resolve(review, "diff.pdf"))).toBe(true);
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled || !hasPdftohtml)(
+    "paints insertions and deletions differently in the comparison PDF",
+    () => {
+      const { pdf } = compileComparison();
+      const xml = spawnSync("pdftohtml", ["-xml", "-stdout", pdf], {
+        encoding: "utf8",
+      }).stdout;
+      // latexdiff's palette: additions blue, deletions red (struck through).
+      expect(xml).toContain('color="#0000ff"');
+      expect(xml).toContain('color="#ff0000"');
     },
     120_000,
   );

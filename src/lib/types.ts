@@ -236,6 +236,17 @@ export interface CompileDiagnostic {
   line?: number;
 }
 
+/** The saved export and the baseline file a comparison is built from. */
+export interface CompareSources {
+  current: string;
+  baseline: string;
+}
+
+/** A comparison compiles like a document, but lives in .sentence/review/. */
+export interface CompareResult extends CompileResult {
+  diffPath: string;
+}
+
 export interface ArxivPackageResult {
   path: string;
   files: string[];

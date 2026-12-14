@@ -83,6 +83,7 @@ import {
   uniqueImageAssetPath,
   unrepresentableLatexFeatures,
 } from "./lib/latex";
+import { latexDiff } from "./lib/latexDiff";
 import { RECENT_PROJECTS_KEY, writeRecentProjects } from "./lib/recent";
 import {
   acceptRevisions,
@@ -96,10 +97,12 @@ import {
   authorizeAsset,
   checkoutBranch,
   chooseArxivDestination,
+  chooseBaselineSource,
   chooseExportDestination,
   choosePdfDestination,
   chooseProject,
   commitChanges,
+  compareProject,
   compileProject,
   createBranch,
   createProject,
@@ -117,6 +120,7 @@ import {
   publishGitHubRepository,
   pullRemote,
   pushRemote,
+  readCompareSources,
   saveProject,
   setRemote,
 } from "./lib/tauri";
@@ -700,6 +704,9 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  // True while the preview column shows the out-of-band comparison PDF rather
+  // than the clean build, so the pane does not offer the clean export.
+  const [previewComparison, setPreviewComparison] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving" | "error">("saved");
@@ -1029,6 +1036,7 @@ export default function App() {
     setSaveState(tab.dirty ? "dirty" : "saved");
     setSourceParseError(null);
     setCompileResult(null);
+    setPreviewComparison(false);
     setVisualPages(null);
     setActiveCommentId(null);
     revisionBaseline.current = null;
@@ -1057,6 +1065,7 @@ export default function App() {
     setSaveState("saved");
     setSourceParseError(null);
     setCompileResult(null);
+    setPreviewComparison(false);
     setVisualPages(null);
     setPreviewOpen(false);
     setGitOpen(false);
@@ -1124,6 +1133,7 @@ export default function App() {
     draftSaveError.current = null;
     setSourceParseError(null);
     setCompileResult(null);
+    setPreviewComparison(false);
     setVisualPages(null);
     setActiveCommentId(null);
     revisionBaseline.current = null;
@@ -2092,10 +2102,57 @@ export default function App() {
     if (!saved) return;
     setCompiling(true);
     setPreviewOpen(true);
+    setPreviewComparison(false);
     try {
       const result = await compileProject(saved.path);
       setCompileResult(result);
       setToast(result.success ? `PDF built in ${result.durationMs} ms.` : "LaTeX reported an error.");
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCompiling(false);
+    }
+  };
+
+  // Comparing is not an edit: the diff lands in .sentence/review/ and the
+  // saved document.tex is only read, so the clean export stays byte-identical.
+  const handleCompare = async () => {
+    if (!isDesktop) {
+      setToast("Comparing with a baseline is available in the desktop application.");
+      return;
+    }
+    if (!workspaceRef.current?.path) {
+      setToast("Save the project before comparing with a baseline.");
+      return;
+    }
+    const baselinePath = await chooseBaselineSource();
+    if (!baselinePath) return;
+    const saved = await persist();
+    if (!saved) return;
+    setCompiling(true);
+    setPreviewOpen(true);
+    setPreviewComparison(true);
+    // Do not let a previous preview stand in for the comparison while it builds
+    // or after it fails.
+    setCompileResult(null);
+    try {
+      const sources = await readCompareSources(saved.path, baselinePath);
+      const diff = latexDiff(sources.baseline, sources.current);
+      const result = await compareProject(saved.path, diff.source);
+      setCompileResult({
+        success: result.success,
+        pdfBase64: result.pdfBase64,
+        log: result.log,
+        diagnostics: result.diagnostics,
+        durationMs: result.durationMs,
+      });
+      if (!result.success) {
+        setToast("The comparison did not compile.");
+      } else if (diff.additions === 0 && diff.deletions === 0) {
+        setToast("The two versions are identical.");
+      } else {
+        setToast(`Comparison PDF built: ${diff.additions} added, ${diff.deletions} deleted.`);
+      }
     } catch (error) {
       setToast(error instanceof Error ? error.message : String(error));
     } finally {
@@ -2137,6 +2194,7 @@ export default function App() {
     if (!destination) return;
     setArxivBusy(true);
     setCompiling(true);
+    setPreviewComparison(false);
     try {
       const saved = await persist();
       if (!saved) return;
@@ -2998,6 +3056,7 @@ export default function App() {
         onOpenGit={() => { setGitOpen(true); setInspectorOpen(false); }}
         onToggleInspector={() => { setInspectorOpen(!inspectorOpen); setGitOpen(false); }}
         onCompile={() => void handleCompile()}
+        onCompare={() => void handleCompare()}
         onExportArxiv={() => { setArxivError(null); setArxivOpen(true); }}
         onExportLatex={() => void handleExportText("latex")}
         onExportHtml={() => void handleExportText("html")}
@@ -3273,12 +3332,13 @@ export default function App() {
             {previewOpen ? (
               <section className="preview-column">
                 <header className="preview-column-header">
-                  <span>Compiled document</span>
+                  <span>{previewComparison ? "Comparison" : "Compiled document"}</span>
                   <IconButton label="Close preview" onClick={() => setPreviewOpen(false)}><X size={15} /></IconButton>
                 </header>
                 <PdfPreview
                   compileResult={compileResult}
                   compiling={compiling}
+                  comparison={previewComparison}
                   onCompile={() => void handleCompile()}
                   onExport={() => void handleExportPdf()}
                 />
