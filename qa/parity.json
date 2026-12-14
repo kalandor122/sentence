@@ -356,7 +356,7 @@
       "n": 22,
       "title": "Line numbers, scope and restart",
       "batch": "R3",
-      "status": "partial",
+      "status": "done",
       "idiom": "lineno with per-section \\linenumbers / \\nolinenumbers",
       "assertion": "numbering restarts at each section boundary when restart-each-section is on",
       "acceptance": "Number restarts at 1 on section 2",
