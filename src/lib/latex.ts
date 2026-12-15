@@ -2692,7 +2692,7 @@ const BULLET_LABELS: Record<ListBulletStyle, string> = {
   dash: "--",
 };
 
-const NUMBER_LABELS: Record<ListNumberFormat, string> = {
+const NUMBER_LABELS: Record<Exclude<ListNumberFormat, "multilevel">, string> = {
   arabic: "\\arabic*.",
   "lower-alpha": "\\alph*.",
   "upper-alpha": "\\Alph*.",
@@ -2700,11 +2700,24 @@ const NUMBER_LABELS: Record<ListNumberFormat, string> = {
   "upper-roman": "\\Roman*.",
 };
 
+// Word's multilevel format prints 1, 1.1, 1.1.1: each level repeats the parent
+// enumerate counters in front of its own number. The level is the 1-based
+// nesting depth, so a two-level list's nested enumerate carries label=
+// \arabic{enumi}.\arabic* and prints 1.1.
+function multilevelLabel(level: number): string {
+  const parents = ENUM_COUNTERS.slice(0, Math.max(0, level - 1)).map(
+    (counter) => `\\arabic{${counter}}`,
+  );
+  return [...parents, "\\arabic*"].join(".");
+}
+
 // LaTeX's letter counters stop at z and its roman counters at 3999, printing
 // "Counter too large" and no PDF. Word keeps counting, so a list beyond the
 // limit gets a preamble safeguard that falls back to the number itself: the
 // same visible label the in-cell form prints for those items.
-const COUNTER_LIMITS: Record<Exclude<ListNumberFormat, "arabic">, number> = {
+type LimitedListNumberFormat = Exclude<ListNumberFormat, "arabic" | "multilevel">;
+
+const COUNTER_LIMITS: Record<LimitedListNumberFormat, number> = {
   "lower-alpha": 26,
   "upper-alpha": 26,
   "lower-roman": 3999,
@@ -2712,7 +2725,7 @@ const COUNTER_LIMITS: Record<Exclude<ListNumberFormat, "arabic">, number> = {
 };
 
 const COUNTER_SAFEGUARDS: Record<
-  Exclude<ListNumberFormat, "arabic">,
+  LimitedListNumberFormat,
   { saved: string; command: string; limit: number }
 > = {
   "lower-alpha": { saved: "\\sentence@alph", command: "@alph", limit: 26 },
@@ -2724,15 +2737,15 @@ const COUNTER_SAFEGUARDS: Record<
 function numberedListOverflows(node: DocumentNode): boolean {
   if (node.type !== "orderedList" || attribute(node, "numberFormat") === null) return false;
   const format = listNumberFormat(node);
-  if (format === "arabic") return false;
+  if (format === "arabic" || format === "multilevel") return false;
   const start = orderedListStart(node) ?? 1;
   return start + (node.content ?? []).length - 1 > COUNTER_LIMITS[format];
 }
 
 // Lists inside a table cell are exported as tabulars and print their labels as
 // text, so only the list environments need the counter safeguard.
-function counterSafeguards(nodes: DocumentNode[] | undefined, inTable = false): Set<Exclude<ListNumberFormat, "arabic">> {
-  const formats = new Set<Exclude<ListNumberFormat, "arabic">>();
+function counterSafeguards(nodes: DocumentNode[] | undefined, inTable = false): Set<LimitedListNumberFormat> {
+  const formats = new Set<LimitedListNumberFormat>();
   const visit = (children: DocumentNode[] | undefined, insideTable: boolean) => {
     for (const node of children ?? []) {
       if (node.type === "table") {
@@ -2740,7 +2753,7 @@ function counterSafeguards(nodes: DocumentNode[] | undefined, inTable = false): 
         continue;
       }
       if (!insideTable && numberedListOverflows(node)) {
-        formats.add(listNumberFormat(node) as Exclude<ListNumberFormat, "arabic">);
+        formats.add(listNumberFormat(node) as LimitedListNumberFormat);
       }
       visit(node.content, insideTable);
     }
@@ -2749,7 +2762,7 @@ function counterSafeguards(nodes: DocumentNode[] | undefined, inTable = false): 
   return formats;
 }
 
-function counterSafeguardPreamble(formats: Set<Exclude<ListNumberFormat, "arabic">>): string {
+function counterSafeguardPreamble(formats: Set<LimitedListNumberFormat>): string {
   if (formats.size === 0) return "";
   const lines = ["\\makeatletter"];
   for (const format of formats) {
@@ -2775,6 +2788,7 @@ function listNumberFormat(node: DocumentNode): ListNumberFormat {
     case "upper-alpha":
     case "lower-roman":
     case "upper-roman":
+    case "multilevel":
       return value;
     default:
       return "arabic";
@@ -2793,10 +2807,12 @@ function bulletListLabel(node: DocumentNode): string | null {
   return attribute(node, "bullet") === null ? null : BULLET_LABELS[listBulletStyle(node)];
 }
 
-function orderedListLabel(node: DocumentNode): string | null {
-  return attribute(node, "numberFormat") === null
-    ? null
-    : NUMBER_LABELS[listNumberFormat(node)];
+function orderedListLabel(node: DocumentNode, enumDepth = 0): string | null {
+  if (attribute(node, "numberFormat") === null) return null;
+  const format = listNumberFormat(node);
+  return format === "multilevel"
+    ? multilevelLabel(enumDepth + 1)
+    : NUMBER_LABELS[format];
 }
 
 // A list inside a table cell is exported as a tabular rather than a list
@@ -3292,21 +3308,22 @@ function blockToLatex(
       // enumitem's [resume] continues the counter where the previous
       // enumerate stopped instead of resetting it, so a list that an
       // intervening paragraph separates from its predecessor keeps counting.
-      // The two spellings disagree, and a setcounter would override the
+      // The two spellings disagree, and an explicit start would override the
       // continuation in the PDF, so a resumed list never writes one.
       const resumed = node.attrs?.resume === true;
-      const counter = ENUM_COUNTERS[Math.min(enumDepth, ENUM_COUNTERS.length - 1)];
       // enumitem takes every option in one bracket, so a list that both
-      // continues a previous one and chose a marker spells both.
-      const label = orderedListLabel(node);
+      // continues a previous one and chose a marker spells both. start= is
+      // only written when it differs from LaTeX's default 1; a plain list
+      // keeps the exact source it always had.
+      const label = orderedListLabel(node, enumDepth);
       const options = [
         ...(resumed ? ["resume"] : []),
+        ...(resumed || start === null ? [] : [`start=${start}`]),
         ...(label === null ? [] : [`label=${label}`]),
         ...listLayoutOptions(node),
       ].join(",");
       return [
         `\\begin{enumerate}${options ? `[${options}]` : ""}`,
-        ...(resumed || start === null ? [] : [`\\setcounter{${counter}}{${start - 1}}`]),
         ...(node.content ?? []).map((item) => listItemToLatex(item, settings, enumDepth + 1)),
         "\\end{enumerate}",
       ].join("\n");
@@ -4034,8 +4051,8 @@ function containsBreakType(nodes: DocumentNode[] | undefined, breakType: BreakTy
   );
 }
 
-// enumitem is what gives enumerate its optional [resume] argument and the
-// package is only written for a document that continues a list; every other
+// enumitem is what gives enumerate its optional [start] and [resume] arguments,
+// and the package is only written for a document that uses one; every other
 // source keeps exactly the preamble it had.
 function containsResumedList(nodes: DocumentNode[] | undefined): boolean {
   return (nodes ?? []).some(
@@ -4043,6 +4060,21 @@ function containsResumedList(nodes: DocumentNode[] | undefined): boolean {
       (node.type === "orderedList" && node.attrs?.resume === true) ||
       containsResumedList(node.content),
   );
+}
+
+function containsStartedList(nodes: DocumentNode[] | undefined, inTable = false): boolean {
+  return (nodes ?? []).some((node) => {
+    if (node.type === "table") return containsStartedList(node.content, true);
+    if (
+      !inTable &&
+      node.type === "orderedList" &&
+      node.attrs?.resume !== true &&
+      orderedListStart(node) !== null
+    ) {
+      return true;
+    }
+    return containsStartedList(node.content, inTable);
+  });
 }
 
 function nodesUseKeepWithNext(nodes: DocumentNode[] | undefined): boolean {
@@ -4550,7 +4582,7 @@ function buildDocumentToLatex(
   const usesFloatPlacement =
     containsInLineFigure(content) ||
     (settings.columns === "two" && containsPinnedFloat(content));
-  const usesEnumitem = containsResumedList(content);
+  const usesEnumitem = containsResumedList(content) || containsStartedList(content);
   // multicol supplies \columnbreak for a two-column document, so no definition
   // of our own may shadow it. In one column the kernel has no \columnbreak and
   // the break degrades to the page break Word's column break means there, so
@@ -6733,8 +6765,8 @@ function pushBodyParagraphs(content: DocumentNode[], text: string): void {
   if (trailing) content.push(paragraphFromSource(trailing));
 }
 
-function parseListItemContent(body: string, listDepth = 1): DocumentNode[] {
-  return parseContainerContent(body, listDepth, true);
+function parseListItemContent(body: string, listDepth = 1, enumDepth = 0): DocumentNode[] {
+  return parseContainerContent(body, listDepth, true, enumDepth);
 }
 
 // A quote, like a list item, holds blocks rather than running text: a list
@@ -6746,6 +6778,7 @@ function parseContainerContent(
   body: string,
   listDepth: number,
   padListParagraph: boolean,
+  enumDepth = 0,
 ): DocumentNode[] {
   const content: DocumentNode[] = [];
   let cursor = 0;
@@ -6768,7 +6801,7 @@ function parseContainerContent(
     content.push(
       span.inCell
         ? (tableCellListToNode(latex) ?? { type: "paragraph", content: parseInline(latex).content })
-        : parseList(latex, span.type, listDepth),
+        : parseList(latex, span.type, listDepth, enumDepth),
     );
     cursor = span.end;
   }
@@ -7003,13 +7036,16 @@ const MAX_LIST_DEPTH = 4;
 interface ParsedListOptions {
   bullet?: ListBulletStyle;
   numberFormat?: ListNumberFormat;
+  start?: number;
+  resume?: boolean;
   leftMargin?: number;
   labelSep?: number;
   labelWidth?: number;
   labelAlign?: ListLabelAlign;
 }
 
-// enumitem prints a chosen marker through `label=` and a configured layout
+// enumitem prints a chosen marker through `label=`, the starting number
+// through `start=`, a continuation through `resume`, and a configured layout
 // through leftmargin/labelsep/labelwidth/align. Read every option back so the
 // visual model keeps the per-level values; any other option (a hand-written
 // `leftmargin=*`, an unknown glyph or key) has no setting and is reported
@@ -7017,17 +7053,35 @@ interface ParsedListOptions {
 function parseListOptions(
   type: "bulletList" | "orderedList",
   options: string | undefined,
+  listDepth = 0,
 ): ParsedListOptions {
   if (options === undefined) return {};
   const parts = options.split(",").map((part) => part.trim()).filter(Boolean);
   const attrs: ParsedListOptions = {};
+  let start: number | null = null;
+  let resume = false;
   for (const part of parts) {
+    if (type === "orderedList" && part === "resume") {
+      resume = true;
+      continue;
+    }
     const match = part.match(/^([a-zA-Z]+)\s*=\s*([\s\S]+)$/);
     if (!match) {
       throw new Error(`Invalid LaTeX: unsupported list option "${options.trim()}".`);
     }
     const key = match[1];
     const raw = match[2].trim();
+    if (key === "start") {
+      if (type !== "orderedList" || !/^-?\d+$/.test(raw)) {
+        throw new Error(`Invalid LaTeX: unsupported list option "${part}".`);
+      }
+      const value = Number(raw);
+      if (!Number.isSafeInteger(value)) {
+        throw new Error(`Invalid LaTeX: unsupported list option "${options.trim()}".`);
+      }
+      start = value;
+      continue;
+    }
     if (key === "label") {
       const value = raw
         .replace(/^\$([\s\S]*)\$$/, "$1")
@@ -7051,19 +7105,22 @@ function parseListOptions(
         // Only the spelling the exporter writes is representable: the model
         // holds no punctuation setting, so a hand-written `\alph*` (which
         // prints "a" without the period) is reported instead of silently
-        // gaining one.
+        // gaining one. Multilevel has one label spelling per nesting level,
+        // and its 1.1 style omits the period.
         const numberFormat: ListNumberFormat | null =
-          value === "\\alph*."
-            ? "lower-alpha"
-            : value === "\\Alph*."
-              ? "upper-alpha"
-              : value === "\\roman*."
-                ? "lower-roman"
-                : value === "\\Roman*."
-                  ? "upper-roman"
-                  : value === "\\arabic*."
-                    ? "arabic"
-                    : null;
+          value === multilevelLabel(listDepth)
+            ? "multilevel"
+            : value === "\\alph*."
+              ? "lower-alpha"
+              : value === "\\Alph*."
+                ? "upper-alpha"
+                : value === "\\roman*."
+                  ? "lower-roman"
+                  : value === "\\Roman*."
+                    ? "upper-roman"
+                    : value === "\\arabic*."
+                      ? "arabic"
+                      : null;
         if (numberFormat === null) {
           throw new Error(`Invalid LaTeX: unsupported list label "${raw}".`);
         }
@@ -7090,10 +7147,17 @@ function parseListOptions(
     }
     throw new Error(`Invalid LaTeX: unsupported list option "${part}".`);
   }
+  if (start !== null && start !== 1) attrs.start = start;
+  if (resume && start === null) attrs.resume = true;
   return attrs;
 }
 
-function parseList(source: string, type: "bulletList" | "orderedList", listDepth = 1): DocumentNode {
+function parseList(
+  source: string,
+  type: "bulletList" | "orderedList",
+  listDepth = 1,
+  enumDepth = 0,
+): DocumentNode {
   if (listDepth > MAX_LIST_DEPTH) {
     throw new Error("Invalid LaTeX: lists can be nested at most four levels.");
   }
@@ -7103,16 +7167,18 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
   );
   const begin = source.match(beginPattern);
   const options = begin?.[1];
-  // enumitem's [resume] is the export spelling for a list that continues the
-  // previous one at the same depth, so it is read back onto the list itself.
-  const resumeOption =
-    type === "orderedList" &&
-    (options ?? "").split(",").some((option) => option.trim() === "resume");
+  // The multilevel label repeats the ordered enumerate counters only, so a
+  // bullet list between two enumerates does not advance the level. This
+  // mirrors the exporter's enumDepth, which increments for ordered lists alone.
+  const parsed = parseListOptions(type, options, type === "orderedList" ? enumDepth + 1 : 0);
   let inner = source
     .replace(beginPattern, "")
     .replace(new RegExp(`\\s*\\\\end\\{${environment}\\}$`), "");
-  let start: number | null = null;
+  let start: number | null = parsed.start ?? null;
   if (type === "orderedList") {
+    // Older Sentence sources wrote a start value as \setcounter{enumi}{n-1};
+    // keep reading it so those projects still round-trip. A \setcounter after
+    // the \begin line is what the PDF prints, so it wins over start=.
     const counter = inner.match(/^\\setcounter\{enum(?:i|ii|iii|iv)\}\{(-?\d+)\}\s*/);
     if (counter) {
       const value = Number(counter[1]);
@@ -7122,9 +7188,10 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
       }
     }
   }
-  // A hand-written \setcounter after [resume] is what the PDF actually
-  // prints, so the explicit counter wins and the list is not a continuation.
-  const resume = resumeOption && start === null;
+  // A hand-written \setcounter or start= after [resume] is what the PDF
+  // actually prints, so the explicit counter wins and the list is not a
+  // continuation.
+  const resume = parsed.resume === true && start === null;
   const starts: Array<{ start: number; bodyStart: number }> = [];
   let depth = 0;
   for (const match of inner.matchAll(/\\item\b|\\(?:begin|end)\{(?:itemize|enumerate)\}/g)) {
@@ -7138,25 +7205,18 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
     }
   }
   if (starts.length === 0) starts.push({ start: 0, bodyStart: 0 });
-  // [resume] is read above as a continuation, not as a marker choice; the
-  // option parser sees only the remaining options.
-  const labelOptions =
-    options === undefined
-      ? undefined
-      : options
-          .split(",")
-          .map((option) => option.trim())
-          .filter((option) => option && !(type === "orderedList" && option === "resume"))
-          .join(",");
-  const attrs = {
-    ...parseListOptions(type, labelOptions === "" ? undefined : labelOptions),
-    ...(start !== null && start !== 1 ? { start } : {}),
-  };
+  const attrs: Record<string, ListBulletStyle | ListNumberFormat | number | ListLabelAlign> = {};
+  if (parsed.bullet !== undefined) attrs.bullet = parsed.bullet;
+  if (parsed.numberFormat !== undefined) attrs.numberFormat = parsed.numberFormat;
+  if (parsed.leftMargin !== undefined) attrs.leftMargin = parsed.leftMargin;
+  if (parsed.labelSep !== undefined) attrs.labelSep = parsed.labelSep;
+  if (parsed.labelWidth !== undefined) attrs.labelWidth = parsed.labelWidth;
+  if (parsed.labelAlign !== undefined) attrs.labelAlign = parsed.labelAlign;
+  if (start !== null && start !== 1) attrs.start = start;
   return {
     type,
-    // The two counter spellings are exclusive: [resume] continues the counter
-    // and an explicit \setcounter replaces it. A chosen marker rides along
-    // with either one.
+    // [resume] and an explicit start are exclusive: resume continues the
+    // counter and start replaces it. A chosen marker rides along with either.
     ...(resume
       ? { attrs: { ...attrs, resume: true } }
       : Object.keys(attrs).length > 0
@@ -7167,6 +7227,7 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
       content: parseListItemContent(
         inner.slice(item.bodyStart, starts[index + 1]?.start ?? inner.length),
         listDepth + 1,
+        type === "orderedList" ? enumDepth + 1 : enumDepth,
       ),
     })),
   };
@@ -7241,7 +7302,7 @@ function parseRomanDigits(value: string): number | null {
 function inCellNumber(label: string, format: ListNumberFormat): number | null {
   // Beyond the letter and roman ranges the export prints the number itself.
   if (/^-?\d+$/.test(label)) return Number(label);
-  if (format === "arabic") return null;
+  if (format === "arabic" || format === "multilevel") return null;
   if (format === "lower-alpha") return /^[a-z]$/.test(label) ? label.charCodeAt(0) - 96 : null;
   if (format === "upper-alpha") return /^[A-Z]$/.test(label) ? label.charCodeAt(0) - 64 : null;
   const isUpperCase = label !== label.toLowerCase();
@@ -7312,7 +7373,8 @@ function inCellMarker(source: string): {
         value === "lower-alpha" ||
         value === "upper-alpha" ||
         value === "lower-roman" ||
-        value === "upper-roman"
+        value === "upper-roman" ||
+        value === "multilevel"
           ? value
           : null;
     } else {

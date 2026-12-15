@@ -171,15 +171,18 @@ export type WatermarkColor = "gray" | "lightgray" | "red" | "blue" | "green" | "
 export type ListBulletStyle = "disc" | "circle" | "square" | "dash";
 
 /**
- * How a numbered list counts: 1., a., A., i. or I. (Word's Define New Number
- * Format). Arabic is the LaTeX default; the rest are enumitem labels.
+ * How a numbered list counts: 1., a., A., i., I. or Word's multilevel 1.1
+ * style (Define New Number Format). Arabic is the LaTeX default; the rest are
+ * enumitem labels, and multilevel writes one label per nesting level that
+ * repeats the parent counters.
  */
 export type ListNumberFormat =
   | "arabic"
   | "lower-alpha"
   | "upper-alpha"
   | "lower-roman"
-  | "upper-roman";
+  | "upper-roman"
+  | "multilevel";
 
 /**
  * How a list marker sits inside its label box. enumitem right-aligns labels by

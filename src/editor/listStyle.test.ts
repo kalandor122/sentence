@@ -71,6 +71,43 @@ describe("list style", () => {
     editor.destroy();
   });
 
+  it("stores a start value and carries the multilevel format into sublists", () => {
+    const editor = createEditor(
+      "<ol><li><p>outer</p><ol><li><p>child</p></li></ol></li></ol>",
+    );
+    caretAt(editor, "outer");
+    setListStyle(editor, { numberFormat: "multilevel" });
+    setListStyle(editor, { start: 5 });
+    const outer = json(editor).content[0];
+    const nested = outer?.content?.[0]?.content?.[1];
+    expect(outer?.attrs?.numberFormat).toBe("multilevel");
+    expect(outer?.attrs?.start).toBe(5);
+    expect(nested?.attrs?.numberFormat).toBe("multilevel");
+    expect(html(editor).match(/data-number-format="multilevel"/g)).toHaveLength(2);
+    expect(html(editor)).toContain('<ol data-number-format="multilevel" start="5">');
+
+    const reparsed = createEditor(editor.getHTML());
+    caretAt(reparsed, "outer");
+    expect(listStyleAt(reparsed)?.numberFormat).toBe("multilevel");
+    expect(listStyleAt(reparsed)?.start).toBe(5);
+    reparsed.destroy();
+    editor.destroy();
+  });
+
+  it("gives a sublist created after choosing multilevel the same format", () => {
+    const editor = createEditor("<ol><li><p>one</p></li><li><p>two</p></li></ol>");
+    caretAt(editor, "one");
+    setListStyle(editor, { numberFormat: "multilevel" });
+    caretAt(editor, "two");
+    expect(editor.commands.sinkListItem("listItem")).toBe(true);
+    const outer = json(editor).content[0];
+    const nested = outer?.content?.[0]?.content?.[1];
+    expect(nested?.type).toBe("orderedList");
+    expect(nested?.attrs?.numberFormat).toBe("multilevel");
+    expect(html(editor).match(/data-number-format="multilevel"/g)).toHaveLength(2);
+    editor.destroy();
+  });
+
   it("offers no format outside a list", () => {
     const editor = createEditor("<p>plain</p>");
     caretAt(editor, "plain");

@@ -1906,7 +1906,7 @@ describe("LaTeX generation", () => {
     };
     const latex = documentToLatex(document, settings);
     expect(latex).toContain(
-      "\\begin{enumerate}[label=\\Roman*.]\n\\setcounter{enumi}{3}",
+      "\\begin{enumerate}[start=4,label=\\Roman*.]\n\\item fourth",
     );
     const parsed = latexToDocument(latex, settings).document;
     expect(parsed.content[0]?.attrs).toEqual({ numberFormat: "upper-roman", start: 4 });
@@ -2354,7 +2354,7 @@ describe("LaTeX generation", () => {
       ],
     };
     const expected =
-      "\\begin{enumerate}\n\\setcounter{enumi}{2}\n\\item apple\n\\begin{enumerate}\n\\setcounter{enumii}{4}\n\\item nested\n\\end{enumerate}\n\\end{enumerate}";
+      "\\begin{enumerate}[start=3]\n\\item apple\n\\begin{enumerate}[start=5]\n\\item nested\n\\end{enumerate}\n\\end{enumerate}";
     const latex = documentToLatex(document, settings);
     expect(latex).toContain(expected);
 
@@ -2385,7 +2385,7 @@ describe("LaTeX generation", () => {
       ],
     };
     const expected =
-      "\\begin{enumerate}\n\\setcounter{enumi}{-1}\n\\item zero item\n\\end{enumerate}";
+      "\\begin{enumerate}[start=0]\n\\item zero item\n\\end{enumerate}";
     const latex = documentToLatex(document, settings);
     expect(latex).toContain(expected);
 
@@ -2394,6 +2394,156 @@ describe("LaTeX generation", () => {
     expect(list?.type).toBe("orderedList");
     expect(list?.attrs?.start).toBe(0);
     expect(documentToLatex(parsed, settings)).toContain(expected);
+  });
+
+  it("writes start= only when the value is not 1", () => {
+    const list = (attrs?: Record<string, JSONValue>): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          ...(attrs ? { attrs } : {}),
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "item" }] }],
+            },
+          ],
+        },
+      ],
+    });
+    const plain = documentToLatex(list({ start: 1 }), settings);
+    expect(plain).toContain("\\begin{enumerate}\n\\item item");
+    expect(plain).not.toContain("start=");
+    expect(plain).not.toContain("enumitem");
+    const started = documentToLatex(list({ start: 5 }), settings);
+    expect(started).toContain("\\begin{enumerate}[start=5]\n\\item item");
+    expect(started).not.toContain("\\setcounter{enum");
+    expect(latexToDocument(started, settings).document).toEqual(list({ start: 5 }));
+
+    // A list inside a table cell prints its own labels instead of an enumerate,
+    // so a start value there must not pull enumitem into the preamble.
+    const table: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "orderedList",
+                      attrs: { start: 5 },
+                      content: [
+                        {
+                          type: "listItem",
+                          content: [
+                            { type: "paragraph", content: [{ type: "text", text: "cell" }] },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const cellLatex = documentToLatex(table, settings);
+    expect(cellLatex).not.toContain("\\usepackage{enumitem}");
+    expect(cellLatex).toContain("5.~cell");
+  });
+
+  it("writes one multilevel label per level and round-trips the 1.1 style", () => {
+    const item = (text: string, nested?: DocumentNode): DocumentNode => ({
+      type: "listItem",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text }] },
+        ...(nested ? [nested] : []),
+      ],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: { numberFormat: "multilevel" },
+          content: [
+            item("Parent one", {
+              type: "orderedList",
+              attrs: { numberFormat: "multilevel" },
+              content: [item("Child one"), item("Child two")],
+            }),
+            item("Parent two"),
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\usepackage{enumitem}");
+    // PAR-59 assertion: one label per level, the child repeating enumi.
+    expect(latex).toContain(
+      "\\begin{enumerate}[label=\\arabic*]\n\\item Parent one\n\\begin{enumerate}[label=\\arabic{enumi}.\\arabic*]\n\\item Child one",
+    );
+    expect(latex).not.toContain("\\setcounter{enum");
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(document);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("reads multilevel labels by ordered depth, not total list depth", () => {
+    const item = (text: string, nested?: DocumentNode): DocumentNode => ({
+      type: "listItem",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text }] },
+        ...(nested ? [nested] : []),
+      ],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          content: [
+            item("bullet", {
+              type: "orderedList",
+              attrs: { numberFormat: "multilevel" },
+              content: [item("ordered one")],
+            }),
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\begin{enumerate}[label=\\arabic*]\n\\item ordered one");
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(document);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("keeps the committed PAR-59 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-59");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    // PAR-59 assertion: start= only when not 1, one label per enumerate level.
+    expect(tex).toContain("\\begin{enumerate}[start=5]\n\\item Fifth item.");
+    expect(tex).toContain("\\begin{enumerate}[label=\\arabic*]");
+    expect(tex).toContain("\\begin{enumerate}[label=\\arabic{enumi}.\\arabic*]");
+    expect(tex).not.toContain("\\setcounter{enum");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(saved.document.content?.[0]?.attrs?.start).toBe(5);
+    expect(saved.document.content?.[1]?.attrs?.numberFormat).toBe("multilevel");
   });
 
   it("continues numbering across an intervening paragraph with enumitem", () => {
@@ -2547,11 +2697,12 @@ describe("LaTeX generation", () => {
     expect(list?.type).toBe("orderedList");
     expect(list?.attrs).toEqual({ start: 5 });
     const exported = documentToLatex(parsed, settings);
-    expect(exported).toContain("\\begin{enumerate}\n\\setcounter{enumi}{4}\n\\item five");
+    expect(exported).toContain("\\begin{enumerate}[start=5]\n\\item five");
+    expect(exported).not.toContain("\\setcounter{enumi}");
     expect(exported).not.toContain("[resume]");
   });
 
-  it("loads enumitem only when a list continues", () => {
+  it("loads enumitem only when a list continues or starts away from 1", () => {
     const document: SentenceDocument = {
       type: "doc",
       content: [
@@ -2567,6 +2718,24 @@ describe("LaTeX generation", () => {
       ],
     };
     expect(documentToLatex(document, settings)).not.toContain("\\usepackage{enumitem}");
+    const started: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: { start: 5 },
+          content: [
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "five" }] }],
+            },
+          ],
+        },
+      ],
+    };
+    const exported = documentToLatex(started, settings);
+    expect(exported).toContain("\\usepackage{enumitem}");
+    expect(exported).toContain("\\begin{enumerate}[start=5]");
   });
 
   it("imports hand-authored mixed nested lists without flattening them", () => {

@@ -972,7 +972,7 @@ describe("a list typed as '0. '", () => {
 
     const latex = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
     expect(latex).toContain(
-      "\\begin{enumerate}\n\\setcounter{enumi}{-1}\n\\item zero item\n\\item next item\n\\end{enumerate}",
+      "\\begin{enumerate}[start=0]\n\\item zero item\n\\item next item\n\\end{enumerate}",
     );
     editor.destroy();
   });

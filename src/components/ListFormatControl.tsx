@@ -34,13 +34,16 @@ export default function ListFormatControl({
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState({ top: 0, left: 0 });
   const [current, setCurrent] = useState(() => listStyleAt(editor));
+  const [start, setStart] = useState(() => listStyleAt(editor)?.start ?? 1);
   const panel = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const firstChoice = useRef<HTMLButtonElement>(null);
 
   // Reflect the list around the caret whenever the selection moves.
   useEffect(() => {
-    setCurrent(listStyleAt(editor));
+    const next = listStyleAt(editor);
+    setCurrent(next);
+    setStart(next?.start ?? 1);
   }, [editor, editorVersion, open]);
 
   // The popover is portalled to the end of <body>, so move focus into it
@@ -118,13 +121,13 @@ export default function ListFormatControl({
               style={{ position: "fixed", top: anchor.top, left: anchor.left }}
               onKeyDown={(event) => {
                 if (event.key !== "Tab") return;
-                const choices = Array.from(
+                const fields = Array.from(
                   event.currentTarget.querySelectorAll<HTMLElement>(
                     "input, button, select, textarea",
                   ),
-                );
-                const first = choices[0];
-                const last = choices[choices.length - 1];
+                ).filter((element) => !element.hasAttribute("disabled"));
+                const first = fields[0];
+                const last = fields[fields.length - 1];
                 if (!first || !last) return;
                 // The panel is portalled to <body>, so the browser's tab order
                 // would leave it for the status bar. Keep the ends anchored to
@@ -182,6 +185,32 @@ export default function ListFormatControl({
                       </button>
                     ))}
               </div>
+              {current.type === "orderedList" ? (
+                <label>
+                  <span>Start at</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={start}
+                    disabled={!editor || current.attrs.resume === true}
+                    aria-label="Start at"
+                    title={
+                      current.attrs.resume === true
+                        ? "This list continues the previous numbering."
+                        : "The number the first item prints."
+                    }
+                    onChange={(event) => {
+                      if (event.target.value === "") return;
+                      const value = Number(event.target.value);
+                      if (!Number.isFinite(value)) return;
+                      const next = Math.max(0, Math.round(value));
+                      setStart(next);
+                      setListStyle(editor, { start: next });
+                    }}
+                  />
+                </label>
+              ) : null}
               <div
                 className="list-format-layout"
                 role="group"
@@ -272,9 +301,8 @@ export default function ListFormatControl({
               </div>
               <p className="spacing-hint">
                 {current.type === "bulletList"
-                  ? "Changes the bullet of this list."
-                  : "Changes the numbering of this list."}{" "}
-                A sublist keeps its own format and layout.
+                  ? "Changes the bullet of this list. A sublist keeps its own format and layout."
+                  : "Changes the numbering of this list. The 1.1 format numbers sublists with their parent. A sublist keeps its own layout."}
               </p>
             </div>,
             document.body,

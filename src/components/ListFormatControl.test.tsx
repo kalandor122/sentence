@@ -16,6 +16,19 @@ let container: HTMLDivElement;
 let root: Root;
 let editor: Editor;
 
+function selectText(text: string) {
+  let position = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (position < 0 && node.isText && node.text === text) position = pos + 1;
+  });
+  editor.commands.setTextSelection(position);
+}
+
+function setContent(content: string, caretText: string) {
+  editor.commands.setContent(content);
+  selectText(caretText);
+}
+
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
@@ -24,11 +37,7 @@ beforeEach(() => {
     extensions: [StarterKit, ListStyle],
     content: "<ul><li><p>item</p></li></ul>",
   });
-  let position = -1;
-  editor.state.doc.descendants((node, pos) => {
-    if (position < 0 && node.isText && node.text === "item") position = pos + 1;
-  });
-  editor.commands.setTextSelection(position);
+  selectText("item");
 });
 
 afterEach(async () => {
@@ -120,5 +129,46 @@ describe("ListFormatControl (PAR-58)", () => {
       'button[aria-label="List format"]',
     );
     expect(trigger?.disabled).toBe(true);
+  });
+});
+
+describe("ListFormatControl (PAR-59)", () => {
+  it("offers the multilevel format and a start value for an ordered list", async () => {
+    setContent("<ol><li><p>outer</p><ol><li><p>child</p></li></ol></li></ol>", "outer");
+    await mount();
+    const trigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="List format"]',
+    );
+    if (!trigger) throw new Error("no list format trigger");
+    await click(trigger);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    if (!dialog) throw new Error("no list format panel");
+
+    const multilevel = dialog.querySelector<HTMLButtonElement>(
+      'button[aria-label="1.1, 1.2, 1.3"]',
+    );
+    await click(multilevel);
+    const json = editor.getJSON() as SentenceDocument;
+    const outer = json.content[0];
+    const nested = outer?.content?.[0]?.content?.[1];
+    expect(outer?.attrs?.numberFormat).toBe("multilevel");
+    expect(nested?.attrs?.numberFormat).toBe("multilevel");
+
+    await click(trigger);
+    const startInput = document.querySelector<HTMLInputElement>(
+      '[role="dialog"] input[aria-label="Start at"]',
+    );
+    if (!startInput) throw new Error("no start input");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(startInput, "5");
+      startInput.dispatchEvent(new Event("input", { bubbles: true }));
+      startInput.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect((editor.getJSON() as SentenceDocument).content[0]?.attrs?.start).toBe(5);
+    expect(editor.getHTML()).toContain('start="5"');
   });
 });

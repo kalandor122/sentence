@@ -364,7 +364,7 @@ function liftSelectedItems(
   const items = listItems(list);
   const start = Number(list.attrs.start ?? 1);
   // CSS numbers an <ol> from its start, and the LaTeX export keeps a start of
-  // 0 with \setcounter{enumi}{-1}, so 0 is a number to continue from, not an
+  // 0 with enumitem's [start=0], so 0 is a number to continue from, not an
   // absent one.
   const baseStart = Number.isSafeInteger(start) ? start : 1;
 

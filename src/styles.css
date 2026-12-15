@@ -1802,6 +1802,12 @@ button:disabled {
   content: counter(list-item, upper-roman) ". ";
 }
 
+/* Word's multilevel format prints 1, 1.1, 1.1.1: counters() joins the nested
+   list-item counters with dots, matching the LaTeX labels the exporter writes. */
+.sentence-editor ol[data-number-format="multilevel"] > li::marker {
+  content: counters(list-item, ".") " ";
+}
+
 .sentence-editor img {
   display: block;
   max-width: 100%;

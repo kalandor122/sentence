@@ -1,6 +1,6 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import { formatListLength, normalizeListLayout } from "../lib/listLayout";
 import type { ListBulletStyle, ListLabelAlign, ListNumberFormat } from "../lib/types";
 
@@ -51,6 +51,33 @@ function layoutAttributes() {
   };
 }
 
+function multilevelInheritTargets(
+  doc: PMNode,
+): Array<{ pos: number; attrs: Record<string, unknown> }> {
+  const targets: Array<{ pos: number; attrs: Record<string, unknown> }> = [];
+  const visit = (parent: PMNode, parentMultilevel: boolean, contentStart: number) => {
+    parent.forEach((child, offset) => {
+      const pos = contentStart + offset;
+      const childMultilevel =
+        child.type.name === "orderedList" && child.attrs.numberFormat === "multilevel";
+      const inherited =
+        child.type.name === "orderedList" &&
+        child.attrs.numberFormat == null &&
+        parentMultilevel;
+      if (inherited) {
+        targets.push({ pos, attrs: child.attrs });
+      }
+      visit(
+        child,
+        child.type.name === "orderedList" ? childMultilevel || inherited : parentMultilevel,
+        pos + 1,
+      );
+    });
+  };
+  visit(doc, false, 0);
+  return targets;
+}
+
 /**
  * Word's Define New Number Format, for the list the cursor sits in. The choice
  * lives on the list node as `bullet` / `numberFormat`, and the indent and
@@ -91,6 +118,30 @@ export const ListStyle = Extension.create({
       },
     ];
   },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey("sentenceListMultilevelInherit"),
+        appendTransaction(transactions, _oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null;
+          const targets = multilevelInheritTargets(newState.doc);
+          if (targets.length === 0) return null;
+          // A sublist indented after choosing 1.1 starts with no format of its
+          // own; it belongs to the same multilevel list definition, so carry
+          // the format down as soon as the list appears.
+          const tr = newState.tr;
+          for (const target of targets) {
+            tr.setNodeMarkup(target.pos, undefined, {
+              ...target.attrs,
+              numberFormat: "multilevel",
+            });
+          }
+          return tr;
+        },
+      }),
+    ];
+  },
 });
 
 export const BULLET_CHOICES: Array<{ style: ListBulletStyle; glyph: string; label: string }> = [
@@ -110,6 +161,7 @@ export const NUMBER_CHOICES: Array<{
   { format: "upper-alpha", sample: "A.", label: "A, B, C" },
   { format: "lower-roman", sample: "i.", label: "i, ii, iii" },
   { format: "upper-roman", sample: "I.", label: "I, II, III" },
+  { format: "multilevel", sample: "1.1", label: "1.1, 1.2, 1.3" },
 ];
 
 function isListNode(node: PMNode): boolean {
@@ -124,6 +176,7 @@ export interface ListStyleState {
   labelSep: number | null;
   labelWidth: number | null;
   labelAlign: ListLabelAlign | null;
+  start: number;
   pos: number;
   attrs: Record<string, unknown>;
 }
@@ -132,6 +185,7 @@ function stateAt(node: PMNode, pos: number): ListStyleState {
   const bullet = node.attrs.bullet;
   const numberFormat = node.attrs.numberFormat;
   const layout = normalizeListLayout(node.attrs);
+  const rawStart = Number(node.attrs.start ?? 1);
   return {
     type: node.type.name as "bulletList" | "orderedList",
     bullet:
@@ -140,13 +194,15 @@ function stateAt(node: PMNode, pos: number): ListStyleState {
       numberFormat === "lower-alpha" ||
       numberFormat === "upper-alpha" ||
       numberFormat === "lower-roman" ||
-      numberFormat === "upper-roman"
+      numberFormat === "upper-roman" ||
+      numberFormat === "multilevel"
         ? numberFormat
         : "arabic",
     leftMargin: layout.leftMargin,
     labelSep: layout.labelSep,
     labelWidth: layout.labelWidth,
     labelAlign: layout.labelAlign,
+    start: Number.isSafeInteger(rawStart) ? rawStart : 1,
     pos,
     attrs: node.attrs,
   };
@@ -173,6 +229,7 @@ export function setListStyle(
   patch: {
     bullet?: ListBulletStyle;
     numberFormat?: ListNumberFormat;
+    start?: number;
     leftMargin?: number | null;
     labelSep?: number | null;
     labelWidth?: number | null;
@@ -185,10 +242,31 @@ export function setListStyle(
   const { state, view } = editor;
   const merged = { ...current.attrs, ...patch };
   const layout = normalizeListLayout(merged);
-  view.dispatch(
-    state.tr.setNodeMarkup(current.pos, undefined, {
-      ...merged,
-      ...layout,
-    }),
-  );
+  const tr = state.tr.setNodeMarkup(current.pos, undefined, {
+    ...merged,
+    ...layout,
+  });
+  // Word's multilevel format is a list-level definition covering every level,
+  // so choosing 1.1 on a list carries the format into its nested sublists.
+  if (current.type === "orderedList" && patch.numberFormat === "multilevel") {
+    const list = state.doc.nodeAt(current.pos);
+    if (list) {
+      const end = current.pos + list.nodeSize;
+      const nested: Array<{ pos: number; attrs: Record<string, unknown> }> = [];
+      state.doc.descendants((node, pos) => {
+        if (pos <= current.pos || pos >= end) {
+          return pos < end && pos + node.nodeSize > current.pos;
+        }
+        if (node.type.name === "orderedList") nested.push({ pos, attrs: node.attrs });
+        return true;
+      });
+      for (const target of nested.reverse()) {
+        tr.setNodeMarkup(target.pos, undefined, {
+          ...target.attrs,
+          numberFormat: "multilevel",
+        });
+      }
+    }
+  }
+  view.dispatch(tr);
 }
