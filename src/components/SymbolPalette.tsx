@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
 import { TEXT_SYMBOLS } from "../lib/latex";
+import { SPECIAL_TEXT_CHARACTERS } from "../lib/specialCharacters";
 
 /**
  * Word's Insert ▸ Symbol palette: a compact popover of the Unicode symbols the
@@ -62,6 +63,7 @@ export default function SymbolPalette({
         type="button"
         className="ribbon-command wide"
         aria-label="Symbols palette"
+        title="Symbols palette"
         aria-haspopup="dialog"
         aria-expanded={open}
         disabled={disabled || !editor}
@@ -121,6 +123,29 @@ export default function SymbolPalette({
                     }}
                   >
                     {entry.symbol}
+                  </button>
+                ))}
+              </div>
+              <strong>Special characters</strong>
+              <div
+                className="special-character-choices"
+                role="group"
+                aria-label="Special characters"
+              >
+                {SPECIAL_TEXT_CHARACTERS.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className="special-character-choice"
+                    aria-label={item.label}
+                    title={`${item.label} (LaTeX: ${item.latex})`}
+                    onClick={() => {
+                      editor?.chain().focus().insertContent(item.char).run();
+                      close(false);
+                    }}
+                  >
+                    <span>{item.label}</span>
+                    <span className="special-character-latex">{item.latex}</span>
                   </button>
                 ))}
               </div>

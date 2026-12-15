@@ -585,7 +585,7 @@ export interface GitHubPollResult {
 }
 
 export type EditorMode = "visual" | "source" | "split";
-export type RibbonTab = "File" | "Home" | "Insert" | "Layout" | "References" | "Review" | "Paper" | "View" | "Git";
+export type RibbonTab = "Export" | "Home" | "Insert" | "Layout" | "References" | "Review" | "Paper" | "View" | "Git";
 
 /** How the editor scales the page sheet; view state only, never exported. */
 export type ZoomMode = "pageWidth" | "wholePage" | "custom";

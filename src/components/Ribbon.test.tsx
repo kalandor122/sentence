@@ -76,6 +76,7 @@ function ribbon(
     onAcceptAllRevisions?: () => void;
     onRejectAllRevisions?: () => void;
     onOpenWordCount?: () => void;
+    compiling?: boolean;
     formattingMarks?: boolean;
     onToggleFormattingMarks?: () => void;
     onPrint?: () => void;
@@ -91,6 +92,7 @@ function ribbon(
       sectionPageNumbering={handlers.sectionPageNumbering ?? null}
       sectionStart={handlers.sectionStart ?? "nextPage"}
       tracking={false}
+      compiling={handlers.compiling ?? false}
       pendingRevisionCount={handlers.pendingRevisionCount ?? 0}
       formattingMarks={handlers.formattingMarks ?? false}
       editorVersion={1}
@@ -194,16 +196,147 @@ function button(dialogElement: HTMLElement, label: string): HTMLButtonElement {
   return match;
 }
 
-describe("printing from the File tab (PAR-70)", () => {
-  it("offers Print on the File tab", async () => {
+describe("printing from the Export tab (PAR-70)", () => {
+  it("offers Print on the Export tab", async () => {
     const onPrint = vi.fn();
-    await mount(ribbon(makeEditor(), "File", { onPrint }));
+    await mount(ribbon(makeEditor(), "Export", { onPrint }));
     const printButton = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
       (element) => element.textContent?.trim() === "Print",
     );
     if (!printButton) throw new Error("no Print button");
     await click(printButton);
     expect(onPrint).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Export tab information (MORE-15)", () => {
+  it("keeps the export subset note behind an info popover instead of a prose group", async () => {
+    await mount(ribbon(makeEditor(), "Export"));
+    const groupLabels = [...document.querySelectorAll(".ribbon-group > span")].map(
+      (span) => span.textContent,
+    );
+    expect(groupLabels).not.toContain("Supported subset");
+    const info = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Export format details"]',
+    );
+    if (!info) throw new Error("no export format details button");
+    await click(info);
+    const panel = document.querySelector<HTMLElement>(
+      '[role="dialog"][aria-label="Export format details"]',
+    );
+    expect(panel?.parentElement).toBe(document.body);
+    expect(panel?.textContent).toMatch(/Headings, paragraphs/);
+  });
+});
+
+describe("two-row ribbon layout and pinned Compile (UX-01)", () => {
+  it("lays Home out in two rows with Styles before Tabs and Links", async () => {
+    await mount(ribbon(makeEditor(), "Home"));
+    const rows = [...document.querySelectorAll(".ribbon-content > .ribbon-row")];
+    expect(rows).toHaveLength(2);
+    const rowLabels = rows.map((row) =>
+      [...row.querySelectorAll(":scope > .ribbon-group > span")].map((span) => span.textContent),
+    );
+    expect(rowLabels[0]).toContain("Styles");
+    expect(rowLabels[1]).toEqual(expect.arrayContaining(["Paragraph", "Tabs", "Links"]));
+    const labels = [...document.querySelectorAll(".ribbon-group > span")].map(
+      (span) => span.textContent,
+    );
+    expect(labels.indexOf("Styles")).toBeLessThan(labels.indexOf("Tabs"));
+    expect(labels.indexOf("Styles")).toBeLessThan(labels.indexOf("Links"));
+  });
+
+  it("pins one Compile button in the ribbon header on every tab", async () => {
+    const tabs: RibbonTab[] = [
+      "Export",
+      "Home",
+      "Insert",
+      "Layout",
+      "References",
+      "Review",
+      "Paper",
+      "View",
+      "Git",
+    ];
+    for (const tab of tabs) {
+      await mount(ribbon(makeEditor(), tab));
+      const header = document.querySelector(".ribbon-header");
+      const content = document.querySelector(".ribbon-content");
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>(".compile-button")];
+      expect(buttons).toHaveLength(1);
+      expect(header?.contains(buttons[0])).toBe(true);
+      expect(content?.contains(buttons[0])).toBe(false);
+      expect(buttons[0].textContent?.trim()).toBe("Compile");
+      expect(buttons[0].title).toBe("Compile PDF");
+    }
+  });
+
+  it("disables Compile and reports Typesetting while compiling", async () => {
+    await mount(ribbon(makeEditor(), "Home", { compiling: true }));
+    const compile = document.querySelector<HTMLButtonElement>(".ribbon-compile");
+    if (!compile) throw new Error("no Compile button");
+    expect(compile.disabled).toBe(true);
+    expect(compile.textContent).toContain("Typesetting…");
+    expect(compile.getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("portals colour palettes to the viewport outside the tab content", async () => {
+    await mount(ribbon(makeEditor(), "Home"));
+    const trigger = document.querySelector<HTMLButtonElement>(
+      '.color-menu button[aria-haspopup="menu"]',
+    );
+    if (!trigger) throw new Error("no colour trigger");
+    await click(trigger);
+    const popover = document.querySelector<HTMLElement>(".color-popover");
+    if (!popover) throw new Error("no colour popover");
+    expect(popover.parentElement).toBe(document.body);
+    expect(popover.style.position).toBe("fixed");
+    expect(document.querySelector(".ribbon-content")?.contains(popover)).toBe(false);
+    const backdrop = document.querySelector<HTMLElement>(".color-backdrop");
+    await click(backdrop);
+    expect(document.querySelector(".color-popover")).toBeNull();
+  });
+});
+
+describe("Insert and Layout group taxonomy (CORE-10/CORE-11)", () => {
+  it("groups Insert commands by intent", async () => {
+    await mount(ribbon(makeEditor(), "Insert"));
+    const groupLabels = [...document.querySelectorAll(".ribbon-group > span")].map(
+      (span) => span.textContent,
+    );
+    expect(groupLabels).toContain("Illustrations");
+    expect(groupLabels).toContain("Symbols");
+    expect(groupLabels).not.toContain("Media");
+    expect(groupLabels).not.toContain("Special characters");
+    expect(groupLabels.filter((label) => label === "Symbols")).toHaveLength(1);
+    const textGroup = [...document.querySelectorAll(".ribbon-group")].find(
+      (group) => group.querySelector(":scope > span")?.textContent === "Text",
+    );
+    expect(textGroup?.querySelector('[aria-label="Insert text from file"]')).not.toBeNull();
+    expect(textGroup?.querySelector('[aria-label="Drop cap lines"]')).not.toBeNull();
+    expect(textGroup?.querySelector('button span')?.textContent).toBe("Date & time");
+  });
+
+  it("labels Layout columns and text flow unambiguously", async () => {
+    await mount(ribbon(makeEditor(), "Layout"));
+    const groupLabels = [...document.querySelectorAll(".ribbon-group > span")].map(
+      (span) => span.textContent,
+    );
+    expect(groupLabels).toContain("Columns");
+    expect(groupLabels).toContain("Text flow");
+    expect(groupLabels).not.toContain("Hyphenation");
+    const columnsSelect = document.querySelector<HTMLSelectElement>(
+      'select[aria-label="Columns"]',
+    );
+    expect(
+      columnsSelect?.closest(".ribbon-group")?.querySelector(":scope > span")?.textContent,
+    ).toBe("Columns");
+    const justify = document.querySelector<HTMLSelectElement>(
+      'select[aria-label="Justification"]',
+    );
+    expect(justify?.closest(".ribbon-group")?.querySelector(":scope > span")?.textContent).toBe(
+      "Text flow",
+    );
   });
 });
 
@@ -254,6 +387,26 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
     expect(onSectionMarginsChange).not.toHaveBeenCalled();
   });
 
+  it("edits header, footer and watermark settings in the Page Setup dialog", async () => {
+    const onSettingsChange = vi.fn();
+    await mount(ribbon(null, "Layout", { onSettingsChange }));
+    await click(launcher("Page setup settings"));
+    const panel = dialog();
+    await change(field(panel, "Header distance"), "40");
+    await change(field(panel, "Footer distance"), "45");
+    await change(field(panel, "Watermark text"), "DRAFT");
+    await change(field(panel, "Watermark scale"), "2");
+    await change(field(panel, "Watermark colour"), "red");
+    await click(button(panel, "OK"));
+    expect(onSettingsChange).toHaveBeenCalledWith({
+      headerDistance: 40,
+      footerDistance: 45,
+      watermark: "DRAFT",
+      watermarkScale: 2,
+      watermarkColor: "red",
+    });
+  });
+
   it("sets a later section's page number restart from the Insert tab", async () => {
     const onSectionPageNumberStartChange = vi.fn();
     await mount(
@@ -262,6 +415,7 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
         sectionPageNumbering: { index: 1, start: null },
       }),
     );
+    await click(launcher("Section page numbering"));
     const select = document.querySelector<HTMLSelectElement>(
       '[aria-label="Page numbering in this section"]',
     );
@@ -273,6 +427,7 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
     ).toBe(true);
     await change(select, "restart");
     expect(onSectionPageNumberStartChange).toHaveBeenLastCalledWith(1);
+    await press("Escape");
 
     await mount(
       ribbon(makeEditor(), "Insert", {
@@ -280,6 +435,7 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
         sectionPageNumbering: { index: 1, start: 1 },
       }),
     );
+    await click(launcher("Section page numbering"));
     const valueInput = document.querySelector<HTMLInputElement>(
       '[aria-label="Section page number start"]',
     );
@@ -287,6 +443,7 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
     expect(valueInput.disabled).toBe(false);
     await change(valueInput, "3");
     expect(onSectionPageNumberStartChange).toHaveBeenLastCalledWith(3);
+    await press("Escape");
 
     await mount(
       ribbon(makeEditor(), "Insert", {
@@ -294,6 +451,7 @@ describe("ribbon group dialog launchers (PAR-26)", () => {
         sectionPageNumbering: { index: 0, start: null },
       }),
     );
+    await click(launcher("Section page numbering"));
     expect(
       document.querySelector<HTMLSelectElement>(
         '[aria-label="Page numbering in this section"]',
@@ -436,6 +594,11 @@ describe("caption number controls (PAR-31)", () => {
   it("reports figure and table format and start changes to settings", async () => {
     const onSettingsChange = vi.fn();
     await mount(ribbon(makeEditor(), "References", { onSettingsChange }));
+    const settingsButton = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Caption settings"]',
+    );
+    if (!settingsButton) throw new Error("no Caption settings button");
+    await click(settingsButton);
     const control = (label: string) => {
       const element = document.querySelector<HTMLInputElement | HTMLSelectElement>(
         `[aria-label="${label}"]`,
@@ -540,6 +703,20 @@ describe("Insert ▸ Symbol palette (PAR-41)", () => {
     expect(
       documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
     ).toContain("\\textrightarrow{}");
+  });
+
+  it("offers special characters in the same Symbols palette", async () => {
+    const editor = makeEditor();
+    await mount(ribbon(editor, "Insert"));
+    await click(launcher("Symbols palette"));
+    const choice = dialog().querySelector<HTMLButtonElement>('[aria-label="Em dash"]');
+    if (!choice) throw new Error("no Em dash choice");
+    await click(choice);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(editor.getText()).toContain("\u2014");
+    expect(
+      documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
+    ).toContain("---");
   });
 });
 
@@ -660,7 +837,8 @@ describe("formatting marks toggle (PAR-69)", () => {
 describe("table of contents depth and title controls (PAR-30)", () => {
   it("edits the contents depth and title from the References tab", async () => {
     const onSettingsChange = vi.fn();
-    await mount(ribbon(null, "References", { onSettingsChange }));
+    await mount(ribbon(makeEditor(), "References", { onSettingsChange }));
+    await click(launcher("Table of contents settings"));
     const depth = document.querySelector<HTMLSelectElement>('[aria-label="Contents depth"]');
     expect(depth?.value).toBe("3");
     await change(depth!, "1");
@@ -673,10 +851,11 @@ describe("table of contents depth and title controls (PAR-30)", () => {
 
   it("shows the untouched class default for a report", async () => {
     await mount(
-      ribbon(null, "References", {
+      ribbon(makeEditor(), "References", {
         settings: { ...DEFAULT_SETTINGS, documentClass: "report" },
       }),
     );
+    await click(launcher("Table of contents settings"));
     expect(
       document.querySelector<HTMLSelectElement>('[aria-label="Contents depth"]')?.value,
     ).toBe("2");

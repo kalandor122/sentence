@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   AlignCenter,
   AlignJustify,
@@ -26,11 +27,13 @@ import {
   Image,
   IndentDecrease,
   IndentIncrease,
+  Info,
   Italic,
   Link2,
   List,
   ListOrdered,
   ListTree,
+  LoaderCircle,
   MessageSquareText,
   Monitor,
   MoveHorizontal,
@@ -45,6 +48,7 @@ import {
   SeparatorHorizontal,
   SeparatorVertical,
   Sigma,
+  SlidersHorizontal,
   SpellCheck,
   SquareSplitHorizontal,
   Strikethrough,
@@ -64,7 +68,6 @@ import {
 } from "lucide-react";
 import IconButton from "./IconButton";
 import ImageToolbar from "./ImageToolbar";
-import { DEFAULT_FOOTER_DISTANCE, DEFAULT_HEADER_DISTANCE } from "../lib/defaults";
 import { PAGE_COLOR_OPTIONS } from "../lib/pageColor";
 import ListToolbar from "./ListToolbar";
 import TableToolbar from "./TableToolbar";
@@ -75,7 +78,6 @@ import ParagraphSpacingControl from "./ParagraphSpacingControl";
 import DropCapControl from "./DropCapControl";
 import TabStopsControl from "./TabStopsControl";
 import ListFormatControl from "./ListFormatControl";
-import SpecialCharacterControl from "./SpecialCharacterControl";
 import SymbolPalette from "./SymbolPalette";
 import { changeIndent } from "../editor/indent";
 import {
@@ -110,7 +112,7 @@ import { nextTabIndex } from "../lib/tabKeys";
 import { defaultTocDepth } from "../lib/latex";
 import { MAX_ZOOM_PERCENT, MIN_ZOOM_PERCENT, clampZoomPercent } from "../lib/zoom";
 
-const TABS: RibbonTab[] = ["File", "Home", "Insert", "Layout", "References", "Review", "Paper", "View", "Git"];
+const TABS: RibbonTab[] = ["Export", "Home", "Insert", "Layout", "References", "Review", "Paper", "View", "Git"];
 
 const LANGUAGE_OPTIONS: { value: ProjectSettings["language"]; label: string }[] = [
   { value: "english", label: "English" },
@@ -123,15 +125,6 @@ const LANGUAGE_OPTIONS: { value: ProjectSettings["language"]; label: string }[] 
   { value: "swedish", label: "Swedish" },
   { value: "danish", label: "Danish" },
   { value: "norsk", label: "Norwegian" },
-];
-
-const WATERMARK_COLORS: { value: ProjectSettings["watermarkColor"]; label: string }[] = [
-  { value: "gray", label: "Gray" },
-  { value: "lightgray", label: "Light gray" },
-  { value: "red", label: "Red" },
-  { value: "blue", label: "Blue" },
-  { value: "green", label: "Green" },
-  { value: "black", label: "Black" },
 ];
 
 function ZoomCustomInput({
@@ -209,6 +202,8 @@ interface RibbonProps {
   // there is no boundary to set.
   sectionStart: SectionStart;
   tracking: boolean;
+  /** True while a PDF build runs; disables the Compile button and shows progress. */
+  compiling?: boolean;
   /** Pending tracked changes; enables Accept all and Reject all. */
   pendingRevisionCount: number;
   formattingMarks: boolean;
@@ -273,6 +268,153 @@ function RibbonGroup({
       <span>{label}</span>
       {launcher ? <div className="ribbon-group-launcher">{launcher}</div> : null}
     </div>
+  );
+}
+
+interface RibbonPopoverProps {
+  label: string;
+  title?: string;
+  text?: string;
+  icon?: ReactNode;
+  trailing?: ReactNode;
+  buttonClassName?: string;
+  disabled?: boolean;
+  panelRole: "menu" | "dialog";
+  panelLabel: string;
+  panelWidth: number;
+  panelClassName?: string;
+  children: (close: () => void) => ReactNode;
+}
+
+/**
+ * A ribbon trigger with its panel portalled to document.body. The two-row
+ * ribbon never scrolls, so panels anchor to the viewport at the trigger's
+ * rect instead of relying on the ribbon's overflow.
+ */
+function RibbonPopover({
+  label,
+  title,
+  text,
+  icon,
+  trailing,
+  buttonClassName = "ribbon-command",
+  disabled = false,
+  panelRole,
+  panelLabel,
+  panelWidth,
+  panelClassName = panelRole === "menu" ? "ribbon-menu" : "ribbon-panel",
+  children,
+}: RibbonPopoverProps) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState({ top: 0, left: 0 });
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  const close = (returnFocus = true) => {
+    setOpen(false);
+    if (returnFocus) buttonRef.current?.focus();
+  };
+
+  // The panel is portalled, so move focus into it explicitly.
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const first = panel.querySelector<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+    );
+    if (first) first.focus();
+    else panel.focus();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (panelRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={buttonClassName}
+        aria-label={label}
+        title={title ?? label}
+        aria-haspopup={panelRole}
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={(event) => {
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          const rect = event.currentTarget.getBoundingClientRect();
+          setAnchor({
+            top: rect.bottom + 6,
+            left: Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8)),
+          });
+          setOpen(true);
+        }}
+      >
+        {icon}
+        {text ? <span>{text}</span> : null}
+        {trailing}
+      </button>
+      {open
+        ? createPortal(
+            <div
+              ref={panelRef}
+              className={panelClassName}
+              role={panelRole}
+              aria-label={panelLabel}
+              tabIndex={-1}
+              style={{ top: anchor.top, left: anchor.left, width: panelWidth }}
+              onKeyDown={(event) => {
+                if (event.key !== "Tab") return;
+                const focusable = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLElement>(
+                    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+                  ),
+                );
+                if (focusable.length === 0) {
+                  event.preventDefault();
+                  return;
+                }
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                const active = document.activeElement;
+                const inside = event.currentTarget.contains(active);
+                if (event.shiftKey && (!inside || active === first)) {
+                  event.preventDefault();
+                  last.focus();
+                } else if (!event.shiftKey && (!inside || active === last)) {
+                  event.preventDefault();
+                  first.focus();
+                }
+              }}
+            >
+              {children(() => close())}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
@@ -355,6 +497,7 @@ function ColorPalette({
   onPick,
 }: ColorPaletteProps) {
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const pendingFocus = useRef<number | null>(null);
@@ -367,6 +510,15 @@ function ColorPalette({
     const items = swatches();
     if (items.length === 0) return;
     items[(index + items.length) % items.length].focus();
+  };
+
+  const openAt = (trigger: HTMLButtonElement) => {
+    const rect = trigger.getBoundingClientRect();
+    // Popover is 134px wide (5 columns); keep a small viewport gutter.
+    setAnchor({
+      top: rect.bottom + 6,
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - 142)),
+    });
   };
 
   useEffect(() => {
@@ -391,25 +543,21 @@ function ColorPalette({
   }, [open]);
 
   return (
-    <div
-      className="color-menu"
-      onBlur={(event) => {
-        if (!open) return;
-        const next = event.relatedTarget as Node | null;
-        if (next && event.currentTarget.contains(next)) return;
-        setOpen(false);
-      }}
-    >
+    <div className="color-menu">
       <button
         ref={triggerRef}
         type="button"
         className={`icon-button color-button ${activeColor ? "active" : ""}`}
         disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
+        onClick={(event) => {
+          if (!open) openAt(event.currentTarget);
+          setOpen((value) => !value);
+        }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
           event.preventDefault();
           if (!open) {
+            if (triggerRef.current) openAt(triggerRef.current);
             pendingFocus.current = event.key === "ArrowDown" ? 0 : -1;
             setOpen(true);
             return;
@@ -423,56 +571,60 @@ function ColorPalette({
         {icon}
         <span className="color-bar" style={activeColor ? { background: activeColor } : undefined} />
       </button>
-      {open ? (
-        <>
-          <div className="color-backdrop" onClick={() => setOpen(false)} />
-          <div
-            ref={popoverRef}
-            className="color-popover"
-            role="menu"
-            aria-label={label}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                event.preventDefault();
-                const index = swatches().indexOf(document.activeElement as HTMLButtonElement);
-                focusSwatch(index + (event.key === "ArrowDown" ? 1 : -1));
-              } else if (event.key === "Home" || event.key === "End") {
-                event.preventDefault();
-                focusSwatch(event.key === "Home" ? 0 : -1);
-              }
-            }}
-          >
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={!activeColor}
-              className="color-swatch none"
-              onClick={() => {
-                onPick(null);
-                setOpen(false);
-              }}
-            >
-              {noneLabel}
-            </button>
-            {colors.map((color) => (
-              <button
-                key={color.key}
-                type="button"
-                role="menuitemradio"
-                aria-checked={color.key === activeColor}
-                className="color-swatch"
-                style={{ background: color.key }}
-                title={color.label}
-                aria-label={color.label}
-                onClick={() => {
-                  onPick(color.key);
-                  setOpen(false);
+      {open
+        ? createPortal(
+            <>
+              <div className="color-backdrop" onClick={() => setOpen(false)} />
+              <div
+                ref={popoverRef}
+                className="color-popover"
+                role="menu"
+                aria-label={label}
+                style={{ position: "fixed", top: anchor.top, left: anchor.left }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const index = swatches().indexOf(document.activeElement as HTMLButtonElement);
+                    focusSwatch(index + (event.key === "ArrowDown" ? 1 : -1));
+                  } else if (event.key === "Home" || event.key === "End") {
+                    event.preventDefault();
+                    focusSwatch(event.key === "Home" ? 0 : -1);
+                  }
                 }}
-              />
-            ))}
-          </div>
-        </>
-      ) : null}
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={!activeColor}
+                  className="color-swatch none"
+                  onClick={() => {
+                    onPick(null);
+                    setOpen(false);
+                  }}
+                >
+                  {noneLabel}
+                </button>
+                {colors.map((color) => (
+                  <button
+                    key={color.key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={color.key === activeColor}
+                    className="color-swatch"
+                    style={{ background: color.key }}
+                    title={color.label}
+                    aria-label={color.label}
+                    onClick={() => {
+                      onPick(color.key);
+                      setOpen(false);
+                    }}
+                  />
+                ))}
+              </div>
+            </>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
@@ -488,6 +640,7 @@ export default function Ribbon({
   sectionPageNumbering,
   sectionStart,
   tracking,
+  compiling = false,
   pendingRevisionCount,
   formattingMarks,
   editorVersion,
@@ -543,7 +696,6 @@ export default function Ribbon({
   const disabled = !editor;
   const noteTotals = useMemo(() => noteCounts(editor), [editor, editorVersion]);
   const tableText = useMemo(() => tableTextTarget(editor), [editor, editorVersion]);
-  const watermarkOn = (settings.watermark ?? "").trim().length > 0;
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
   // there rather than inserting a block that would vanish from the PDF. A table
@@ -612,29 +764,42 @@ export default function Ribbon({
 
   return (
     <section className="ribbon" aria-label="Document commands">
-      <nav className="ribbon-tabs" aria-label="Ribbon tabs" role="tablist">
-        {TABS.map((tab, index) => {
-          const selected = activeTab === tab;
-          const tabId = `ribbon-tab-${tab.toLowerCase()}`;
-          return (
-            <button
-              key={tab}
-              ref={(element) => { tabRefs.current[index] = element; }}
-              id={tabId}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              aria-controls="ribbon-tabpanel"
-              className={selected ? "active" : ""}
-              onClick={() => onTabChange(tab)}
-              onKeyDown={(event) => handleTabKeyDown(event, index)}
-            >
-              {tab}
-            </button>
-          );
-        })}
-      </nav>
+      <div className="ribbon-header">
+        <nav className="ribbon-tabs" aria-label="Ribbon tabs" role="tablist">
+          {TABS.map((tab, index) => {
+            const selected = activeTab === tab;
+            const tabId = `ribbon-tab-${tab.toLowerCase()}`;
+            return (
+              <button
+                key={tab}
+                ref={(element) => { tabRefs.current[index] = element; }}
+                id={tabId}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                tabIndex={selected ? 0 : -1}
+                aria-controls="ribbon-tabpanel"
+                className={selected ? "active" : ""}
+                onClick={() => onTabChange(tab)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                {tab}
+              </button>
+            );
+          })}
+        </nav>
+        <button
+          type="button"
+          className="compile-button ribbon-compile"
+          title="Compile PDF"
+          onClick={onCompile}
+          disabled={compiling}
+          aria-busy={compiling || undefined}
+        >
+          {compiling ? <LoaderCircle className="spin" size={16} /> : <Download size={16} />}
+          {compiling ? "Typesetting…" : "Compile"}
+        </button>
+      </div>
 
       <TableToolbar editor={editor} />
       <ImageToolbar editor={editor} columns={settings.columns} />
@@ -647,8 +812,8 @@ export default function Ribbon({
         id="ribbon-tabpanel"
         aria-labelledby={`ribbon-tab-${activeTab.toLowerCase()}`}
       >
-        {activeTab === "File" ? (
-          <>
+        {activeTab === "Export" ? (
+          <div className="ribbon-row">
             <RibbonGroup label="Print">
               <button
                 type="button"
@@ -674,19 +839,30 @@ export default function Ribbon({
                 <FileText size={17} />
                 <span>Markdown (.md)</span>
               </button>
+              <RibbonPopover
+                label="Export format details"
+                title="What each export preserves"
+                icon={<Info size={17} />}
+                buttonClassName="icon-button"
+                panelRole="dialog"
+                panelLabel="Export format details"
+                panelWidth={340}
+              >
+                {() => (
+                  <p className="export-note">
+                    Headings, paragraphs, styled text, links, lists, quotes, code, tables and images
+                    are preserved. Math, citations, notes and cross-references stay as readable text;
+                    page breaks and contents are omitted.
+                  </p>
+                )}
+              </RibbonPopover>
             </RibbonGroup>
-            <RibbonGroup label="Supported subset">
-              <p className="export-note">
-                Headings, paragraphs, styled text, links, lists, quotes, code, tables and images
-                are preserved. Math, citations, notes and cross-references stay as readable text;
-                page breaks and contents are omitted.
-              </p>
-            </RibbonGroup>
-          </>
+          </div>
         ) : null}
 
         {activeTab === "Home" ? (
           <>
+            <div className="ribbon-row">
             <RibbonGroup label="Undo">
               <IconButton
                 label="Undo (Ctrl+Z)"
@@ -817,6 +993,33 @@ export default function Ribbon({
                 <Code2 size={18} />
               </IconButton>
             </RibbonGroup>
+            <RibbonGroup label="Styles">
+              <select
+                className="ribbon-select style-select"
+                value={styleValue(editor)}
+                disabled={disabled}
+                onChange={(event) => applyStyle(editor, event.target.value as ParagraphStyleKey)}
+                aria-label="Paragraph style"
+              >
+                {PARAGRAPH_STYLES.map((style) => (
+                  <option key={style.key} value={style.key}>
+                    {style.label}
+                  </option>
+                ))}
+              </select>
+              <IconButton
+                label="Modify style"
+                disabled={disabled}
+                onClick={() => {
+                  setStyleDialogKey(headingStyleAt(editor));
+                  setStyleDialogOpen(true);
+                }}
+              >
+                <Pencil size={17} />
+              </IconButton>
+            </RibbonGroup>
+            </div>
+            <div className="ribbon-row">
             <RibbonGroup
               label="Paragraph"
               launcher={
@@ -874,813 +1077,820 @@ export default function Ribbon({
                 <span>Add link</span>
               </button>
             </RibbonGroup>
-            <RibbonGroup label="Styles">
-              <select
-                className="ribbon-select style-select"
-                value={styleValue(editor)}
-                disabled={disabled}
-                onChange={(event) => applyStyle(editor, event.target.value as ParagraphStyleKey)}
-                aria-label="Paragraph style"
-              >
-                {PARAGRAPH_STYLES.map((style) => (
-                  <option key={style.key} value={style.key}>
-                    {style.label}
-                  </option>
-                ))}
-              </select>
-              <IconButton
-                label="Modify style"
-                disabled={disabled}
-                onClick={() => {
-                  setStyleDialogKey(headingStyleAt(editor));
-                  setStyleDialogOpen(true);
-                }}
-              >
-                <Pencil size={17} />
-              </IconButton>
-            </RibbonGroup>
+            </div>
           </>
         ) : null}
 
         {activeTab === "Insert" ? (
           <>
-            <RibbonGroup label="Table">
-              <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
-                <Table2 size={18} />
-                <span>Insert table</span>
-              </button>
-              <IconButton label="Delete table" disabled={!editor?.isActive("table")} onClick={() => editor?.chain().focus().deleteTable().run()}>
-                <Trash2 size={18} />
-              </IconButton>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || !tableText.table}
-                title="Convert the table at the cursor to tab-separated paragraphs"
-                onClick={() => editor && convertTableToTextInEditor(editor)}
-              >
-                <ArrowRightLeft size={18} />
-                <span>Table to text</span>
-              </button>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || !tableText.text}
-                title="Convert tab-separated paragraphs to a table"
-                onClick={() => editor && convertTextToTableInEditor(editor)}
-              >
-                <ArrowRightLeft size={18} />
-                <span>Text to table</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Media">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertImage}>
-                <Image size={18} />
-                <span>Image</span>
-              </button>
-              <IconButton label="Insert text from file" disabled={disabled || inTable} onClick={onInsertIncludeFile}>
-                <FileText size={18} />
-              </IconButton>
-            </RibbonGroup>
-            <RibbonGroup label="Drop cap">
-              <DropCapControl editor={editor} inTable={inTable} />
-            </RibbonGroup>
-            <RibbonGroup label="Mathematics">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => onInsertMath(false)}>
-                <Sigma size={18} />
-                <span>Inline equation</span>
-              </button>
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => onInsertMath(true)}>
-                <Braces size={18} />
-                <span>Equation block</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Special characters">
-              <SpecialCharacterControl editor={editor} disabled={disabled} />
-            </RibbonGroup>
-            <RibbonGroup label="Symbols">
-              <SymbolPalette editor={editor} disabled={disabled} />
-            </RibbonGroup>
-            <RibbonGroup label="References">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCitation}>
-                <BookMarked size={18} />
-                <span>Citation</span>
-              </button>
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertFootnote}>
-                <Paperclip size={18} />
-                <span>Footnote</span>
-              </button>
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertEndnote}>
-                <NotebookText size={18} />
-                <span>Endnote</span>
-              </button>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || noteTotals.footnote === 0}
-                title="Convert every footnote to an endnote"
-                onClick={() => editor && convertNotesInEditor(editor, "endnote")}
-              >
-                <ArrowRightLeft size={18} />
-                <span>Footnotes to endnotes</span>
-              </button>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || noteTotals.endnote === 0}
-                title="Convert every endnote to a footnote"
-                onClick={() => editor && convertNotesInEditor(editor, "footnote")}
-              >
-                <ArrowRightLeft size={18} />
-                <span>Endnotes to footnotes</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Text">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertDateField}>
-                <Calendar size={18} />
-                <span>Date &amp; time</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Links">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertBookmark}>
-                <Bookmark size={18} />
-                <span>Bookmark</span>
-              </button>
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertInternalLink}>
-                <Link2 size={18} />
-                <span>Internal link</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Pages">
-              <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertPageBreak}>
-                <SquareSplitHorizontal size={18} />
-                <span>Page break</span>
-              </button>
-              <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertToc}>
-                <ListTree size={18} />
-                <span>Contents</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Page number">
-              <label className="ribbon-field">
-                Format
-                <select
-                  aria-label="Page number format"
-                  value={settings.pageNumberFormat ?? "arabic"}
-                  onChange={(event) => onSettingsChange({ pageNumberFormat: event.target.value as ProjectSettings["pageNumberFormat"] })}
+            <div className="ribbon-row">
+              <RibbonGroup label="Table">
+                <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
+                  <Table2 size={18} />
+                  <span>Insert table</span>
+                </button>
+                <IconButton label="Delete table" disabled={!editor?.isActive("table")} onClick={() => editor?.chain().focus().deleteTable().run()}>
+                  <Trash2 size={18} />
+                </IconButton>
+                <RibbonPopover
+                  label="Convert"
+                  title="Convert between a table and text"
+                  text="Convert"
+                  icon={<ArrowRightLeft size={18} />}
+                  trailing={<ChevronDown size={14} />}
+                  disabled={disabled}
+                  panelRole="menu"
+                  panelLabel="Table conversion"
+                  panelWidth={200}
                 >
-                  <option value="arabic">1, 2, 3</option>
-                  <option value="roman">i, ii, iii</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Start at
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Page number start"
-                  min={1}
-                  max={9999}
-                  step={1}
-                  value={settings.pageNumberStart ?? 1}
-                  onChange={(event) => onSettingsChange({ pageNumberStart: Math.max(1, Math.min(9999, Number(event.target.value) || 1)) })}
-                />
-              </label>
-              {sectionPageNumbering ? (
-                <>
-                  <label className="ribbon-field">
-                    Section
-                    <select
-                      aria-label="Page numbering in this section"
-                      title="Continue numbering from the previous section, or restart at a number here."
-                      disabled={disabled || sectionPageNumbering.index === 0}
-                      value={sectionPageNumbering.start === null ? "continue" : "restart"}
-                      onChange={(event) =>
-                        onSectionPageNumberStartChange(
-                          event.target.value === "restart" ? (sectionPageNumbering.start ?? 1) : null,
-                        )
-                      }
+                  {(close) => (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || !tableText.table}
+                        title="Convert the table at the cursor to tab-separated paragraphs"
+                        onClick={() => {
+                          close();
+                          if (editor) convertTableToTextInEditor(editor);
+                        }}
+                      >
+                        Table to text
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || !tableText.text}
+                        title="Convert tab-separated paragraphs to a table"
+                        onClick={() => {
+                          close();
+                          if (editor) convertTextToTableInEditor(editor);
+                        }}
+                      >
+                        Text to table
+                      </button>
+                    </>
+                  )}
+                </RibbonPopover>
+              </RibbonGroup>
+              <RibbonGroup label="Illustrations">
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertImage}>
+                  <Image size={18} />
+                  <span>Image</span>
+                </button>
+              </RibbonGroup>
+              <RibbonGroup label="Mathematics">
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => onInsertMath(false)}>
+                  <Sigma size={18} />
+                  <span>Inline equation</span>
+                </button>
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={() => onInsertMath(true)}>
+                  <Braces size={18} />
+                  <span>Equation block</span>
+                </button>
+              </RibbonGroup>
+              <RibbonGroup label="Symbols">
+                <SymbolPalette editor={editor} disabled={disabled} />
+              </RibbonGroup>
+              <RibbonGroup label="Text">
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertDateField}>
+                  <Calendar size={18} />
+                  <span>Date &amp; time</span>
+                </button>
+                <IconButton label="Insert text from file" disabled={disabled || inTable} onClick={onInsertIncludeFile}>
+                  <FileText size={18} />
+                </IconButton>
+                <DropCapControl editor={editor} inTable={inTable} />
+              </RibbonGroup>
+            </div>
+            <div className="ribbon-row">
+              <RibbonGroup label="References">
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCitation}>
+                  <BookMarked size={18} />
+                  <span>Citation</span>
+                </button>
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertFootnote}>
+                  <Paperclip size={18} />
+                  <span>Footnote</span>
+                </button>
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertEndnote}>
+                  <NotebookText size={18} />
+                  <span>Endnote</span>
+                </button>
+                <RibbonPopover
+                  label="Convert notes"
+                  title="Convert between footnotes and endnotes"
+                  icon={<ArrowRightLeft size={18} />}
+                  buttonClassName="icon-button"
+                  disabled={disabled}
+                  panelRole="menu"
+                  panelLabel="Note conversions"
+                  panelWidth={210}
+                >
+                  {(close) => (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || noteTotals.footnote === 0}
+                        title="Convert every footnote to an endnote"
+                        onClick={() => {
+                          close();
+                          if (editor) convertNotesInEditor(editor, "endnote");
+                        }}
+                      >
+                        Footnotes to endnotes
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || noteTotals.endnote === 0}
+                        title="Convert every endnote to a footnote"
+                        onClick={() => {
+                          close();
+                          if (editor) convertNotesInEditor(editor, "footnote");
+                        }}
+                      >
+                        Endnotes to footnotes
+                      </button>
+                    </>
+                  )}
+                </RibbonPopover>
+              </RibbonGroup>
+              <RibbonGroup label="Links">
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertBookmark}>
+                  <Bookmark size={18} />
+                  <span>Bookmark</span>
+                </button>
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertInternalLink}>
+                  <Link2 size={18} />
+                  <span>Internal link</span>
+                </button>
+              </RibbonGroup>
+              <RibbonGroup label="Pages">
+                <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertPageBreak}>
+                  <SquareSplitHorizontal size={18} />
+                  <span>Page break</span>
+                </button>
+                <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertToc}>
+                  <ListTree size={18} />
+                  <span>Contents</span>
+                </button>
+              </RibbonGroup>
+              <RibbonGroup
+                label="Page number"
+                launcher={
+                  sectionPageNumbering ? (
+                    <RibbonPopover
+                      label="Section page numbering"
+                      title="Page numbering in this section"
+                      icon={<ArrowDownRight size={12} />}
+                      buttonClassName=""
+                      panelRole="dialog"
+                      panelLabel="Section page numbering"
+                      panelWidth={240}
                     >
-                      <option value="continue">
-                        {sectionPageNumbering.index === 0 ? "Starts document" : "Continue"}
-                      </option>
-                      <option value="restart">Restart at</option>
-                    </select>
-                  </label>
-                  <label className="ribbon-field">
-                    At
-                    <input
-                      type="number"
-                      className="ribbon-select size-select"
-                      aria-label="Section page number start"
-                      title="The page number the current section restarts at."
-                      min={1}
-                      max={9999}
-                      step={1}
-                      disabled={
-                        disabled ||
-                        sectionPageNumbering.index === 0 ||
-                        sectionPageNumbering.start === null
-                      }
-                      value={sectionPageNumbering.start ?? 1}
-                      onChange={(event) =>
-                        onSectionPageNumberStartChange(
-                          Math.max(1, Math.min(9999, Number(event.target.value) || 1)),
-                        )
-                      }
-                    />
-                  </label>
-                </>
-              ) : null}
-              <IconButton
-                label="Show page numbers as X of Y"
-                active={settings.pageNumberXOfY ?? false}
-                onClick={() => onSettingsChange({ pageNumberXOfY: !(settings.pageNumberXOfY ?? false) })}
+                      {() => (
+                        <>
+                          <label className="ribbon-field">
+                            Section
+                            <select
+                              aria-label="Page numbering in this section"
+                              title="Continue numbering from the previous section, or restart at a number here."
+                              disabled={disabled || sectionPageNumbering.index === 0}
+                              value={sectionPageNumbering.start === null ? "continue" : "restart"}
+                              onChange={(event) =>
+                                onSectionPageNumberStartChange(
+                                  event.target.value === "restart" ? (sectionPageNumbering.start ?? 1) : null,
+                                )
+                              }
+                            >
+                              <option value="continue">
+                                {sectionPageNumbering.index === 0 ? "Starts document" : "Continue"}
+                              </option>
+                              <option value="restart">Restart at</option>
+                            </select>
+                          </label>
+                          <label className="ribbon-field">
+                            At
+                            <input
+                              type="number"
+                              className="ribbon-select size-select"
+                              aria-label="Section page number start"
+                              title="The page number the current section restarts at."
+                              min={1}
+                              max={9999}
+                              step={1}
+                              disabled={
+                                disabled ||
+                                sectionPageNumbering.index === 0 ||
+                                sectionPageNumbering.start === null
+                              }
+                              value={sectionPageNumbering.start ?? 1}
+                              onChange={(event) =>
+                                onSectionPageNumberStartChange(
+                                  Math.max(1, Math.min(9999, Number(event.target.value) || 1)),
+                                )
+                              }
+                            />
+                          </label>
+                        </>
+                      )}
+                    </RibbonPopover>
+                  ) : undefined
+                }
               >
-                <Hash size={18} />
-              </IconButton>
-            </RibbonGroup>
+                <label className="ribbon-field">
+                  Format
+                  <select
+                    aria-label="Page number format"
+                    value={settings.pageNumberFormat ?? "arabic"}
+                    onChange={(event) => onSettingsChange({ pageNumberFormat: event.target.value as ProjectSettings["pageNumberFormat"] })}
+                  >
+                    <option value="arabic">1, 2, 3</option>
+                    <option value="roman">i, ii, iii</option>
+                  </select>
+                </label>
+                <label className="ribbon-field">
+                  Start at
+                  <input
+                    type="number"
+                    className="ribbon-select size-select"
+                    aria-label="Page number start"
+                    min={1}
+                    max={9999}
+                    step={1}
+                    value={settings.pageNumberStart ?? 1}
+                    onChange={(event) => onSettingsChange({ pageNumberStart: Math.max(1, Math.min(9999, Number(event.target.value) || 1)) })}
+                  />
+                </label>
+                <IconButton
+                  label="Show page numbers as X of Y"
+                  active={settings.pageNumberXOfY ?? false}
+                  onClick={() => onSettingsChange({ pageNumberXOfY: !(settings.pageNumberXOfY ?? false) })}
+                >
+                  <Hash size={18} />
+                </IconButton>
+              </RibbonGroup>
+            </div>
           </>
         ) : null}
 
         {activeTab === "Layout" ? (
           <>
-            <RibbonGroup
-              label="Page setup"
-              launcher={
+            <div className="ribbon-row">
+              <RibbonGroup
+                label="Page setup"
+                launcher={
+                  <button
+                    type="button"
+                    aria-label="Page setup settings"
+                    aria-haspopup="dialog"
+                    title="Page setup settings"
+                    onClick={() => setPageSetupDialogOpen(true)}
+                  >
+                    <ArrowDownRight size={12} />
+                  </button>
+                }
+              >
+                <label className="ribbon-field">Size<select aria-label="Paper size" value={settings.paperSize} onChange={(event) => onSettingsChange({ paperSize: event.target.value as ProjectSettings["paperSize"] })}><option value="a4paper">A4</option><option value="letterpaper">Letter</option></select></label>
+                <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
+                <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
+              </RibbonGroup>
+              <RibbonGroup label="Columns">
+                <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
+                <IconButton
+                  label="Column separator rule"
+                  active={settings.columnRule ?? false}
+                  disabled={settings.columns !== "two"}
+                  onClick={() => onSettingsChange({ columnRule: !(settings.columnRule ?? false) })}
+                >
+                  <SeparatorVertical size={18} />
+                </IconButton>
+                <label className="ribbon-field">
+                  Width
+                  <input
+                    type="number"
+                    className="ribbon-select size-select"
+                    aria-label="Column rule width"
+                    title="Width of the vertical rule between columns, in points."
+                    min={0.1}
+                    max={10}
+                    step={0.1}
+                    disabled={settings.columns !== "two" || !(settings.columnRule ?? false)}
+                    value={settings.columnRuleWidth ?? 0.5}
+                    onChange={(event) =>
+                      onSettingsChange({
+                        columnRuleWidth: Math.max(0.1, Math.min(10, Number(event.target.value) || 0.5)),
+                      })
+                    }
+                  />
+                </label>
+                <label className="ribbon-field">
+                  Gap
+                  <input
+                    type="number"
+                    className="ribbon-select size-select"
+                    aria-label="Column gap"
+                    title="Distance between columns in points; LaTeX's default is 10 pt."
+                    min={0}
+                    max={200}
+                    step={0.5}
+                    disabled={settings.columns !== "two"}
+                    value={settings.columnGap ?? 10}
+                    onChange={(event) =>
+                      onSettingsChange({
+                        columnGap: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
+                      })
+                    }
+                  />
+                </label>
+              </RibbonGroup>
+              <RibbonGroup label="Text flow">
+                <label className="ribbon-field">
+                  Language
+                  <select
+                    aria-label="Document language"
+                    title="Sets the document's babel language and hyphenation patterns; English is the class default."
+                    value={settings.language ?? "english"}
+                    onChange={(event) => onSettingsChange({ language: event.target.value as ProjectSettings["language"] })}
+                  >
+                    {LANGUAGE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="ribbon-field">
+                  Hyphenate
+                  <select
+                    aria-label="Hyphenation"
+                    title="Automatic lets TeX break long words; None forbids hyphenation."
+                    value={settings.hyphenation ?? "auto"}
+                    onChange={(event) => onSettingsChange({ hyphenation: event.target.value as ProjectSettings["hyphenation"] })}
+                  >
+                    <option value="auto">Automatic</option>
+                    <option value="none">None</option>
+                  </select>
+                </label>
+                <label className="ribbon-field">
+                  Justify
+                  <select
+                    aria-label="Justification"
+                    title="Justified stretches lines to the margin; Ragged right leaves the right edge uneven."
+                    value={settings.justification ?? "justify"}
+                    onChange={(event) => onSettingsChange({ justification: event.target.value as ProjectSettings["justification"] })}
+                  >
+                    <option value="justify">Justified</option>
+                    <option value="left">Ragged right</option>
+                  </select>
+                </label>
+              </RibbonGroup>
+            </div>
+            <div className="ribbon-row">
+              <RibbonGroup label="Background">
+                <label className="ribbon-field">
+                  Colour
+                  <select
+                    aria-label="Page colour"
+                    title="Tint every page with a design token; White leaves the paper uncoloured."
+                    value={settings.pageColor ?? "default"}
+                    onChange={(event) =>
+                      onSettingsChange({ pageColor: event.target.value as ProjectSettings["pageColor"] })
+                    }
+                  >
+                    {PAGE_COLOR_OPTIONS.map((option) => (
+                      <option key={option.key} value={option.key}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </RibbonGroup>
+              <RibbonGroup label="Breaks &amp; sections">
+                <label className="ribbon-field">
+                  Type
+                  <select
+                    aria-label="Break type"
+                    title="A column break starts the next column; in a one-column document it starts a new page."
+                    value={breakType}
+                    disabled={disabled}
+                    onChange={(event) => setBreakType(event.target.value as BreakType)}
+                  >
+                    <option value="page">Page</option>
+                    <option value="column">Column</option>
+                    <option value="continuous">Continuous</option>
+                  </select>
+                </label>
                 <button
                   type="button"
-                  aria-label="Page setup settings"
-                  aria-haspopup="dialog"
-                  title="Page setup settings"
-                  onClick={() => setPageSetupDialogOpen(true)}
+                  className="ribbon-command wide"
+                  disabled={disabled || inTable}
+                  onClick={() => onInsertBreak(breakType)}
                 >
-                  <ArrowDownRight size={12} />
+                  <Columns2 size={18} />
+                  <span>Insert break</span>
                 </button>
-              }
-            >
-              <label className="ribbon-field">Size<select aria-label="Paper size" value={settings.paperSize} onChange={(event) => onSettingsChange({ paperSize: event.target.value as ProjectSettings["paperSize"] })}><option value="a4paper">A4</option><option value="letterpaper">Letter</option></select></label>
-              <label className="ribbon-field">Margins<select aria-label="Margins" value={sectionMargins} onChange={(event) => onSectionMarginsChange(event.target.value as ProjectSettings["margins"])}><option value="normal">Normal</option><option value="narrow">Narrow</option><option value="wide">Wide</option></select></label>
-              <label className="ribbon-field">Columns<select aria-label="Columns" value={settings.columns} onChange={(event) => onSettingsChange({ columns: event.target.value as ProjectSettings["columns"] })}><option value="one">One</option><option value="two">Two</option></select></label>
-              <label className="ribbon-field">Text size<select aria-label="Text size" value={settings.fontSize} onChange={(event) => onSettingsChange({ fontSize: event.target.value as ProjectSettings["fontSize"] })}><option value="10pt">10 pt</option><option value="11pt">11 pt</option><option value="12pt">12 pt</option></select></label>
-            </RibbonGroup>
-            <RibbonGroup label="Columns">
-              <IconButton
-                label="Column separator rule"
-                active={settings.columnRule ?? false}
-                disabled={settings.columns !== "two"}
-                onClick={() => onSettingsChange({ columnRule: !(settings.columnRule ?? false) })}
-              >
-                <SeparatorVertical size={18} />
-              </IconButton>
-              <label className="ribbon-field">
-                Width
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Column rule width"
-                  title="Width of the vertical rule between columns, in points."
-                  min={0.1}
-                  max={10}
-                  step={0.1}
-                  disabled={settings.columns !== "two" || !(settings.columnRule ?? false)}
-                  value={settings.columnRuleWidth ?? 0.5}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      columnRuleWidth: Math.max(0.1, Math.min(10, Number(event.target.value) || 0.5)),
-                    })
-                  }
-                />
-              </label>
-              <label className="ribbon-field">
-                Gap
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Column gap"
-                  title="Distance between columns in points; LaTeX's default is 10 pt."
-                  min={0}
-                  max={200}
-                  step={0.5}
-                  disabled={settings.columns !== "two"}
-                  value={settings.columnGap ?? 10}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      columnGap: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
-                    })
-                  }
-                />
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Background">
-              <label className="ribbon-field">
-                Colour
-                <select
-                  aria-label="Page colour"
-                  title="Tint every page with a design token; White leaves the paper uncoloured."
-                  value={settings.pageColor ?? "default"}
-                  onChange={(event) =>
-                    onSettingsChange({ pageColor: event.target.value as ProjectSettings["pageColor"] })
-                  }
-                >
-                  {PAGE_COLOR_OPTIONS.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Hyphenation">
-              <label className="ribbon-field">
-                Language
-                <select
-                  aria-label="Document language"
-                  title="Sets the document's babel language and hyphenation patterns; English is the class default."
-                  value={settings.language ?? "english"}
-                  onChange={(event) => onSettingsChange({ language: event.target.value as ProjectSettings["language"] })}
-                >
-                  {LANGUAGE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Hyphenate
-                <select
-                  aria-label="Hyphenation"
-                  title="Automatic lets TeX break long words; None forbids hyphenation."
-                  value={settings.hyphenation ?? "auto"}
-                  onChange={(event) => onSettingsChange({ hyphenation: event.target.value as ProjectSettings["hyphenation"] })}
-                >
-                  <option value="auto">Automatic</option>
-                  <option value="none">None</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Justify
-                <select
-                  aria-label="Justification"
-                  title="Justified stretches lines to the margin; Ragged right leaves the right edge uneven."
-                  value={settings.justification ?? "justify"}
-                  onChange={(event) => onSettingsChange({ justification: event.target.value as ProjectSettings["justification"] })}
-                >
-                  <option value="justify">Justified</option>
-                  <option value="left">Ragged right</option>
-                </select>
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Breaks">
-              <label className="ribbon-field">
-                Type
-                <select
-                  aria-label="Break type"
-                  title="A column break starts the next column; in a one-column document it starts a new page."
-                  value={breakType}
-                  disabled={disabled}
-                  onChange={(event) => setBreakType(event.target.value as BreakType)}
-                >
-                  <option value="page">Page</option>
-                  <option value="column">Column</option>
-                  <option value="continuous">Continuous</option>
-                </select>
-              </label>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || inTable}
-                onClick={() => onInsertBreak(breakType)}
-              >
-                <Columns2 size={18} />
-                <span>Insert break</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Sections">
-              <label className="ribbon-field">
-                Start
-                <select
-                  aria-label="Section start"
-                  title="Where the section after a break begins: a new page, continuously, or on an odd or even page."
-                  value={sectionStart}
-                  disabled={disabled || inTable || !canChooseSectionStart}
-                  onChange={(event) => onSectionStartChange(event.target.value as SectionStart)}
-                >
-                  <option value="nextPage">New page</option>
-                  <option value="continuous">Continuous</option>
-                  <option value="odd">Odd page</option>
-                  <option value="even">Even page</option>
-                </select>
-              </label>
-              <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertSectionBreak}>
-                <SeparatorHorizontal size={18} />
-                <span>Section break</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Document">
-              <label className="ribbon-field">Type<select aria-label="Document class" value={settings.documentClass} onChange={(event) => onSettingsChange({ documentClass: event.target.value as ProjectSettings["documentClass"] })}><option value="article">Article</option><option value="report">Report</option><option value="book">Book</option></select></label>
-              <IconButton label="Toggle line numbers" active={settings.lineNumbers} onClick={() => onSettingsChange({ lineNumbers: !settings.lineNumbers })}>
-                <ListOrdered size={18} />
-              </IconButton>
-              <label className="ribbon-field">
-                Numbering
-                <select
-                  aria-label="Line number restart"
-                  title="Continuous numbers run through the document; restart each section goes back to 1 at every section."
-                  value={settings.lineNumberRestart ?? "continuous"}
-                  disabled={!settings.lineNumbers}
-                  onChange={(event) => onSettingsChange({ lineNumberRestart: event.target.value as ProjectSettings["lineNumberRestart"] })}
-                >
-                  <option value="continuous">Continuous</option>
-                  <option value="eachSection">Restart each section</option>
-                </select>
-              </label>
-              <IconButton label="Document properties" active={inspectorOpen} onClick={onToggleInspector}>
-                <PanelRight size={18} />
-              </IconButton>
-            </RibbonGroup>
-            <RibbonGroup label="Header & footer">
-              <label className="ribbon-field">
-                Header
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Header distance"
-                  title="Distance from the text body edge up to the header (geometry headsep); 25 pt is the LaTeX default."
-                  min={0}
-                  max={200}
-                  step={1}
-                  value={settings.headerDistance ?? DEFAULT_HEADER_DISTANCE}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      headerDistance: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
-                    })
-                  }
-                />
-              </label>
-              <label className="ribbon-field">
-                Footer
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Footer distance"
-                  title="Distance from the text body edge down to the footer (geometry footskip); 30 pt is the LaTeX default."
-                  min={0}
-                  max={200}
-                  step={1}
-                  value={settings.footerDistance ?? DEFAULT_FOOTER_DISTANCE}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      footerDistance: Math.max(0, Math.min(200, Number(event.target.value) || 0)),
-                    })
-                  }
-                />
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Watermark">
-              <label className="ribbon-field">
-                Text
-                <input
-                  className="ribbon-select label-select"
-                  aria-label="Watermark text"
-                  title="Text printed diagonally on every page; clear it to remove the watermark."
-                  placeholder="None"
-                  value={settings.watermark ?? ""}
-                  onChange={(event) => onSettingsChange({ watermark: event.target.value })}
-                />
-              </label>
-              <label className="ribbon-field">
-                Scale
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Watermark scale"
-                  title="Watermark size relative to the default 1x."
-                  min={0.1}
-                  max={5}
-                  step={0.1}
-                  disabled={!watermarkOn}
-                  value={settings.watermarkScale ?? 1}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      watermarkScale: Math.max(0.1, Math.min(5, Number(event.target.value) || 1)),
-                    })
-                  }
-                />
-              </label>
-              <label className="ribbon-field">
-                Colour
-                <select
-                  className="ribbon-select"
-                  aria-label="Watermark colour"
-                  disabled={!watermarkOn}
-                  value={settings.watermarkColor ?? "gray"}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      watermarkColor: event.target.value as ProjectSettings["watermarkColor"],
-                    })
-                  }
-                >
-                  {WATERMARK_COLORS.map((color) => (
-                    <option key={color.value} value={color.value}>
-                      {color.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </RibbonGroup>
+                <label className="ribbon-field">
+                  Start
+                  <select
+                    aria-label="Section start"
+                    title="Where the section after a break begins: a new page, continuously, or on an odd or even page."
+                    value={sectionStart}
+                    disabled={disabled || inTable || !canChooseSectionStart}
+                    onChange={(event) => onSectionStartChange(event.target.value as SectionStart)}
+                  >
+                    <option value="nextPage">New page</option>
+                    <option value="continuous">Continuous</option>
+                    <option value="odd">Odd page</option>
+                    <option value="even">Even page</option>
+                  </select>
+                </label>
+                <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertSectionBreak}>
+                  <SeparatorHorizontal size={18} />
+                  <span>Section break</span>
+                </button>
+              </RibbonGroup>
+              <RibbonGroup label="Document">
+                <label className="ribbon-field">Type<select aria-label="Document class" value={settings.documentClass} onChange={(event) => onSettingsChange({ documentClass: event.target.value as ProjectSettings["documentClass"] })}><option value="article">Article</option><option value="report">Report</option><option value="book">Book</option></select></label>
+                <IconButton label="Toggle line numbers" active={settings.lineNumbers} onClick={() => onSettingsChange({ lineNumbers: !settings.lineNumbers })}>
+                  <ListOrdered size={18} />
+                </IconButton>
+                <label className="ribbon-field">
+                  Numbering
+                  <select
+                    aria-label="Line number restart"
+                    title="Continuous numbers run through the document; restart each section goes back to 1 at every section."
+                    value={settings.lineNumberRestart ?? "continuous"}
+                    disabled={!settings.lineNumbers}
+                    onChange={(event) => onSettingsChange({ lineNumberRestart: event.target.value as ProjectSettings["lineNumberRestart"] })}
+                  >
+                    <option value="continuous">Continuous</option>
+                    <option value="eachSection">Restart each section</option>
+                  </select>
+                </label>
+                <IconButton label="Document properties" active={inspectorOpen} onClick={onToggleInspector}>
+                  <PanelRight size={18} />
+                </IconButton>
+              </RibbonGroup>
+            </div>
           </>
         ) : null}
 
         {activeTab === "References" ? (
           <>
-            <RibbonGroup label="Citations">
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCitation}>
-                <BookMarked size={18} />
-                <span>Insert citation</span>
-              </button>
-              <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCrossReference}>
-                <Link2 size={18} />
-                <span>Cross-reference</span>
-              </button>
-            </RibbonGroup>
-            <RibbonGroup label="Footnotes">
-              <label className="ribbon-field">
-                Format
-                <select
-                  className="ribbon-select"
-                  aria-label="Footnote number format"
-                  title="How footnote markers print: 1, a, A, i or I."
-                  value={settings.footnoteNumberFormat ?? "arabic"}
+            <div className="ribbon-row">
+              <RibbonGroup label="Citations">
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCitation}>
+                  <BookMarked size={18} />
+                  <span>Insert citation</span>
+                </button>
+                <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertCrossReference}>
+                  <Link2 size={18} />
+                  <span>Cross-reference</span>
+                </button>
+                <label className="ribbon-field">
+                  Style
+                  <select
+                    aria-label="Citation style"
+                    title="How in-text citations and the reference list are set."
+                    value={settings.citationStyle ?? "numeric"}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      onSettingsChange({ citationStyle: event.target.value as ProjectSettings["citationStyle"] })
+                    }
+                  >
+                    <option value="numeric">Numeric [1]</option>
+                    <option value="apa">APA (Author, 2020)</option>
+                    <option value="harvard">Harvard (Author 2020)</option>
+                    <option value="ieee">IEEE [1]</option>
+                    <option value="mla">MLA (Author)</option>
+                    <option value="chicago">Chicago (Author–Date)</option>
+                  </select>
+                </label>
+              </RibbonGroup>
+              <RibbonGroup label="Footnotes">
+                <label className="ribbon-field">
+                  Format
+                  <select
+                    className="ribbon-select"
+                    aria-label="Footnote number format"
+                    title="How footnote markers print: 1, a, A, i or I."
+                    value={settings.footnoteNumberFormat ?? "arabic"}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      onSettingsChange({
+                        footnoteNumberFormat: event.target
+                          .value as ProjectSettings["footnoteNumberFormat"],
+                      })
+                    }
+                  >
+                    <option value="arabic">1, 2, 3</option>
+                    <option value="lower-alpha">a, b, c</option>
+                    <option value="upper-alpha">A, B, C</option>
+                    <option value="lower-roman">i, ii, iii</option>
+                    <option value="upper-roman">I, II, III</option>
+                  </select>
+                </label>
+                <label className="ribbon-field">
+                  Restart
+                  <select
+                    className="ribbon-select"
+                    aria-label="Footnote number restart"
+                    title="Continuous numbers run through the document; restart each page goes back to 1 on every page."
+                    value={settings.footnoteNumberRestart ?? "continuous"}
+                    disabled={disabled}
+                    onChange={(event) =>
+                      onSettingsChange({
+                        footnoteNumberRestart: event.target
+                          .value as ProjectSettings["footnoteNumberRestart"],
+                      })
+                    }
+                  >
+                    <option value="continuous">Continuous</option>
+                    <option value="eachPage">Restart each page</option>
+                  </select>
+                </label>
+              </RibbonGroup>
+              <RibbonGroup label="Labels">
+                <label className="ribbon-field">
+                  Label
+                  <input
+                    className="ribbon-select label-select"
+                    aria-label={labelTargetName ? `${labelTargetName} label` : "Label"}
+                    title="A label is the target a cross-reference points at."
+                    value={activeLabel}
+                    placeholder={labelTarget ? labelPlaceholder : "Select a heading, table, figure or equation"}
+                    disabled={disabled || !labelTarget}
+                    onChange={(event) => {
+                      if (!labelTarget) return;
+                      editor?.commands.updateAttributes(labelTarget, { label: event.target.value });
+                    }}
+                  />
+                </label>
+              </RibbonGroup>
+              <RibbonGroup label="Index">
+                <button
+                  type="button"
+                  className="ribbon-command wide"
                   disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      footnoteNumberFormat: event.target
-                        .value as ProjectSettings["footnoteNumberFormat"],
-                    })
-                  }
+                  title="Mark the term at the caret for the index printed at the end of the document."
+                  onClick={onInsertIndexEntry}
                 >
-                  <option value="arabic">1, 2, 3</option>
-                  <option value="lower-alpha">a, b, c</option>
-                  <option value="upper-alpha">A, B, C</option>
-                  <option value="lower-roman">i, ii, iii</option>
-                  <option value="upper-roman">I, II, III</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Restart
-                <select
-                  className="ribbon-select"
-                  aria-label="Footnote number restart"
-                  title="Continuous numbers run through the document; restart each page goes back to 1 on every page."
-                  value={settings.footnoteNumberRestart ?? "continuous"}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      footnoteNumberRestart: event.target
-                        .value as ProjectSettings["footnoteNumberRestart"],
-                    })
-                  }
+                  <Hash size={18} />
+                  <span>Mark entry</span>
+                </button>
+              </RibbonGroup>
+            </div>
+            <div className="ribbon-row">
+              <RibbonGroup label="Captions">
+                <RibbonPopover
+                  label="Caption settings"
+                  title="Caption position and numbering"
+                  text="Caption settings"
+                  icon={<SlidersHorizontal size={17} />}
+                  panelRole="dialog"
+                  panelLabel="Caption settings"
+                  panelWidth={300}
                 >
-                  <option value="continuous">Continuous</option>
-                  <option value="eachPage">Restart each page</option>
-                </select>
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Style">
-              <label className="ribbon-field">
-                Citations
-                <select
-                  className="ribbon-select"
-                  aria-label="Citation style"
-                  title="How in-text citations and the reference list are set."
-                  value={settings.citationStyle ?? "numeric"}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({ citationStyle: event.target.value as ProjectSettings["citationStyle"] })
-                  }
-                >
-                  <option value="numeric">Numeric [1]</option>
-                  <option value="apa">APA (Author, 2020)</option>
-                  <option value="harvard">Harvard (Author 2020)</option>
-                  <option value="ieee">IEEE [1]</option>
-                  <option value="mla">MLA (Author)</option>
-                  <option value="chicago">Chicago (Author–Date)</option>
-                </select>
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Labels">
-              <label className="ribbon-field">
-                Label
-                <input
-                  className="ribbon-select label-select"
-                  aria-label={labelTargetName ? `${labelTargetName} label` : "Label"}
-                  title="A label is the target a cross-reference points at."
-                  value={activeLabel}
-                  placeholder={labelTarget ? labelPlaceholder : "Select a heading, table, figure or equation"}
-                  disabled={disabled || !labelTarget}
-                  onChange={(event) => {
-                    if (!labelTarget) return;
-                    editor?.commands.updateAttributes(labelTarget, { label: event.target.value });
-                  }}
-                />
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Captions">
-              <label className="ribbon-field">
-                Figure
-                <select
-                  className="ribbon-select"
-                  aria-label="Figure caption position"
-                  title="Where the figure caption prints relative to the picture."
-                  value={settings.figureCaptionPosition ?? "bottom"}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({ figureCaptionPosition: event.target.value as CaptionPosition })
-                  }
-                >
-                  <option value="top">Above</option>
-                  <option value="bottom">Below</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Table
-                <select
-                  className="ribbon-select"
-                  aria-label="Table caption position"
-                  title="Where the table caption prints relative to the rows."
-                  value={settings.tableCaptionPosition ?? "top"}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({ tableCaptionPosition: event.target.value as CaptionPosition })
-                  }
-                >
-                  <option value="top">Above</option>
-                  <option value="bottom">Below</option>
-                </select>
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Caption numbers">
-              <label className="ribbon-field">
-                Figure format
-                <select
-                  className="ribbon-select"
-                  aria-label="Figure caption number format"
-                  title="How figure captions are numbered."
-                  value={settings.figureNumberFormat ?? "arabic"}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      figureNumberFormat: event.target
-                        .value as ProjectSettings["figureNumberFormat"],
-                    })
-                  }
-                >
-                  <option value="arabic">1, 2, 3</option>
-                  <option value="lower-roman">i, ii, iii</option>
-                  <option value="upper-roman">I, II, III</option>
-                  <option value="lower-alpha">a, b, c</option>
-                  <option value="upper-alpha">A, B, C</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Figure start
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Figure caption number start"
-                  title="The number the first figure prints."
-                  min={1}
-                  max={9999}
-                  step={1}
-                  value={settings.figureNumberStart ?? 1}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      figureNumberStart: Math.max(
-                        1,
-                        Math.min(9999, Number(event.target.value) || 1),
-                      ),
-                    })
-                  }
-                />
-              </label>
-              <label className="ribbon-field">
-                Table format
-                <select
-                  className="ribbon-select"
-                  aria-label="Table caption number format"
-                  title="How table captions are numbered."
-                  value={settings.tableNumberFormat ?? "arabic"}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      tableNumberFormat: event.target
-                        .value as ProjectSettings["tableNumberFormat"],
-                    })
-                  }
-                >
-                  <option value="arabic">1, 2, 3</option>
-                  <option value="lower-roman">i, ii, iii</option>
-                  <option value="upper-roman">I, II, III</option>
-                  <option value="lower-alpha">a, b, c</option>
-                  <option value="upper-alpha">A, B, C</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Table start
-                <input
-                  type="number"
-                  className="ribbon-select size-select"
-                  aria-label="Table caption number start"
-                  title="The number the first table prints."
-                  min={1}
-                  max={9999}
-                  step={1}
-                  value={settings.tableNumberStart ?? 1}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({
-                      tableNumberStart: Math.max(
-                        1,
-                        Math.min(9999, Number(event.target.value) || 1),
-                      ),
-                    })
-                  }
-                />
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Contents">
-              <button type="button" className="ribbon-command wide" disabled={disabled || inTable} onClick={onInsertToc}>
-                <ListTree size={18} />
-                <span>Table of contents</span>
-              </button>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || inTable}
-                title="A list of the captioned figures, printed after the table of contents."
-                onClick={onInsertListOfFigures}
+                  {() => (
+                    <>
+                      <strong>Position</strong>
+                      <div className="ribbon-panel-row">
+                        <label className="ribbon-field">
+                          Figure
+                          <select
+                            className="ribbon-select"
+                            aria-label="Figure caption position"
+                            title="Where the figure caption prints relative to the picture."
+                            value={settings.figureCaptionPosition ?? "bottom"}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({ figureCaptionPosition: event.target.value as CaptionPosition })
+                            }
+                          >
+                            <option value="top">Above</option>
+                            <option value="bottom">Below</option>
+                          </select>
+                        </label>
+                        <label className="ribbon-field">
+                          Table
+                          <select
+                            className="ribbon-select"
+                            aria-label="Table caption position"
+                            title="Where the table caption prints relative to the rows."
+                            value={settings.tableCaptionPosition ?? "top"}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({ tableCaptionPosition: event.target.value as CaptionPosition })
+                            }
+                          >
+                            <option value="top">Above</option>
+                            <option value="bottom">Below</option>
+                          </select>
+                        </label>
+                      </div>
+                      <strong>Numbering</strong>
+                      <div className="ribbon-panel-row">
+                        <label className="ribbon-field">
+                          Figure format
+                          <select
+                            className="ribbon-select"
+                            aria-label="Figure caption number format"
+                            title="How figure captions are numbered."
+                            value={settings.figureNumberFormat ?? "arabic"}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({
+                                figureNumberFormat: event.target
+                                  .value as ProjectSettings["figureNumberFormat"],
+                              })
+                            }
+                          >
+                            <option value="arabic">1, 2, 3</option>
+                            <option value="lower-roman">i, ii, iii</option>
+                            <option value="upper-roman">I, II, III</option>
+                            <option value="lower-alpha">a, b, c</option>
+                            <option value="upper-alpha">A, B, C</option>
+                          </select>
+                        </label>
+                        <label className="ribbon-field">
+                          Figure start
+                          <input
+                            type="number"
+                            className="ribbon-select"
+                            aria-label="Figure caption number start"
+                            title="The number the first figure prints."
+                            min={1}
+                            max={9999}
+                            step={1}
+                            value={settings.figureNumberStart ?? 1}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({
+                                figureNumberStart: Math.max(
+                                  1,
+                                  Math.min(9999, Number(event.target.value) || 1),
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="ribbon-panel-row">
+                        <label className="ribbon-field">
+                          Table format
+                          <select
+                            className="ribbon-select"
+                            aria-label="Table caption number format"
+                            title="How table captions are numbered."
+                            value={settings.tableNumberFormat ?? "arabic"}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({
+                                tableNumberFormat: event.target
+                                  .value as ProjectSettings["tableNumberFormat"],
+                              })
+                            }
+                          >
+                            <option value="arabic">1, 2, 3</option>
+                            <option value="lower-roman">i, ii, iii</option>
+                            <option value="upper-roman">I, II, III</option>
+                            <option value="lower-alpha">a, b, c</option>
+                            <option value="upper-alpha">A, B, C</option>
+                          </select>
+                        </label>
+                        <label className="ribbon-field">
+                          Table start
+                          <input
+                            type="number"
+                            className="ribbon-select"
+                            aria-label="Table caption number start"
+                            title="The number the first table prints."
+                            min={1}
+                            max={9999}
+                            step={1}
+                            value={settings.tableNumberStart ?? 1}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({
+                                tableNumberStart: Math.max(
+                                  1,
+                                  Math.min(9999, Number(event.target.value) || 1),
+                                ),
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+                    </>
+                  )}
+                </RibbonPopover>
+              </RibbonGroup>
+              <RibbonGroup
+                label="Contents"
+                launcher={
+                  <RibbonPopover
+                    label="Table of contents settings"
+                    title="Table of contents depth and title"
+                    icon={<ArrowDownRight size={12} />}
+                    buttonClassName=""
+                    panelRole="dialog"
+                    panelLabel="Table of contents settings"
+                    panelWidth={240}
+                  >
+                    {() => (
+                      <>
+                        <label className="ribbon-field">
+                          Levels
+                          <select
+                            className="ribbon-select"
+                            aria-label="Contents depth"
+                            title="How many heading levels the table of contents lists."
+                            value={settings.tocDepth ?? defaultTocDepth(settings.documentClass)}
+                            disabled={disabled}
+                            onChange={(event) =>
+                              onSettingsChange({ tocDepth: Number(event.target.value) as 1 | 2 | 3 })
+                            }
+                          >
+                            <option value={1}>1</option>
+                            <option value={2}>2</option>
+                            <option value={3}>3</option>
+                          </select>
+                        </label>
+                        <label className="ribbon-field">
+                          Title
+                          <input
+                            className="ribbon-select label-select"
+                            aria-label="Contents title"
+                            title="The heading printed above the table of contents."
+                            value={settings.tocTitle ?? ""}
+                            placeholder="Contents"
+                            disabled={disabled}
+                            onChange={(event) => onSettingsChange({ tocTitle: event.target.value })}
+                          />
+                        </label>
+                      </>
+                    )}
+                  </RibbonPopover>
+                }
               >
-                <Image size={18} />
-                <span>Table of figures</span>
-              </button>
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled || inTable}
-                title="A list of the captioned tables, printed after the table of contents."
-                onClick={onInsertListOfTables}
-              >
-                <Table2 size={18} />
-                <span>Table of tables</span>
-              </button>
-              <label className="ribbon-field">
-                Levels
-                <select
-                  className="ribbon-select"
-                  aria-label="Contents depth"
-                  title="How many heading levels the table of contents lists."
-                  value={settings.tocDepth ?? defaultTocDepth(settings.documentClass)}
-                  disabled={disabled}
-                  onChange={(event) =>
-                    onSettingsChange({ tocDepth: Number(event.target.value) as 1 | 2 | 3 })
-                  }
+                <RibbonPopover
+                  label="Table of contents"
+                  title="Insert a table of contents, list of figures or list of tables"
+                  text="Table of contents"
+                  icon={<ListTree size={18} />}
+                  trailing={<ChevronDown size={14} />}
+                  panelRole="menu"
+                  panelLabel="Table of contents"
+                  panelWidth={210}
                 >
-                  <option value={1}>1</option>
-                  <option value={2}>2</option>
-                  <option value={3}>3</option>
-                </select>
-              </label>
-              <label className="ribbon-field">
-                Title
-                <input
-                  className="ribbon-select label-select"
-                  aria-label="Contents title"
-                  title="The heading printed above the table of contents."
-                  value={settings.tocTitle ?? ""}
-                  placeholder="Contents"
-                  disabled={disabled}
-                  onChange={(event) => onSettingsChange({ tocTitle: event.target.value })}
-                />
-              </label>
-            </RibbonGroup>
-            <RibbonGroup label="Index">
-              <button
-                type="button"
-                className="ribbon-command wide"
-                disabled={disabled}
-                title="Mark the term at the caret for the index printed at the end of the document."
-                onClick={onInsertIndexEntry}
-              >
-                <Hash size={18} />
-                <span>Mark entry</span>
-              </button>
-            </RibbonGroup>
+                  {(close) => (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || inTable}
+                        onClick={() => {
+                          close();
+                          onInsertToc();
+                        }}
+                      >
+                        Table of contents
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || inTable}
+                        title="A list of the captioned figures, printed after the table of contents."
+                        onClick={() => {
+                          close();
+                          onInsertListOfFigures();
+                        }}
+                      >
+                        Table of figures
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={disabled || inTable}
+                        title="A list of the captioned tables, printed after the table of contents."
+                        onClick={() => {
+                          close();
+                          onInsertListOfTables();
+                        }}
+                      >
+                        Table of tables
+                      </button>
+                    </>
+                  )}
+                </RibbonPopover>
+              </RibbonGroup>
+            </div>
           </>
         ) : null}
 
         {activeTab === "Review" ? (
-          <>
+          <div className="ribbon-row">
             <RibbonGroup label="Proofing">
               <button
                 type="button"
@@ -1753,11 +1963,11 @@ export default function Ribbon({
                 <span>Compare</span>
               </button>
             </RibbonGroup>
-          </>
+          </div>
         ) : null}
 
         {activeTab === "Paper" ? (
-          <>
+          <div className="ribbon-row">
             <RibbonGroup label="arXiv submission">
               <button type="button" className="ribbon-command wide" onClick={onExportArxiv}>
                 <FileArchive size={18} />
@@ -1784,17 +1994,11 @@ export default function Ribbon({
                 ))}
               </div>
             </RibbonGroup>
-            <RibbonGroup label="Output">
-              <button type="button" className="ribbon-command wide" onClick={onCompile}>
-                <Download size={18} />
-                <span>Compile PDF</span>
-              </button>
-            </RibbonGroup>
-          </>
+          </div>
         ) : null}
 
         {activeTab === "View" ? (
-          <>
+          <div className="ribbon-row">
             <RibbonGroup label="Editor mode">
               <button type="button" className={`ribbon-command wide ${mode === "visual" ? "active" : ""}`} aria-pressed={mode === "visual"} aria-keyshortcuts="Control+Alt+1" title="Visual (Ctrl+Alt+1)" onClick={() => onModeChange("visual")}>
                 <Monitor size={18} />
@@ -1862,17 +2066,11 @@ export default function Ribbon({
                 <Pilcrow size={18} />
               </IconButton>
             </RibbonGroup>
-            <RibbonGroup label="Output">
-              <button type="button" className="ribbon-command wide" onClick={onCompile}>
-                <Download size={18} />
-                <span>Compile PDF</span>
-              </button>
-            </RibbonGroup>
-          </>
+          </div>
         ) : null}
 
         {activeTab === "Git" ? (
-          <>
+          <div className="ribbon-row">
             <RibbonGroup label="Git">
               <button type="button" className="ribbon-command wide" onClick={onOpenGit}>
                 <GitCommitHorizontal size={18} />
@@ -1893,16 +2091,8 @@ export default function Ribbon({
                 <span>Push</span>
               </button>
             </RibbonGroup>
-          </>
+          </div>
         ) : null}
-
-        <div className="ribbon-spacer" />
-        <RibbonGroup label="Build">
-          <button type="button" className="compile-button" onClick={onCompile}>
-            <Download size={16} />
-            Compile
-          </button>
-        </RibbonGroup>
       </div>
       <ParagraphDialog
         open={paragraphDialogOpen}

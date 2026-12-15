@@ -3606,6 +3606,7 @@ export default function App() {
         sectionPageNumbering={currentSectionPageNumbering(editor, workspace.document)}
         sectionStart={currentSectionStart(editor, workspace.document)}
         tracking={tracking}
+        compiling={compiling}
         pendingRevisionCount={pendingRevisions(editorRevisions).length}
         formattingMarks={formattingMarks}
         editorVersion={editorVersion}

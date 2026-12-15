@@ -646,7 +646,6 @@ button:disabled {
 }
 
 .topbar-spacer,
-.ribbon-spacer,
 .status-spacer {
   flex: 1;
 }
@@ -673,12 +672,29 @@ button:disabled {
   user-select: none;
 }
 
+.ribbon-header {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-bottom: 1px solid #e3e0d9;
+}
+
 .ribbon-tabs {
   display: flex;
+  flex: 1;
   align-items: stretch;
+  min-width: 0;
   height: 31px;
   padding: 0 12px;
-  border-bottom: 1px solid #e3e0d9;
+}
+
+.compile-button.ribbon-compile {
+  flex: 0 0 auto;
+  height: 25px;
+  margin: 0 10px 0 8px;
+  padding: 0 11px;
+  gap: 5px;
+  font-size: 11px;
 }
 
 .ribbon-tabs button {
@@ -714,18 +730,26 @@ button:disabled {
 
 .ribbon-content {
   display: flex;
-  align-items: stretch;
-  height: 77px;
-  padding: 4px 6px 3px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 129px;
+  padding: 3px 6px 4px;
   animation: fade-up 150ms ease;
-  scrollbar-width: thin;
 }
 
-/* Colour palettes must escape the ribbon's horizontal scroller to be clickable. */
-.ribbon-content:has(.color-popover) {
-  overflow: visible;
+.ribbon-row {
+  display: flex;
+  align-items: stretch;
+  min-height: 60px;
+}
+
+.ribbon-row + .ribbon-row {
+  padding-top: 2px;
+  border-top: 1px solid #e3e0d9;
+}
+
+.ribbon-row > .ribbon-group:last-child {
+  border-right: 0;
 }
 
 .table-toolbar {
@@ -860,8 +884,7 @@ button:disabled {
    still fits 1280px. */
 .ribbon-font-actions {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
   gap: 3px;
 }
 
@@ -1023,9 +1046,7 @@ button:disabled {
 }
 
 .color-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+  position: fixed;
   z-index: 61;
   display: grid;
   grid-template-columns: repeat(5, 20px);
@@ -1127,6 +1148,72 @@ button:disabled {
   color: var(--muted);
   font-size: 9px;
   line-height: 1.35;
+}
+
+/* Ribbon dropdown menus and settings panels, portalled to the viewport. */
+.ribbon-menu {
+  position: fixed;
+  z-index: 61;
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+}
+
+.ribbon-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 0 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ribbon-menu button:hover:not(:disabled) {
+  background: #e9e7e1;
+}
+
+.ribbon-panel {
+  position: fixed;
+  z-index: 61;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.ribbon-panel > strong {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ribbon-panel-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ribbon-panel .ribbon-field select,
+.ribbon-panel .ribbon-field input {
+  width: 100%;
+  min-width: 0;
 }
 
 /* Workspace */
@@ -4698,6 +4785,10 @@ button:disabled {
 /* Symbol palette popover: one button per Unicode symbol. */
 .symbol-palette {
   display: inline-flex;
+}
+
+.symbol-panel {
+  width: 220px;
 }
 
 .symbol-choices {
