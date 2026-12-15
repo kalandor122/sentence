@@ -1,0 +1,1263 @@
+{
+ "version": 1,
+ "source": "UX audit swarm (4 agents, read-only DOM/CSS measurements against the production bundle at 960x640, 1176x629, 1440x920), 2026-12-15",
+ "totals": {
+  "findings": 86,
+  "items": 8,
+  "by_severity": {
+   "P1": 9,
+   "P2": 47,
+   "P3": 30
+  }
+ },
+ "items": [
+  {
+   "id": "UX-01",
+   "n": 1,
+   "title": "ribbon: two-row layout, no horizontal scrolling, tabs compacted to fit",
+   "status": "open",
+   "brief": "This is the big one the user asked for. Rebuild the ribbon so it NEVER scrolls horizontally: a two-row layout per tab (.ribbon-content must not use overflow-x:auto / fixed 77px height any more), pin the Compile button OUTSIDE the tab content (tab-bar row, right side) so it is always visible, remove duplicate per-tab Compile buttons (Paper/View), and regroup/compact each tab (Home, Insert, Layout, References) so EVERY tab fits in at most two rows at 960x640, 1176x629 and 1440x920. Measured widths: Insert 2395px, Layout 2369-2449px, References 2175-2207px, Home 1452-1528px at 960/1176/1440 \u2014 move lower-frequency settings into dropdown menus, group launchers or dialog sections (RibbonGroup already supports a launcher).Fix Insert/Layout taxonomy and labels per CORE-10/CORE-11, put Home's Styles gallery before Tabs/Links (CORE-19), drop trailing group separators (MORE-18), and keep colour palettes working without the .ribbon-content:has(.color-popover){overflow:visible} hack (CORE-18) \u2014 portal the popover or similar so layout is never disabled. File tab (MORE-15): either make it a compact real backstage of project commands or rename it Export; keep RibbonTab types/tests coherent.\n\nACCEPTANCE: add a Playwright check qa/ux_ribbon_fit.mjs (runnable `QA_BASE=http://localhost:4173 node qa/ux_ribbon_fit.mjs`) that iterates every ribbon tab at 960x640, 1176x629, 1440x920 and asserts: no horizontal overflow of .ribbon-content (scrollWidth<=clientWidth+1), no .ribbon-group clipped (its right edge <= content right edge +1), groups span at most 2 distinct rows, and the Compile button is fully in the viewport (right<=innerWidth, left>=0). Exit non-zero on failure. Update src/components/Ribbon.test.tsx for the new structure and add a component test for the two-row wrapper / pinned Compile if practical.",
+   "findings": [
+    {
+     "id": "UX-CHROME-01",
+     "area": "chrome-panels",
+     "severity": "P1",
+     "category": "overflow",
+     "title": "Ribbon content scrolls horizontally and cuts whole groups off on Home/Insert/Layout/References at every viewport",
+     "where": "src/styles.css:715 (.ribbon-content { height:77px; overflow-x:auto; scrollbar-width:thin })",
+     "evidence": "From /tmp/ux/ribbon-measurements.json (27 tab x viewport rows). 960x640: Home scrollWidth 1452 vs clientWidth 960 (Tabs clipped by 140px with only 47px visible, Links/Styles/Build visibleWidth 0); Insert 2395 vs 960 (Symbols clipped 32.6px, References/Text/Links/Pages/Page number/Build fully past the edge, visibleWidth 0); Layout 2369 vs 960 (Hyphenation/Justification clipped 75px, Breaks/Sections/Document/Header & footer/Watermark/Build off-screen); References 2175 vs 960 (Captions clipped 33.3px, Caption numbers/Contents/Index/Build off-screen). 1176x629: Home 1452 vs 1176 (Add link clipped 8.1px, Styles/Build off-screen); Insert 2395; Layout 2369; References 2175. 1440x920: Home still 1528 vs 1440 (Build clipped by 81.5px, Compile clipped 76.5px); Insert 2411; Layout 2449; References 2207. File/Review/Paper/View/Git fit all three viewports. .ribbon-content offsetHeight == clientHeight == 77px in Chromium (0px scrollbar gutter), so clipped groups have no visible scroll affordance.",
+     "proposal": "Remove the horizontal carousel entirely. Make .ribbon-content a 2-row wrapping grid (auto height, flex-wrap: wrap, no overflow-x:auto) and pin Build/Compile outside the scroller in a fixed right rail so it is never clipped. Move low-frequency clusters into dropdowns/menus: Insert -> References endnote conversions + Page number + Text + Links into an 'Insert > More' menu; Layout -> Document + Header & footer + Watermark + Sections into the existing Page setup dialog/dropdown; References -> Caption numbers + Contents + Index into a 'References tools' dropdown; Home -> Tabs + Links + Styles into Paragraph/Insert dropdowns. Verify every group is reachable at 960px without horizontal scrolling.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-status-960x640.png",
+      "/tmp/ux/shots/ribbon-core-references-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-01",
+     "area": "ribbon-core",
+     "severity": "P1",
+     "category": "overflow",
+     "title": "Ribbon is a horizontal scroll carousel: 3 tabs overflow every tested width and Compile is clipped even at 1440px",
+     "where": "src/styles.css:715-729 (.ribbon-content overflow-x:auto; height:77px), src/components/Ribbon.tsx:643-649,1899-1905",
+     "evidence": "Full 9-tab x 3-viewport table in /tmp/ux/ribbon-measurements.json. 1440x920: Home cw=1440 sw=1528 (Build clipped 81.5px; Compile button x=1420.1..1516.5 so only 19.9px visible); Insert cw=1440 sw=2411 (References clipped 121.8, Text 230.3, Links 432.1, Pages 628.4, Page number 859.4, Build 964.8); Layout cw=1440 sw=2449 (Sections 65.4, Document 378.4, Header & footer 562.4, Watermark 897.4, Build 1002.8). 1176x629: Home sw=1452 (Links 13.1, Styles 164.1, Build 269.5); Insert sw=2395 (References 385.8 through Build 1212.8); Layout sw=2369 (Breaks 76.1 through Build 1186.8). 960x640: Home sw=1452 (Tabs 140, Links 229.1, Styles 380.1, Build 485.5); Insert sw=2395 (Symbols 32.6 through Page number 1323.4, Build 1428.8); Layout sw=2369 (Hyphenation 80 through Watermark 1297.4, Build 1402.8). Only File/Review/Paper/View/Git fit (sw==cw). Measured content.offsetHeight-clientHeight=0 so there is no visible scrollbar affordance in Chromium; the spacer collapses to 0px when overflowing so Compile is never right-aligned. Keyboard focus into an off-screen control auto-scrolls the ribbon: focusing Tab stops or Compile at 960px changes scrollLeft 0 -> 492, moving Compile from x=1344.1 to x=852.1.",
+     "proposal": "Rebuild the ribbon as a fixed two-row grid with no horizontal scrolling and pin Compile outside the scrolling content. JSX: wrap `<nav class=ribbon-tabs>` and `<button class='compile-button ribbon-compile' title='Compile PDF'>` in `.ribbon-header` (flex; nav flex:1; compile 25px tall, right margin 10px), delete `.ribbon-spacer` and the Build RibbonGroup; inside `.ribbon-content` render `<div className='ribbon-row'>` for row 1 and row 2 per tab. CSS: `.ribbon-content{display:flex;flex-direction:column;gap:2px;height:auto;min-height:121px;padding:3px 6px 4px;overflow:visible}`; `.ribbon-row{display:flex;align-items:stretch;min-height:56px}`; `.ribbon-row + .ribbon-row{border-top:1px solid #e3e0d9;padding-top:2px}`; `.ribbon-row > .ribbon-group:last-child{border-right:0}`; `.ribbon-group{grid-template-rows:minmax(0,1fr) 12px;padding:0 5px}`; `.ribbon-field{align-self:flex-start;padding-top:2px}`. Row splits at 960px (usable 948px; all widths measured at the <=1360 breakpoint): HOME Row1 [Undo 72, Font 260, Format 171, Styles 151] = 654; Row2 [Paragraph 404, Tabs 187, Links 89] = 680. INSERT Row1 [Table 221 (Insert table 96 + Delete table 30 + Convert menu ~80), Media 82 (Image only), Mathematics 240, Symbols 120 (merge Special characters 24 + Symbols 84), Text 245 (Date & time 100 + Insert text from file 30 + Drop cap select 100)] = 908; Row2 [References/Citations & notes 296 (Citation 79 + Footnote 85 + Endnote 83 + overflow menu 30), Links 202, Pages 196, Page number 215] = 909. Move table conversions into a Table 'Convert' dropdown and note conversions into a References overflow/convert menu. LAYOUT Row1 [Page setup 418, Columns 185, Text flow/Hyphenation 315] = 918; Row2 [Background 116, Breaks & sections merged 427, Document 313] = 856; move Header & footer (152) and Watermark (319) into the Page setup dialog (extend PageSetupDialog with Header/Footer and Watermark sections) or a 'Page extras' dropdown. Expected content height ~122-126px (2x58px rows + 6px padding) / total ribbon ~153-157px including the 31px tab bar, up from 77px/108px (about +45px; acceptable at 629px height and removes all clipping). Using 12px group labels keeps fields at label 10px + gap 2px + 29px input = 41px. Remove the `.ribbon-content:has(.color-popover){overflow:visible}` hack once ColorPalette is portalled (see UX-RIBBON-CORE-18).",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-1440.png",
+      "/tmp/ux/shots/ribbon-core-home-1176.png",
+      "/tmp/ux/shots/ribbon-core-home-960.png",
+      "/tmp/ux/shots/ribbon-core-insert-1440.png",
+      "/tmp/ux/shots/ribbon-core-insert-960.png",
+      "/tmp/ux/shots/ribbon-core-layout-1440.png",
+      "/tmp/ux/shots/ribbon-core-layout-960.png",
+      "/tmp/ux/shots/ribbon-core-references-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-19",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "Home group order puts Style gallery last, behind low-frequency Tabs and Links, so it is the first group clipped",
+     "where": "src/components/Ribbon.tsx:688-902 (order: Undo 690, Font 706, Format 803, Paragraph 820, Tabs 868, Links 871, Styles 877), 1900 Build",
+     "evidence": "At 1176x629 Home clips from Styles onward: Links clipped 13.1px, Styles 164.1px, Build 269.5px. At 960x640 Tabs (140px), Links (229.1px), Styles (380.1px), Build (485.5px) are clipped. Styles is only 151px wide at <=1360 (181px at 1440) and is a primary Word-adjacent control, while Tabs (187px) and Links (89px, a single Add link button) are less frequent and sit before it; Undo/Redo is an isolated 72px group at the far left. At 1440 Styles is visible (x=1235.1..1416.1) but Compile is clipped instead.",
+     "proposal": "Reorder in the two-row layout: Row 1 [Undo, Font, Format, Styles] = 654px; Row 2 [Paragraph, Tabs, Links] = 680px (all measured at 960, usable 948px). Alternatively move Undo/Redo to the top bar quick-access and place Paragraph+Styles together; make Styles a compact gallery/select at the left of row 1. Keep the Styles select+Modify pair together and never place the only style picker after overflow-prone groups.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-1176.png",
+      "/tmp/ux/shots/ribbon-core-home-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-18",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "overflow",
+     "title": "Colour palette escapes the ribbon via a :has() overflow override, disabling the scroller and resetting scrollLeft to 0",
+     "where": "src/styles.css:727-729 (.ribbon-content:has(.color-popover){overflow:visible}), 1025-1038 (.color-popover position:absolute), src/components/Ribbon.tsx:426-475",
+     "evidence": "At 960px, with .ribbon-content scrolled to scrollLeft=300, opening the Text color palette changes computed overflowX/overflowY from the ribbon scroller state to 'visible', resets content.scrollLeft to 0, and reports content.scrollWidth=1446 vs clientWidth=960. The popover itself is absolute under .color-menu (x=270 w=134 right=404, y=111 h=88; Highlight x=303 right=437) and is clickable at 960 (elementFromPoint hits .color-swatch), so the current viewport happens to fit; the mechanism is fragile because it removes clipping/scroll from the entire ribbon whenever a palette opens.",
+     "proposal": "Portal the ColorPalette menu to document.body with position:fixed anchored to the trigger rect and clamped to the viewport (same pattern as SpecialCharacterControl.tsx:74-80 and SymbolPalette.tsx:69-77), then delete the `.ribbon-content:has(.color-popover)` rule. This also removes the need for the overflow override in the two-row layout (UX-RIBBON-CORE-01).",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-colorpopover-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-01",
+     "area": "ribbon-more",
+     "severity": "P1",
+     "category": "overflow",
+     "title": "References tab overflows horizontally at every tested viewport and pushes the Compile button off-screen",
+     "where": "src/components/Ribbon.tsx:1394-1680; src/styles.css:715-724 (.ribbon-content { height:77px; overflow-x:auto })",
+     "evidence": "Measured .ribbon-content clientWidth/scrollWidth: 960/2175 at 960x640, 1176/2175 at 1176x629, 1440/2207 at 1440x920 (rows verified identical to /tmp/ux/ribbon-measurements.json). Clipped groups: 960 -> Captions (right 993), Caption numbers, Contents, Index, Build; 1176 -> Caption numbers, Contents, Index, Build; 1440 -> Contents, Index, Build. The cut runs through live controls: at 960 the Table caption select (888-988) loses 28px; at 1176 the Figure start input (1100-1186) loses 10px; at 1440 the Table of contents button (1387-1512) shows only 53 of 125px and its label is cut mid-word. The persistent Build Compile button sits at left=2068 (960/1176) and left=2100 (1440), entirely outside the viewport. offsetHeight==clientHeight==77 with overflow-y:hidden, so no layout scrollbar cue is present (headless Linux overlay scrollbar).",
+     "proposal": "Do not keep References as a 2200px single-row scroller. Either (a) let the ribbon wrap to two rows for this tab (.ribbon-content { display:grid; grid-template-rows: repeat(2, 33px); grid-auto-flow: column; height:auto; min-height:77px; overflow-x:visible } with compact label-less fields), or (b) keep the 77px row and move document-wide settings out of the ribbon: Footnote format/restart, Capture position/format/start, TOC depth/title into a 'References settings' dialog opened from a RibbonGroup launcher (RibbonGroup already supports launcher, styles.css:882), and collapse the three TOC/list inserts into one 'Table of contents' dropdown menu. Either reduces the tab to ~450-500px, well under 960px, so the pinned Compile button is always visible. Also make the Build group sticky/outside the scroller if horizontal scrolling remains anywhere.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-960.png",
+      "/tmp/ux/shots/tabs-references-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-02",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "References tab devotes most of its width to inline settings and single-control groups instead of actions/submenus",
+     "where": "src/components/Ribbon.tsx:1396-1678 (RibbonGroup Citations/Footnotes/Style/Labels/Captions/Caption numbers/Contents/Index)",
+     "evidence": "9 groups: Citations 240px, Footnotes 236px, Style 156px, Labels 143px, Captions 212px, Caption numbers 390px (358px at <=1360), Contents 610px, Index 103px, Build 105px. Only 5 of the 9 groups contain an action button; Style (one select, visually labelled 'Citations', aria-label 'Citation style'), Labels (one input) and Index (one button) are single-control groups. Contents is 610px wide, of which 355px are three separate 'Table of contents/figures/tables' buttons (125/117/113px) plus Levels and Title fields. A visible label 'Citations' is used both for the action group (Insert citation/Cross-reference) and for the citation-style select, causing a terminology collision.",
+     "proposal": "Consolidate by task: merge Captions + Caption numbers into one 'Captions' group whose four settings live in a caption-settings dropdown/dialog; merge Style's citation format into a 'Citation style' select inside the Citations group (or rename that visible label to 'Style'); turn Contents into one split/dropdown button 'Table of contents' plus a launcher for depth/title; keep Insert citation, Cross-reference, Mark entry and the TOC dropdown as the only top-level buttons. This also implements the user's preferred 'move lower-priority controls into submenus' approach for this tab.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-14",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "Paper and View each show two Compile buttons ('Compile PDF' plus the pinned Build 'Compile') with no busy state",
+     "where": "src/components/Ribbon.tsx:1787-1792 (Paper Output), 1865-1870 (View Output), 1900-1905 (pinned Build); src/App.tsx:3657 (no compiling prop passed)",
+     "evidence": "On Paper, 'Compile PDF' (ribbon-command, left 537, 107x29) and the pinned 'Compile' (compile-button, left 1333, 96x31) are both visible in the same ribbon; same on View at left 599 and 1333. They call the same onCompile, use different labels and different visual treatments, and neither button accepts the `compiling` state that App.tsx tracks (StatusBar displays 'Typesetting'); RibbonProps has no busy/compiling prop.",
+     "proposal": "Remove the per-tab 'Output' group from Paper and View and rely on the single pinned Build button, or move the pinned button's label/treatment into one consistent 'Compile PDF' primary action. Pass `compiling` into Ribbon to disable both entry points and show a spinner/\u2018Typesetting\u2026\u2019 label while a build runs.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-paper-1440.png",
+      "/tmp/ux/shots/tabs-view-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-18",
+     "area": "ribbon-more",
+     "severity": "P3",
+     "category": "layout",
+     "title": "Last group draws a trailing separator 6px from the right window edge",
+     "where": "src/styles.css:843-850 (.ribbon-group { border-right: 1px solid var(--line) }); src/components/Ribbon.tsx:1900-1905 (Build is last child)",
+     "evidence": "On every tab the final Build group has computed border-right '1px rgb(225,223,221)' at right=1434 with content right=1440 (6px padding to the window edge), producing a stray vertical rule between the Compile button and the window edge. Measured on Paper/View/Git/Review/File at 1440.",
+     "proposal": "Remove the trailing rule: `.ribbon-group:last-child { border-right: 0 }` (Build is the last child of .ribbon-content) or draw separators with `gap`/`:not(:last-child)`; keep the border only between groups.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-paper-1440.png",
+      "/tmp/ux/shots/tabs-file-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-11",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "Insert group taxonomy and trigger styles are inconsistent: 'Media' holds a text-file command and 'Text' holds only Date & time; Special characters and Symbols are split with different trigger types",
+     "where": "src/components/Ribbon.tsx:936-963 (Media 936-944, Special characters 958-960, Symbols 961-963), 998-1003 (Text/Date & time), src/components/SpecialCharacterControl.tsx:57-66, src/components/SymbolPalette.tsx:59-75",
+     "evidence": "Measured at 960/1440: Media group (w=114.6) contains a wide 'Image' button (72.6px) and an unlabeled 30x30 FileText icon 'Insert text from file'; the next-but-one 'Text' group (w=108.5) contains only the wide 'Date & time' button (99.5px). 'Special characters' (w=83, one 24x24 Type icon-only button) and 'Symbols' (w=93.2, an 84.2px wide Omega command button) are two adjacent groups with duplicated group label/button names and popover headings, and both are clipped/offscreen at 960px (Symbols clipped by 32.6px).",
+     "proposal": "Regroup Insert by user intent: move 'Insert text from file' into the Text group (with Date & time and Drop cap; rename 'Text' if needed), reduce Media to Image (or rename to 'Illustrations'), and merge Special characters + Symbols into one 'Symbols' group with consistent triggers (e.g. labelled Symbols dropdown containing Special characters + symbol grid, width ~120px). This also removes one 83px group and its off-centre button (UX-RIBBON-CORE-04) and fits the two-row layout in UX-RIBBON-CORE-01.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-insert-1440.png",
+      "/tmp/ux/shots/ribbon-core-insert-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-10",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "Layout labels 'Columns' twice and puts Justification inside a group labelled 'Hyphenation'",
+     "where": "src/components/Ribbon.tsx:1124 (Columns select), 1127 (RibbonGroup label='Columns'), 1194-1232 (RibbonGroup label='Hyphenation' containing Justify select at 1220-1231)",
+     "evidence": "Layout has a Page setup field labelled 'Columns' (One/Two, select x=216 w=100) immediately followed by a separate group labelled 'Columns' (w=185 at 960, containing Column separator rule, Column rule width, Column gap). Further right, the 'Hyphenation' group (w=315) contains three unrelated controls: Document language, Hyphenation (Automatic/None), and Justification (Justified/Ragged right, aria-label 'Justification'). Both groups are partly off-screen at 960/1176 until scrolled (Columns group fits at 960; Hyphenation clipped by 80px at 960).",
+     "proposal": "Merge the column count select with its rule/width/gap controls into one 'Columns' group (or rename the second group 'Column rules') and move Justify out of Hyphenation into a 'Text flow' group with Language + Hyphenation + Justification (rename label accordingly) or into a Paragraph group. This makes group labels match the controls they contain and removes the duplicate term from Layout.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-layout-1440.png",
+      "/tmp/ux/shots/ribbon-core-layout-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-15",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "File tab is not a backstage: only Print and three text exports plus a prose note; project actions are elsewhere",
+     "where": "src/components/Ribbon.tsx:650-686; src/components/TopBar.tsx:35-38 (Save); src/components/WorkspaceTabs.tsx:79-83 (new/open icon buttons)",
+     "evidence": "File tab groups: Print (73px, 1 button), Export (341px, LaTeX/HTML/Markdown buttons), Supported subset (329px, a 320x36px 9px prose paragraph wrapped to 3 lines), Build (105px Compile). No New/Open/Save/Save as/Close/recent/Properties commands are present, although users expect those under a Word-like File tab; project Save lives in TopBar and New/Open are unlabeled icon-only buttons in WorkspaceTabs. The 'Supported subset' group label is a heading fragment for static prose rather than a control group.",
+     "proposal": "Either make File a real compact backstage (New project, Open project, Save, Save as/Export, Print, Compile, Close) or rename the tab 'Export' since it only contains export/print actions. Move the export-subset explanation out of the ribbon into a tooltip/info popover or a dialog section, eliminating the 329px prose group.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-file-1440.png",
+      "/tmp/ux/shots/tabs-file-960.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-02",
+   "n": 2,
+   "title": "ribbon: alignment, consistency, labels and a11y polish",
+   "status": "open",
+   "brief": "Polish pass over the ribbon AFTER UX-01 restructured it. Skip any finding UX-01 already resolved (verify in the browser / read the code first). Fix: undefined .ribbon-icon-button class (CORE-02 -> proper .icon-button/IconButton with aria-haspopup), labelled fields 6px lower than buttons in the same row (CORE-03/MORE-03), 9px sub-AA group/field labels (CORE-06/MORE-04 -> >=10-11px, contrast >=4.5:1), disabled select/input styling (CORE-05/MORE-05), select margin stacking (CORE-07), control height/icon-size drift (CORE-08/MORE-17), two active palettes and hover erasing active fill (MORE-07/MORE-08 -> one active palette that survives hover), group semantics/labels (CORE-13), tooltips & aria-haspopup (CORE-14), tab-strip reflow on bold active (CORE-15/MORE-19 -> reserve bold width), group launcher hit target 16x13 -> >=24px (CORE-16), disabled-reason titles (CORE-17/MORE-20), Paper labels (MORE-09 Submission check vs Create arXiv ZIP same action, MORE-10 same check icon for missing items, MORE-11 metadata names), Track changes dropdown icon/wording (MORE-13), Properties double entry points (MORE-16), mixed Color/Colour + visible vs accessible name mismatch (CORE-12), Home Paragraph duplicate surfaces + duplicate Pilcrow icons (CORE-09 -> one paragraph-settings surface, distinct icon for Show formatting marks). Update aria-labels/titles and tests consistently \u2014 do not weaken tests.",
+   "findings": [
+    {
+     "id": "UX-RIBBON-CORE-02",
+     "area": "ribbon-core",
+     "severity": "P1",
+     "category": "alignment",
+     "title": "Two Home Paragraph buttons use an undefined CSS class and render as default browser buttons",
+     "where": "src/components/ParagraphSpacingControl.tsx:90, src/components/ListFormatControl.tsx:101, src/styles.css:907-970 (no .ribbon-icon-button rule exists)",
+     "evidence": "Class `ribbon-icon-button` is referenced in two TSX files and defined nowhere in src/styles.css (grep finds only the two TSX sites). Measured at 1440x920: Paragraph formatting button is 31x24px with appearance:auto, border 2px outset rgb(0,0,0), background rgb(239,239,239), border-radius 0px, padding 1px 6px, icon 15px; List format (disabled) is 31x24px with background rgba(239,239,239,0.3), border 2px outset rgba(118,118,118,0.3). They sit in the same 30px row as flat 30x30 `.icon-button` controls (Bold: 30x30, background transparent, border 1px solid transparent, radius 4px, icon 18px): Show formatting marks x=890..920, Paragraph formatting x=923..954 (centerY 103.5), and List format x=757..788 inside a 3px-gap flex row.",
+     "proposal": "Replace both `className=\"ribbon-icon-button\"` usages with `className=\"icon-button\"` (or render `<IconButton label=... aria-expanded=...>`; IconButton forwards extra props) and set icon size to 18px (or keep compact 24x24 consistently via `.icon-button.compact`). Delete the dead `.ribbon-icon-button` name. Also add `aria-haspopup=\"dialog\"` on both triggers to match their role=dialog panels.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-paragraph-960.png",
+      "/tmp/ux/shots/ribbon-core-home-960.png",
+      "/tmp/ux/shots/ribbon-core-listformat-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-03",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "Labelled ribbon fields sit 6px lower than buttons in the same row",
+     "where": "src/styles.css:852-856 (.ribbon-group-actions align-items:center), 1068-1078 (.ribbon-field display:grid label+input), src/components/Ribbon.tsx:1024-1102,1122-1133,1233-1300",
+     "evidence": "Measured centerY at 1440x920 and 960x640: icon buttons and ribbon commands center at y=103.5, while every select/input inside a `.ribbon-field` centers at y=109.5. Layout Columns group: separator toggle cy=103.5 vs Column rule width input cy=109.5 and Column gap input cy=109.5. Layout Breaks: Break type select cy=109.5 vs Insert break button cy=103.5. Layout Sections: Section start select cy=109.5 vs Section break button cy=103.5. Layout Document: Document class and Line number restart selects cy=109.5 vs Toggle line numbers/Document properties icons cy=103.5. Insert Page number: Format select and Start at input cy=109.5 vs Show page numbers X of Y icon cy=103.5; Insert Drop cap select cy=109.5 (only control in group). Cause: the field block is ~41px tall (10px label + 2px gap + 29px select) and `align-items:center` centers the whole block in the 57px action row, moving the select down by (41-29)/2 = 6px.",
+     "proposal": "Top-align fields inside the action row instead of centering the label+control block: `.ribbon-field { align-self: flex-start; padding-top: 2px; }` (producing label top y=77, select top y=89, select center y=103.5 matching the 30px icon centers at y=103.5), or adopt the two-row ribbon where captions occupy a dedicated caption strip. Verify in a test that every select/input/button centerY in a group matches 103.5 within 0.5px. Keep `.ribbon-group-actions { align-items: center }` for groups without fields.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-layout-1440.png",
+      "/tmp/ux/shots/ribbon-core-layout-960.png",
+      "/tmp/ux/shots/ribbon-core-insert-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-04",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "Insert 'Special characters' compact button is left-aligned in a label-sized 83px group, 25.5px off-centre",
+     "where": "src/components/Ribbon.tsx:958-960, src/styles.css:843-878 (.ribbon-group min-width:max-content, actions flex-start)",
+     "evidence": "At 960/1176/1440: the Special characters group is x=816.4 w=83 because its 9px label text is 74px wide (labelRect w=74) plus 8px padding and 1px border; the only control is the 24x24 compact button at x=820.4..844.4 (center 832.4). Group center is 857.9, so the button is 25.5px left of centre and 55px of group width to the right of the button is empty. Neighbouring Symbols group (w=93.2) is filled by its 84.2px wide command button x=903.4..987.6.",
+     "proposal": "Add `.ribbon-group-actions { justify-content: center; }` so a control is centred whenever the group label is the wider grid item, or merge Special characters + Symbols into one Symbols group (see UX-RIBBON-CORE-11) whose actions fill the width. Promoting the trigger to a labelled command or 30px icon button also removes the 24px vs 29-30px size mismatch in this tab.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-insert-1440.png",
+      "/tmp/ux/shots/ribbon-core-insert-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-05",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Disabled number inputs look fully enabled while buttons fade to 0.42 and selects to 0.7",
+     "where": "src/styles.css:78-81 (only button:disabled has opacity:0.42; no select:disabled/input:disabled rule)",
+     "evidence": "Measured in Layout at 960/1440: disabled buttons (Column separator rule) opacity=0.42, cursor=default; disabled selects (Section start, Line number restart, Watermark colour) opacity=0.7; disabled inputs (Column rule width, Column gap, Watermark scale) opacity=1, color rgb(54,58,52), background rgb(255,254,252) - identical to enabled selects/inputs. With columns=one and no watermark text, these fields are disabled but indistinguishable from editable fields at a glance.",
+     "proposal": "Add a shared disabled rule for fields and selects, e.g. `.ribbon-content select:disabled, .ribbon-content input:disabled, .ribbon-content textarea:disabled { opacity: 0.42; cursor: default; }` (or unify all controls under `.ribbon :disabled { opacity: 0.45; cursor: default; }` and remove the select/input default appearance mismatch). Keep native disabled semantics and pair with a disabled-reason tooltip (see UX-RIBBON-CORE-17).",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-layout-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-06",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Ribbon group and field labels are 9px and fail WCAG AA contrast (2.98:1 and 3.60:1)",
+     "where": "src/styles.css:874-880 (.ribbon-group > span color:#8b8e86; font-size:9px), src/styles.css:1068-1073 (.ribbon-field color:#7c8078; font-size:9px)",
+     "evidence": "Computed styles: group labels rgb(139,142,134) at 9px on --chrome rgb(243,242,241) gives contrast 2.98:1; field labels rgb(124,128,120) at 9px on --chrome gives 3.60:1 (on field background #fffefc, 3.99:1). Both are far below the 4.5:1 AA threshold for normal text and are visibly tiny: rendered label height is 10px (labelRect h=10, y=135..145). Compare --muted #605e5c at 5.77:1 on --chrome.",
+     "proposal": "Raise both label types to 10-11px and use one shared token: set `.ribbon-group > span` and `.ribbon-field` color to var(--muted) (#605e5c, 5.77:1) or a #6b6a66 token (~4.8:1); increase the group caption grid row from 13px to 15px if the font grows; add `line-height: 12px` explicitly so caption strips align deterministically. Keep group labels and field labels the same size/weight (currently two different grays #8b8e86 vs #7c8078).",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-1440.png",
+      "/tmp/ux/shots/ribbon-core-layout-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-07",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "margin-right on Font and Style selects stacks on flex gap, making 7-8px gaps next to 3px gaps",
+     "where": "src/styles.css:983-993 (.style-select margin-right:5px, .font-select margin-right:4px), src/styles.css:852-856 (.ribbon-group-actions gap:3px)",
+     "evidence": "Home Font row at 1440: Font select x=82 w=138 right=220 (margin-right:4px) -> Font size x=227 = 7px gap; Font size right=313 -> Text color x=316 = 3px gap; Text color right=346 -> Highlight x=349 = 3px gap. Home Styles: select x=1239.1 right=1373.1 (margin-right:5px) -> Modify style x=1381.1 = 8px gap while all other icon rows use 3px. Font second row compact buttons x=82,109,136 have 3px gaps.",
+     "proposal": "Remove `margin-right` from `.font-select` and `.style-select` and let the flex gap control all spacing (or set one explicit 4px gap token on `.ribbon-group-actions` and `.ribbon-font-row`). This also lets you delete the per-breakpoint margin interactions. Target: uniform 3-4px visual gap between every adjacent control.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-08",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "Ribbon controls use four different heights (24/29/30/31px) and mixed icon sizes (15/16/17/18px) in the same row",
+     "where": "src/styles.css:907-939 (.icon-button 30, .compact 24), 941-955 (.ribbon-command min-height 29), 967-976 (select/input height 29), 1085-1099 (.compile-button height 31)",
+     "evidence": "Measured at 1440x920: icon buttons 30x30, compact font-row buttons 24x24, colour buttons 30x30, ribbon commands 29px tall, selects/inputs 29px, Compile 31px, unstyled ribbon-icon-button 24px. Vertically centers mostly coincide (103.5) but edges are ragged: e.g. Font row select y=75.5..104.5 vs colour button y=75..105; second row y=108..132; Styles select h=29 vs Modify style icon h=30. Lucide icon sizes in Ribbon.tsx vary: compact 15, colour 17, commands 17/18, Compile 16.",
+     "proposal": "Define `--ribbon-control-h: 30px` (or 28px) and apply it to `.icon-button`, `.ribbon-command` (height not min-height), `.ribbon-select`, `.ribbon-field select/input`; keep `.icon-button.compact` at 24px only if it remains a deliberate second-row scale, otherwise make it 28px. Standardize command/icon sizes to 18px (16px for compact) so stroke weight and optical size match. The separate Compile button in the tab bar can use 24-25px height.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-1440.png",
+      "/tmp/ux/shots/ribbon-core-home-paragraph-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-09",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "discoverability",
+     "title": "Home Paragraph group has two overlapping paragraph-settings surfaces and two Pilcrow icons",
+     "where": "src/components/Ribbon.tsx:820-867 (Paragraph launcher 822-833, Show formatting marks 863-865, ParagraphSpacingControl 866), src/components/ParagraphSpacingControl.tsx:90-108, src/components/ParagraphDialog.tsx",
+     "evidence": "Inside the single Paragraph group: (1) corner launcher at x=941..957 y=132..145 aria-label/title 'Paragraph settings' opens ParagraphDialog (indents, spacing before/after, line spacing, alignment); (2) unstyled button x=923..954 aria-label/title 'Paragraph formatting' uses <Pilcrow size={15}/> and opens a portal popover ('This paragraph': Before/After pt, Keep with next, Widow/orphan control, Borders/Shading) that also calls setParagraphSpacing for before/after; (3) 'Show formatting marks' icon button x=890..920 uses <Pilcrow size={18}/> to toggle formatting marks. The two Pilcrow icons are 33px apart, and 'Paragraph settings' vs 'Paragraph formatting' are near-identical names opening different UIs that both edit space before/after.",
+     "proposal": "Have one entry point for paragraph settings: move Spacing/Line-and-Page-Breaks/Borders into the ParagraphDialog opened by the launcher (it already has Before/After and line spacing), or keep the popover but rename it 'Spacing & borders' with a distinct icon (e.g. BetweenHorizontalStart/AlignVerticalSpaceAround) and remove the duplicate launcher or make the launcher open the same dialog. Reserve the Pilcrow icon exclusively for Show formatting marks (both on Home and View).",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-paragraph-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-12",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "Mixed Colour/Color spelling and visible captions that disagree with accessible names",
+     "where": "src/components/Ribbon.tsx:746,759 (Text color/Highlight) vs 1177,1180,1371,1373 (Colour/Page colour/Watermark colour); 1122 (Size), 1125 (Text size), 1026-1045 (Format/Start at), 1071-1076 (At), 1235-1240 (Type), 1280 (Type), 1209-1214 (Hyphenate)",
+     "evidence": "Layout uses British 'Colour' as the visible caption for page and watermark colour (and aria-label 'Page colour'/'Watermark colour'), while Home uses 'Text color' and swatch 'No color' (Home Font group). Field captions vs aria-labels: visible 'Size' -> aria-label 'Paper size'; visible 'Text size' (Settings.fontSize) vs Home visible 'Font size'; visible 'Start at' -> aria-label 'Page number start'; visible 'At' -> aria-label 'Section page number start'; visible 'Type' -> aria-label 'Document class' (Document group) and 'Break type' (Breaks group); visible 'Hyphenate' -> aria-label 'Hyphenation'. Several visible labels are not substrings of their accessible names (WCAG 2.5.3 label-in-name risk for 'Start at', 'At', 'Type', 'Hyphenate').",
+     "proposal": "Pick one spelling ('Color', matching Home and --color tokens) and update Layout captions/aria-labels. Align captions with names: 'Paper size' (instead of 'Size'), 'Document font size' or 'Body text size' (instead of 'Text size'), 'Page start' / 'Page number start at' (instead of 'Start at'), 'Section start at' (instead of 'At'), 'Class' (instead of generic 'Type' in Document), 'Hyphenation: Automatic/None' (instead of 'Hyphenate'); ensure the visible caption is contained in the aria-label.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-layout-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-13",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "a11y",
+     "title": "Ribbon groups have no group semantics or label association",
+     "where": "src/components/Ribbon.tsx:260-277 (RibbonGroup renders plain div + span)",
+     "evidence": "DOM audit at 1440: Home 8/8, Insert 12/12, Layout 10/10 `.ribbon-group` elements have role=null, aria-label=null, aria-labelledby=null. The caption is an unassociated `<span>`; screen-reader users hear individual controls such as 'Insert break' or 'Column gap' without the 'Breaks'/'Columns' group context.",
+     "proposal": "Give the caption an id and make the group semantic: `<div className=\"ribbon-group\" role=\"group\" aria-labelledby={captionId}><div className=\"ribbon-group-actions\">\u2026</div><span id={captionId}>{label}</span>\u2026</div>` (React useId). Optionally include the launcher button in the group's DOM as now; its aria-label already names the dialog.",
+     "screenshots": []
+    },
+    {
+     "id": "UX-RIBBON-CORE-14",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "a11y",
+     "title": "Colour palette triggers lack hover tooltips; Paragraph/List popovers set aria-expanded without aria-haspopup",
+     "where": "src/components/Ribbon.tsx:403-425 (ColorPalette trigger: aria-label + aria-expanded, no title), src/components/ParagraphSpacingControl.tsx:89-99, src/components/ListFormatControl.tsx:98-107, contrast src/components/SpecialCharacterControl.tsx:60-65 and src/components/SymbolPalette.tsx:60-69",
+     "evidence": "DOM audit at 1440: the only icon-only buttons missing `title` are Text color and Highlight (`icon-button color-button`, aria-label present, title=null). Paragraph formatting and List format set `aria-expanded` but have no `aria-haspopup`, and their portalled panels use role=dialog; Special characters and Symbols correctly set aria-haspopup='dialog'. Many text command buttons also lack title (Add link, Compile, Insert table, etc.) while some peers have descriptive titles.",
+     "proposal": "In ColorPalette set `title={activeLabel ? `${label}: ${activeLabel}` : label}` on the trigger (aria-label already uses this string). Add `aria-haspopup=\"dialog\"` to ParagraphSpacingControl and ListFormatControl triggers. Apply a consistent rule: text buttons keep visible labels, icon-only buttons always get matching title+aria-label, and any control opening a dialog/popover gets aria-haspopup.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-colorpopover-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-15",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Tab bar labels shift horizontally on every tab switch because the active tab becomes bold",
+     "where": "src/styles.css:684-713 (.ribbon-tabs button.active font-weight:600; ::after left/right 9px vs padding 12px above 1000px)",
+     "evidence": "Measured tab widths at 960 when active vs inactive: File 38.7 vs 37.3 (+1.4), Home 51.3 vs 50 (+1.3), Insert 50.7 vs 48 (+2.7), Layout 57.3 vs 54 (+3.3), References 82.7 vs 79.4 (+3.3), Review 59.4 vs 57.4 (+2), Paper 51.4 vs 50 (+1.4), View 45.1 vs 43.8 (+1.3), Git 34.7 vs 33.3 (+1.4). Downstream tabs jump: Git x=433.3 when Home is active vs 435.3 when Layout is active. Also the active underline uses 9px side insets while button padding is 12px above the 1000px breakpoint (3px overhang per side; at <=1000px padding is 9px so they match).",
+     "proposal": "Make tab widths independent of weight: either keep font-weight constant (400) and rely on accent color + underline for the active state, or reserve bold width with a hidden bold placeholder (`.ribbon-tabs button{display:grid} button::after{content:attr(data-label);font-weight:600;visibility:hidden;height:0}` spanning both in the same grid cell), or set explicit min-width per tab. Set underline `left/right` to match the active padding via a CSS variable (`--tab-pad:12px`, 9px at <=1000px) so underline aligns with the label edge.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-1440.png",
+      "/tmp/ux/shots/ribbon-core-layout-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-16",
+     "area": "ribbon-core",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Group launcher buttons are 16x13px hit targets and sit 1.5px above the caption baseline",
+     "where": "src/styles.css:882-905 (.ribbon-group-launcher button 16x13), src/components/Ribbon.tsx:821-833 (Paragraph settings), 1110-1120 (Page setup settings)",
+     "evidence": "Both launchers measure 16x13px (Paragraph settings x=941..957 y=132..145; Page setup settings x=406..422 y=132..145), below the 24x24 CSS-pixel minimum target size (WCAG 2.5.8). Icon is 12px ArrowDownRight in #8a8886 (contrast 3.16:1 on #f3f2f1, near the 3:1 non-text minimum). Caption text spans y=135..145 (center 140) while launcher center is 138.5, a 1.5px vertical misalignment in the same 13px caption row.",
+     "proposal": "Increase the hit area to at least 24x24px while keeping the visible arrow 12-14px: e.g. `.ribbon-group-launcher button{width:24px;height:24px;margin:-5px -4px 0 0}` or place it in a 24px-high caption row spanning group bottom; align its center with the caption center (e.g. `align-items:center` on a shared caption row, `bottom:0` with 18px height). Use color var(--muted) (#605e5c) or keep #8a8886 at a slightly larger size for clearer affordance.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-layout-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-CORE-17",
+     "area": "ribbon-core",
+     "severity": "P3",
+     "category": "discoverability",
+     "title": "Context-disabled controls explain their function but not why they are disabled",
+     "where": "src/components/Ribbon.tsx:912-914 (Delete table), src/components/ListFormatControl.tsx:100-103 (List format), src/components/Ribbon.tsx:1138-1147,1155-1173 (Column width/gap), 1351-1369 (Watermark scale/title-less colour select), contrast src/components/TabStopsControl.tsx:56-61 and TableToolbar hint pattern",
+     "evidence": "Fresh document at 960: Delete table is disabled with aria-label/title 'Delete table'; List format is disabled with aria-label/title 'List format'; Column rule width/gap inputs are disabled with titles describing the value ('Width of the vertical rule between columns, in points.' / 'Distance between columns in points...') not the precondition; Watermark scale is disabled with title 'Watermark size relative to the default 1x.'; Watermark colour select is disabled with no title at all. By contrast TabStopsControl changes its title to 'Add a tab stop to the current paragraph first.' when disabled, and TableToolbar's TableAction appends hints. Disabled inputs also look enabled (UX-RIBBON-CORE-05).",
+     "proposal": "Compute a disabled reason and expose it in `title` (and `aria-description` where useful): Delete table -> 'Delete table (place the cursor in a table)'; List format -> 'List format (place the cursor in a list)'; Column rule width/gap -> 'Available in two-column documents'; Watermark scale/color -> 'Enter watermark text first'. Apply the same `hint` pattern TableToolbar uses so every contextual disabled control says what unlocks it.",
+     "screenshots": [
+      "/tmp/ux/shots/ribbon-core-home-960.png",
+      "/tmp/ux/shots/ribbon-core-layout-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-03",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "Ribbon select/input fields sit 6px lower than adjacent command buttons",
+     "where": "src/styles.css:852-856 (.ribbon-group-actions align-items:center), 1068-1073 (.ribbon-field), src/components/Ribbon.tsx:1396-1680 / 1820-1859",
+     "evidence": "In every ribbon group, .ribbon-command buttons span top=89, bottom=118 (height 29, center 103.5). Every .ribbon-field wrapper spans top=83, bottom=124 (height 41) because the 9px label + 2px gap + 29px control is centered in the 57px action row; the actual select/input spans top=95, bottom=124 (center 109.5) \u2014 6px below the buttons it sits beside. Measured on all 12 fields on References (e.g. Footnote format select 95-124 next to Insert citation button 89-118; Contents Title input 95-124 next to Table of contents button 89-118) and on View Zoom custom input (top=95, bottom=124 next to 100% button 89-118).",
+     "proposal": "Anchor fields to the top of the action row so their control aligns with buttons: keep `.ribbon-group-actions { align-items:center }` for buttons/icons, add `.ribbon-group-actions > .ribbon-field { align-self:flex-start; padding-top:2px; }` (label 10px + gap 2px + 2px padding puts the 29px control at row offset 14px, i.e. top=89/bottom=118, exactly matching buttons). Verify the bottom group-label row still aligns; alternatively render field labels in the 13px group-caption row.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-1440.png",
+      "/tmp/ux/shots/tabs-view-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-04",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Ribbon group labels and field labels are 9px with sub-AA contrast",
+     "where": "src/styles.css:874-879 (.ribbon-group > span: 9px, #8b8e86), src/styles.css:1068-1073 (.ribbon-field: 9px, #7c8078)",
+     "evidence": "Computed group caption color rgb(139,142,134) (#8b8e86) on ribbon background #f3f2f1 = 2.98:1 contrast; field labels rgb(124,128,120) (#7c8078) on #f3f2f1 = 3.60:1; both are 9px text, below WCAG AA 4.5:1 for normal text. Measured on every tab; captions like 'Caption numbers', 'Required metadata', 'Editor mode' are the only group identification.",
+     "proposal": "Raise group captions and field labels to 10px and use var(--muted) #605e5c (5.77:1 on #f3f2f1) or #6b6f68 (>=4.5:1); keep uppercase/letter-spacing off or minimal. If 9px is a hard density choice, at least darken to #605e5c.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-1440.png",
+      "/tmp/ux/shots/tabs-paper-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-05",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Disabled select/input controls look fully enabled (only buttons get disabled styling)",
+     "where": "src/styles.css:78-81 (button:disabled only); src/components/Ribbon.tsx:1474-1485 (References Label input disabled when no labelTarget)",
+     "evidence": "The only disabled rule is `button:disabled { cursor:default; opacity:.42 }`; there is no input:disabled/select:disabled rule. References 'Label' input has disabled=true, title 'A label is the target a cross-reference points at.', computed opacity 1, color rgb(54,58,52), background rgb(255,254,252), border rgb(210,206,197) \u2014 identical to the enabled 'Footnote number format' select (opacity 1, same colors). Only `cursor: default` (same as a normal select) differs, so the disabled field reads as editable.",
+     "proposal": "Add shared disabled styles for form controls: `input:disabled, select:disabled, textarea:disabled { color:#8a8886; background:#f3f2f1; border-color:#e1dfdd; cursor:not-allowed; opacity:1 } input:disabled::placeholder { color:#a19f9d }` (and/or carry the 0.42 opacity on the wrapper .ribbon-field:has(:disabled)). Also show a visible reason in the Labels group, e.g. placeholder/hint 'Select a heading, table, figure or equation first'.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-06",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "overflow",
+     "title": "References label placeholder is clipped and is the only explanation of the disabled field",
+     "where": "src/components/Ribbon.tsx:1471-1487; src/styles.css:978-981 (.label-select width:134px)",
+     "evidence": "Placeholder text 'Select a heading, table, figure or equation' measures 203.6px at the input's computed 11px font, but .label-select is 134px wide with 8px horizontal padding (about 116px of text space), so it truncates mid-phrase. When a target is active the placeholder changes to tokens like 'sec:intro'/'tab:results' and the aria-label changes to 'Heading label', but the visible label always says 'Label'.",
+     "proposal": "Shorten the resting placeholder to fit (e.g. 'Select a target' or 'No target selected') and let the title/aria-describedby explain the requirement; or widen .label-select to ~220px for References only. Consider making the group's visible label dynamic ('Heading label', 'Figure label'...) so the active target is visible without hovering.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-07",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Two conflicting active-state palettes (blue vs green) and a green-tinted border on blue active buttons",
+     "where": "src/styles.css:907-929 (.icon-button.active green), 941-965 (.ribbon-command.active blue with #c4d6c9 border), 705-713 (tab underline blue var(--accent)), 68-76 (green focus outline)",
+     "evidence": "View tab simultaneously shows active 'Visual' (ribbon-command): color rgb(43,87,154) #2b579a, background rgb(222,236,249) #deecf9, border rgb(196,214,201) #c4d6c9 (greenish border around a blue fill). Active 'Document properties' (icon-button): color rgb(32,74,56) #204a38, background rgb(220,233,224) #dce9e0, border rgb(193,213,199) #c1d5c7 (green). Review 'Spelling on' and View '100%' use the blue variant; active icon buttons use the green variant. Tab underline is blue while focus rings are green #4e8067.",
+     "proposal": "Pick one accent token and use it for text, fill and border of pressed/active states (e.g. all active states: color var(--accent) #2b579a, background var(--accent-soft) #deecf9, border #b7cde6; or keep green for pressed toggles consistently). Replace #c4d6c9 with a blue-tinted border derived from --accent, and align focus ring color with the chosen accent.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-view-1440.png",
+      "/tmp/ux/shots/tabs-review-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-08",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Hovering an active ribbon button erases its active fill because :hover:not(:disabled) out-specifies .active",
+     "where": "src/styles.css:920-929 vs .icon-button.active; 956-965 vs .ribbon-command.active",
+     "evidence": "Selectors `.ribbon-command:hover:not(:disabled)` and `.icon-button:hover:not(:disabled)` have specificity (0,3,0) and override `.ribbon-command.active` / `.icon-button.active` (0,2,0) for background and border. Measured View tab: active Visual away = bg rgb(222,236,249)/border rgb(196,214,201); hovered = bg rgb(233,231,225) #e9e7e1/border rgb(219,215,206) #dbd7ce (same as inactive hover, only text stays blue). Active Document properties away = bg rgb(220,233,224)/border rgb(193,213,199); hovered = bg rgb(233,231,225)/border rgb(219,215,206), indistinguishable from an inactive hovered icon button.",
+     "proposal": "Scope hover to inactive controls (`:hover:not(:disabled):not(.active)`) or add explicit `.ribbon-command.active:hover, .icon-button.active:hover` rules preserving the active background/border (e.g. slightly darker active tint). Apply the same pattern to `.table-toolbar-action[aria-pressed='true']`.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-view-docprops-active-hover.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-09",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Paper tab's 'Submission check' and 'Create arXiv ZIP' are two labels for the exact same action/dialog",
+     "where": "src/components/Ribbon.tsx:1761-1775 (both onClick={onExportArxiv}); src/components/ArxivExportDialog.tsx:33-70",
+     "evidence": "Both buttons call `onExportArxiv` (Ribbon.tsx:1762 and 1772). Clicking each opens the identical `.modal.wide` dialog with heading 'arXiv submission package' and identical body text ('Paper title Author list Abstract Primary arXiv category ... Build and export ZIP'). Buttons sit in different groups ('arXiv submission' vs 'Paper', next to 'Paper properties'), have no title/aria-haspopup, and are both always enabled even when required metadata is missing (readiness is shown separately in another group).",
+     "proposal": "Keep one primary action: either remove 'Submission check' or make it open the same dialog in a distinct check/readiness mode (e.g. show the four checks and 'Edit paper properties' CTA without the export button, or scroll/focus the missing fields), relabel it 'Check readiness'; group it with the readiness list. Add aria-haspopup='dialog' to buttons that open the arXiv dialog, matching 'Word count' (Ribbon.tsx:1689).",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-paper-1440.png",
+      "/tmp/ux/shots/tabs-paper-arxiv-dialog.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-10",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Paper readiness shows the same check icon for missing metadata and signals missing state by low-contrast color alone",
+     "where": "src/components/Ribbon.tsx:1777-1786 (FileCheck2 for every item), 598-603 (readiness labels); src/styles.css:1105-1122 (.paper-readiness span.missing #9a7563, 9px)",
+     "evidence": "After clearing Title/Authors/Abstract/Category in Properties, all four readiness spans get class 'missing' but still render the same `lucide-file-check-corner` icon as 'ready' items. Only color changes: missing rgb(154,117,99) #9a7563 (contrast 3.68:1 on #f3f2f1) vs ready rgb(63,112,82) #3f7052 (5.14:1), at font-size 9px. No text/icon shape distinguishes missing from ready (WCAG 1.4.1 use of color), and the chips are non-interactive.",
+     "proposal": "Use distinct shapes like the dialog already does (Circle for missing, CheckCircle2 for ready, or TriangleAlert for missing) \u2014 ArxivExportDialog.tsx:61 already swaps icons; mirror that in the ribbon. Darken missing color to >=4.5:1 (e.g. #8a4b36) and bump text to 10px. Make each missing chip a button/tooltip that opens Properties focused on the missing field.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-paper-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-11",
+     "area": "ribbon-more",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "Paper metadata labels drift across ribbon readiness, arXiv dialog and Properties panel",
+     "where": "src/components/Ribbon.tsx:598-603; src/components/ArxivExportDialog.tsx:46-51; src/components/Inspector.tsx:91-97,203-210",
+     "evidence": "Ribbon readiness: 'Title', 'Authors', 'Abstract', 'Category'. arXiv dialog checks: 'Paper title', 'Author list', 'Abstract', 'Primary arXiv category'. Inspector fields: 'Title', 'Authors, one per line', 'Abstract', 'Primary category'. Three separate hard-coded lists (same four fields) with three vocabularies and different icons/styles.",
+     "proposal": "Extract one shared PAPER_METADATA definition (key, short label, formal label, icon) used by the readiness chips, the arXiv dialog checks and the Properties field labels, so 'Category' consistently reads 'Primary category'/'Primary arXiv category' as appropriate and status can be computed once.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-paper-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-13",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Track changes uses a ChevronDown (dropdown) icon and switches to status wording 'Tracking on' unlike Spelling's toggle wording",
+     "where": "src/components/Ribbon.tsx:1703-1712 (ChevronDown size 17; label tracking ? 'Tracking on' : 'Track changes'); 1735-1743 (Spelling on/off)",
+     "evidence": "Computed icon class for 'Track changes' is `lucide lucide-chevron-down` at 17px, conventionally a menu disclosure arrow, but there is no menu. Label becomes 'Tracking on' when active (aria-pressed=true), while the adjacent Spelling toggle switches between 'Spelling on' and 'Spelling off' (verb/status pairing). Accept all/Reject all sit in the same group with 17px icons while Word count/New comment/Compare use 18px.",
+     "proposal": "Use a tracking-related icon (e.g. lucide GitCompareArrows, PenLine, History or ListChecks) at the same 18px as siblings, and keep the button label stable ('Track changes') with aria-pressed styling; or make it a split button with a chevron only if a menu of review options is actually attached. Unify toggle copy with Spelling ('Track changes on/off' or pressed state only).",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-review-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-16",
+     "area": "ribbon-more",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Same Properties panel has two ribbon entry points with different labels/icons and only one reflects open state",
+     "where": "src/components/Ribbon.tsx:1767-1771 (Paper: 'Paper properties', FileText icon), 1812-1819 (View: icon-only 'Document properties', PanelRight icon); src/components/Inspector.tsx:85-86 (panel titled 'Properties', eyebrow 'Project')",
+     "evidence": "Both buttons call onToggleInspector (App.tsx:3656). After clicking Paper's 'Paper properties', the button class stays 'ribbon-command wide' with no aria-pressed and the panel opens; after clicking View's 'Document properties', the icon button gets class 'icon-button active' and aria-pressed=true. Same panel, two names ('Paper properties' vs 'Document properties') plus a third name in its header ('Properties', eyebrow 'Project'), two icons, and only one entry point exposes active state.",
+     "proposal": "Use one label ('Properties', or 'Paper properties' everywhere), one icon (PanelRight), and always expose aria-pressed/active when inspectorOpen. Ideally keep a single entry point (View > Panels) and remove or rename the duplicate on Paper, or make both toggles share a pressed style.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-paper-1440.png",
+      "/tmp/ux/shots/tabs-view-1440.png",
+      "/tmp/ux/shots/tabs-view-docprops-active-hover.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-17",
+     "area": "ribbon-more",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Control heights and icon sizes drift across ribbon commands (29/30/31px; 16/17/18/19px icons)",
+     "where": "src/styles.css:907-918 (.icon-button 30x30), 941-954 (.ribbon-command min-height 29), 1085-1099 (.compile-button height 31); src/components/Ribbon.tsx icon size props (File 17, Review mix 17/18, Home 19, Build 16)",
+     "evidence": "Measured on View tab: ribbon-command buttons top=89 bottom=118 h=29; icon-button Panels/Show top=88.5 bottom=118.5 h=30; compile-button top=88 bottom=119 h=31; selects/inputs h=29. Centers all land at 103.5 but outer heights differ by up to 2px, so button rows have uneven top/bottom edges. Icon sizes: File tab icons all size 17; Review has 18 (Word count, New comment, Compare) and 17 (Track changes, Accept all, Reject all, Spelling); Home Undo/Redo are 19; Build Download is 16. View mixes 18px text-button icons with 18px icon buttons.",
+     "proposal": "Normalize command height to one value (29px for .ribbon-command, .icon-button and .compile-button; keep 30px hit target via invisible padding if desired) and standardize icon size to 18px for ribbon commands (16px only for the dense Compile button, or 18 everywhere).",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-view-1440.png",
+      "/tmp/ux/shots/tabs-review-1440.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-19",
+     "area": "ribbon-more",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Active tab bolding reflows the tab strip, shifting later tabs by 2-3px at 960px",
+     "where": "src/styles.css:684-693 (.ribbon-tabs button), 700-703 (button.active font-weight:600); src/styles.css:4468-4475 (<=1000px min-width:auto)",
+     "evidence": "At 960px the References label is 83px wide when active vs 79-80px when inactive; switching from Review to References moves Review's left edge from 281 to 284 (3px), Paper 340->341, View 390->392, Git 434->435. At 1440 the same effect is smaller (Review 328->332 with min-width 57 on most tabs). The active font-weight change has no reserved width.",
+     "proposal": "Reserve the bold width on each tab so labels do not reflow: render a hidden bold duplicate via `button::after { content: attr(data-label); font-weight:600; height:0; visibility:hidden; display:block }` in a grid stack, or give each tab an explicit min-width equal to its active width (57/60/88/65px) and use `justify-content:center`.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-references-960.png",
+      "/tmp/ux/shots/tabs-review-960.png"
+     ]
+    },
+    {
+     "id": "UX-RIBBON-MORE-20",
+     "area": "ribbon-more",
+     "severity": "P3",
+     "category": "discoverability",
+     "title": "Review 'New comment' is disabled with no explanation while other disabled buttons explain themselves",
+     "where": "src/components/Ribbon.tsx:1696-1701 (disabled={disabled || !canComment}, no title); 1700 vs 1716-1718/1725-1727",
+     "evidence": "In the default state with no text selection, 'New comment' is disabled (disabled=true, opacity 0.42) and has title=null and no aria-describedby; Accept all and Reject all in the same tab are also disabled but each has a descriptive title ('Accept every pending tracked change...'). The cause \u2014 a comment needs selected text to anchor to (canComment = selectionHasText(editor), Ribbon.tsx:561) \u2014 is only documented in source comments, not in the UI.",
+     "proposal": "Add a visible or accessible reason: title/aria-describedby 'Select text to anchor a comment' (note disabled buttons do not always surface title on hover, so pair it with an aria-describedby hint or keep the button enabled and show a toast/guidance when clicked without a selection).",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-review-1440.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-03",
+   "n": 3,
+   "title": "git: ribbon actions are real or honest",
+   "status": "open",
+   "brief": "The Ribbon Git tab buttons Pull/Push/Fetch/Branches all just call onOpenGit \u2014 placeholders that promise actions they do not do (P1 against the project's never-lie-in-the-UI rule). Wire them to the real handlers GitPanel uses (onPull/onPush/onFetch) with disabled={busy || !remoteUrl} and busy feedback; give 'Changes and commit' / 'Branches' aria-pressed/active state reflecting the panel; for Branches either open the panel with Branches expanded or rename the button to a clear navigation label. Also CHROME-19: 'View diff' must be disabled (with explanation) when there are zero changed files. Pass git action handlers through RibbonProps if needed using the existing Tauri git commands.",
+   "findings": [
+    {
+     "id": "UX-RIBBON-MORE-12",
+     "area": "ribbon-more",
+     "severity": "P1",
+     "category": "consistency",
+     "title": "Git ribbon buttons are navigation placeholders: Pull/Push never pull or push and stay enabled with no remote",
+     "where": "src/components/Ribbon.tsx:1874-1897 (all four buttons call onOpenGit); src/components/GitPanel.tsx:210-240 (real Pull/Push/Fetch controls)",
+     "evidence": "Source lines 1877, 1881, 1887, 1891 all use `onClick={onOpenGit}`; App.tsx:3655 sets gitOpen=true and does nothing else. Verified at runtime: clicking ribbon 'Pull' opens .git-panel (header branch 'draft/opening') with scrollTop 0; inside the panel its own Fetch/Pull/Push buttons are disabled=true because git.status.remoteUrl is empty, while the ribbon Pull/Push remain disabled=false. No pull action or new feedback is triggered. Ribbon buttons never get an active/pressed state when the panel is open; 'Branches' opens the same top of the panel while the Branches section is collapsed behind its 'Manage' button (GitPanel.tsx:253-256).",
+     "proposal": "Wire the ribbon Remote group to the real handlers used by GitPanel (onPull/onPush/onFetch) with `disabled={busy || !git.status.remoteUrl}` and busy feedback, and pass aria-pressed/active for the panel-toggle buttons ('Changes and commit', 'Branches'). For 'Branches', either open the panel with the Branches section expanded or drop the button. If the ribbon Git tab is meant only as a shortcut, use labels that promise navigation ('Open source control') rather than action verbs 'Pull'/'Push'.",
+     "screenshots": [
+      "/tmp/ux/shots/tabs-git-1440.png",
+      "/tmp/ux/shots/tabs-git-after-pull.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-19",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "'View diff' stays enabled with zero changes while the panel says 'Working tree clean.'",
+     "where": "src/components/GitPanel.tsx:160-175",
+     "evidence": "With git.status.changes.length === 0 the panel renders 'Working tree clean.' but the 'View diff' .text-button is enabled (measured disabled=false, 53.1x24px) and invokes onLoadDiff; Commit/Pull/Push/Fetch are disabled in the same state.",
+     "proposal": "Disable or hide View diff when changes.length === 0 (disabled={git.status.changes.length === 0 && !showDiff}) so the enabled state matches the rest of the Git actions and the clean-tree message.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-git-960x640.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-04",
+   "n": 4,
+   "title": "dialogs: fundamentals \u2014 selects, keyboard, sizing, destructive actions",
+   "status": "open",
+   "brief": "Shared dialog fundamentals (Modal.tsx / styles.css) plus individual dialogs. DIALOGS-01: style .dialog-field select (and any dialog select) to match the 36px styled inputs / .property-field select. DIALOGS-02: focus starts in first real field not header Close; Enter confirms the primary action where there is a form; Esc closes; keep the focus trap. DIALOGS-03: header Close button keeps 30px size / >=24px hit area (flex-shrink:0). DIALOGS-04: disabled inputs/selects get a disabled visual state like buttons. DIALOGS-05: Bibliography dialog footer clipped at 960x640 \u2014 modal body scrolls, footer sticky/always visible. DIALOGS-13: destructive buttons (Remove link, Reset to default) get danger treatment. DIALOGS-16: Word Count dialog two-column label/value, values right-aligned, Close secondary. DIALOGS-17: normalise dialog titles/label casing & spelling with one convention. DIALOGS-20: bibliography duplicate-key error near the BibTeX key field with aria-invalid/aria-describedby. DIALOGS-22: NewProjectDialog select default name text on open and fix the Windows backslash in the preview path (use shared joinProjectPath). DIALOGS-23: arXiv dialog after successful build \u2014 footer reflects state (one primary action) instead of Build primary + body Done.",
+   "findings": [
+    {
+     "id": "UX-DIALOGS-01",
+     "area": "dialogs",
+     "severity": "P1",
+     "category": "alignment",
+     "title": "Every dialog <select> is an unstyled native control (19px) next to 36px styled inputs",
+     "where": "src/styles.css:4394 (missing .dialog-field select; cf. .property-field select at :3295)",
+     "evidence": "At 1440px, Page Setup / Modify Style / Date & time selects measure 388x19, font 13px, padding 0, border-radius 0, UA bg rgb(239,239,239), while sibling inputs measure 388x36, font 12px, padding 6px 9px, radius 4px, bg rgb(255,254,250). In ParagraphDialog's 2-col rows the grid stretches the select to 27.5px tall (Special y258..285.5) beside the 36px By (cm) input (y249.5..285.5) -> controls' tops differ by 8.5px, and label spans stretch from 11px to 19.5px tall; Alignment select is 388x19.",
+     "proposal": "Add `.dialog-field select` to the shared field rule (width:100%; min-height:36px; padding:6px 9px; font-size:12px; color:#333730; background:#fffefa; border:1px solid #d1cdc4; border-radius:4px) and set `.dialog-row { align-items: start; }` so grid stretch cannot deform label/control rows.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-paragraph-960x640.png",
+      "/tmp/ux/shots/dialogs-pagesetup-960x640.png",
+      "/tmp/ux/shots/dialogs-style-960x640.png",
+      "/tmp/ux/shots/dialogs-datefield-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-02",
+     "area": "dialogs",
+     "severity": "P1",
+     "category": "keyboard",
+     "title": "Dialogs open with focus on the header Close button: Enter cancels, and most dialogs have no Enter-to-OK",
+     "where": "src/components/Modal.tsx:45-47 (focuses getFocusable()[0]); header Close at Modal.tsx:96; non-form dialogs e.g. ParagraphDialog.tsx:143-293",
+     "evidence": "On open, document.activeElement is BUTTON[Close] for Paragraph, Modify Style, Page Setup, Tab stops, Word Count, arXiv and Connect GitHub (measured at 960/1176/1440). With Paragraph freshly open, pressing Enter closes the dialog (modal count 1 -> 0) without applying. Tab order starts Close > Left (cm) > Right (cm) > Special. Paragraph, Page Setup, Modify Style, Tab stops and Math have no <form> or Enter-on-input handler, so Enter in a field does nothing.",
+     "proposal": "In Modal, focus the first body field (dialog.querySelector('.modal-body input, .modal-body select, .modal-body textarea')) or footer primary action instead of the header X; wrap dialog bodies in <form onSubmit> (or handle Enter on fields) so Enter invokes OK/Insert and Esc remains Cancel.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-paragraph-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-03",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "Modal header Close button shrinks below its 30px size and below the 24px hit-target minimum",
+     "where": "src/styles.css:4317-4324 (.modal > header); src/components/Modal.tsx:91-99",
+     "evidence": "The Close button renders 30x30 in Paragraph/Page Setup/footnote but 20.9x30 in Date and time (x653.1), 24.9x30 in Connect GitHub, 25.2x30 in Word Count, 25.4x30 in Modify Style, 26.8x30 in Insert equation, 29.8x30 in Add link. Header is flex with no flex:none on the button, so the title/description block's min-content shrinks the button; 20.9px is under the 24px WCAG 2.5.8 target and crushes the 17px X.",
+     "proposal": "Give the header title wrapper `flex: 1 1 auto; min-width: 0;` and the close button `flex: 0 0 30px; width: 30px;` so long titles/descriptions wrap instead of shrinking the button.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-datefield-960x640.png",
+      "/tmp/ux/shots/dialogs-github-960.png",
+      "/tmp/ux/shots/dialogs-style-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-04",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Disabled inputs and selects look identical to enabled ones; only buttons get disabled styling",
+     "where": "src/styles.css:78 (button:disabled only); ParagraphDialog.tsx:205,270; ImageToolbar.tsx:356",
+     "evidence": "In Paragraph dialog, disabled By (cm) vs enabled Left (cm): both opacity 1, color rgb(51,55,48), background rgb(255,254,250), border rgb(209,205,196) (only cursor differs). In Image toolbar, the disabled Picture border colour select matches enabled selects: bg rgb(255,255,255), border rgb(210,208,206), color rgb(32,31,30), opacity 1. Global CSS dims only `button:disabled` with opacity .42.",
+     "proposal": "Add a global rule for `input:disabled, select:disabled, textarea:disabled { color: var(--faint); background: #f0eee8; border-color: var(--line); opacity: .65; cursor: not-allowed; }` in addition to button:disabled so dependent fields (By, At, border colour) visibly read as disabled.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-paragraph-960x640.png",
+      "/tmp/ux/shots/toolbar-image-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-05",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "overflow",
+     "title": "Bibliography dialog clips its footer behind the modal fold at 960x640 in the error state",
+     "where": "src/styles.css:4302-4310 (.modal max-height/overflow:auto); src/components/BibliographyDialog.tsx:92-213",
+     "evidence": "At 960x640 with a duplicate key plus the Zotero-unavailable error, modal is y=28 h=584 (max-height calc(100vh-56px)=584), clientHeight 582 vs scrollHeight 598; the footer's bottom is at y=627 while the visible modal bottom is y=612, so Cancel/Add entry are clipped until the whole modal (header included) is scrolled. Duplicate key alone gives y=29.5 h=581 (3px slack).",
+     "proposal": "Make .modal a flex column (header/footer flex:none, .modal-body { min-height:0; overflow-y:auto }) so body scrolls under a fixed footer; alternatively collapse the Zotero panel into a disclosure or tabs and tighten body gap.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-bib-dup-search-960.png",
+      "/tmp/ux/shots/dialogs-bib-960.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-13",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Destructive dialog actions (Remove link, Reset to default) look like ordinary secondary buttons next to Cancel",
+     "where": "src/components/InputDialog.tsx:83-85; src/components/StyleDialog.tsx:108-110; src/styles.css:4347-4354 (footer flex-end)",
+     "evidence": "Edit link footer: Remove link (90.8x32 at x441.8) sits 8px left of Cancel (62.1x32 at x540.6) and Update (63.3x32 at x610.7), with the same secondary-button white/grey border style. Modify Style footer: Reset to default (108.5x32 at x444.9) is 8px left of Cancel, same secondary style. Only icon-button has a .danger hover (styles.css:936); there is no danger secondary button.",
+     "proposal": "Add a `.secondary-button.danger` variant (danger text/border on hover) and push destructive footer actions to the left with `margin-right: auto` so they are not adjacent to Cancel/primary.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-link-existing-960.png",
+      "/tmp/ux/shots/dialogs-style-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-16",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "hierarchy",
+     "title": "Word Count dialog leaves a 330px gap between labels and values, left-aligns digits, and makes Close the primary button",
+     "where": "src/components/StatisticsDialog.tsx:25-52; src/styles.css:4103-4120",
+     "evidence": "At 960px the dl grid resolves to 318.5px / 53.5px columns; dt labels start at x286 and dd values at x620.5 left-aligned inside the 53.5px column (so 1, 143, 802 do not align on their right edges). Footer has only 'Close' styled .primary-button (accent), while every other dialog uses .secondary-button for dismissal.",
+     "proposal": "Add `.statistics-list dd { text-align: right; }` (or narrow the modal/limit the label column), and render Close as `.secondary-button` to match other dismissals; use consistent 'Word count' capitalization.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-wordcount-960.png",
+      "/tmp/ux/shots/dialogs-wordcount-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-17",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "Dialog titles and labels mix Title Case/sentence case and US/UK spelling",
+     "where": "src/components/StatisticsDialog.tsx:27; StyleDialog.tsx:103; PageSetupDialog.tsx:66; DateFieldDialog.tsx:69; ArxivExportDialog.tsx:55; BibliographyDialog.tsx:95; Ribbon.tsx:746,1179,1374; ImageToolbar.tsx:346",
+     "evidence": "Titles mix 'Word Count', 'Modify Style', 'Page Setup' with 'Tab stops', 'Add bibliography entry', 'arXiv submission package', 'Date and time', 'Insert equation'. Ribbon 'Word count' (Ribbon.tsx:1693) vs dialog 'Word Count'; button 'Modify style' (Ribbon.tsx:892) vs dialog 'Modify Style'; ribbon 'Date & time' vs dialog 'Date and time'. Spelling mixes US 'Text color' (Ribbon.tsx:746) with UK 'Page colour' (:1179), 'Watermark colour' (:1374) and 'Colour' (ImageToolbar.tsx:346).",
+     "proposal": "Adopt sentence case for all dialog titles and ribbon labels, and pick one spelling ('color' or 'colour') everywhere; centralize shared labels like 'Date & time' so ribbon and dialog can't drift.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-wordcount-960.png",
+      "/tmp/ux/shots/dialogs-style-960x640.png",
+      "/tmp/ux/shots/dialogs-datefield-960x640.png",
+      "/tmp/ux/shots/toolbar-image-1440x920.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-20",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "dialog",
+     "title": "Bibliography duplicate-key error appears 195px below the BibTeX key field with no field association",
+     "where": "src/components/BibliographyDialog.tsx:176-185, 211",
+     "evidence": "With duplicate key at 960px, p.bib-form-error ('That key is already used by another entry.') renders at y=521.5 after the Title field, while the BibTeX key input it refers to ends at y=326. The key input has no aria-invalid or aria-describedby; dialog height grows from 558 to 581.",
+     "proposal": "Render the duplicate error inside the BibTeX key .dialog-field as a .dialog-field-error (like InputDialog/DateFieldDialog), set aria-invalid/aria-describedby on the key input, and keep the bottom form error only for non-field errors.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-bib-dup-960.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-22",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "dialog",
+     "title": "Create a project dialog: default name is not selected, and preview path hardcodes a Windows backslash",
+     "where": "src/components/NewProjectDialog.tsx:55-72",
+     "evidence": "Document name input has autoFocus and value 'Untitled document' but no onFocus select(), so typing edits the default text instead of replacing it; the Project folder preview builds `${parentPath}\\\\${name}` with a literal backslash, which renders as a Windows path even on Linux builds (AGENTS.md states Linux builds/runs). Source-verified; the dialog is gated behind isDesktop and not reachable in the browser preview.",
+     "proposal": "Add onFocus={(e) => e.target.select()} (or start empty with placeholder 'Untitled document') and build the preview with a platform-aware join or display the folder name only.",
+     "screenshots": []
+    },
+    {
+     "id": "UX-DIALOGS-23",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "hierarchy",
+     "title": "arXiv dialog after a successful build keeps the primary Build button in the footer while adding a secondary Done button in the body",
+     "where": "src/components/ArxivExportDialog.tsx:59-67, 99-134",
+     "evidence": "When result is non-null, the body renders a secondary 'Done' button (lines 130-132) while the footer still renders 'Edit paper properties' and the primary 'Build and export ZIP' (lines 59-67), giving two completion paths and a secondary Done inside content below the primary footer. Source-verified; export is desktop-only so the result state could not be triggered in the browser preview.",
+     "proposal": "When result is present, swap the footer to a single primary 'Done'/'Close' button (hiding or disabling 'Build and export ZIP') and remove the Done button from the result body.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-arxiv-960.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-05",
+   "n": 5,
+   "title": "dialogs: content fixes \u2014 tab stops, popovers, zotero, bib type",
+   "status": "open",
+   "brief": "Smaller dialog/popover fixes. DIALOGS-06: style Zotero search input like other dialog inputs. DIALOGS-07: Tab stops rows become a single-row grid (position | alignment select | leader select | Remove compact) with Add below. DIALOGS-12: Special characters popover traps Tab like sibling popovers and returns focus to its trigger. DIALOGS-14: non-breaking-hyphen row uniform height. DIALOGS-15: unify ribbon popover widths/grids/button styles (list-format choice vs action buttons). DIALOGS-21: Bibliography Type as a real styled select of the six fixed values.",
+   "findings": [
+    {
+     "id": "UX-DIALOGS-06",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Zotero search input inside the Bibliography dialog is left as an unstyled native input",
+     "where": "src/styles.css:4740-4743; src/components/BibliographyDialog.tsx:115-126",
+     "evidence": "Measured: .zotero-search input is 258x32 with border 2px inset rgb(118,118,118), border-radius 0, padding 1px 2px, bg rgb(255,255,255), font 13px, while the adjacent Search Zotero button is 100x32, 11px font, 1px border, 4px radius; every other dialog input is 12px, 1px rgb(209,205,196), 4px radius, #fffefa.",
+     "proposal": "Include `.zotero-search input` in the shared dialog input selector (or add the same min-height/padding/font/color/background/border/radius).",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-bib-960.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-07",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "layout",
+     "title": "Tab stops dialog spills each stop into a ragged 2x2 grid with full-width Remove and Add buttons",
+     "where": "src/components/TabStopsControl.tsx:96-156; src/styles.css:4377-4381 (.dialog-row)",
+     "evidence": "At 960px with one stop: Panel row 1 is Position 189x53 + Alignment 189x53; row 2 is Leader 189x36 + Remove button 189x36 (stretched from 32px min-height); Add tab stop stretches 388x32 across the whole width. With two stops the modal grows to 453px tall; each Remove button has no aria-label (all announce as 'Remove').",
+     "proposal": "Use a dedicated row grid (e.g. `grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto`) with one header row, a compact icon Remove button carrying `aria-label={\"Remove tab stop \" + (index+1)}`, and an auto-width left-aligned Add tab stop button.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-tabstops-two-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-12",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Special characters popover does not trap Tab focus, unlike its sibling popovers",
+     "where": "src/components/SpecialCharacterControl.tsx:78-113 (no onKeyDown Tab handler; role=dialog)",
+     "evidence": "Tab sequence from the opened panel at 960: Em dash -> En dash -> Non-breaking space -> Non-breaking hyphen -> Optional hyphen -> BODY -> skip-link A -> Save button; focus leaves the role=dialog panel and lands in the page chrome. SymbolPalette.tsx:88-106, ParagraphSpacingControl.tsx:111-128 and ListFormatControl.tsx:122-142 all cycle their controls and return focus to the trigger on the last Tab.",
+     "proposal": "Reuse the SymbolPalette tab handler: collect panel buttons, preventDefault on Tab at the last / Shift+Tab at the first, close the popover and refocus the trigger (or wrap to first).",
+     "screenshots": [
+      "/tmp/ux/shots/popover-special-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-14",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "layout",
+     "title": "Special characters popover: Non-breaking hyphen row wraps to 38px while other rows are 26px",
+     "where": "src/components/SpecialCharacterControl.tsx:88-106; src/styles.css:4618-4649",
+     "evidence": "Measured at 960px: the Non-breaking hyphen choice is 194x38 while Em dash, En dash, Non-breaking space and Optional hyphen are 194x26; its label + LaTeX code (\\mbox{-}) wraps inside the 220px panel (content width 180px).",
+     "proposal": "Keep the label and LaTeX code on one line (`.special-character-choice > span:first-child, .special-character-latex { white-space: nowrap; flex: none; }`) or widen `.special-character-panel` from 220px to 240px so all five rows are 26px.",
+     "screenshots": [
+      "/tmp/ux/shots/popover-special-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-15",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "Ribbon popovers use different widths and ragged button grids; list-format mixes action and choice button styles",
+     "where": "src/styles.css:4608 (.list-format-panel 210px), 4618 (.special-character-panel 220px), 4530 (.spacing-panel 210px); src/components/SymbolPalette.tsx:72; ListFormatControl.tsx:145-187,265-300",
+     "evidence": "Special characters panel is 220px wide; Symbols, List format and Paragraph panels are 210px; SymbolPalette clamps its left with innerWidth-226 (assuming 220px) though the panel measures 210px. SymbolPalette renders 4 cells (36px) per row \u2014 26 symbols give six 4-item rows plus a 2-item row. List format's 6 number choices wrap 4+2; 'Left' is 36px wide while 'Right' is 44.4px; 'Use defaults' uses .list-format-choice (13px, 25.6px tall) instead of the secondary-button family.",
+     "proposal": "Use one shared popover width (e.g. 220px) and grid for symbol choices (`grid-template-columns: repeat(5, minmax(0,1fr))`), equal-width Left/Right and format choice cells, and style 'Use defaults' as a full-width `.secondary-button small`.",
+     "screenshots": [
+      "/tmp/ux/shots/popover-special-960x640.png",
+      "/tmp/ux/shots/popover-symbols-960x640.png",
+      "/tmp/ux/shots/popover-listformat-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-21",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "discoverability",
+     "title": "Bibliography Type uses a free-text datalist input with no dropdown affordance for six fixed values",
+     "where": "src/components/BibliographyDialog.tsx:165-175",
+     "evidence": "Type is `<input list=\"bibliography-entry-types\">` fed by ENTRY_TYPES [article, book, inproceedings, incollection, phdthesis, misc]; measured it is visually identical to a plain text input (36px, 12px text, no chevron), so the allowed set is invisible until typing or the browser's datalist affordance appears.",
+     "proposal": "Render Type as a <select> with the six ENTRY_TYPES (plus 'Other' if custom values must stay editable), or add an explicit combobox button/chevron.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-bib-960.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-06",
+   "n": 6,
+   "title": "contextual toolbars: table, image, list",
+   "status": "open",
+   "brief": "DIALOGS-08 (P1): TableToolbar 'Table options' is a 967px block that clips Delete table at 960 and wraps to 3 rows at 1440 \u2014 restructure into logical groups/submenus (icon-only table-align trio, borders/shading in a dropdown, compact caption/label/source fields, Delete table always reachable) fitting 2 rows at 960 and <=1-2 at 1440 with nothing clipped. DIALOGS-09/10: align compact 24px icon buttons with 25px action/field groups \u2014 one height token; drop trailing divider after last group (:last-child). DIALOGS-11: two identical alignment triplets (table vs cell alignment) need clear distinction (visible/aria labels, titles, maybe text labels). DIALOGS-18: Home 'Show formatting marks' and 'Paragraph formatting' share the same Pilcrow icon \u2014 distinct icons. DIALOGS-19: ListToolbar toggle label swaps while aria-pressed tracks the opposite state \u2014 aria-pressed must reflect real state and the label stay stable. Verify in browser: table toolbar rows/height/overflow at 960 and 1440 with a table selected.",
+   "findings": [
+    {
+     "id": "UX-DIALOGS-08",
+     "area": "dialogs",
+     "severity": "P1",
+     "category": "overflow",
+     "title": "Table toolbar clips Delete table at 960px and still wraps to 3 rows at 1440px because Table options is one 967px block",
+     "where": "src/components/TableToolbar.tsx:186-468; src/styles.css:731-745, 755-761",
+     "evidence": "960x640: toolbar clientWidth 960 vs scrollWidth 987; Table options group 966.7px wide (x10..976.7) so its Delete table button (right 969.7) is cut off and needs horizontal scroll. Toolbar height 111px in 4 rows; ribbon grows to 220px and editor starts at y305. At 1176: 84px/3 rows. At 1440: still 84px/3 rows because the 966.7px Table options group cannot break and sits alone on row 3.",
+     "proposal": "Let the Table options group wrap internally (`.table-toolbar-group[aria-label='Table options'] { flex-wrap: wrap; }`), shorten its fields (150px->110px or label-above-input), and move Delete table into the Table structure group; or move Label/Ref key/Source/Notes/Caption into a 'Table properties' popover so the toolbar stays <=2 rows with no overflow-x at 960.",
+     "screenshots": [
+      "/tmp/ux/shots/toolbar-table-960x640.png",
+      "/tmp/ux/shots/toolbar-table-1440x920.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-09",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Toolbar compact icon buttons are 24px beside 25px action/field groups, causing 0.5px row offsets and mismatched select tokens",
+     "where": "src/styles.css:763-776 (.table-toolbar-action min-height 25), 907-934 (.icon-button/.compact 24), 817-826 (.table-toolbar-caption select)",
+     "evidence": "At 1440px: row 1 action/field groups sit y=73 h=25 while Table alignment icon group sits y=73.5 h=24; row 2 Table design y=100 h=25 vs Cell alignment y=100.5 h=24. At 960: Cell alignment y=127.5 h=24 vs Column width y=127 h=25. Table selects also use bg rgb(255,255,255), border rgb(210,208,206), color rgb(32,31,30) while inputs use rgb(255,254,252), rgb(210,206,197), rgb(54,58,52).",
+     "proposal": "Set `.table-toolbar .icon-button.compact { width:25px; height:25px; }` (or a shared 25px control token) and give `.table-toolbar-caption select` the same background/border/color tokens as `.table-toolbar-caption input`.",
+     "screenshots": [
+      "/tmp/ux/shots/toolbar-table-1176x629.png",
+      "/tmp/ux/shots/toolbar-table-1440x920.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-10",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Contextual toolbars draw a trailing divider after their last group",
+     "where": "src/styles.css:755-761 (.table-toolbar-group border-right, no :last-child rule); src/components/ListToolbar.tsx:26-43",
+     "evidence": "List toolbar (960): the single Numbering group keeps border-right 1px rgb(221,217,208) at x168.3 with 790px of empty bar after it. The last groups of Table (Table options) and Image (Wrap text) toolbars also report borderRight 1px solid rgb(221,217,208).",
+     "proposal": "Add `.table-toolbar-group:last-child { border-right: 0; padding-right: 0; }` or move the border to `:not(:last-child)`.",
+     "screenshots": [
+      "/tmp/ux/shots/toolbar-list-960x640.png",
+      "/tmp/ux/shots/toolbar-image-1440x920.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-11",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "discoverability",
+     "title": "Table toolbar shows two identical icon-only align triplets (table alignment vs cell alignment) with no visible labels",
+     "where": "src/components/TableToolbar.tsx:254-264 (Table alignment) and 335-356 (Cell alignment / vertical alignment)",
+     "evidence": "Table alignment and Cell alignment groups both render AlignLeft/AlignCenter/AlignRight 24x24 icon buttons with only aria-label/title; no visible text label. At 1176 they sit in the same row at x265.9 and x596.4 separated only by a 1px divider, followed by a third vertical-align triplet at x685.4. A sighted user cannot tell which triplet moves the table vs the cell without hovering.",
+     "proposal": "Add visible inline captions ('Table' / 'Cell') before each triplet (matching the 10px uppercase toolbar title style), or replace table alignment with a labeled select ('Table: Left/Center/Right') while keeping aria-labels.",
+     "screenshots": [
+      "/tmp/ux/shots/toolbar-table-1176x629.png",
+      "/tmp/ux/shots/toolbar-table-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-18",
+     "area": "dialogs",
+     "severity": "P2",
+     "category": "discoverability",
+     "title": "Two different commands in the Home Paragraph group use the same Pilcrow icon",
+     "where": "src/components/Ribbon.tsx:863-864 (Show formatting marks, Pilcrow 18) vs src/components/ParagraphSpacingControl.tsx:87-102 (Paragraph formatting, Pilcrow 15)",
+     "evidence": "Both icon-only triggers are in the same Home > Paragraph group: Show formatting marks is 30x30 with an 18px Pilcrow; Paragraph formatting is 31x24 with a 15px Pilcrow (opens the spacing/line-break/borders panel). Only the 9px group label and hover titles distinguish them.",
+     "proposal": "Give ParagraphSpacingControl a distinct icon (e.g. SlidersHorizontal, AlignJustify or Settings2) or render it as a labeled .ribbon-command ('Spacing'), leaving the Pilcrow icon exclusively for Show formatting marks.",
+     "screenshots": [
+      "/tmp/ux/shots/dialogs-home-ribbon-960.png",
+      "/tmp/ux/shots/popover-paragraph-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-DIALOGS-19",
+     "area": "dialogs",
+     "severity": "P3",
+     "category": "a11y",
+     "title": "List toolbar toggle swaps its label while aria-pressed tracks the opposite state",
+     "where": "src/components/ListToolbar.tsx:23-33",
+     "evidence": "Measured initial state: button text/title/aria-label 'Continue numbering', aria-pressed='false'. Source computes label = resumed ? 'Restart numbering' : 'Continue numbering' and aria-pressed={resumed}, so when the list is continuing (resumed=true) a screen reader announces 'Restart numbering, toggle button, pressed' \u2014 the pressed state contradicts the action name.",
+     "proposal": "Use a stable label 'Continue numbering' with aria-pressed={resumed} and explanatory title, or drop aria-pressed and use a plain action button whose label is the next action ('Continue numbering' / 'Restart numbering').",
+     "screenshots": [
+      "/tmp/ux/shots/toolbar-list-960x640.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-07",
+   "n": 7,
+   "title": "chrome: layout, overflow, preview, find bar, start screen",
+   "status": "open",
+   "brief": "CHROME-02 (P1): preview pane overflows the window in Split and Visual modes at 960/1176 \u2014 grid columns must be minmax(0,1fr) and the preview column allowed to shrink; verify no horizontal overflow at 960 in all modes. CHROME-03: open preview stacks two 37px title bars with conflicting titles/controls \u2014 collapse to one header. CHROME-04: empty preview says 'Preview is ready' + 'Compile document' CTA while status bar says 'PDF not built'; compare-failure state looks the same \u2014 distinct, consistent states. CHROME-05: TopBar hides Saved/Editing <=1180px and the title jumps 21px left on first keystroke as the save icon disappears \u2014 reserve the icon slot. CHROME-09: zoom preset select truncates 'Page width'/'Whole page' and % shown twice \u2014 widen select, remove duplicate. CHROME-15: FindBar splits rows, replace input misaligned 19px, two identical Replace icons \u2014 one compact row, distinct replace-one vs replace-all. CHROME-16: FindBar overlays top-right of the document (56% of pane at 960) \u2014 dock/position so it does not cover the page text. CHROME-17: panel header badges/Add buttons align to eyebrow top instead of title (align-items:center). CHROME-21: Start screen two accent primary CTAs for the same action under three names + unequal masthead button heights \u2014 one primary CTA. CHROME-22: start screen footer floats mid-page on tall windows \u2014 pin to bottom. CHROME-23: comment timestamp wraps at 960 in 55px column \u2014 widen/nowrap.",
+   "findings": [
+    {
+     "id": "UX-CHROME-02",
+     "area": "chrome-panels",
+     "severity": "P1",
+     "category": "layout",
+     "title": "Preview pane overflows the window in Split and Visual modes at 960/1176px, pushing preview toolbar actions off-screen",
+     "where": "src/styles.css:1164-1175 (.editor-workspace.layout-split and .with-preview grid-template-columns), src/App.tsx:3952",
+     "evidence": "Measured with the live CSS grid and a .preview-column node inserted using the app's own markup/classes (App.tsx:3952-3966). 960x640 split+preview grid resolves to '360px 300px 320px' = 980px inside a 715px .document-stage (workspace scrollWidth 980 vs clientWidth 715); columns span x245-605 (editor), 605-905 (source), 905-1225 (preview): 265px of the preview sits beyond the 960px viewport (only 55px visible). 1176x629 split+preview: preview right edge 1260 > 1176 (84px clipped), scrollWidth 980 vs clientWidth 896. 1440x920 fits (1126 == 1126). Visual+preview at 960x640: grid resolves '420px 340px' = 760px in the 715px stage (scrollWidth 760 vs 715), preview spans x665-1005 (45px clipped), which cuts off the right-aligned .toolbar-actions (Export PDF / Open PDF). #root/html overflow:hidden clips the spill with no scrollbar, so the user cannot reach the hidden part.",
+     "proposal": "Use shrinkable tracks and drop panes at narrow widths: change the with-preview rules to minmax(0,1fr) tracks, and below 1180px render at most two panes (in Split, let the preview replace the source pane or open as an overlay/tab; in Visual use minmax(0,1fr) minmax(0,1fr)). Add min-width:0 and overflow:hidden to .editor-workspace and keep .toolbar-actions inside the visible pane so Export/Open/Close are always reachable at 960px.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-split-preview-960x640.png",
+      "/tmp/ux/shots/chrome-split-preview-1176x629.png",
+      "/tmp/ux/shots/chrome-preview-sim-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-03",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "Open preview stacks two 37px title bars with four conflicting titles and split controls",
+     "where": "src/App.tsx:3954-3957, src/components/PdfPreview.tsx:76-91, src/styles.css:2557-2583, 2581-2586",
+     "evidence": ".preview-column is grid-template-rows: 37px minmax(0,1fr) and its .preview-column-header renders 'Compiled document' (or 'Comparison') plus the Close preview IconButton. Inside it, .pdf-preview-pane is another grid-template-rows: 37px minmax(0,1fr) whose .preview-toolbar renders 'PDF preview' (or 'Comparison preview') + duration + Export PDF and Open PDF. Both headers share the same #efede7 background, 11px font and border-bottom, so a compiled pane shows 74px of stacked chrome with two names for the same pane and Close separated from Export/Open.",
+     "proposal": "Delete the outer .preview-column-header (App.tsx:3954-3957); move the Close preview IconButton into PdfPreview's .toolbar-actions next to Export/Open, and drive the single title from the comparison flag ('PDF preview' / 'Comparison preview'). One 37px toolbar: title + ms + Export + Open + Close.",
+     "screenshots": []
+    },
+    {
+     "id": "UX-CHROME-04",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Empty preview says 'Preview is ready' with a 'Compile document' CTA while status bar says 'PDF not built' and comparison failures fall into the same state",
+     "where": "src/components/PdfPreview.tsx:52-70, src/App.tsx:2485-2520, src/components/StatusBar.tsx:125-127",
+     "evidence": "When compileResult is null and not compiling, PdfPreview renders h2 'Preview is ready' and a primary button 'Compile document' even though its own paragraph says 'Compile to inspect the exact PDF\u2026' and StatusBar renders 'PDF not built'. Ribbon buttons call the same action 'Compile' (File/Review tabs) or 'Compile PDF' (View/Paper). In handleCompare, App.tsx:2499-2519 sets previewOpen=true, previewComparison=true, compileResult=null before try; if readCompareSources/compareProject throws, only a toast fires and finally setCompiling(false), leaving the comparison pane showing the generic 'Preview is ready' state and a Clean compile button.",
+     "proposal": "Use truthful empty-state copy: heading 'No PDF yet' (or 'Comparison PDF not built' when comparison=true) and button label 'Compile' matching the ribbon. On comparison failure, keep an error message in the pane with 'Retry comparison' instead of offering the clean compile CTA, and keep the status bar compile state in sync with the preview state.",
+     "screenshots": []
+    },
+    {
+     "id": "UX-CHROME-05",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "TopBar hides Saved/Editing at \u22641180px and the project title jumps 21px left on first keystroke as the Save check icon disappears",
+     "where": "src/components/TopBar.tsx:35-41, src/styles.css:642-650, 4462-4465",
+     "evidence": "At 960x640 clean: .quick-access Save button is 66.1px wide at x=122.8 (contains lucide-check), .document-heading sits at x=202.9, and its <small> 'Saved locally' is display:none (media max-width:1180px). After typing one character: Save shrinks to 45.1px (Check removed), .document-heading moves to x=181.9 (21.0px shift), and <small> 'Editing' stays display:none. Topbar innerText is identical saved vs dirty at 960/1176: 'Sentence | Save | Quiet architecture | draft/opening'. At 1176 the small is also display:none.",
+     "proposal": "Reserve a fixed slot for the Save icon (fixed width/min-width on .quick-access or keep the Check mounted at opacity:0) so the title never shifts. Keep a visible dirty indicator at <=1180px instead of hiding the whole status label: a dot/asterisk next to the project name plus title/aria-label on Save ('Unsaved changes'), and keep 'Saved locally' visible if space allows.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-status-960x640.png",
+      "/tmp/ux/shots/chrome-tracking-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-09",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "overflow",
+     "title": "Zoom preset select is too narrow for 'Page width'/'Whole page' and the percentage is shown twice",
+     "where": "src/components/StatusBar.tsx:147-196, src/styles.css:4215-4236 (.zoom-preset { max-width:11ch })",
+     "evidence": "At all three viewports .zoom-preset is 55px wide, 9px font, padding 0 4.05px and 1px border => ~44.9px content width. Canvas-measured text widths at 9px: 'Page width' 44.5px, 'Whole page' 48px, 'Custom' 31px, '100%' 23px; the native select arrow needs ~14px more, so choosing pageWidth/wholePage truncates the selected label. The readout is also duplicated in the same cluster: number input 22.5x18px showing '100' + a separate '%' span + select showing '100%'.",
+     "proposal": "Remove max-width:11ch and give .zoom-preset min-width ~84px (or replace with an icon menu / width:auto with padding for the arrow), or hide the number input unless mode is custom. Put the % suffix in the same wrapper as the input (input + suffix inside one bordered .zoom-field) instead of three adjacent elements so '100%' reads as one control.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-zoom-wholepage-960.png",
+      "/tmp/ux/shots/chrome-status-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-15",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "layout",
+     "title": "Find bar splits into Find/Options/Replace rows, misaligns the replace input by 19px, and shows two identical Replace icons",
+     "where": "src/components/FindBar.tsx:54-133, src/styles.css:2321-2386",
+     "evidence": "At 960/1176/1440 .find-bar is 400px wide. With replace hidden it is 77px tall because .find-bar-options is a full-width 382x26px second row holding only two 26px buttons (Match case, Whole word); with replace shown it grows to 110px with row order Find (y170) -> Options (y203) -> Replace (y235). Row 1's Find input starts at x571 after the 14px decorative Replace svg at x552, while the Replace input in row 3 starts at x552 => 19px left-edge misalignment. The same lucide Replace glyph is used twice in row 1: as the non-interactive .find-bar-icon at x552 and as the 'Show replace' IconButton at x877.",
+     "proposal": "Collapse to a compact toolbar: one row [Find input][count][Match case][Whole word][prev][next][replace toggle][close] (put the two option toggles inline), and put the replace row directly beneath the find row with a shared grid (14px icon gutter + 1fr input) so both inputs share x; remove the decorative Replace svg and use a distinct icon (e.g. ChevronsUpDown/ArrowDownUp) for the show-replace toggle. This also shrinks the overlay from 77/110px to ~38/70px.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-find-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-16",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "layout",
+     "title": "Find bar overlays the top-right of the document (56% of the pane at 960px) and covers the page title",
+     "where": "src/styles.css:2321-2336 (.find-bar { position:absolute; top:12px; right:16px; width:min(400px, 100%-32px) }), src/App.tsx:3813",
+     "evidence": "At 960x640 the editor column is 715px wide; .find-bar is 400px wide at x543..943 and y161..238 (y161..271 with replace), i.e. 400/715 = 56% of the pane, and its rect intersects the document's top heading (bounding-rect intersection measured true). It remains a floating overlay at 1176 and 1440 as well with no drag or resize.",
+     "proposal": "Make find part of the editor layout (a grid row above the scrolling page so content shifts down while searching) or at least narrow it to min(320px, 100% - 24px) and offset it below the sheet's top padding; alternatively dock it as a slim bar attached to the top edge of .editor-column rather than floating over page text.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-find-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-17",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Panel header badges and Add buttons align to the eyebrow top instead of the panel title",
+     "where": "src/styles.css:2701-2712 (.panel-heading { align-items:flex-start }), src/components/Sidebar.tsx:350-356, 605-610",
+     "evidence": "Measured at 960/1176/1440: in the References panel the h2 'References' has center y=191 while its 25px Add button sits at y166..191, center y=178.5 (12.5px above the title center). In Outline the count badge spans y165..187 (top offset 17px in the 64px header, center y=177) vs h2 center y=191 (14px above). The header's eyebrow occupies the top row and align-items:flex-start aligns accessories with it rather than with the title.",
+     "proposal": "Align the accessory with the h2 row: set align-items:flex-end on .panel-heading (or align-self:end on .count-badge and .panel-heading .accent-button), or wrap eyebrow+h2 in a flex column and use a title row with align-items:center; then Add/count centers match the 16px title line.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-references-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-21",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "hierarchy",
+     "title": "Start screen shows two accent-filled primary CTAs for the same action under three different names, with unequal masthead button heights",
+     "where": "src/components/StartScreen.tsx:59-62, 103-108, src/components/NewProjectDialog.tsx:43-50, src/styles.css:155-216",
+     "evidence": "Masthead 'New document' is 168.5x46px at 13px font (accent fill) and empty-recent 'Create a project' is 109.2x32px at 11px font (same accent primary-button) \u2014 both call onNew on the same screen. The resulting dialog is titled 'Create a project' with primary button 'Create project'. Next to New document, 'Clone from GitHub' is 162.7x42px at 12px, 4px shorter (y53..95 vs y51..97), giving ragged top/bottom edges despite aligned centers.",
+     "proposal": "Keep one primary CTA per state: make the empty-recent button a secondary/text action ('Create your first project') or drop it since the masthead CTA is always visible; use one term ('Create project' or 'New project') across masthead, empty state, dialog title and dialog button. Give both masthead buttons min-height:46px (Clone 44-46px) with matching 13px/12px type.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-start-960x640.png",
+      "/tmp/ux/shots/chrome-start-1440x920.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-22",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "layout",
+     "title": "Start screen footer floats mid-page on tall windows, leaving 323px of empty background below it at 1440x920",
+     "where": "src/components/StartScreen.tsx:126-130, src/styles.css:103-124, 390-400",
+     "evidence": "Measured footer rect at all viewports: y566.8..596.8 (height 30). At 1440x920 that leaves 920 - 596.8 = 323.2px of empty grid background beneath the footer; at 960x640 it leaves 43.2px. .start-screen is height:100% with overflow:auto and normal block flow (not a flex column), so the footer is positioned after .start-layout's fixed 72px bottom padding rather than pinned to the viewport bottom.",
+     "proposal": "Make .start-screen display:flex; flex-direction:column; set .start-layout { flex:1; } and .start-footer { margin-top:auto; } (keeping min-height/overflow for short windows) so the footer sits 28px above the bottom edge at any window height.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-start-1440x920.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-23",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "alignment",
+     "title": "Comment timestamp wraps to two lines at 960px because the 55px metadata column cannot fit 'Dec 15, 06:03 PM'",
+     "where": "src/styles.css:4443-4466, 2984-3015, src/components/Sidebar.tsx:69-99",
+     "evidence": "At 960x640 the 188px sidebar panel with 10px list padding gives comment cards 168px and header width 146px with grid-template-columns '25px 55px 24px 24px'. The timestamp span wraps (Range rect 49.8x18px) vs one line 64x9px at 1176/1440, making the header 30px vs 25px and the card 138.5px vs 117px. The timestamp is already 8px #93978f (2.92:1 contrast).",
+     "proposal": "Give metadata more room at <=1000px: move the timestamp under the author on its own row (grid-template-columns: 25px minmax(0,1fr) auto with the two action buttons grouped in the last cell) or render a shorter time-only format ('18:03') that fits 55px; optionally widen the sidebar panel from 188 to ~200px at 960.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-comments-960x640.png",
+      "/tmp/ux/shots/chrome-comments-1176x629.png"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "UX-08",
+   "n": 8,
+   "title": "chrome: a11y, contrast, consistency, sidebar",
+   "status": "open",
+   "brief": "CHROME-06/08: status bar 9px text at 4.46:1 and secondary chrome metadata 8-10px at 2.28-3.35:1 \u2014 raise sizes to >=10-11px and contrast >=4.5:1 for text (use/add a muted token; keep hierarchy via size/weight). CHROME-07: status bar and bibliography controls 10-21px hit targets -> >=24px clickable area. CHROME-10: same mode called 'Source' (status bar) vs 'LaTeX' (View ribbon) \u2014 unify. CHROME-11: top-bar gear named Settings, no tooltip, opens panel called Properties, cannot toggle closed \u2014 one name everywhere, add title, make click toggle. CHROME-12: sidebar can never be collapsed \u2014 sidebarOpen only ever set true and restore button is dead UI; wire toggle closed + reopen. CHROME-13/14: sidebar rail badges overlap Review/References icons and 'References' label overflows at 960/1176 \u2014 adjust rail widths/padding/badge position. CHROME-18: Git panel mixes 9-13px type & 24-32px controls and duplicates git identity editing differently from Properties \u2014 one type/control scale, share identity pattern. CHROME-20: Properties 'Page furniture' ChevronDown implies collapsible (static), 'Location' has no icon \u2014 fix affordance/icon. CHROME-24: icon-only Close buttons in Modal/Inspector/GitPanel lack title tooltips \u2014 add title (keep aria-label).",
+   "findings": [
+    {
+     "id": "UX-CHROME-06",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Status bar text is 9px and fails AA contrast at 4.46:1",
+     "where": "src/components/StatusBar.tsx:110-196, src/styles.css:4068-4075",
+     "evidence": "Live computed: .status-bar font-size 9px, color rgb(106,112,104) on background rgb(242,240,234) = 4.46:1 contrast (WCAG AA requires 4.5:1 for normal text). Every status item uses it: words, pages, 'English (US)', compile status ('PDF not built'), branch, zoom input value and preset select (9px). Mode group buttons are 9px inside a 22px-tall group in a 24px bar.",
+     "proposal": "Raise .status-bar to 11px (12px for the mode labels) and darken text to #4c524b (~7:1) with secondary items at #5f655d (>=4.5:1); increase the bar height from 24px to 28px and keep gap 10-12px. At 960px the status-spacer still has 173px slack (82px with 'Track changes on'), so the larger type fits.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-status-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-07",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Status bar and bibliography controls have 10-21px hit targets, below the 24px minimum",
+     "where": "src/components/StatusBar.tsx:110-196, src/styles.css:4081-4235, src/components/Sidebar.tsx:461-471",
+     "evidence": "Measured at 960x640: .status-words is a 41.5x10px button (line box only, no padding); status-mode buttons are 18px tall (group 22px) inside a 24px status bar; zoom-out/zoom-in buttons are 19x19px; zoom-input is 22.5x18px and zoom-preset select is 55x18px. In the References panel the 'Enter a key manually' .text-button measures 21px tall (footer 39px). WCAG 2.5.8 Target Size (Minimum) requires 24x24 CSS px.",
+     "proposal": "Give every status-bar control a >=24px clickable box: make .status-bar 28-30px tall, add padding-inline/vertical to .status-words (e.g. min-height:24px; padding:0 4px), enlarge zoom +/- hit areas to 24x24 around 12-14px icons, set .status-mode button height to 20-22px with 24px wrapper, and set .text-button min-height:24px with padding-block so text links in panels meet 24px.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-status-960x640.png",
+      "/tmp/ux/shots/chrome-references-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-08",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "a11y",
+     "title": "Secondary chrome metadata is 8-10px at 2.28-3.35:1 contrast across sidebar, panels, top bar and start screen",
+     "where": "src/styles.css:2778 (.outline-entry small), 3012 (.comment-thread header small), 4004 (.commit-row small), 2849 (.bib-count), 2736 (.panel-empty), 3806 (.git-empty), 642 (.document-heading small), 390 (.start-footer), 3289 (.property-field span)",
+     "evidence": "Computed contrast against the actual backgrounds: Outline H1/H2 tags 8px #a1a49d on #f5f3ee = 2.28:1; comment timestamps 8px #93978f on #fffdf8 = 2.92:1; GitGraph commit metadata 8px #8d9189 on #f6f4ef = 2.92:1; References count 9px #8b8f87 on #f5f3ee = 2.97:1; git-empty 10px #8b8f87 on #f6f4ef = 3.0:1; start footer 10px #8a8886 on #f3f2f1 = 3.16:1; TopBar 'Saved locally' 10px #8a8886 on #f6f4ef = 3.21:1; panel-empty 11px #82867e on #f5f3ee = 3.35:1; Properties field labels 9px #71766e on #f6f4ef = 4.23:1. All fail 4.5:1 and most are 8-9px.",
+     "proposal": "Replace the hardcoded pale grays with var(--muted) (#605e5c) or darker (#555b54) and enforce a 10px floor (11px for body copy) for metadata: .outline-entry small, comment/commit timestamps, .bib-count, .git-empty, .start-footer, .document-heading small, .panel-empty, .property-field span. Keep decorative icons lighter but make text readable.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-comments-960x640.png",
+      "/tmp/ux/shots/chrome-git-960x640.png",
+      "/tmp/ux/shots/chrome-inspector-960x640.png",
+      "/tmp/ux/shots/chrome-start-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-10",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "The same editor mode is called 'Source' in the status bar and 'LaTeX' in the View ribbon",
+     "where": "src/components/StatusBar.tsx:26-30 (MODES), src/components/Ribbon.tsx:1799-1809",
+     "evidence": "StatusBar MODES defines { value: 'source', label: 'Source' } with title 'Source (Ctrl+Alt+2)', while Ribbon's View tab renders the same value 'source' as a button titled 'LaTeX (Ctrl+Alt+2)' with visible label 'LaTeX'; both call onModeChange('source'). Tooltip and visible labels therefore disagree between the two places showing the active mode.",
+     "proposal": "Extract a shared mode-label map and use one term in both places (prefer 'LaTeX' to match the product's LaTeX-first identity, or 'LaTeX source' in both); keep aria-keyshortcuts Control+Alt+2 and update StatusBar tests/clip widths accordingly.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-status-960x640.png",
+      "/tmp/ux/shots/tabs-view-960.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-11",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Top-bar gear is named 'Settings', has no tooltip, opens a panel called 'Properties', and cannot toggle it closed",
+     "where": "src/components/TopBar.tsx:52, src/components/Inspector.tsx:86, src/components/Ribbon.tsx:1297, 1770, 1813",
+     "evidence": "TopBar renders an icon-only button with aria-label='Settings' and no title attribute (no pointer tooltip); it opens Inspector whose h2 is 'Properties' (eyebrow 'Project') and whose close button is labelled 'Close properties'. Ribbon entry points call the same panel 'Document properties' (Layout/View) and 'Paper properties' (Paper). TopBar onClick always runs setInspectorOpen(true) so clicking the gear while Properties is open does nothing; the View ribbon entry is an IconButton with active={inspectorOpen} while the top-bar gear has no aria-pressed/active state.",
+     "proposal": "Choose one name ('Properties' recommended) for the top-bar aria-label/title, panel h2 and ribbon labels; add title='Properties' to the icon-only gear; wire the gear to the same onToggleInspector used by the View tab so it toggles and exposes aria-pressed plus an active style.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-inspector-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-12",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "panel",
+     "title": "Sidebar can never be collapsed: sidebarOpen is only ever set true and the restore-sidebar button is dead UI",
+     "where": "src/App.tsx:864, 2016, 3031, 3814-3817, 3839; src/components/Sidebar.tsx:555-557",
+     "evidence": "sidebarOpen initializes to true; every assignment in App.tsx passes true (setSidebarOpen(true) at 2016, 3031, 3839) and no call ever passes false. The .restore-sidebar button rendered when !sidebarOpen (App.tsx:3814-3817) is therefore unreachable. Sidebar width measured 245px (rail 57 + panel 188) at 960px, 280px at 1176px, 314px at 1440px, with no collapse/close control in the rail or panel headings.",
+     "proposal": "Add a collapse control wired to setSidebarOpen(false) \u2014 e.g. a PanelLeftClose IconButton at the bottom of .sidebar-rail or beside the panel heading \u2014 and keep .restore-sidebar as the way back (or add a View-tab 'Navigation' toggle with active state). If the sidebar is intentionally permanent, delete the dead state and restore button instead of shipping unreachable UI.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-references-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-13",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "alignment",
+     "title": "Sidebar rail count badges overlap the Review and References icons at all viewports",
+     "where": "src/components/Sidebar.tsx:568-589, src/styles.css:2681-2694 (.sidebar-rail button b { top:4px; right:7px })",
+     "evidence": "Measured bounding rects at 960x640: Review badge x27..41,y222..236 vs 18px svg x19..37,y225..243 => 10x11px overlap; References badge x27..41,y277..291 vs svg x25..43,y280..298 => 14x11px overlap. At 1176x629 the overlap is 8.5x11px for Review and 11x11px for References; at 1440x920 badges still overlap the icons (Review badge x38..52 vs icon x24.5..42.5, 4.5x11px). The badge is positioned at top 4/right 7 while the 18px icon starts at top 7.",
+     "proposal": "Take the badge out of the icon's box: e.g. .sidebar-rail button { padding-top: 14px; } .sidebar-rail button b { top: 2px; right: 2px; min-width: 13px; height: 13px; transform: translate(35%, -30%); } or render the count inline next to the text label in a flex row. Verify badge and svg rects never intersect at the 57px rail width.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-references-960x640.png",
+      "/tmp/ux/shots/chrome-comments-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-14",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "overflow",
+     "title": "Sidebar rail 'References' label overflows its button at 960 and 1176px and bleeds onto the rail edge",
+     "where": "src/components/Sidebar.tsx:579-589, src/styles.css:2645-2678, 4443-4470",
+     "evidence": "At 960x640 .sidebar-rail is 57px wide; each rail button is 42px wide with 3px inline padding => 36px content box, while the 'References' label span is 46px wide (x11..57), overflowing the button by 8px and ending exactly on the rail's right border at x57 (button scrollWidth > clientWidth true). At 1176x629 the button is 45px (39px content) vs the same 46px label (5px overflow); at 1440x920 the 53px button fits it.",
+     "proposal": "Widen the rail column at narrow breakpoints (e.g. 64-66px instead of 57px so the 46px label plus padding fits), or let the label wrap to two lines (white-space:normal; line-height:1.1; text-align:center; overflow-wrap:anywhere), or shorten the visible label to 'Refs' while keeping aria-label='References'.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-references-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-18",
+     "area": "chrome-panels",
+     "severity": "P2",
+     "category": "consistency",
+     "title": "Git panel mixes 9/10/11/12/13px type and 24-32px controls, and duplicates Git identity editing with different styles from Properties",
+     "where": "src/components/GitPanel.tsx:176-229, src/components/Inspector.tsx:319-321, src/styles.css:3848-3860, 3887-3905, 4004",
+     "evidence": "At 960x640 GitPanel inputs: Author name 120x29 and Author email 156x29 at 9px font, Remote URL 231.9x32 at 9px, Commit textarea 281x63 at 10px; Properties inputs are 279x31 at inherited 13px with 9px labels. Buttons in the same Git panel: Fetch/Pull/Push 90.3x32 at 9px, Set 43.1x32 at 11px, Continue with GitHub 281x32 at 11px, Commit all changes 281x32 at 11px, View diff 53.1x24 and Manage 48.7x24 at 12px. Git author name/email are editable twice: GitPanel's unlabeled placeholder fields (GitPanel.tsx:188-189) and Properties 'Git identity' labeled fields (Inspector.tsx:319-321).",
+     "proposal": "Adopt one control scale for panels (11-12px inputs, 31-32px height, 9-10px field labels) across GitPanel and Properties; make text-button actions consistent (.secondary-button.small 25px/10-11px or .text-button 11px). Keep Git identity editing in one place \u2014 remove the duplicate from Properties or link to it from GitPanel \u2014 so field markup, labels and validation cannot drift.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-git-960x640.png",
+      "/tmp/ux/shots/chrome-inspector-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-20",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "consistency",
+     "title": "Properties 'Page furniture' uses a ChevronDown implying a collapsible section that is actually static; 'Location' alone has no icon",
+     "where": "src/components/Inspector.tsx:231, 319-325, src/styles.css:3265-3273",
+     "evidence": "'Page furniture' is a plain <h3><ChevronDown size={15} /> Page furniture</h3> with no button, onClick, aria-expanded or collapsible content; every other section heading uses a descriptive 15px icon (FileSliders, Type, FileText, UserRound), while the final 'Location' <h3> has no icon at all.",
+     "proposal": "Either implement collapsible inspector sections (button header with aria-expanded and rotating chevron) or swap ChevronDown for a descriptive icon such as FileHeader/PageFooter; give Location a consistent 15px icon (Folder/MapPin) or drop icons from all section h3s.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-inspector-960x640.png"
+     ]
+    },
+    {
+     "id": "UX-CHROME-24",
+     "area": "chrome-panels",
+     "severity": "P3",
+     "category": "discoverability",
+     "title": "Custom icon-only close buttons in Modal, Inspector and GitPanel have aria-label but no title tooltip",
+     "where": "src/components/Modal.tsx:96, src/components/Inspector.tsx:88, src/components/GitPanel.tsx:118, src/components/IconButton.tsx:17-19",
+     "evidence": "Modal close aria-label='Close', Inspector close aria-label='Close properties', GitPanel close aria-label='Close Git panel' \u2014 none sets title, so hovering shows no browser tooltip. By contrast IconButton (used for preview close, find-bar buttons, sidebar icons) sets both title={label} and aria-label={label}, and PdfPreview's custom Export/Open controls set title too.",
+     "proposal": "Use IconButton for these three closes (or add title matching each aria-label) and adopt one shared rule that every icon-only button sets both aria-label and title; this also keeps tooltip wording consistent with the surrounding panel terminology.",
+     "screenshots": [
+      "/tmp/ux/shots/chrome-inspector-960x640.png",
+      "/tmp/ux/shots/chrome-git-960x640.png"
+     ]
+    }
+   ]
+  }
+ ]
+}
