@@ -413,6 +413,33 @@ describe("ProjectImage", () => {
     editor.destroy();
     reloaded.destroy();
   });
+
+  it("keeps a crop rectangle through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, ProjectImage],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "image",
+            attrs: { src: "assets/plot.png", cropLeft: 20, cropTop: 10 },
+          },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-crop-left="20"');
+    expect(html).toContain('data-crop-top="10"');
+    expect(html).not.toContain("data-crop-right");
+
+    const reloaded = new Editor({ extensions: [StarterKit, ProjectImage], content: html });
+    const image = reloaded.getJSON().content?.[0];
+    expect(image?.attrs?.cropLeft).toBe(20);
+    expect(image?.attrs?.cropTop).toBe(10);
+    expect(image?.attrs?.cropRight).toBeNull();
+    editor.destroy();
+    reloaded.destroy();
+  });
 });
 
 describe("Footnote", () => {

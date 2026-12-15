@@ -3351,6 +3351,65 @@ function naturalImageSize(node: DocumentNode): { width: number; height: number }
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
+// A picture's crop rectangle, in big points, which is the unit
+// \includegraphics trim measures the picture in. It is stored as offsets
+// rather than fractions so a source round trip keeps the exact rectangle even
+// when the picture's pixel size is not written into the LaTeX.
+interface ImageCrop {
+  left: number;
+  bottom: number;
+  right: number;
+  top: number;
+}
+
+function cropOffset(node: DocumentNode, key: string): number {
+  const value = node.attrs?.[key];
+  const offset =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(offset) && offset > 0 ? offset : 0;
+}
+
+function imageCrop(node: DocumentNode): ImageCrop | null {
+  const crop: ImageCrop = {
+    left: cropOffset(node, "cropLeft"),
+    bottom: cropOffset(node, "cropBottom"),
+    right: cropOffset(node, "cropRight"),
+    top: cropOffset(node, "cropTop"),
+  };
+  if (crop.left === 0 && crop.bottom === 0 && crop.right === 0 && crop.top === 0) return null;
+  // A rectangle that leaves no picture is not a crop the PDF can show; the
+  // toolbar never writes one, but a hand-edited model can.
+  const size = naturalImageSize(node);
+  if (size && (crop.left + crop.right >= size.width || crop.top + crop.bottom >= size.height)) {
+    return null;
+  }
+  return crop;
+}
+
+// trim takes left bottom right top, each a plain number of big points, and
+// clip hides the trimmed bands instead of only shifting the bounding box.
+function imageTrimOption(crop: ImageCrop | null): string | null {
+  if (!crop) return null;
+  const offsets = [crop.left, crop.bottom, crop.right, crop.top]
+    .map((offset) => String(Number(offset.toFixed(2))))
+    .join(" ");
+  return `trim=${offsets},clip`;
+}
+
+// The part of the picture the crop leaves visible. Width options scale the
+// trimmed box, so using this size keeps the editor's scale: a crop removes
+// area from the page instead of zooming the rest of the picture.
+function croppedImageSize(
+  size: { width: number; height: number },
+  crop: ImageCrop | null,
+): { width: number; height: number } {
+  if (!crop) return size;
+  return {
+    width: size.width - crop.left - crop.right,
+    height: size.height - crop.top - crop.bottom,
+  };
+}
+
 // The editor draws images at their own size, caps a figure at the text block and
 // an inline image at 1.5em (styles.css). A graphic that already fits is written
 // in `bp`, which is this app's CSS pixel at 96 dpi, so the PDF prints it at the
@@ -3394,12 +3453,18 @@ function imageOptions(
   columns = 0,
   widthLimit?: number,
 ): string | null {
+  const crop = imageCrop(node);
+  const trim = imageTrimOption(crop);
+  const withTrim = (width: string | null): string | null =>
+    trim ? (width ? `${trim},${width}` : trim) : width;
   const fraction = inline ? null : figureWidthFraction(node);
   if (fraction !== null) {
-    return fraction >= 1 ? "width=\\textwidth" : `width=${fraction}\\textwidth`;
+    // A chosen width is the width of the picture the user sees, so the trimmed
+    // box fills it; graphicx keeps the cropped content's proportions.
+    return withTrim(fraction >= 1 ? "width=\\textwidth" : `width=${fraction}\\textwidth`);
   }
   const size = naturalImageSize(node);
-  if (!size) return null;
+  if (!size) return withTrim(inline ? "height=1.5em" : null);
   const geometry = pageGeometry(settings);
   const textWidth = geometry.width - 2 * geometry.margin;
   // An image sits in the text block, and in a two-column document that block is
@@ -3411,13 +3476,18 @@ function imageOptions(
       ? (textWidth - columnSepCssPx(settings)) / 2
       : textWidth);
   const maxHeight = inline ? 1.5 * geometry.fontSize : geometry.contentHeight;
-  if (size.width <= maxWidth && size.height <= maxHeight) {
-    return `width=${(size.width * BP_PER_CSS_PX).toFixed(2)}bp`;
+  // Cropping can make an oversized picture fit, and the width follows the
+  // visible picture so trimming removes area without changing the scale.
+  const visible = croppedImageSize(size, crop);
+  if (visible.width <= maxWidth && visible.height <= maxHeight) {
+    return withTrim(`width=${(visible.width * BP_PER_CSS_PX).toFixed(2)}bp`);
   }
   const width = columns > 0 ? cellImageWidth(columns) : "\\linewidth";
-  return inline
-    ? `width=${width},height=1.5em,keepaspectratio`
-    : `width=${width},height=\\textheight,keepaspectratio`;
+  return withTrim(
+    inline
+      ? `width=${width},height=1.5em,keepaspectratio`
+      : `width=${width},height=\\textheight,keepaspectratio`,
+  );
 }
 
 function imageToLatex(
@@ -5721,7 +5791,12 @@ function parseInline(
       }
       content.push({
         type: "inlineImage",
-        attrs: { src: fileName, path: fileName, ...(alt ? { alt } : {}) },
+        attrs: {
+          src: fileName,
+          path: fileName,
+          ...(alt ? { alt } : {}),
+          ...imageCropAttrs(inlineImageMatch[1] ?? ""),
+        },
       });
       index = cursor;
       continue;
@@ -6056,6 +6131,26 @@ function imageWidthFraction(options: string): number | null {
   return Number.isFinite(fraction) && fraction > 0 && fraction <= 1 ? fraction : null;
 }
 
+// trim is four numbers in the order left bottom right top, measured in big
+// points from the picture's own edges. A source may brace the value or write
+// the bp unit. Negative offsets expand the box instead of cropping it, so they
+// are not part of the visual crop rectangle.
+function imageCropAttrs(options: string): Record<string, number> {
+  const match = options.match(/(?:^|,)\s*trim\s*=\s*\{?([^,}]*)\}?/);
+  if (!match) return {};
+  const values = match[1].trim().split(/\s+/);
+  if (values.length !== 4) return {};
+  const offsets = values.map((value) => Number(value.replace(/bp$/i, "")));
+  if (offsets.some((offset) => !Number.isFinite(offset))) return {};
+  const [left, bottom, right, top] = offsets.map((offset) => Math.max(0, offset));
+  return {
+    ...(left > 0 ? { cropLeft: left } : {}),
+    ...(bottom > 0 ? { cropBottom: bottom } : {}),
+    ...(right > 0 ? { cropRight: right } : {}),
+    ...(top > 0 ? { cropTop: top } : {}),
+  };
+}
+
 // A figure's caption is the only text LaTeX carries for it, so it doubles as the
 // alt text unless an explicit alt comment says otherwise.
 function figureImageNode(source: string): DocumentNode {
@@ -6092,6 +6187,7 @@ function figureImageNode(source: string): DocumentNode {
       ...(env ? { env } : {}),
       ...(inLine ? { placement: "inline" } : {}),
       ...(widthFraction !== null ? { widthFraction } : {}),
+      ...imageCropAttrs(graphic?.[1] ?? ""),
     },
   };
 }
@@ -7196,7 +7292,7 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
   const minipage = paragraph
     .trim()
     .match(/^\\begin\{minipage\}\{[^{}]*\}([\s\S]*?)\\end\{minipage\}$/);
-  const graphics = minipage?.[1].match(/\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}/);
+  const graphics = minipage?.[1].match(/\\includegraphics(?:\[([^\]]*)\])?\{([^}]*)\}/);
   const caption = minipage ? commandArgument(minipage[1], "\\captionof{figure}") : null;
   if (minipage && graphics && caption !== null) {
     const captionText = decodeLatexText(caption);
@@ -7206,9 +7302,10 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
     return {
       type: "image",
       attrs: {
-        src: decodeLatexVerbatim(graphics[1]),
+        src: decodeLatexVerbatim(graphics[2]),
         alt: altText || captionText,
         caption: captionText,
+        ...imageCropAttrs(graphics[1] ?? ""),
       },
     };
   }

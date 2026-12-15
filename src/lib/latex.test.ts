@@ -6331,6 +6331,114 @@ describe("LaTeX generation", () => {
     expect(exported).toContain("width=0.25\\textwidth");
   });
 
+  // PAR-60: a crop is trim plus clip in big points. A whole picture writes
+  // neither, and the four offsets survive the source round trip exactly.
+  it("writes trim and clip only when the picture is cropped", () => {
+    const picture = (attrs: Record<string, JSONValue>): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            src: "asset://crop-probe.png",
+            path: "assets/images/crop-probe.png",
+            naturalWidth: 100,
+            naturalHeight: 100,
+            ...attrs,
+          },
+        },
+      ],
+    });
+    const whole = documentToLatex(picture({}), DEFAULT_SETTINGS);
+    expect(whole).not.toContain("trim=");
+    expect(whole).not.toContain("clip");
+    expect(whole).toContain(
+      "\\includegraphics[width=75.00bp]{assets/images/crop-probe.png}",
+    );
+
+    // Zero offsets are the whole picture, not a crop.
+    const zero = documentToLatex(
+      picture({ cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0 }),
+      DEFAULT_SETTINGS,
+    );
+    expect(zero).toBe(whole);
+
+    // trim is left bottom right top. Cropping 20% left and 10% top from a
+    // 100x100 picture leaves 80x90, and the width follows the visible picture
+    // so it prints at the same 0.75 scale instead of zooming to full width.
+    const cropped = documentToLatex(picture({ cropLeft: 20, cropTop: 10 }), DEFAULT_SETTINGS);
+    expect(cropped).toContain(
+      "\\includegraphics[trim=20 0 0 10,clip,width=60.00bp]{assets/images/crop-probe.png}",
+    );
+    expect(cropped).not.toContain("width=75.00bp");
+
+    // A chosen width is the width of the cropped picture, and the trim still
+    // sits in front of it.
+    const half = documentToLatex(
+      picture({ widthFraction: 0.5, cropLeft: 20, cropRight: 10 }),
+      DEFAULT_SETTINGS,
+    );
+    expect(half).toContain("\\includegraphics[trim=20 0 10 0,clip,width=0.5\\textwidth]");
+
+    // Cropping can bring an oversized picture inside the text block; the fit
+    // check uses the visible size, not the original one.
+    const oversized = documentToLatex(
+      picture({ naturalWidth: 2400, naturalHeight: 1600, cropLeft: 2000, cropTop: 800 }),
+      DEFAULT_SETTINGS,
+    );
+    expect(oversized).toContain("trim=2000 0 0 800,clip,width=300.00bp");
+    expect(oversized).not.toContain("keepaspectratio");
+  });
+
+  it("round-trips a picture's crop rectangle", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            src: "asset://crop-probe.png",
+            path: "assets/images/crop-probe.png",
+            naturalWidth: 100,
+            naturalHeight: 100,
+            cropLeft: 20,
+            cropTop: 10,
+          },
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS).document;
+    const image = parsed.content?.[0];
+    expect(image?.attrs).toMatchObject({ cropLeft: 20, cropTop: 10 });
+    expect(image?.attrs?.cropRight).toBeUndefined();
+    expect(image?.attrs?.cropBottom).toBeUndefined();
+    // LaTeX does not carry the picture's pixel size, so the editor restores
+    // the measured size from the visual document before the next export.
+    const restored = restoreImageSources(parsed, document);
+    expect(documentToLatex(restored, DEFAULT_SETTINGS)).toBe(latex);
+  });
+
+  it("reads a hand-written trim into the crop rectangle", () => {
+    const source = [
+      "\\documentclass[a4paper]{article}",
+      "\\usepackage{graphicx}",
+      "\\begin{document}",
+      "\\begin{figure}[htbp]",
+      "\\centering",
+      "\\includegraphics[trim=20 0 0 10,clip]{assets/images/crop-probe.png}",
+      "\\end{figure}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const image = parsed.content?.find((node) => node.type === "image");
+    expect(image?.attrs).toMatchObject({ cropLeft: 20, cropTop: 10 });
+    // The trim survives even though the source carries no pixel size.
+    expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toContain(
+      "\\includegraphics[trim=20 0 0 10,clip]{assets/images/crop-probe.png}",
+    );
+  });
+
   it("writes a full-width figure between the column environments", () => {
     const document: SentenceDocument = {
       type: "doc",

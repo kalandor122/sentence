@@ -33,6 +33,14 @@ function stringAttribute(node: { attrs?: Record<string, unknown> }, name: string
   return typeof value === "string" ? value : "";
 }
 
+// A crop offset is a positive number of big points; absent, zero and junk all
+// mean "no crop on this side", so an HTML reload never fabricates one.
+function cropAttribute(element: HTMLElement, name: string): number | null {
+  const value = element.getAttribute(name);
+  const offset = value === null ? NaN : Number(value);
+  return Number.isFinite(offset) && offset > 0 ? offset : null;
+}
+
 // A paragraph can carry one gallery style beyond Normal. "caption" is the only
 // value the model holds today: it exports \captionof{figure} and reads back to
 // the same paragraph. The attribute lives on the node so the next visual edit
@@ -246,6 +254,33 @@ export const ProjectImage = Image.extend({
           attributes.widthFraction !== null && attributes.widthFraction !== undefined
             ? { "data-figure-width": String(attributes.widthFraction) }
             : {},
+      },
+      // The crop rectangle's offsets from the picture's edges, in big points
+      // (the unit \includegraphics trim uses). The toolbar edits them as
+      // percentages of the picture's own size.
+      cropLeft: {
+        default: null,
+        parseHTML: (element) => cropAttribute(element, "data-crop-left"),
+        renderHTML: (attributes) =>
+          attributes.cropLeft ? { "data-crop-left": String(attributes.cropLeft) } : {},
+      },
+      cropTop: {
+        default: null,
+        parseHTML: (element) => cropAttribute(element, "data-crop-top"),
+        renderHTML: (attributes) =>
+          attributes.cropTop ? { "data-crop-top": String(attributes.cropTop) } : {},
+      },
+      cropRight: {
+        default: null,
+        parseHTML: (element) => cropAttribute(element, "data-crop-right"),
+        renderHTML: (attributes) =>
+          attributes.cropRight ? { "data-crop-right": String(attributes.cropRight) } : {},
+      },
+      cropBottom: {
+        default: null,
+        parseHTML: (element) => cropAttribute(element, "data-crop-bottom"),
+        renderHTML: (attributes) =>
+          attributes.cropBottom ? { "data-crop-bottom": String(attributes.cropBottom) } : {},
       },
     };
   },

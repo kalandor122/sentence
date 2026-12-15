@@ -1,4 +1,5 @@
 import type { Editor } from "@tiptap/react";
+import { useEffect, useState } from "react";
 import { WRAP_WIDTHS } from "../lib/latex";
 import type { ProjectSettings } from "../lib/types";
 
@@ -21,6 +22,29 @@ const FIGURE_WIDTHS = [
   { value: "1", label: "100%" },
 ];
 
+// The crop offsets are stored in big points, the unit \includegraphics trim
+// uses, while the fields show them as percentages of the picture's own size.
+const CROP_SIDES = ["left", "top", "right", "bottom"] as const;
+type CropSide = (typeof CROP_SIDES)[number];
+const CROP_ATTRS: Record<CropSide, string> = {
+  left: "cropLeft",
+  top: "cropTop",
+  right: "cropRight",
+  bottom: "cropBottom",
+};
+const CROP_LABELS: Record<CropSide, string> = {
+  left: "L",
+  top: "T",
+  right: "R",
+  bottom: "B",
+};
+
+function cropNumber(value: unknown): number {
+  const number =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
 // The stored fraction is a number the exporter reads; a source import or an
 // HTML paste can hand the editor a string, so both are understood.
 function widthFractionValue(value: unknown): string {
@@ -34,6 +58,14 @@ function widthFractionValue(value: unknown): string {
 // \caption in LaTeX. The caption is shown under the figure and written as
 // \caption, and the label is the \label a cross-reference points at.
 export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
+  // The crop field is a draft until blur or Enter, so typing "20" does not
+  // commit "2" on the way. Moving to another picture clears the draft.
+  const [cropDraft, setCropDraft] = useState<{ side: CropSide; value: string } | null>(null);
+  const selectionFrom = editor?.state.selection.from ?? 0;
+  useEffect(() => {
+    setCropDraft(null);
+  }, [selectionFrom]);
+
   if (!editor || !editor.isEditable || !editor.isActive("image")) return null;
 
   const attributes = editor.getAttributes("image");
@@ -69,6 +101,42 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
         ? "Two-column figures stay in place"
         : undefined;
   const width = widthFractionValue(attributes.widthFraction);
+  // A crop is a percentage of the picture's own size, the way Word shows it;
+  // the model keeps big points so the LaTeX trim values round-trip exactly.
+  const naturalWidth = cropNumber(attributes.naturalWidth);
+  const naturalHeight = cropNumber(attributes.naturalHeight);
+  const measured = naturalWidth > 0 && naturalHeight > 0;
+  const cropSize = (side: CropSide) =>
+    side === "left" || side === "right" ? naturalWidth : naturalHeight;
+  const cropOffset = (side: CropSide) => cropNumber(attributes[CROP_ATTRS[side]]);
+  const cropPercent = (side: CropSide): string => {
+    const size = cropSize(side);
+    const percent = size > 0 ? (cropOffset(side) / size) * 100 : 0;
+    return String(Number(percent.toFixed(1)));
+  };
+  const cropLimit = (side: CropSide): number => {
+    const opposite =
+      side === "left" ? "right" : side === "right" ? "left" : side === "top" ? "bottom" : "top";
+    const size = cropSize(side);
+    const other = size > 0 ? (cropOffset(opposite) / size) * 100 : 0;
+    // Leave at least one percent on this axis, so the crop can never ask
+    // LaTeX for a zero-width or mirrored box.
+    return Math.max(0, Math.floor(99 - other));
+  };
+  const commitCrop = (side: CropSide, raw: string) => {
+    const size = cropSize(side);
+    const parsed = Number(raw);
+    if (!measured || size <= 0 || !Number.isFinite(parsed)) {
+      setCropDraft(null);
+      return;
+    }
+    const percent = Math.min(cropLimit(side), Math.max(0, parsed));
+    const offset = Number(((percent / 100) * size).toFixed(2));
+    editor.commands.updateAttributes("image", {
+      [CROP_ATTRS[side]]: offset > 0 ? offset : null,
+    });
+    setCropDraft(null);
+  };
   // A hand-written source can carry a fraction the presets do not cover; show
   // it as its own option instead of leaving the select blank.
   const widthChoices =
@@ -121,6 +189,38 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
             ))}
           </select>
         </label>
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Crop">
+        {measured ? (
+          <>
+            <span className="table-toolbar-caption">Crop %</span>
+            {CROP_SIDES.map((side) => (
+              <label key={side} className="table-toolbar-caption table-toolbar-compact">
+                {CROP_LABELS[side]}
+                <input
+                  type="number"
+                  aria-label={`Crop ${side} percent`}
+                  title={`Remove this share from the ${side} edge of the picture`}
+                  min={0}
+                  max={cropLimit(side)}
+                  step={1}
+                  value={cropDraft?.side === side ? cropDraft.value : cropPercent(side)}
+                  onChange={(event) => setCropDraft({ side, value: event.target.value })}
+                  onBlur={(event) => commitCrop(side, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                  }}
+                />
+              </label>
+            ))}
+          </>
+        ) : (
+          <span className="table-toolbar-note" role="note">
+            Crop needs the picture's size; re-import it to crop.
+          </span>
+        )}
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Image options">
         <label className="table-toolbar-caption">
