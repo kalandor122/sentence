@@ -52,6 +52,14 @@ import {
   pageColorOption,
   pageColorTokenFromLatex,
 } from "./pageColor";
+import {
+  DEFAULT_PICTURE_BORDER_COLOR,
+  DEFAULT_PICTURE_BORDER_COLOR_OPTION,
+  DEFAULT_PICTURE_BORDER_WIDTH,
+  pictureBorderColorOption,
+  pictureBorderWidthValue,
+  type PictureBorderColorOption,
+} from "./pictureBorder";
 
 // The counter command behind each Word footnote format. Arabic is LaTeX's
 // default and never needs a \renewcommand; the rest spell \thefootnote.
@@ -2087,6 +2095,87 @@ function inlineNodeToLatex(
   return inlineContent(node.content, settings, protectFragile, skipNotes);
 }
 
+// A picture border frames the graphic in \fbox. The width comes from the
+// model's point value through the \fboxrule length token, and the colour from a
+// design token defined once in the preamble, so no hex value ever reaches the
+// body. The settings live in a group so neither the rule width nor the colour
+// leaks to the caption or the next paragraph, \fboxsep is zeroed so the frame
+// hugs the picture instead of leaving a 3pt gap, and a picture without a
+// border emits no wrapper at all so its source stays byte-identical.
+const PICTURE_BORDER_GROUP_SOURCE =
+  /\{\\setlength\{\\fboxrule\}\{([^{}]+)\}\\setlength\{\\fboxsep\}\{0pt\}\\color\{([a-zA-Z0-9-]+)\}\\fbox\{\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}\}\}/;
+const PICTURE_BORDER_INLINE_SOURCE =
+  /^\{\\setlength\{\\fboxrule\}\{([^{}]+)\}\\setlength\{\\fboxsep\}\{0pt\}\\color\{([a-zA-Z0-9-]+)\}\\fbox\{/;
+const PLAIN_FBOX_GRAPHIC_SOURCE =
+  /\\fbox\{\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}\}/;
+
+function pictureBorder(
+  node: DocumentNode,
+): { width: number; color: PictureBorderColorOption } | null {
+  const width = pictureBorderWidthValue(node.attrs?.borderWidth);
+  if (width === null) return null;
+  return {
+    width,
+    color:
+      pictureBorderColorOption(node.attrs?.borderColor) ??
+      DEFAULT_PICTURE_BORDER_COLOR_OPTION,
+  };
+}
+
+function pictureBorderColors(nodes: DocumentNode[] | undefined): PictureBorderColorOption[] {
+  const options: PictureBorderColorOption[] = [];
+  const seen = new Set<string>();
+  const visit = (list: DocumentNode[] | undefined) => {
+    for (const node of list ?? []) {
+      if (node.type === "image" || node.type === "inlineImage") {
+        const border = pictureBorder(node);
+        if (border && !seen.has(border.color.key)) {
+          seen.add(border.color.key);
+          options.push(border.color);
+        }
+      }
+      visit(node.content);
+    }
+  };
+  visit(nodes);
+  return options;
+}
+
+function pictureBorderToLatex(node: DocumentNode, graphic: string): string {
+  const border = pictureBorder(node);
+  if (!border) return graphic;
+  return `{\\setlength{\\fboxrule}{${formatPtValue(border.width)}}\\setlength{\\fboxsep}{0pt}\\color{${border.color.key}}\\fbox{${graphic}}}`;
+}
+
+function pictureBorderAttrs(
+  widthText: string,
+  colorToken: string,
+): Record<string, string | number> {
+  const width = pictureBorderWidthValue(parsePtValue(widthText));
+  if (width === null) {
+    throw new Error(`Invalid LaTeX: unsupported picture border width "${widthText.trim()}".`);
+  }
+  const color = pictureBorderColorOption(colorToken);
+  if (!color) {
+    throw new Error(
+      `Invalid LaTeX: picture border uses the colour token "${colorToken}", which the visual model cannot hold.`,
+    );
+  }
+  return {
+    borderWidth: width,
+    ...(color.key === DEFAULT_PICTURE_BORDER_COLOR ? {} : { borderColor: color.key }),
+  };
+}
+
+function pictureBorderFromSource(source: string): Record<string, string | number> {
+  const wrapped = source.match(PICTURE_BORDER_GROUP_SOURCE);
+  if (wrapped) return pictureBorderAttrs(wrapped[1], wrapped[2]);
+  if (PLAIN_FBOX_GRAPHIC_SOURCE.test(source)) {
+    return { borderWidth: DEFAULT_PICTURE_BORDER_WIDTH };
+  }
+  return {};
+}
+
 // Inline images have no caption and no float, so they also work inside a
 // tabular cell where a figure environment would either break or escape it.
 // A block image moved into a cell keeps the figure's own sizing (`inline` off).
@@ -2101,9 +2190,10 @@ function inlineImageToLatex(
   const filename = imageSourcePath(src, alt);
   const sizing = imageOptions(node, settings, inline, columns) ?? (inline ? "height=1.5em" : null);
   const options = graphicsOptions(node, sizing);
-  const image = options
+  const graphic = options
     ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
     : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
+  const image = pictureBorderToLatex(node, graphic);
   // The alt text is a comment so it survives source round trips without
   // adding a caption or a paragraph break to the surrounding text.
   return alt ? `${image}% Sentence alt: ${metadataComment(alt)}\n` : image;
@@ -3624,9 +3714,10 @@ function imageToLatex(
       node,
       imageOptions(node, settings, false, 0, textWidth * fraction),
     );
-    const graphics = options
+    const graphic = options
       ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
       : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
+    const graphics = pictureBorderToLatex(node, graphic);
     return [
       `\\begin{wrapfigure}{${wrap === "left" ? "l" : "r"}}{${fraction}\\textwidth}`,
       "\\centering",
@@ -3638,9 +3729,10 @@ function imageToLatex(
       .join("\n");
   }
   const options = graphicsOptions(node, imageOptions(node, settings, false));
-  const graphics = options
+  const graphic = options
     ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
     : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
+  const graphics = pictureBorderToLatex(node, graphic);
   // A figure's \label makes it a \ref target, so it follows the caption that
   // numbers the float. An uncaptioned figure has no number of its own, and the
   // label resolves to the enclosing section just as it would in a hand-written
@@ -4498,9 +4590,19 @@ function buildDocumentToLatex(
     ? `\\providecolor{${pageColor.key}}{HTML}{${pageColor.hex}}\n`
     : "";
   const pageColorCommand = pageColorIsSet ? `\\pagecolor{${pageColor.key}}` : "";
+  // Each picture border colour is a design token named in the body. Define
+  // every chosen token once in the preamble, skipping one the page colour has
+  // already defined; a document without bordered pictures writes nothing here.
+  const pictureBorderOptions = pictureBorderColors(content);
+  const pictureBorderDefinitions = pictureBorderOptions
+    .filter((option) => !(pageColorIsSet && option.key === pageColor.key))
+    .map((option) => `\\providecolor{${option.key}}{HTML}{${option.hex}}\n`)
+    .join("");
+  const usesPictureBorder = pictureBorderOptions.length > 0;
   const usesColor =
     usesParagraphBox ||
     pageColorIsSet ||
+    usesPictureBorder ||
     containsMark(content, "color") ||
     containsMark(content, "highlight") ||
     nodesContainMathColor(content);
@@ -4637,7 +4739,7 @@ ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrap
 ${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
-${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor || watermarkOn ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
+${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor || watermarkOn ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${pictureBorderDefinitions}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
 ${pdfMetadata ? `${pdfMetadata}\n` : ""}${usesAllCaps ? "\\pdfstringdefDisableCommands{\\def\\MakeUppercase#1{#1}}\n" : ""}${footnotePackagesPreamble}${usesTableFootnotes ? "\\usepackage{footnote}\n\\makesavenoteenv{table}\n" : ""}${usesEndnotes ? "\\usepackage{endnotes}\n" : ""}\\usepackage{fancyhdr}
 ${watermarkPreamble}${usesNeedspace ? "\\usepackage{needspace}\n" : ""}${pageNumberXOfY ? "\\usepackage{lastpage}\n" : ""}${settings.columns === "two" ? "\\usepackage{multicol}\n" : ""}${columnSetupPreamble}\\usepackage[${geometryOptionsFor(firstSectionMargins, headerDistance, footerDistance)}]{geometry}
 \\providecommand{\\keywords}[1]{\\par\\noindent\\textbf{Keywords:} #1\\par}
@@ -5543,6 +5645,70 @@ function parseInline(
       continue;
     }
 
+    // A bordered inline picture is the exporter's framed \includegraphics
+    // group. It is read before the generic brace group, which would treat the
+    // \setlength and \fbox settings as an unsupported command.
+    const borderedImageMatch = remainder.match(PICTURE_BORDER_INLINE_SOURCE);
+    if (borderedImageMatch) {
+      const graphicStart = index + borderedImageMatch[0].length;
+      const graphicMatch = source
+        .slice(graphicStart)
+        .match(/^\\includegraphics(?:\[([^\]]*)\])?\{([^}]*)\}/);
+      const afterGraphic = graphicStart + (graphicMatch?.[0].length ?? 0);
+      if (graphicMatch && source.startsWith("}}", afterGraphic)) {
+        flush();
+        let cursor = afterGraphic + 2;
+        let alt = "";
+        const altComment = source
+          .slice(cursor)
+          .match(/^[ \t]*% Sentence alt: ([^\r\n]*)\r?\n?/);
+        if (altComment) {
+          // The alt comment is raw text, so it carries no escapes or guards.
+          alt = decodeLatexText(altComment[1].trim(), false);
+          cursor += altComment[0].length;
+        }
+        const fileName = decodeLatexVerbatim(graphicMatch[2]);
+        content.push({
+          type: "inlineImage",
+          attrs: {
+            src: fileName,
+            path: fileName,
+            ...imageCropAttrs(graphicMatch[1] ?? ""),
+            ...pictureBorderAttrs(borderedImageMatch[1], borderedImageMatch[2]),
+            ...(alt ? { alt } : {}),
+          },
+        });
+        index = cursor;
+        continue;
+      }
+    }
+    const plainFboxImageMatch = remainder.match(
+      /^\\fbox\{\\includegraphics(?:\[([^\]]*)\])?\{([^}]*)\}\}/,
+    );
+    if (plainFboxImageMatch) {
+      flush();
+      let cursor = index + plainFboxImageMatch[0].length;
+      let alt = "";
+      const altComment = source.slice(cursor).match(/^[ \t]*% Sentence alt: ([^\r\n]*)\r?\n?/);
+      if (altComment) {
+        alt = decodeLatexText(altComment[1].trim(), false);
+        cursor += altComment[0].length;
+      }
+      const fileName = decodeLatexVerbatim(plainFboxImageMatch[2]);
+      content.push({
+        type: "inlineImage",
+        attrs: {
+          src: fileName,
+          path: fileName,
+          borderWidth: DEFAULT_PICTURE_BORDER_WIDTH,
+          ...imageCropAttrs(plainFboxImageMatch[1] ?? ""),
+          ...(alt ? { alt } : {}),
+        },
+      });
+      index = cursor;
+      continue;
+    }
+
     // A brace group is TeX grouping, not text: `The {NASA} study` prints
     // without braces. Reading it as literal characters would export it as
     // `The \{NASA\} study` and print the braces. Reading the group's contents
@@ -6337,6 +6503,7 @@ function figureImageNode(source: string): DocumentNode {
       ...(widthFraction !== null ? { widthFraction } : {}),
       ...imageCropAttrs(graphic?.[1] ?? ""),
       ...(rotation !== null ? { rotation } : {}),
+      ...pictureBorderFromSource(source),
     },
   };
 }
@@ -7487,6 +7654,7 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
         caption: captionText,
         ...imageCropAttrs(graphics[1] ?? ""),
         ...(rotation !== null ? { rotation } : {}),
+        ...pictureBorderFromSource(minipage[1]),
       },
     };
   }
@@ -9778,10 +9946,16 @@ export function latexToDocument(
     }
     // Only standalone figures are block images. An \includegraphics inside a
     // paragraph belongs to parseInline so it can stay beside the surrounding text.
+    const standalone =
+      block.match(/^\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}$/) ??
+      block.match(
+        /^\{\\setlength\{\\fboxrule\}\{[^{}]+\}\\setlength\{\\fboxsep\}\{0pt\}\\color\{[a-zA-Z0-9-]+\}\\fbox\{\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}\}\}$/,
+      ) ??
+      block.match(/^\\fbox\{\\includegraphics(?:\[[^\]]*\])?\{[^}]*\}\}$/);
     const image =
       block.match(
         /\\begin\{figure\*?\}(?:\[[^\]]*\])?[\s\S]*?\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}[\s\S]*?\\end\{figure\*?\}/,
-      ) ?? block.match(/^\\includegraphics(?:\[[^\]]*\])?\{([^}]*)\}$/);
+      ) ?? standalone;
     if (image) {
       content.push(figureImageNode(block));
       continue;

@@ -13748,3 +13748,231 @@ describe("comment replies and resolved threads (PAR-64)", () => {
     expect(normalized.find((thread) => thread.id === "t-resolved")?.resolved).toBe(true);
   });
 });
+
+describe("picture border (PAR-62)", () => {
+  const picture = (attrs: Record<string, JSONValue> = {}): DocumentNode => ({
+    type: "image",
+    attrs: {
+      src: "assets/images/plot.png",
+      alt: "border probe",
+      caption: "",
+      ...attrs,
+    },
+  });
+  const documentWith = (...content: DocumentNode[]): SentenceDocument => ({
+    type: "doc",
+    content,
+  });
+
+  it("writes no frame wrapper and stays byte-identical when no border is set", () => {
+    const plain = documentToLatex(documentWith(picture()), DEFAULT_SETTINGS);
+    expect(plain).toContain("\\includegraphics{assets/images/plot.png}");
+    expect(plain).not.toContain("\\fbox");
+    expect(plain).not.toContain("fboxrule");
+    expect(plain).not.toContain("fboxsep");
+    expect(plain).not.toContain("\\color{");
+    expect(plain).not.toContain("providecolor");
+    expect(plain).not.toContain("xcolor");
+    // A zero or missing width is no border even when a stale colour is left on
+    // the node, so the plain picture exports the exact same bytes.
+    expect(
+      documentToLatex(
+        documentWith(picture({ borderWidth: 0, borderColor: "accent" })),
+        DEFAULT_SETTINGS,
+      ),
+    ).toBe(plain);
+    expect(
+      documentToLatex(
+        documentWith(picture({ borderWidth: null, borderColor: "accent" })),
+        DEFAULT_SETTINGS,
+      ),
+    ).toBe(plain);
+  });
+
+  it("emits the fbox frame with the width and colour tokens only when bordered", () => {
+    const latex = documentToLatex(
+      documentWith(picture({ borderWidth: 1, borderColor: "accent" })),
+      DEFAULT_SETTINGS,
+    );
+    // PAR-62 assertion: the frame wrapper exists only for a bordered picture,
+    // with the width from \fboxrule and the colour from the design token.
+    expect(latex.match(/\\fbox\{/g)).toHaveLength(1);
+    expect(latex).toContain("\\setlength{\\fboxrule}{1pt}");
+    expect(latex).toContain("\\setlength{\\fboxsep}{0pt}");
+    expect(latex).toContain("\\color{accent}");
+    expect(latex).toContain("\\providecolor{accent}{HTML}{2B579A}");
+    expect(latex).toContain("\\usepackage{xcolor}");
+    expect(latex).toContain(
+      "\\fbox{\\includegraphics{assets/images/plot.png}}",
+    );
+    const body = latex.slice(latex.indexOf("\\begin{document}"));
+    expect(body).not.toMatch(/#[0-9a-fA-F]{6}/);
+    expect(body).not.toContain("2B579A");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+
+    // An unset colour token takes the default ink token rather than a literal.
+    const defaultColour = documentToLatex(
+      documentWith(picture({ borderWidth: 1 })),
+      DEFAULT_SETTINGS,
+    );
+    expect(defaultColour).toContain("\\color{ink}");
+    expect(defaultColour).toContain("\\providecolor{ink}{HTML}{201F1E}");
+    expect(defaultColour).toContain("\\setlength{\\fboxrule}{1pt}");
+  });
+
+  it("defines each border colour token once across pictures", () => {
+    const latex = documentToLatex(
+      documentWith(
+        picture({ borderWidth: 1, borderColor: "accent" }),
+        picture({ borderWidth: 2, borderColor: "accent" }),
+      ),
+      DEFAULT_SETTINGS,
+    );
+    expect(latex.match(/\\fbox\{/g)).toHaveLength(2);
+    expect(latex.match(/\\providecolor\{accent\}/g)).toHaveLength(1);
+    expect(latex).toContain("\\setlength{\\fboxrule}{2pt}");
+  });
+
+  it("wraps inline and table-cell pictures in the same frame", () => {
+    const inlineDocument: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "See " },
+            {
+              type: "inlineImage",
+              attrs: {
+                src: "assets/images/tiny.png",
+                path: "assets/images/tiny.png",
+                alt: "tiny",
+                borderWidth: 1.5,
+                borderColor: "danger",
+              },
+            },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const inlineLatex = documentToLatex(inlineDocument, DEFAULT_SETTINGS);
+    expect(inlineLatex).toContain(
+      "\\fbox{\\includegraphics[height=1.5em]{assets/images/tiny.png}}",
+    );
+    expect(inlineLatex).toContain("\\setlength{\\fboxrule}{1.5pt}");
+    expect(inlineLatex).toContain("\\providecolor{danger}{HTML}{A4262C}");
+    expect(latexToDocument(inlineLatex, DEFAULT_SETTINGS).document).toEqual(inlineDocument);
+
+    const cellDocument: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "image",
+                      attrs: {
+                        src: "assets/images/cell.png",
+                        alt: "cell image",
+                        caption: "CELL CAPTION",
+                        borderWidth: 2,
+                        borderColor: "accent",
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const cellLatex = documentToLatex(cellDocument, DEFAULT_SETTINGS);
+    expect(cellLatex).toContain("\\fbox{\\includegraphics");
+    const parsedCell = latexToDocument(cellLatex, DEFAULT_SETTINGS).document;
+    const cellImage = parsedCell.content?.[0]?.content?.[0]?.content?.[0]?.content?.[0];
+    expect(cellImage?.attrs?.borderWidth).toBe(2);
+    expect(cellImage?.attrs?.borderColor).toBe("accent");
+    expect(documentToLatex(parsedCell, DEFAULT_SETTINGS)).toBe(cellLatex);
+  });
+
+  it("round-trips the border width and colour settings through the source", () => {
+    const document = documentWith(
+      picture({ borderWidth: 1.5, borderColor: "accent" }),
+      picture({ borderWidth: 0.75 }),
+    );
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("imports a hand-written fbox and refuses unknown border tokens", () => {
+    const wrap = (body: string) =>
+      `\\documentclass{article}\n\\usepackage{xcolor}\n\\begin{document}\n${body}\n\\end{document}\n`;
+    const parsed = latexToDocument(
+      wrap(
+        "\\begin{figure}[htbp]\n\\centering\n\\fbox{\\includegraphics{assets/images/plot.png}}\n\\end{figure}",
+      ),
+      DEFAULT_SETTINGS,
+    );
+    const image = parsed.document.content[0];
+    expect(image?.attrs).toMatchObject({ borderWidth: 0.4 });
+    expect(image?.attrs?.borderColor).toBeUndefined();
+    const reexported = documentToLatex(parsed.document, DEFAULT_SETTINGS);
+    expect(reexported).toContain("\\setlength{\\fboxrule}{0.4pt}");
+    expect(reexported).toContain("\\color{ink}");
+    expect(() =>
+      latexToDocument(
+        wrap(
+          "\\begin{figure}[htbp]\n\\centering\n{\\setlength{\\fboxrule}{1pt}\\setlength{\\fboxsep}{0pt}\\color{red}\\fbox{\\includegraphics{assets/images/plot.png}}}\n\\end{figure}",
+        ),
+        DEFAULT_SETTINGS,
+      ),
+    ).toThrow(/colour token/);
+  });
+
+  it("keeps the committed PAR-62 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-62");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    // PAR-62 assertion: the frame wrapper only when a border is set, width and
+    // colour from tokens.
+    expect(tex.match(/\\fbox\{/g)).toHaveLength(1);
+    expect(tex).toContain("\\setlength{\\fboxrule}{1pt}");
+    expect(tex).toContain("\\color{accent}");
+    expect(tex).toContain("\\providecolor{accent}{HTML}{2B579A}");
+    expect(tex).toContain("\\usepackage{xcolor}");
+    expect(tex).not.toMatch(/#[0-9a-fA-F]{6}/);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+
+    const plainContent = saved.document.content.map((node) => {
+      const attrs = { ...(node.attrs ?? {}) };
+      delete attrs.borderWidth;
+      delete attrs.borderColor;
+      return { ...node, attrs };
+    });
+    const plain = documentToLatex({ ...saved.document, content: plainContent }, saved.settings);
+    expect(plain).toContain("\\includegraphics{assets/images/plot.png}");
+    expect(plain).not.toContain("\\fbox");
+    expect(plain).not.toContain("fboxrule");
+    expect(plain).not.toContain("providecolor");
+    expect(plain).not.toContain("xcolor");
+  });
+});

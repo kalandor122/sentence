@@ -458,6 +458,36 @@ describe("ProjectImage", () => {
     editor.destroy();
     reloaded.destroy();
   });
+
+  it("keeps a picture's border width and colour token through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, ProjectImage],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "image",
+            attrs: {
+              src: "assets/plot.png",
+              borderWidth: 1,
+              borderColor: "accent",
+            },
+          },
+        ],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-border-width="1"');
+    expect(html).toContain('data-border-color="accent"');
+    expect(html).toContain("1pt solid var(--accent)");
+
+    const reloaded = new Editor({ extensions: [StarterKit, ProjectImage], content: html });
+    const image = reloaded.getJSON().content?.[0];
+    expect(image?.attrs?.borderWidth).toBe(1);
+    expect(image?.attrs?.borderColor).toBe("accent");
+    editor.destroy();
+    reloaded.destroy();
+  });
 });
 
 describe("Footnote", () => {

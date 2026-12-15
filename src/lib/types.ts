@@ -234,6 +234,14 @@ export type PageColorToken =
   | "danger";
 
 /**
+ * Picture border colour, picked from the colour tokens in docs/DESIGN.md. The
+ * image node stores its border width in points as `borderWidth` and the chosen
+ * token as `borderColor`; an image without a positive `borderWidth` has no
+ * border and exports no frame at all.
+ */
+export type PictureBorderColor = Exclude<PageColorToken, "default">;
+
+/**
  * Word's Modify Style for one of the gallery headings. Every property is a
  * deviation from the class's own definition: an absent property keeps LaTeX's
  * default, so an empty definition means the style is not redefined at all and

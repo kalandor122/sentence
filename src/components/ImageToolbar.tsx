@@ -1,6 +1,13 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import { pictureRotation, WRAP_WIDTHS } from "../lib/latex";
+import {
+  DEFAULT_PICTURE_BORDER_COLOR,
+  PICTURE_BORDER_COLOR_OPTIONS,
+  PICTURE_BORDER_WIDTHS,
+  pictureBorderColorOption,
+  pictureBorderWidthValue,
+} from "../lib/pictureBorder";
 import type { ProjectSettings } from "../lib/types";
 
 interface ImageToolbarProps {
@@ -166,6 +173,14 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
         { value: rotation, label: `${rotation}°` },
         ...FIGURE_ROTATIONS.slice(1),
       ];
+  const borderWidth = pictureBorderWidthValue(attributes.borderWidth);
+  const borderWidthChoice = borderWidth === null ? "" : String(borderWidth);
+  const extraBorderWidths =
+    borderWidth !== null && !PICTURE_BORDER_WIDTHS.includes(borderWidth)
+      ? [{ value: borderWidthChoice, label: `${borderWidth} pt` }]
+      : [];
+  const borderColor =
+    pictureBorderColorOption(attributes.borderColor)?.key ?? DEFAULT_PICTURE_BORDER_COLOR;
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Image tools">
@@ -298,6 +313,58 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
             placeholder="Source: own research"
             onChange={(event) => editor.commands.updateAttributes("image", { source: event.target.value })}
           />
+        </label>
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Picture border">
+        <label className="table-toolbar-caption">
+          Border
+          <select
+            className="ribbon-select size-select"
+            aria-label="Picture border width"
+            title="Frame around the picture; Off writes no frame."
+            value={borderWidthChoice}
+            onChange={(event) => {
+              const value = event.target.value;
+              editor.commands.updateAttributes(
+                "image",
+                value === ""
+                  ? { borderWidth: null, borderColor: null }
+                  : { borderWidth: Number(value) },
+              );
+            }}
+          >
+            <option value="">Off</option>
+            {extraBorderWidths.map((choice) => (
+              <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+            {PICTURE_BORDER_WIDTHS.map((value) => (
+              <option key={value} value={String(value)}>{value} pt</option>
+            ))}
+          </select>
+        </label>
+        <label className="table-toolbar-caption">
+          Colour
+          <select
+            className="ribbon-select size-select"
+            aria-label="Picture border colour"
+            title={
+              borderWidth === null
+                ? "Choose a border width first."
+                : "Design token used for the frame colour."
+            }
+            value={borderColor}
+            disabled={borderWidth === null}
+            onChange={(event) => {
+              const key = event.target.value;
+              editor.commands.updateAttributes("image", {
+                borderColor: key === DEFAULT_PICTURE_BORDER_COLOR ? null : key,
+              });
+            }}
+          >
+            {PICTURE_BORDER_COLOR_OPTIONS.map((option) => (
+              <option key={option.key} value={option.key}>{option.label}</option>
+            ))}
+          </select>
         </label>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Wrap text">

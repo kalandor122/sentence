@@ -5,6 +5,11 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { formatDateField } from "../lib/dateField";
 import { pictureRotation } from "../lib/latex";
+import {
+  pictureBorderColorOption,
+  pictureBorderStyle,
+  pictureBorderWidthValue,
+} from "../lib/pictureBorder";
 import type { ProjectSettings } from "../lib/types";
 import { endnoteNodeView, footnoteNodeView } from "./Footnote";
 import { katexNodeView } from "./KatexMath";
@@ -294,6 +299,31 @@ export const ProjectImage = Image.extend({
           return rotation === null ? {} : { "data-figure-rotation": String(rotation) };
         },
       },
+      // A picture border is a width in points and a design-token colour. Both
+      // ride on the image node so the next export writes the same \fbox frame;
+      // no width means no border and renders the plain picture.
+      borderWidth: {
+        default: null,
+        parseHTML: (element) => {
+          const value = Number(element.getAttribute("data-border-width"));
+          return Number.isFinite(value) && value > 0 ? value : null;
+        },
+        renderHTML: (attributes) => {
+          const width = pictureBorderWidthValue(attributes.borderWidth);
+          return width === null ? {} : { "data-border-width": String(width) };
+        },
+      },
+      borderColor: {
+        default: null,
+        parseHTML: (element) => {
+          const option = pictureBorderColorOption(element.getAttribute("data-border-color"));
+          return option ? option.key : null;
+        },
+        renderHTML: (attributes) => {
+          const option = pictureBorderColorOption(attributes.borderColor);
+          return option ? { "data-border-color": option.key } : {};
+        },
+      },
     };
   },
 
@@ -306,10 +336,18 @@ export const ProjectImage = Image.extend({
     const rawWidth = node.attrs.widthFraction;
     const fraction =
       typeof rawWidth === "number" ? rawWidth : typeof rawWidth === "string" ? Number(rawWidth) : NaN;
+    const styles: string[] = [];
+    if (Number.isFinite(fraction) && fraction > 0 && fraction <= 1) {
+      styles.push(`width: ${fraction * 100}%`);
+    }
+    const border = pictureBorderStyle(node.attrs.borderWidth, node.attrs.borderColor);
+    if (border) {
+      styles.push(
+        `border-width: ${border.width}pt; border-style: solid; border-color: ${border.color.css}`,
+      );
+    }
     const sized =
-      Number.isFinite(fraction) && fraction > 0 && fraction <= 1
-        ? { ...HTMLAttributes, style: `width: ${fraction * 100}%` }
-        : HTMLAttributes;
+      styles.length > 0 ? { ...HTMLAttributes, style: styles.join("; ") } : HTMLAttributes;
     const image: DOMOutputSpec = ["img", sized];
     const source = stringAttribute(node, "source");
     const children: DOMOutputSpec[] = [image];
@@ -336,13 +374,22 @@ export const InlineProjectImage = ProjectImage.extend({
     return [{ tag: "img[data-inline-image][src]" }];
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ node, HTMLAttributes }) {
+    const border = pictureBorderStyle(node.attrs.borderWidth, node.attrs.borderColor);
     return [
       "img",
-      mergeAttributes(HTMLAttributes, {
-        "data-inline-image": "",
-        class: "inline-image",
-      }),
+      mergeAttributes(
+        HTMLAttributes,
+        {
+          "data-inline-image": "",
+          class: "inline-image",
+        },
+        border
+          ? {
+              style: `border-width: ${border.width}pt; border-style: solid; border-color: ${border.color.css}`,
+            }
+          : {},
+      ),
     ];
   },
 });
