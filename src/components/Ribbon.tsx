@@ -76,6 +76,11 @@ import ListFormatControl from "./ListFormatControl";
 import SpecialCharacterControl from "./SpecialCharacterControl";
 import SymbolPalette from "./SymbolPalette";
 import { changeIndent } from "../editor/indent";
+import {
+  convertTableToTextInEditor,
+  convertTextToTableInEditor,
+  tableTextTarget,
+} from "../editor/convertTable";
 import { convertNotesInEditor, noteCounts } from "../editor/convertNotes";
 import { isListActive, toggleList } from "../editor/listToggle";
 import { countSectionBreaks, sectionIndexAt } from "../editor/sectionBreaks";
@@ -460,6 +465,7 @@ export default function Ribbon({
   const [styleDialogKey, setStyleDialogKey] = useState<EditableParagraphStyle>("heading-1");
   const disabled = !editor;
   const noteTotals = useMemo(() => noteCounts(editor), [editor, editorVersion]);
+  const tableText = useMemo(() => tableTextTarget(editor), [editor, editorVersion]);
   const watermarkOn = (settings.watermark ?? "").trim().length > 0;
   // Page furniture is a page-level construct: LaTeX cannot put a \newpage or a
   // \tableofcontents inside a tabular cell, so those commands are unavailable
@@ -814,6 +820,26 @@ export default function Ribbon({
               <IconButton label="Delete table" disabled={!editor?.isActive("table")} onClick={() => editor?.chain().focus().deleteTable().run()}>
                 <Trash2 size={18} />
               </IconButton>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || !tableText.table}
+                title="Convert the table at the cursor to tab-separated paragraphs"
+                onClick={() => editor && convertTableToTextInEditor(editor)}
+              >
+                <ArrowRightLeft size={18} />
+                <span>Table to text</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || !tableText.text}
+                title="Convert tab-separated paragraphs to a table"
+                onClick={() => editor && convertTextToTableInEditor(editor)}
+              >
+                <ArrowRightLeft size={18} />
+                <span>Text to table</span>
+              </button>
             </RibbonGroup>
             <RibbonGroup label="Media">
               <button type="button" className="ribbon-command wide" disabled={disabled} onClick={onInsertImage}>

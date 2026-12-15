@@ -936,7 +936,7 @@
       "n": 56,
       "title": "Convert a table to text and back",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "table \u2192 one paragraph per row with tabs; text \u2192 tabular from tab-separated lines with LaTeX escaping",
       "assertion": "converting to text removes the tabular entirely; converting back restores the same cell count",
       "acceptance": "a 3x3 table round-trips through text and back with identical content and an identical PDF",

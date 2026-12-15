@@ -13,7 +13,7 @@ import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, DEMO_DOCUMENT } from "./defaults";
-import { documentToLatex, latexToDocument, unrepresentableLatexFeatures } from "./latex";
+import { convertTableToText, convertTextToTable, documentToLatex, latexToDocument, unrepresentableLatexFeatures } from "./latex";
 import { latexDiff } from "./latexDiff";
 import { PARAGRAPH_STYLES, STYLE_LATEX } from "./textStyles";
 import type { DocumentNode, ProjectSettings, SentenceDocument } from "./types";
@@ -2416,6 +2416,64 @@ describe("bundled Tectonic PDF pipeline", () => {
       expect(secondText).toContain("January 1, 2025");
       expect(secondText).toContain("1 January 2025");
       expect(secondText).not.toContain("2024");
+    },
+    120_000,
+  );
+
+  it.skipIf(!enabled)(
+    "compiles the PAR-56 table fixture and its text round trip to an identical PDF",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-56");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      const table = fixture.document.content[0];
+      expect(table?.type).toBe("table");
+      expect(table?.content).toHaveLength(3);
+      expect(
+        table?.content?.reduce((total, row) => total + (row.content?.length ?? 0), 0),
+      ).toBe(9);
+
+      // PAR-56 assertion: converting to text removes the tabular entirely and
+      // converting back restores the same 3x3 cell count.
+      const textDocument = convertTableToText(fixture.document);
+      const textSource = documentToLatex(textDocument, fixture.settings);
+      expect(textSource).not.toContain("\\begin{tabular}");
+      expect(textSource).not.toContain("\\begin{table}");
+      expect(textSource.match(/\t/g)).toHaveLength(6);
+      const restored = convertTextToTable(textDocument);
+      expect(restored).toEqual(fixture.document);
+      const restoredTable = restored.content[0];
+      expect(
+        restoredTable?.content?.reduce((total, row) => total + (row.content?.length ?? 0), 0),
+      ).toBe(9);
+      const restoredSource = documentToLatex(restored, fixture.settings);
+      expect(restoredSource).toBe(source);
+
+      // The fixture compiles, the tab-separated text form compiles with no
+      // tabular, and the round-tripped table compiles to the same PDF.
+      compileFixture("PAR-56");
+      compileSource("PAR-56-text", textSource, false, {}, { SOURCE_DATE_EPOCH: "0" });
+      const original = compileSource("PAR-56-original", source, false, {}, {
+        SOURCE_DATE_EPOCH: "0",
+      });
+      const roundTrip = compileSource("PAR-56-roundtrip", restoredSource, false, {}, {
+        SOURCE_DATE_EPOCH: "0",
+      });
+      expect(readFileSync(roundTrip.pdf).equals(readFileSync(original.pdf))).toBe(true);
+      if (hasPdftotext) {
+        const layout = spawnSync("pdftotext", ["-layout", original.pdf, "-"], {
+          encoding: "utf8",
+        }).stdout;
+        for (const cell of ["Label", "Value", "Unit", "Alpha", "Beta"]) {
+          expect(layout).toContain(cell);
+        }
+      }
     },
     120_000,
   );

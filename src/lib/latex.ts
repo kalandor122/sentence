@@ -9994,6 +9994,197 @@ export function convertNotes(
   return { ...document, content };
 }
 
+// Word's Convert Table to Text writes one paragraph per row with the cells
+// separated by tabs; Convert Text to Table reads tab-separated lines back as
+// rows. A tab already counts as a column break in the paragraph model the tab
+// stops use, so the text form is a plain paragraph the exporter writes with
+// the literal tab and the inline parser reads back unchanged, and a table
+// built from those lines goes through the ordinary tabular export, which
+// escapes every cell through inlineContent.
+function appendInlineText(nodes: DocumentNode[], text: string, marks?: DocumentMark[]): void {
+  if (!text) return;
+  const previous = nodes[nodes.length - 1];
+  if (
+    previous?.type === "text" &&
+    JSON.stringify(previous.marks ?? []) === JSON.stringify(marks ?? [])
+  ) {
+    nodes[nodes.length - 1] = { ...previous, text: (previous.text ?? "") + text };
+    return;
+  }
+  nodes.push({ type: "text", text, ...(marks?.length ? { marks } : {}) });
+}
+
+function appendInlineNode(nodes: DocumentNode[], node: DocumentNode): void {
+  if (node.type === "text") {
+    appendInlineText(nodes, node.text ?? "", node.marks);
+    return;
+  }
+  nodes.push(node);
+}
+
+// A cell can hold blocks the tab-separated text form has no inline spelling
+// for (a list, a picture, a block equation). Flatten those to their readable
+// text when converting to text; paragraphs and their inline nodes are kept
+// whole so the round trip restores marks, links, notes and inline math.
+function tableBlockPlainText(node: DocumentNode): string {
+  if (node.type === "text") return node.text ?? "";
+  if (node.type === "hardBreak") return " ";
+  if (node.type === "image") return attribute(node, "alt") ?? attribute(node, "caption") ?? "";
+  if (node.type === "mathBlock" || node.type === "mathInline") return attribute(node, "latex") ?? "";
+  if (node.type === "footnote" || node.type === "endnote") return attribute(node, "text") ?? "";
+  if (node.type === "dateField") return formatDateField(attribute(node, "format") ?? "");
+  const separator =
+    node.type === "bulletList" || node.type === "orderedList" || node.type === "listItem"
+      ? " "
+      : "";
+  return (node.content ?? [])
+    .map(tableBlockPlainText)
+    .filter(Boolean)
+    .join(separator);
+}
+
+function tableCellToTextInline(cell: DocumentNode): DocumentNode[] {
+  const inline: DocumentNode[] = [];
+  (cell.content ?? []).forEach((block, blockIndex) => {
+    if (blockIndex > 0) appendInlineNode(inline, { type: "hardBreak" });
+    if (block.type === "paragraph") {
+      for (const child of block.content ?? []) appendInlineNode(inline, child);
+      return;
+    }
+    const text = tableBlockPlainText(block);
+    if (text) appendInlineText(inline, text);
+  });
+  return inline;
+}
+
+function tableToTextParagraphs(table: DocumentNode): DocumentNode[] {
+  const rows = (table.content ?? []).filter((node) => node.type === "tableRow");
+  return rows.map((row) => {
+    const content: DocumentNode[] = [];
+    const cells = (row.content ?? []).filter(
+      (cell) => cell.type === "tableCell" || cell.type === "tableHeader",
+    );
+    cells.forEach((cell, cellIndex) => {
+      if (cellIndex > 0) appendInlineText(content, "\t");
+      for (const node of tableCellToTextInline(cell)) appendInlineNode(content, node);
+    });
+    return { type: "paragraph", content };
+  });
+}
+
+function isTabbedParagraph(node: DocumentNode): boolean {
+  return (
+    node.type === "paragraph" &&
+    (node.content ?? []).some(
+      (child) => child.type === "text" && (child.text ?? "").includes("\t"),
+    )
+  );
+}
+
+function textParagraphCells(paragraph: DocumentNode): DocumentNode[][] {
+  const cells: DocumentNode[][] = [[]];
+  for (const node of paragraph.content ?? []) {
+    if (node.type === "text") {
+      const parts = (node.text ?? "").split("\t");
+      parts.forEach((part, index) => {
+        if (index > 0) cells.push([]);
+        appendInlineText(cells[cells.length - 1], part, node.marks);
+      });
+      continue;
+    }
+    appendInlineNode(cells[cells.length - 1], node);
+  }
+  return cells;
+}
+
+// The text form has no place for a table header flag, so the first row becomes
+// the header row, matching the exporter's default for a source table.
+function textParagraphsToTable(paragraphs: DocumentNode[]): DocumentNode {
+  const rowCells = paragraphs.map(textParagraphCells);
+  const columns = Math.max(1, ...rowCells.map((cells) => cells.length));
+  return {
+    type: "table",
+    content: rowCells.map((cells, rowIndex) => {
+      const padded = [...cells];
+      while (padded.length < columns) padded.push([]);
+      return {
+        type: "tableRow",
+        content: padded.map((cell) => ({
+          type: rowIndex === 0 ? "tableHeader" : "tableCell",
+          content: [{ type: "paragraph", content: cell }],
+        })),
+      };
+    }),
+  };
+}
+
+export function convertTableToText(document: SentenceDocument): SentenceDocument {
+  const visit = (node: DocumentNode): DocumentNode[] => {
+    if (node.type === "table") return tableToTextParagraphs(node);
+    if (!node.content || node.content.length === 0) return [node];
+    const mapped: DocumentNode[] = [];
+    let changed = false;
+    for (const child of node.content) {
+      const replacement = visit(child);
+      if (replacement.length === 1 && replacement[0] === child) {
+        mapped.push(child);
+      } else {
+        changed = true;
+        mapped.push(...replacement);
+      }
+    }
+    return changed ? [{ ...node, content: mapped }] : [node];
+  };
+  const content: DocumentNode[] = [];
+  let changed = false;
+  for (const node of document.content ?? []) {
+    const replacement = visit(node);
+    if (replacement.length === 1 && replacement[0] === node) {
+      content.push(node);
+    } else {
+      changed = true;
+      content.push(...replacement);
+    }
+  }
+  return changed ? { ...document, content } : document;
+}
+
+export function convertTextToTable(document: SentenceDocument): SentenceDocument {
+  const visitContent = (nodes: DocumentNode[]): DocumentNode[] => {
+    const result: DocumentNode[] = [];
+    let changed = false;
+    let index = 0;
+    while (index < nodes.length) {
+      const node = nodes[index];
+      if (isTabbedParagraph(node)) {
+        let end = index + 1;
+        while (end < nodes.length && isTabbedParagraph(nodes[end])) end += 1;
+        result.push(textParagraphsToTable(nodes.slice(index, end)));
+        changed = true;
+        index = end;
+        continue;
+      }
+      // A tabular cannot nest inside a cell, so text inside an existing table
+      // is left as it is.
+      if (node.type !== "table" && node.content && node.content.length > 0) {
+        const mapped = visitContent(node.content);
+        if (mapped !== node.content) {
+          result.push({ ...node, content: mapped });
+          changed = true;
+          index += 1;
+          continue;
+        }
+      }
+      result.push(node);
+      index += 1;
+    }
+    return changed ? result : nodes;
+  };
+  const sourceContent = document.content ?? [];
+  const content = visitContent(sourceContent);
+  return content === sourceContent ? document : { ...document, content };
+}
+
 export function documentPlainText(document: SentenceDocument): string {
   const visit = (node: DocumentNode): string => {
     if (node.text) return node.text;

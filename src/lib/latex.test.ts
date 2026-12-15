@@ -10,6 +10,8 @@ import {
   citationSearchKey,
   completeLinkAddress,
   convertNotes,
+  convertTableToText,
+  convertTextToTable,
   countWords,
   displayMathSourceAttributes,
   documentBookmarks,
@@ -10594,6 +10596,180 @@ describe("converting footnotes and endnotes (PAR-34)", () => {
     expect(unrepresentableLatexFeatures(tex)).toEqual([]);
     const parsed = latexToDocument(tex, DEFAULT_SETTINGS);
     expect(parsed.document).toEqual(saved.document);
+  });
+});
+
+describe("converting a table to text and back (PAR-56)", () => {
+  const cell = (type: "tableHeader" | "tableCell", text: string): DocumentNode => ({
+    type,
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const tableDocument = (rows: string[][]): SentenceDocument => ({
+    type: "doc",
+    content: [
+      {
+        type: "table",
+        content: rows.map((row, rowIndex) => ({
+          type: "tableRow",
+          content: row.map((text) => cell(rowIndex === 0 ? "tableHeader" : "tableCell", text)),
+        })),
+      },
+    ],
+  });
+  const threeByThree = [
+    ["Label", "Value", "Unit"],
+    ["Alpha", "1", "kg"],
+    ["Beta", "2", "cm"],
+  ];
+
+  it("turns each row into a tab-separated paragraph and removes the tabular", () => {
+    const document = tableDocument(threeByThree);
+    const text = convertTableToText(document);
+    expect(text).not.toBe(document);
+    expect(text.content).toHaveLength(3);
+    expect(
+      text.content.map((node) =>
+        (node.content ?? []).map((child) => child.text ?? "").join(""),
+      ),
+    ).toEqual(["Label\tValue\tUnit", "Alpha\t1\tkg", "Beta\t2\tcm"]);
+    for (const paragraph of text.content) {
+      expect(paragraph.type).toBe("paragraph");
+      expect(paragraph.content?.filter((child) => child.type === "text")).toHaveLength(1);
+    }
+    const latex = documentToLatex(text, settings);
+    // PAR-56 assertion: the text form has no tabular (or table float), and the
+    // rows survive as one tab-separated line each.
+    expect(latex).not.toContain("\\begin{tabular}");
+    expect(latex).not.toContain("\\begin{table}");
+    expect(latex).toContain("Label\tValue\tUnit");
+    expect(latex).toContain("Alpha\t1\tkg");
+    expect(latex).toContain("Beta\t2\tcm");
+    // The text paragraphs are valid source and parse back to the same model.
+    expect(latexToDocument(latex, settings).document).toEqual(text);
+  });
+
+  it("turns tab-separated lines back into a tabular and escapes cell text", () => {
+    const text: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Name\tScore\tNote" }],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Ada\t100%\tA & B" }],
+        },
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "Grace\t$5_0\t{x}" }],
+        },
+      ],
+    };
+    const table = convertTextToTable(text);
+    expect(table).not.toBe(text);
+    expect(table.content).toHaveLength(1);
+    const node = table.content[0];
+    expect(node?.type).toBe("table");
+    expect(node?.content).toHaveLength(3);
+    // PAR-56 assertion: converting back restores the same 3x3 cell count.
+    expect(
+      node?.content?.reduce((total, row) => total + (row.content?.length ?? 0), 0),
+    ).toBe(9);
+    expect(node?.content?.[0]?.content?.every((entry) => entry.type === "tableHeader")).toBe(true);
+    expect(
+      node?.content?.[1]?.content?.map((entry) => entry.content?.[0]?.content?.[0]?.text),
+    ).toEqual(["Ada", "100%", "A & B"]);
+    const latex = documentToLatex(table, settings);
+    expect(latex).toContain("\\begin{tabular}{lll}");
+    expect(latex).toContain("100\\%");
+    expect(latex).toContain("A \\& B");
+    expect(latex).toContain("\\$5\\_0");
+    expect(latex).toContain("\\{x\\}");
+    expect(latex).not.toContain("Ada\t");
+    expect(latexToDocument(latex, settings).document).toEqual(table);
+    expect(
+      convertTableToText(table).content.map((paragraph) => paragraph.content?.[0]?.text),
+    ).toEqual(["Name\tScore\tNote", "Ada\t100%\tA & B", "Grace\t$5_0\t{x}"]);
+  });
+
+  it("round-trips the 3x3 table through text and back unchanged", () => {
+    const document = tableDocument(threeByThree);
+    const text = convertTableToText(document);
+    const restored = convertTextToTable(text);
+    expect(restored).toEqual(document);
+    const originalLatex = documentToLatex(document, settings);
+    const restoredLatex = documentToLatex(restored, settings);
+    expect(restoredLatex).toBe(originalLatex);
+    expect(latexToDocument(restoredLatex, settings).document).toEqual(document);
+    const plain: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Plain body." }] }],
+    };
+    expect(convertTableToText(plain)).toBe(plain);
+    expect(convertTextToTable(plain)).toBe(plain);
+  });
+
+  it("groups each run of tabbed paragraphs separately and leaves prose alone", () => {
+    const text: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Before." }] },
+        { type: "paragraph", content: [{ type: "text", text: "A\tB" }] },
+        { type: "paragraph", content: [{ type: "text", text: "C\tD" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Between." }] },
+        { type: "paragraph", content: [{ type: "text", text: "E\tF" }] },
+        { type: "paragraph", content: [{ type: "text", text: "G\tH" }] },
+        { type: "paragraph", content: [{ type: "text", text: "After." }] },
+      ],
+    };
+    const converted = convertTextToTable(text);
+    expect(converted.content.map((node) => node.type)).toEqual([
+      "paragraph",
+      "table",
+      "paragraph",
+      "table",
+      "paragraph",
+    ]);
+    expect(converted.content[1]?.content).toHaveLength(2);
+    expect(converted.content[3]?.content).toHaveLength(2);
+    const latex = documentToLatex(converted, settings);
+    expect(latex.match(/\\begin\{tabular\}/g)).toHaveLength(2);
+    expect(latexToDocument(latex, settings).document).toEqual(converted);
+  });
+
+  it("keeps the committed PAR-56 fixture in step with the converter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-56");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    const table = saved.document.content[0];
+    expect(table?.type).toBe("table");
+    expect(table?.content).toHaveLength(3);
+    expect(
+      table?.content?.reduce((total, row) => total + (row.content?.length ?? 0), 0),
+    ).toBe(9);
+    // PAR-56 assertion: converting to text removes the tabular entirely, and
+    // converting back restores the same cell count with the same source.
+    const textDocument = convertTableToText(saved.document);
+    const textSource = documentToLatex(textDocument, saved.settings);
+    expect(textSource).not.toContain("\\begin{tabular}");
+    expect(textSource).not.toContain("\\begin{table}");
+    expect(textSource.match(/\t/g)).toHaveLength(6);
+    expect(latexToDocument(textSource, saved.settings).document).toEqual(textDocument);
+    const restored = convertTextToTable(textDocument);
+    expect(restored).toEqual(saved.document);
+    const restoredTable = restored.content[0];
+    expect(
+      restoredTable?.content?.reduce((total, row) => total + (row.content?.length ?? 0), 0),
+    ).toBe(9);
+    expect(documentToLatex(restored, saved.settings)).toBe(tex);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(unrepresentableLatexFeatures(textSource)).toEqual([]);
   });
 });
 
