@@ -133,6 +133,7 @@ import {
   listProjectIncludeFiles,
   mergeBranch,
   openProject,
+  printProject,
   publishGitHubRepository,
   pullRemote,
   pushRemote,
@@ -2541,6 +2542,37 @@ export default function App() {
     }
   };
 
+  // Printing is an output action: it never edits the document model or the
+  // generated LaTeX. The backend recompiles only when the built PDF is stale
+  // and hands the current PDF to the system printer. A clean workspace is not
+  // saved first, so cancelling the dialog leaves the project tree untouched.
+  const handlePrint = async () => {
+    if (!isDesktop) {
+      setToast("Printing is available in the desktop application.");
+      return;
+    }
+    const current = workspaceRef.current;
+    if (!current?.path) {
+      setToast("Save the project before printing.");
+      return;
+    }
+    try {
+      let path = current.path;
+      if (dirtyRef.current || sourceDirtyRef.current || saveState !== "saved") {
+        const saved = await persist();
+        if (!saved) return;
+        path = saved.path;
+      }
+      setCompiling(true);
+      const result = await printProject(path);
+      setToast(result.compiled ? `Recompiled in ${result.durationMs} ms and sent to the printer.` : "Sent to the printer.");
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCompiling(false);
+    }
+  };
+
   const handleExportArxiv = async () => {
     const current = workspaceRef.current;
     if (!current?.path) {
@@ -3419,6 +3451,10 @@ export default function App() {
         event.preventDefault();
         void handleSave();
       }
+      if (mod && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+        void handlePrint();
+      }
       if (mod && event.key === "Enter") {
         event.preventDefault();
         void handleCompile();
@@ -3621,6 +3657,7 @@ export default function App() {
         onCompile={() => void handleCompile()}
         onCompare={() => void handleCompare()}
         onOpenWordCount={() => setStatisticsOpen(true)}
+        onPrint={() => void handlePrint()}
         onExportArxiv={() => { setArxivError(null); setArxivOpen(true); }}
         onExportLatex={() => void handleExportText("latex")}
         onExportHtml={() => void handleExportText("html")}

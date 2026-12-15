@@ -534,6 +534,13 @@ export interface CompareResult extends CompileResult {
   diffPath: string;
 }
 
+/** Printing recompiles a stale build first, then hands the PDF to the OS. */
+export interface PrintResult {
+  compiled: boolean;
+  pdfPath: string;
+  durationMs: number;
+}
+
 export interface ArxivPackageResult {
   path: string;
   files: string[];

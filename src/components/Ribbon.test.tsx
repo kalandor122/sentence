@@ -77,6 +77,7 @@ function ribbon(
     onOpenWordCount?: () => void;
     formattingMarks?: boolean;
     onToggleFormattingMarks?: () => void;
+    onPrint?: () => void;
   } = {},
 ): ReactNode {
   return (
@@ -128,6 +129,7 @@ function ribbon(
       onCompile={noop}
       onCompare={noop}
       onOpenWordCount={handlers.onOpenWordCount ?? noop}
+      onPrint={handlers.onPrint ?? noop}
       onExportArxiv={noop}
       onExportLatex={noop}
       onExportHtml={noop}
@@ -190,6 +192,19 @@ function button(dialogElement: HTMLElement, label: string): HTMLButtonElement {
   if (!match) throw new Error(`no button labelled ${label}`);
   return match;
 }
+
+describe("printing from the File tab (PAR-70)", () => {
+  it("offers Print on the File tab", async () => {
+    const onPrint = vi.fn();
+    await mount(ribbon(makeEditor(), "File", { onPrint }));
+    const printButton = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (element) => element.textContent?.trim() === "Print",
+    );
+    if (!printButton) throw new Error("no Print button");
+    await click(printButton);
+    expect(onPrint).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("ribbon group dialog launchers (PAR-26)", () => {
   it("opens the Paragraph dialog, traps focus and closes with Esc", async () => {

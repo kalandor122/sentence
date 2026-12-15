@@ -39,6 +39,7 @@ import {
   Paperclip,
   Pencil,
   Pilcrow,
+  Printer,
   Quote,
   Redo2,
   SeparatorHorizontal,
@@ -248,6 +249,7 @@ interface RibbonProps {
   onCompile: () => void;
   onCompare: () => void;
   onOpenWordCount: () => void;
+  onPrint: () => void;
   onExportArxiv: () => void;
   onExportLatex: () => void;
   onExportHtml: () => void;
@@ -525,6 +527,7 @@ export default function Ribbon({
   onCompile,
   onCompare,
   onOpenWordCount,
+  onPrint,
   onExportArxiv,
   onExportLatex,
   onExportHtml,
@@ -645,6 +648,18 @@ export default function Ribbon({
       >
         {activeTab === "File" ? (
           <>
+            <RibbonGroup label="Print">
+              <button
+                type="button"
+                className="ribbon-command wide"
+                title="Print the current PDF with the system print dialog (Ctrl+P)"
+                aria-keyshortcuts="Control+P"
+                onClick={onPrint}
+              >
+                <Printer size={17} />
+                <span>Print</span>
+              </button>
+            </RibbonGroup>
             <RibbonGroup label="Export">
               <button type="button" className="ribbon-command wide" title="Export LaTeX source" onClick={onExportLatex}>
                 <FileCode2 size={17} />

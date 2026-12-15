@@ -43,6 +43,7 @@ pub fn run() {
             project::export_text_file,
             arxiv::export_arxiv_package,
             latex::compile_project,
+            latex::print_project,
             latex::read_compare_sources,
             latex::compare_project,
             latex::tectonic_status,

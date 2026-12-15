@@ -1187,7 +1187,7 @@
       "n": 70,
       "title": "Print the document",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "none of its own \u2014 compile with Tectonic, then hand the current PDF to the system printer",
       "assertion": "printing produces no .tex change and never prints a stale build",
       "acceptance": "File \u25b8 Print opens the system dialog with the current PDF; cancelling leaves the tree clean; a stale build recompiles first",

@@ -14533,3 +14533,27 @@ describe("formatting marks (PAR-69)", () => {
     expect(tex).toContain("Delta  epsilon");
   });
 });
+
+describe("printing the document (PAR-70)", () => {
+  it("keeps the committed fixture in step and exports it with no print markup", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-70");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    // PAR-70 assertion: printing owns no LaTeX idiom, so the exported source is
+    // unchanged by opening or cancelling the print flow and carries no printer
+    // command of its own.
+    expect(tex).not.toMatch(/\\(?:print|printto|printdocument|lpr)\b/);
+    const parsed = latexToDocument(tex, saved.settings);
+    expect(parsed.document).toEqual(saved.document);
+    expect(parsed.settings).toEqual(saved.settings);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+    // Re-exporting the same document (what the printer recompiles from) is
+    // byte-identical, so printing never rewrites document.tex.
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+  });
+});

@@ -11,6 +11,7 @@ import type {
   GitHubAccount,
   GitHubDeviceStart,
   GitHubPollResult,
+  PrintResult,
   ProjectSettings,
   ProjectSnapshot,
   Revision,
@@ -94,6 +95,11 @@ export async function saveProject(
 export async function compileProject(path: string): Promise<CompileResult> {
   if (!isDesktop) return desktopOnly();
   return invoke<CompileResult>("compile_project", { path });
+}
+
+export async function printProject(path: string): Promise<PrintResult> {
+  if (!isDesktop) return desktopOnly();
+  return invoke<PrintResult>("print_project", { path });
 }
 
 export async function listProjectIncludeFiles(projectPath: string): Promise<string[]> {
