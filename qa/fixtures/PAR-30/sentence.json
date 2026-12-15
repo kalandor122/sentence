@@ -41,7 +41,20 @@
     "lineNumberRestart": "continuous",
     "spellcheck": true,
     "preamble": "",
-    "tocDepth": 1
+    "tocDepth": 1,
+    "language": "english",
+    "footnoteNumberFormat": "arabic",
+    "footnoteNumberRestart": "continuous",
+    "figureNumberFormat": "arabic",
+    "figureNumberStart": 1,
+    "tableNumberFormat": "arabic",
+    "tableNumberStart": 1,
+    "columnGap": 10,
+    "columnRule": false,
+    "columnRuleWidth": 0.5,
+    "watermark": "",
+    "watermarkColor": "gray",
+    "watermarkScale": 1
   },
   "document": {
     "type": "doc",

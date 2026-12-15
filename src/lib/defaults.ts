@@ -45,7 +45,6 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
   tableNumberStart: 1,
   citationStyle: "numeric",
   includeToc: false,
-  tocTitle: "",
   pageNumberFormat: "arabic",
   footnoteNumberFormat: "arabic",
   footnoteNumberRestart: "continuous",

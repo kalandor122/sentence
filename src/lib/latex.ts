@@ -9799,7 +9799,11 @@ export function latexToDocument(
   // Modify Style definitions are preamble blocks. The exporter writes them
   // only for styles that differ from the class, so a source without a block
   // clears any override the fallback settings still carry.
-  settings.styles = parseHeadingStyleDefinitions(stripBodyComments(preambleSource(latex)));
+  // Only set `styles` when the preamble actually defines a heading style: an
+  // explicit `styles: undefined` key makes a whole-settings deep-equal fail
+  // for every document that leaves the gallery at its defaults.
+  const parsedStyles = parseHeadingStyleDefinitions(stripBodyComments(preambleSource(latex)));
+  if (parsedStyles) settings.styles = parsedStyles;
   settings.paragraphSpacing = packages.includes("parskip") ? "gap" : "indent";
   const parskip = latex.match(/\\setlength\{\\parskip\}\{([\d.]+)pt/);
   settings.paragraphSpaceAfter = parskip ? Number(parskip[1]) : 10;

@@ -14673,20 +14673,7 @@ describe("table of contents depth and title (PAR-30)", () => {
     expect(unrepresentableLatexFeatures(tex)).toEqual([]);
     const parsed = latexToDocument(tex, saved.settings);
     expect(parsed.document).toEqual(saved.document);
-    // The parser now fills the main-branch defaults (language, footnote and
-    // caption numbering) and leaves styles undefined when there is no style
-    // block; the PAR-30 fixture predates those settings.
-    expect(parsed.settings).toEqual({
-      ...saved.settings,
-      language: "english",
-      footnoteNumberFormat: "arabic",
-      footnoteNumberRestart: "continuous",
-      figureNumberFormat: "arabic",
-      figureNumberStart: 1,
-      tableNumberFormat: "arabic",
-      tableNumberStart: 1,
-      styles: undefined,
-    });
+    expect(parsed.settings).toEqual(saved.settings);
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
   });
 });
