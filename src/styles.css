@@ -2317,6 +2317,12 @@ button:disabled {
   min-width: 0;
 }
 
+.find-bar-options {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .find-bar-icon {
   flex: none;
   color: var(--muted);

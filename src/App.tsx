@@ -37,7 +37,14 @@ import WorkspaceTabs, {
   workspaceTabId,
   type WorkspaceTabInfo,
 } from "./components/WorkspaceTabs";
-import { findDocumentMatches, findTextRanges, revealFindMatch, setFindHighlight } from "./editor/find";
+import {
+  findDocumentMatches,
+  findTextRanges,
+  replaceDocumentMatches,
+  replaceTextMatches,
+  revealFindMatch,
+  setFindHighlight,
+} from "./editor/find";
 import { resetEditorHistory } from "./editor/history";
 import { toggleList } from "./editor/listToggle";
 import { countSectionBreaks, sectionIndexAt as sectionIndexInDoc } from "./editor/sectionBreaks";
@@ -218,6 +225,8 @@ interface FindState {
   query: string;
   replacement: string;
   showReplace: boolean;
+  matchCase: boolean;
+  wholeWord: boolean;
   current: number;
 }
 
@@ -835,6 +844,8 @@ export default function App() {
     query: "",
     replacement: "",
     showReplace: false,
+    matchCase: false,
+    wholeWord: false,
     current: 0,
   });
   // Split view shows two panes over one Find state. The bar belongs to the pane
@@ -3151,10 +3162,11 @@ export default function App() {
   };
 
   const findSource = sourceFile === "document.tex" ? source : workspace?.bibliography ?? "";
-  const findRanges = findTextRanges(findSource, find.query);
+  const findOptions = { matchCase: find.matchCase, wholeWord: find.wholeWord };
+  const findRanges = findTextRanges(findSource, find.query, findOptions);
   const visualFindMatches = useMemo(
-    () => (editor ? findDocumentMatches(editor.state.doc, find.query) : []),
-    [editor, editorVersion, find.query],
+    () => (editor ? findDocumentMatches(editor.state.doc, find.query, findOptions) : []),
+    [editor, editorVersion, find.query, find.matchCase, find.wholeWord],
   );
   // In Split the bar follows the pane it was opened from instead of always
   // searching the visual document.
@@ -3165,12 +3177,12 @@ export default function App() {
 
   useEffect(() => {
     if (!editor || (!find.open && !find.query)) return;
-    setFindHighlight(editor, find.open ? find.query : "", find.open ? activeFindIndex : 0);
+    setFindHighlight(editor, find.open ? find.query : "", find.open ? activeFindIndex : 0, findOptions);
     if (find.open && activeFindPane === "visual") {
       const range = visualFindMatches[activeFindIndex]?.ranges[0];
       if (range) revealFindMatch(editor, range);
     }
-  }, [editor, find.open, find.query, activeFindIndex, activeFindPane]);
+  }, [editor, find.open, find.query, activeFindIndex, activeFindPane, find.matchCase, find.wholeWord]);
 
   const openFind = (withReplace: boolean) => {
     // In Split, the pane that owns the keyboard owns the Find bar too. Clicking
@@ -3197,6 +3209,8 @@ export default function App() {
       query: selected || current.query,
       replacement: current.replacement,
       showReplace: withReplace || current.showReplace,
+      matchCase: current.matchCase,
+      wholeWord: current.wholeWord,
       current: 0,
     }));
     window.requestAnimationFrame(() => {
@@ -3265,24 +3279,36 @@ export default function App() {
     if (!find.query) return;
     if (activeFindPane === "source") {
       if (!findRanges.length) return;
-      const targets = all ? [...findRanges].reverse() : [findRanges[activeFindIndex]];
-      let next = findSource;
-      for (const range of targets) {
-        if (!range) continue;
-        next = next.slice(0, range.from) + find.replacement + next.slice(range.to);
+      const next = replaceTextMatches(
+        findSource,
+        find.query,
+        find.replacement,
+        findOptions,
+        all,
+        activeFindIndex,
+      );
+      if (next !== findSource) {
+        if (sourceFile === "document.tex") handleSourceChange(next);
+        else handleBibliographyChange(next);
+        // Make Replace all one step the source editor can undo back to the
+        // exact bytes it showed before, instead of rewriting the draft.
+        setSourceUndoableReplace((count) => count + 1);
       }
-      if (sourceFile === "document.tex") handleSourceChange(next);
-      else handleBibliographyChange(next);
     } else if (editor) {
       if (!visualFindMatches.length) return;
-      const targets = all ? [...visualFindMatches].reverse() : [visualFindMatches[activeFindIndex]];
-      const tr = editor.state.tr;
-      for (const match of targets) {
-        const ranges = match?.ranges;
-        if (!ranges?.length) continue;
-        tr.insertText(find.replacement, ranges[0].from, ranges[ranges.length - 1].to);
+      const tr = replaceDocumentMatches(
+        editor.state,
+        find.query,
+        find.replacement,
+        findOptions,
+        all,
+        activeFindIndex,
+      );
+      if (tr) {
+        editor.view.dispatch(tr);
+        // Hand focus back so Ctrl+Z undoes the replacement right away.
+        editor.view.focus();
       }
-      if (tr.docChanged) editor.view.dispatch(tr);
     }
     setFind((current) => ({ ...current, current: 0 }));
   };
@@ -3410,9 +3436,13 @@ export default function App() {
       query={find.query}
       replacement={find.replacement}
       showReplace={find.showReplace}
+      matchCase={find.matchCase}
+      wholeWord={find.wholeWord}
       position={findPosition}
       inputRef={findInput}
       onQueryChange={(query) => setFind((current) => ({ ...current, query, current: 0 }))}
+      onMatchCaseChange={(matchCase) => setFind((current) => ({ ...current, matchCase, current: 0 }))}
+      onWholeWordChange={(wholeWord) => setFind((current) => ({ ...current, wholeWord, current: 0 }))}
       onReplacementChange={(replacement) => setFind((current) => ({ ...current, replacement }))}
       onToggleReplace={() => setFind((current) => ({ ...current, showReplace: !current.showReplace }))}
       onNext={() => moveFind(1)}

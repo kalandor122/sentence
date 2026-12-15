@@ -1,6 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { getSchema } from "@tiptap/core";
+import { history, undo } from "@tiptap/pm/history";
+import { EditorState } from "@tiptap/pm/state";
+import StarterKit from "@tiptap/starter-kit";
 import { describe, expect, it } from "vitest";
+import {
+  findDocumentMatches,
+  replaceDocumentMatches,
+  replaceTextMatches,
+} from "../editor/find";
 import { commentAnchors, normalizeCommentThreads, restoreCommentMarks } from "./comments";
 import { formatDateField } from "./dateField";
 import { DEFAULT_SETTINGS } from "./defaults";
@@ -14128,5 +14137,210 @@ describe("picture border (PAR-62)", () => {
     expect(plain).not.toContain("fboxrule");
     expect(plain).not.toContain("providecolor");
     expect(plain).not.toContain("xcolor");
+  });
+});
+
+describe("find and replace with options (PAR-66)", () => {
+  const schema = getSchema([StarterKit]);
+  const directory = resolve("qa", "fixtures", "PAR-66");
+  const fixture = JSON.parse(
+    readFileSync(resolve(directory, "sentence.json"), "utf8"),
+  ) as { document: SentenceDocument; settings: ProjectSettings };
+  const fixtureTex = readFileSync(resolve(directory, "document.tex"), "utf8");
+
+  it("keeps the committed fixture in step with the exporter and round-trips", () => {
+    expect(documentToLatex(fixture.document, fixture.settings)).toBe(fixtureTex);
+    expect(latexToDocument(fixtureTex, fixture.settings).document).toEqual(fixture.document);
+    expect(unrepresentableLatexFeatures(fixtureTex)).toEqual([]);
+  });
+
+  it("replace-all with match case replaces only matching case and round-trips to the export", () => {
+    const doc = schema.nodeFromJSON(fixture.document);
+    const state = EditorState.create({ doc });
+    const tr = replaceDocumentMatches(
+      state,
+      "cat",
+      "dog",
+      { matchCase: true, wholeWord: false },
+      true,
+      0,
+    );
+    expect(tr).not.toBeNull();
+    const replaced = tr!.doc.toJSON() as SentenceDocument;
+    const latex = documentToLatex(replaced, fixture.settings);
+    expect(latex).toContain("dog Cat Category dog");
+    expect(latex).not.toMatch(/\bcat\b/);
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    const parsed = latexToDocument(latex, fixture.settings);
+    expect(parsed.document).toEqual(replaced);
+    expect(documentToLatex(parsed.document, fixture.settings)).toBe(latex);
+  });
+
+  it("whole-word skips substrings and leaves no whole-word matches behind", () => {
+    const doc = schema.nodeFromJSON(fixture.document);
+    const state = EditorState.create({ doc });
+    expect(
+      findDocumentMatches(doc, "cat", { matchCase: false, wholeWord: true }),
+    ).toHaveLength(3);
+    const tr = replaceDocumentMatches(
+      state,
+      "cat",
+      "dog",
+      { matchCase: false, wholeWord: true },
+      true,
+      0,
+    );
+    expect(tr).not.toBeNull();
+    const replaced = tr!.doc.toJSON() as SentenceDocument;
+    const latex = documentToLatex(replaced, fixture.settings);
+    expect(latex).toContain("dog dog Category dog");
+    expect(latex).not.toMatch(/\bcat\b/i);
+    expect(
+      findDocumentMatches(
+        tr!.doc,
+        "cat",
+        { matchCase: false, wholeWord: true },
+      ),
+    ).toEqual([]);
+    const parsed = latexToDocument(latex, fixture.settings);
+    expect(parsed.document).toEqual(replaced);
+    expect(documentToLatex(parsed.document, fixture.settings)).toBe(latex);
+  });
+
+  it("replaces source text with the same options", () => {
+    const replaced = replaceTextMatches(
+      fixtureTex,
+      "cat",
+      "dog",
+      { matchCase: true, wholeWord: false },
+      true,
+      0,
+    );
+    expect(replaced).toContain("dog Cat Category dog");
+    expect(replaced.length).toBe(fixtureTex.length);
+    expect(
+      replaceTextMatches(
+        fixtureTex,
+        "cat",
+        "dog",
+        { matchCase: false, wholeWord: true },
+        true,
+        0,
+      ),
+    ).toContain("dog dog Category dog");
+  });
+
+  it("keeps offsets stable when case folding changes string length", () => {
+    expect(
+      replaceTextMatches(
+        "İstanbul cat",
+        "cat",
+        "dog",
+        { matchCase: false, wholeWord: false },
+        true,
+        0,
+      ),
+    ).toBe("İstanbul dog");
+    expect(
+      replaceTextMatches(
+        "İstanbul cat",
+        "cat",
+        "dog",
+        { matchCase: false, wholeWord: true },
+        true,
+        0,
+      ),
+    ).toBe("İstanbul dog");
+  });
+
+  it("handles astral characters in whole-word boundaries and skipped matches", () => {
+    expect(
+      replaceTextMatches(
+        "😀x",
+        "😀",
+        "y",
+        { matchCase: false, wholeWord: true },
+        true,
+        0,
+      ),
+    ).toBe("😀x");
+    expect(
+      replaceTextMatches(
+        "𝐚cat𝐛",
+        "cat",
+        "dog",
+        { matchCase: false, wholeWord: true },
+        true,
+        0,
+      ),
+    ).toBe("𝐚cat𝐛");
+    expect(
+      replaceTextMatches(
+        "𝐚cat𝐛",
+        "cat",
+        "dog",
+        { matchCase: false, wholeWord: false },
+        true,
+        0,
+      ),
+    ).toBe("𝐚dog𝐛");
+  });
+
+  it("undo restores a byte-identical .tex after replace-all", () => {
+    const doc = schema.nodeFromJSON(fixture.document);
+    let state = EditorState.create({ doc, plugins: [history()] });
+    expect(documentToLatex(state.doc.toJSON() as SentenceDocument, fixture.settings)).toBe(fixtureTex);
+
+    const tr = replaceDocumentMatches(
+      state,
+      "cat",
+      "dog",
+      { matchCase: true, wholeWord: false },
+      true,
+      0,
+    );
+    expect(tr).not.toBeNull();
+    state = state.apply(tr!);
+    const replacedTex = documentToLatex(state.doc.toJSON() as SentenceDocument, fixture.settings);
+    expect(replacedTex).not.toBe(fixtureTex);
+    expect(replacedTex).toContain("dog Cat Category dog");
+
+    let undone = false;
+    undo(state, (undoTr) => {
+      state = state.apply(undoTr);
+      undone = true;
+    });
+    expect(undone).toBe(true);
+    expect(documentToLatex(state.doc.toJSON() as SentenceDocument, fixture.settings)).toBe(fixtureTex);
+  });
+
+  it("keeps replace-all as its own undo step after a recent edit", () => {
+    const doc = schema.nodeFromJSON(fixture.document);
+    let state = EditorState.create({ doc, plugins: [history()] });
+    // A keystroke immediately before Replace all must not be folded into the
+    // same undo group as the replacement.
+    state = state.apply(state.tr.insertText("X", 1));
+    const beforeReplace = documentToLatex(
+      state.doc.toJSON() as SentenceDocument,
+      fixture.settings,
+    );
+    const tr = replaceDocumentMatches(
+      state,
+      "cat",
+      "dog",
+      { matchCase: true, wholeWord: false },
+      true,
+      0,
+    );
+    expect(tr).not.toBeNull();
+    state = state.apply(tr!);
+    expect(
+      documentToLatex(state.doc.toJSON() as SentenceDocument, fixture.settings),
+    ).not.toBe(beforeReplace);
+
+    undo(state, (undoTr) => {
+      state = state.apply(undoTr);
+    });
+    expect(documentToLatex(state.doc.toJSON() as SentenceDocument, fixture.settings)).toBe(beforeReplace);
   });
 });

@@ -1114,7 +1114,7 @@
       "n": 66,
       "title": "Find and replace with options",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "none \u2014 a text operation through the editor",
       "assertion": "the export reflects the replaced text exactly, with no leftover matches",
       "acceptance": "replace-all with match case replaces only matching case; whole-word skips substrings; undo restores a byte-identical .tex",

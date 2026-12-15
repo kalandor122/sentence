@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Replace, X } from "lucide-react";
+import { CaseSensitive, ChevronDown, ChevronUp, Replace, WholeWord, X } from "lucide-react";
 import type { RefObject } from "react";
 import IconButton from "./IconButton";
 
@@ -6,9 +6,13 @@ interface FindBarProps {
   query: string;
   replacement: string;
   showReplace: boolean;
+  matchCase: boolean;
+  wholeWord: boolean;
   position: string;
   inputRef: RefObject<HTMLInputElement | null>;
   onQueryChange: (value: string) => void;
+  onMatchCaseChange: (value: boolean) => void;
+  onWholeWordChange: (value: boolean) => void;
   onReplacementChange: (value: string) => void;
   onToggleReplace: () => void;
   onNext: () => void;
@@ -22,9 +26,13 @@ export default function FindBar({
   query,
   replacement,
   showReplace,
+  matchCase,
+  wholeWord,
   position,
   inputRef,
   onQueryChange,
+  onMatchCaseChange,
+  onWholeWordChange,
   onReplacementChange,
   onToggleReplace,
   onNext,
@@ -75,6 +83,24 @@ export default function FindBar({
         </IconButton>
         <IconButton label="Close find" compact onClick={onClose}>
           <X size={14} />
+        </IconButton>
+      </div>
+      <div className="find-bar-options" role="group" aria-label="Search options">
+        <IconButton
+          label="Match case"
+          compact
+          active={matchCase}
+          onClick={() => onMatchCaseChange(!matchCase)}
+        >
+          <CaseSensitive size={14} />
+        </IconButton>
+        <IconButton
+          label="Whole word"
+          compact
+          active={wholeWord}
+          onClick={() => onWholeWordChange(!wholeWord)}
+        >
+          <WholeWord size={14} />
         </IconButton>
       </div>
       {showReplace ? (
