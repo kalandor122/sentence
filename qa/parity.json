@@ -1004,7 +1004,7 @@
       "n": 60,
       "title": "Picture crop",
       "batch": "R7",
-      "status": "open",
+      "status": "done",
       "idiom": "\\includegraphics[trim=<l> <b> <r> <t>,clip]{\u2026}",
       "assertion": "trim/clip only when the crop rectangle is not the whole image",
       "acceptance": "cropping 20% left and 10% top removes that band in the PDF and keeps the aspect ratio; round-trip keeps the rectangle",
