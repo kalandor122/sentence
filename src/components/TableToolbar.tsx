@@ -13,11 +13,19 @@ import {
   PaintBucket,
   Repeat2,
   Rows3,
+  Settings2,
   Split,
   Table2,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import type { TableAlignment, TableBorders, TableCellVerticalAlign } from "../lib/types";
 import IconButton from "./IconButton";
 
@@ -146,6 +154,75 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   // The notes draft keeps the raw newlines while typing, so a trailing line
   // break is not stripped before the next note can be typed on it.
   const [notesDraft, setNotesDraft] = useState<string | null>(null);
+  const [designOpen, setDesignOpen] = useState(false);
+  const [propertiesOpen, setPropertiesOpen] = useState(false);
+  const [panelAnchor, setPanelAnchor] = useState({ top: 0, left: 0 });
+  const designButton = useRef<HTMLButtonElement>(null);
+  const designPanel = useRef<HTMLDivElement>(null);
+  const propertiesButton = useRef<HTMLButtonElement>(null);
+  const propertiesPanel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!active) {
+      setDesignOpen(false);
+      setPropertiesOpen(false);
+    }
+  }, [active]);
+
+  // The popovers are portalled to the end of <body>, so move focus into them
+  // explicitly; otherwise Tab continues from the toolbar.
+  useEffect(() => {
+    if (designOpen) {
+      designPanel.current?.querySelector<HTMLElement>("select, button, input")?.focus();
+    }
+  }, [designOpen]);
+
+  useEffect(() => {
+    if (propertiesOpen) {
+      propertiesPanel.current
+        ?.querySelector<HTMLElement>("input, textarea, select, button")
+        ?.focus();
+    }
+  }, [propertiesOpen]);
+
+  useEffect(() => {
+    if (!designOpen && !propertiesOpen) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        designOpen &&
+        !designPanel.current?.contains(target) &&
+        !designButton.current?.contains(target)
+      ) {
+        setDesignOpen(false);
+      }
+      if (
+        propertiesOpen &&
+        !propertiesPanel.current?.contains(target) &&
+        !propertiesButton.current?.contains(target)
+      ) {
+        setPropertiesOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      if (designOpen) {
+        setDesignOpen(false);
+        designButton.current?.focus();
+      }
+      if (propertiesOpen) {
+        setPropertiesOpen(false);
+        propertiesButton.current?.focus();
+      }
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [designOpen, propertiesOpen]);
 
   if (!editor || !active || !table) return null;
 
@@ -182,6 +259,34 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
       ? currentTableAlign
       : "center";
 
+  const closePanel = (panel: "design" | "properties") => {
+    if (panel === "design") {
+      setDesignOpen(false);
+      designButton.current?.focus();
+    } else {
+      setPropertiesOpen(false);
+      propertiesButton.current?.focus();
+    }
+  };
+
+  const trapPanelTab = (
+    event: ReactKeyboardEvent<HTMLDivElement>,
+    panel: "design" | "properties",
+  ) => {
+    if (event.key !== "Tab") return;
+    const fields = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>("input, button, select, textarea"),
+    ).filter((element) => !element.hasAttribute("disabled"));
+    const first = fields[0];
+    const last = fields[fields.length - 1];
+    if (!first || !last) return;
+    const current = document.activeElement;
+    if ((event.shiftKey && current === first) || (!event.shiftKey && current === last)) {
+      event.preventDefault();
+      closePanel(panel);
+    }
+  };
+
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Table tools">
       <span className="table-toolbar-title" aria-hidden="true">Table</span>
@@ -200,6 +305,66 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         <TableAction label="Add column left" icon={<Columns3 size={14} />} disabled={!editor.can().addColumnBefore()} onClick={() => editor.chain().focus().addColumnBefore().run()} />
         <TableAction label="Add column right" icon={<Columns3 size={14} />} disabled={!editor.can().addColumnAfter()} onClick={() => editor.chain().focus().addColumnAfter().run()} />
         <TableAction label="Delete column" icon={<Columns3 size={14} />} disabled={!editor.can().deleteColumn()} onClick={() => editor.chain().focus().deleteColumn().run()} />
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Table design">
+        <button
+          ref={designButton}
+          type="button"
+          className="table-toolbar-action"
+          title="Table design"
+          aria-label="Table design"
+          aria-haspopup="dialog"
+          aria-expanded={designOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setPanelAnchor({
+              top: rect.bottom + 6,
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - 252)),
+            });
+            setPropertiesOpen(false);
+            setDesignOpen((open) => !open);
+          }}
+        >
+          <PaintBucket size={14} />
+          <span>Design</span>
+        </button>
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Table properties">
+        <button
+          ref={propertiesButton}
+          type="button"
+          className="table-toolbar-action"
+          title="Table properties"
+          aria-label="Table properties"
+          aria-haspopup="dialog"
+          aria-expanded={propertiesOpen}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            setPanelAnchor({
+              top: rect.bottom + 6,
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - 252)),
+            });
+            setDesignOpen(false);
+            setPropertiesOpen((open) => !open);
+          }}
+        >
+          <Settings2 size={14} />
+          <span>Properties</span>
+        </button>
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Table alignment">
+        <span className="table-toolbar-label">Table</span>
+        <IconButton label="Align table left" compact active={tableAlign === "left"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: "left" }).run()}>
+          <AlignLeft size={15} />
+        </IconButton>
+        <IconButton label="Align table center" compact active={tableAlign === "center"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: null }).run()}>
+          <AlignCenter size={15} />
+        </IconButton>
+        <IconButton label="Align table right" compact active={tableAlign === "right"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: "right" }).run()}>
+          <AlignRight size={15} />
+        </IconButton>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Table structure">
         <TableAction
@@ -226,40 +391,14 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         />
         <TableAction label="Merge cells" icon={<Merge size={14} />} disabled={!editor.can().mergeCells()} onClick={() => editor.chain().focus().mergeCells().run()} />
         <TableAction label="Split cell" icon={<Split size={14} />} disabled={!editor.can().splitCell()} onClick={() => editor.chain().focus().splitCell().run()} />
-      </div>
-      <div className="table-toolbar-group" role="group" aria-label="Table design">
-        <label className="table-toolbar-caption">
-          Borders
-          <select
-            aria-label="Table borders"
-            value={borders}
-            onChange={(event) =>
-              editor.commands.updateAttributes("table", { borders: event.target.value })
-            }
-          >
-            <option value="lines">Top and bottom</option>
-            <option value="booktabs">Booktabs rules</option>
-            <option value="none">None</option>
-          </select>
-        </label>
-        <TableAction
-          label="Shade header"
-          icon={<PaintBucket size={14} />}
-          active={headerShade}
-          onClick={() =>
-            editor.chain().focus().updateAttributes("table", { headerShade: !headerShade }).run()
-          }
-        />
-      </div>
-      <div className="table-toolbar-group" role="group" aria-label="Table alignment">
-        <IconButton label="Align table left" compact active={tableAlign === "left"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: "left" }).run()}>
-          <AlignLeft size={15} />
-        </IconButton>
-        <IconButton label="Align table center" compact active={tableAlign === "center"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: null }).run()}>
-          <AlignCenter size={15} />
-        </IconButton>
-        <IconButton label="Align table right" compact active={tableAlign === "right"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: "right" }).run()}>
-          <AlignRight size={15} />
+        <IconButton
+          label="Delete table"
+          compact
+          className="danger"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => editor.chain().focus().deleteTable().run()}
+        >
+          <Trash2 size={15} />
         </IconButton>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Cell spacing">
@@ -333,6 +472,7 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
         </label>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Cell alignment">
+        <span className="table-toolbar-label">Cell</span>
         <IconButton label="Align cell left" compact active={align === "left"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().setCellAttribute("align", "left").run()}>
           <AlignLeft size={15} />
         </IconButton>
@@ -402,70 +542,133 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
           </button>
         </div>
       ) : null}
-      <div className="table-toolbar-group" role="group" aria-label="Table options">
-        <label className="table-toolbar-caption">
-          Label
-          <input
-            aria-label="Table caption label"
-            title="The word printed before the number, e.g. Table or Táblázat. Empty keeps the class default."
-            value={captionLabel}
-            placeholder="Table"
-            onChange={(event) => editor.commands.updateAttributes("table", { captionLabel: event.target.value })}
-          />
-        </label>
-        <label className="table-toolbar-caption">
-          Ref key
-          <input
-            aria-label="Table reference key"
-            title="The \\label cross-reference key. Not printed in the PDF."
-            value={label}
-            placeholder="tab:results"
-            onChange={(event) => editor.commands.updateAttributes("table", { label: event.target.value })}
-          />
-        </label>
-        <label className="table-toolbar-caption">
-          Source
-          <input
-            aria-label="Table source"
-            title="Small print printed under the table, e.g. Source: own research."
-            value={sourceNote}
-            placeholder="Source: own research"
-            onChange={(event) => editor.commands.updateAttributes("table", { source: event.target.value })}
-          />
-        </label>
-        <label className="table-toolbar-caption table-toolbar-notes">
-          Notes
-          <textarea
-            aria-label="Table notes"
-            title="Notes printed under the table, one per line."
-            rows={1}
-            value={notesDraft ?? notes.join("\n")}
-            placeholder="One note per line"
-            onChange={(event) => {
-              const raw = event.target.value;
-              setNotesDraft(raw);
-              const parsed = raw
-                .split(/\r?\n/)
-                .map((line) => line.trim())
-                .filter(Boolean);
-              editor.commands.updateAttributes("table", { notes: parsed.length > 0 ? parsed : null });
-            }}
-            onBlur={() => setNotesDraft(null)}
-          />
-        </label>
-        <label className="table-toolbar-caption">
-          Caption
-          <input
-            aria-label="Table caption"
-            value={caption}
-            placeholder="Optional caption"
-            onChange={(event) => editor.commands.updateAttributes("table", { caption: event.target.value })}
-          />
-        </label>
-        <IconButton label="Delete table" compact className="danger" onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().deleteTable().run()}>
-          <Trash2 size={15} />
-        </IconButton>
-      </div>
+      {designOpen
+        ? createPortal(
+            <div
+              className="table-toolbar-panel"
+              role="dialog"
+              aria-label="Table design"
+              ref={designPanel}
+              style={{ position: "fixed", top: panelAnchor.top, left: panelAnchor.left }}
+              onKeyDown={(event) => trapPanelTab(event, "design")}
+            >
+              <strong>Table design</strong>
+              <label className="table-toolbar-panel-field">
+                <span>Borders</span>
+                <select
+                  aria-label="Table borders"
+                  value={borders}
+                  onChange={(event) =>
+                    editor.commands.updateAttributes("table", { borders: event.target.value })
+                  }
+                >
+                  <option value="lines">Top and bottom</option>
+                  <option value="booktabs">Booktabs rules</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                className="table-toolbar-action"
+                aria-label="Shade header"
+                aria-pressed={headerShade}
+                title="Shade header"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  editor.commands.updateAttributes("table", { headerShade: !headerShade })
+                }
+              >
+                <PaintBucket size={14} />
+                <span>Shade header</span>
+              </button>
+            </div>,
+            document.body,
+          )
+        : null}
+      {propertiesOpen
+        ? createPortal(
+            <div
+              className="table-toolbar-panel"
+              role="dialog"
+              aria-label="Table properties"
+              ref={propertiesPanel}
+              style={{ position: "fixed", top: panelAnchor.top, left: panelAnchor.left }}
+              onKeyDown={(event) => trapPanelTab(event, "properties")}
+            >
+              <strong>Table properties</strong>
+              <label className="table-toolbar-panel-field">
+                <span>Label</span>
+                <input
+                  aria-label="Table caption label"
+                  title="The word printed before the number, e.g. Table or Táblázat. Empty keeps the class default."
+                  value={captionLabel}
+                  placeholder="Table"
+                  onChange={(event) =>
+                    editor.commands.updateAttributes("table", { captionLabel: event.target.value })
+                  }
+                />
+              </label>
+              <label className="table-toolbar-panel-field">
+                <span>Ref key</span>
+                <input
+                  aria-label="Table reference key"
+                  title="The \\label cross-reference key. Not printed in the PDF."
+                  value={label}
+                  placeholder="tab:results"
+                  onChange={(event) =>
+                    editor.commands.updateAttributes("table", { label: event.target.value })
+                  }
+                />
+              </label>
+              <label className="table-toolbar-panel-field">
+                <span>Source</span>
+                <input
+                  aria-label="Table source"
+                  title="Small print printed under the table, e.g. Source: own research."
+                  value={sourceNote}
+                  placeholder="Source: own research"
+                  onChange={(event) =>
+                    editor.commands.updateAttributes("table", { source: event.target.value })
+                  }
+                />
+              </label>
+              <label className="table-toolbar-panel-field">
+                <span>Notes</span>
+                <textarea
+                  aria-label="Table notes"
+                  title="Notes printed under the table, one per line."
+                  rows={2}
+                  value={notesDraft ?? notes.join("\n")}
+                  placeholder="One note per line"
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    setNotesDraft(raw);
+                    const parsed = raw
+                      .split(/\r?\n/)
+                      .map((line) => line.trim())
+                      .filter(Boolean);
+                    editor.commands.updateAttributes("table", {
+                      notes: parsed.length > 0 ? parsed : null,
+                    });
+                  }}
+                  onBlur={() => setNotesDraft(null)}
+                />
+              </label>
+              <label className="table-toolbar-panel-field">
+                <span>Caption</span>
+                <input
+                  aria-label="Table caption"
+                  value={caption}
+                  placeholder="Optional caption"
+                  onChange={(event) =>
+                    editor.commands.updateAttributes("table", { caption: event.target.value })
+                  }
+                />
+              </label>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

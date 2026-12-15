@@ -1,4 +1,4 @@
-import { Pilcrow } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/react";
@@ -101,7 +101,7 @@ export default function ParagraphSpacingControl({
         }}
         disabled={!editor}
       >
-        <Pilcrow size={15} />
+        <SlidersHorizontal size={15} />
       </button>
       {open
         ? createPortal(

@@ -752,11 +752,16 @@ button:disabled {
   border-right: 0;
 }
 
+.table-toolbar,
+.table-toolbar-panel {
+  --table-toolbar-control-height: 25px;
+}
+
 .table-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   row-gap: 2px;
   min-width: 0;
   /* Wrap at narrow windows so the label/caption fields and Delete table stay reachable without horizontal scrolling. */
@@ -768,28 +773,35 @@ button:disabled {
   scrollbar-width: thin;
 }
 
-.table-toolbar-title {
+.table-toolbar-title,
+.table-toolbar-label {
   color: #6d726a;
   font-size: 10px;
   font-weight: 620;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .table-toolbar-group {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding-right: 6px;
+  padding-right: 4px;
   border-right: 1px solid #ddd9d0;
+}
+
+.table-toolbar-group:last-child {
+  padding-right: 0;
+  border-right: 0;
 }
 
 .table-toolbar-action {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 25px;
-  padding: 0 6px;
+  gap: 3px;
+  height: var(--table-toolbar-control-height);
+  padding: 0 5px;
   color: #41463f;
   background: transparent;
   border: 1px solid transparent;
@@ -823,7 +835,7 @@ button:disabled {
 .table-toolbar-caption select,
 .table-toolbar-caption textarea {
   width: 150px;
-  height: 25px;
+  height: var(--table-toolbar-control-height);
   padding: 0 6px;
   color: #363a34;
   background: #fffefc;
@@ -840,14 +852,12 @@ button:disabled {
 
 .table-toolbar-caption select {
   width: auto;
-  height: 25px;
-  padding: 0 6px;
-  padding-right: 2px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  font-size: 11px;
+  padding: 0 2px 0 6px;
+}
+
+.table-toolbar .icon-button.compact {
+  width: var(--table-toolbar-control-height);
+  height: var(--table-toolbar-control-height);
 }
 
 /* A refused control states why instead of disappearing. */
@@ -861,7 +871,76 @@ button:disabled {
    would push the label and caption fields out of the toolbar. */
 .table-toolbar-width input,
 .table-toolbar-compact input {
-  width: 56px;
+  width: 44px;
+}
+
+/* Popovers for the table design and table properties groups. */
+.table-toolbar-panel {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: 244px;
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.table-toolbar-panel > strong {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table-toolbar-panel-field {
+  display: grid;
+  gap: 3px;
+  color: #5f645d;
+  font-size: 10px;
+}
+
+.table-toolbar-panel-field input,
+.table-toolbar-panel-field select,
+.table-toolbar-panel-field textarea {
+  width: 100%;
+  height: var(--table-toolbar-control-height);
+  padding: 0 6px;
+  color: #363a34;
+  background: #fffefc;
+  border: 1px solid #d2cec5;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.table-toolbar-panel-field textarea {
+  height: auto;
+  min-height: var(--table-toolbar-control-height);
+  padding: 4px 6px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.table-toolbar-panel .table-toolbar-action {
+  justify-content: center;
+  width: 100%;
+  background: #fffefc;
+  border-color: #d2cec5;
+}
+
+.table-toolbar-panel .table-toolbar-action:hover:not(:disabled) {
+  background: #e9e7e1;
+  border-color: #dbd7ce;
+}
+
+.table-toolbar-panel .table-toolbar-action[aria-pressed="true"] {
+  color: #204a38;
+  background: #dce9e0;
+  border-color: #c1d5c7;
 }
 
 .ribbon-group {

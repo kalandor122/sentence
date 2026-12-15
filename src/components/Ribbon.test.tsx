@@ -832,6 +832,16 @@ describe("formatting marks toggle (PAR-69)", () => {
     );
     expect(viewButton?.getAttribute("aria-pressed")).toBe("false");
   });
+
+  it("gives Paragraph formatting a distinct icon from Show formatting marks", async () => {
+    await mount(ribbon(makeEditor(), "Home"));
+    const marks = document.querySelector('[aria-label="Show formatting marks"] svg');
+    const paragraph = document.querySelector('[aria-label="Paragraph formatting"] svg');
+    expect(marks).not.toBeNull();
+    expect(paragraph).not.toBeNull();
+    expect(paragraph?.getAttribute("class")).not.toContain("lucide-pilcrow");
+    expect(marks?.innerHTML).not.toBe(paragraph?.innerHTML);
+  });
 });
 
 describe("table of contents depth and title controls (PAR-30)", () => {

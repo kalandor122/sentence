@@ -21,7 +21,10 @@ export default function ListToolbar({ editor }: ListToolbarProps) {
   if (editor.isActive("table")) return null;
 
   const resumed = isOrderedListResumed(editor);
-  const label = resumed ? "Restart numbering" : "Continue numbering";
+  const label = "Continue numbering";
+  const title = resumed
+    ? "Numbering continues from the previous list. Turn off to restart at 1."
+    : "Continue numbering from the previous list instead of restarting at 1.";
   return (
     <div className="table-toolbar" role="toolbar" aria-label="List tools">
       <span className="table-toolbar-title" aria-hidden="true">List</span>
@@ -31,7 +34,7 @@ export default function ListToolbar({ editor }: ListToolbarProps) {
           className="table-toolbar-action"
           aria-label={label}
           aria-pressed={resumed}
-          title={label}
+          title={title}
           // Keep the editor selection while the context bar is clicked.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => setOrderedListResume(editor, !resumed)}
