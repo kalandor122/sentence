@@ -23,10 +23,10 @@ import {
 } from "../lib/bibliography";
 import { commentAnchors } from "../lib/comments";
 import { citationSearchKey } from "../lib/latex";
+import { outlineEntries } from "../lib/outline";
 import { pendingRevisions, revisionAuthorClass, revisionCardPreviews, revisionInsertedLabels } from "../lib/revisions";
 import type {
   CommentThread,
-  DocumentNode,
   GitCommit,
   Revision,
   SentenceDocument,
@@ -34,40 +34,6 @@ import type {
 import IconButton from "./IconButton";
 
 export type SidebarPanel = "outline" | "comments" | "history" | "references";
-
-interface HeadingEntry {
-  level: number;
-  text: string;
-  position: number;
-}
-
-function headingText(node: DocumentNode): string {
-  if (node.type === "mathInline") {
-    const latex = node.attrs?.latex;
-    return typeof latex === "string" ? latex : "";
-  }
-  if (node.type === "hardBreak") return " ";
-  return (node.text ?? "") + (node.content ?? []).map(headingText).join("");
-}
-
-function headingEntries(document: SentenceDocument): HeadingEntry[] {
-  const result: HeadingEntry[] = [];
-  let position = 0;
-  const visit = (node: DocumentNode) => {
-    if (node.type === "heading") {
-      const text = (node.content ?? []).map(headingText).join("") || "Untitled heading";
-      result.push({
-        level: Number(node.attrs?.level ?? 1),
-        text,
-        position: result.length,
-      });
-    }
-    position += 1;
-    for (const child of node.content ?? []) visit(child);
-  };
-  visit(document);
-  return result;
-}
 
 interface CommentThreadCardProps {
   thread: CommentThread;
@@ -570,7 +536,7 @@ export default function Sidebar({
   onAcceptAllRevisions,
   onRejectAllRevisions,
 }: SidebarProps) {
-  const headings = useMemo(() => headingEntries(document), [document]);
+  const headings = useMemo(() => outlineEntries(document), [document]);
   const anchoredCommentIds = useMemo(
     () => new Set(commentAnchors(document).map((anchor) => anchor.markId)),
     [document],

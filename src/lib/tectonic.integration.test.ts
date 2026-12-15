@@ -2477,4 +2477,46 @@ describe("bundled Tectonic PDF pipeline", () => {
     },
     120_000,
   );
+
+  it.skipIf(!enabled || !hasPdftotext)(
+    "compiles the PAR-68 navigation outline fixture and its PDF outline",
+    () => {
+      const fixtureDirectory = resolve(workspace, "qa", "fixtures", "PAR-68");
+      const source = readFileSync(resolve(fixtureDirectory, "document.tex"), "utf8");
+      const fixture = JSON.parse(
+        readFileSync(resolve(fixtureDirectory, "sentence.json"), "utf8"),
+      ) as { document: SentenceDocument; settings: ProjectSettings };
+      // The committed source is exactly what the visual model emits, so the
+      // fixture cannot drift from the exporter while still compiling.
+      expect(documentToLatex(fixture.document, fixture.settings)).toBe(source);
+      expect(latexToDocument(source, fixture.settings).document).toEqual(fixture.document);
+      const { directory, pdf } = compileFixture("PAR-68", true);
+      const pageText = spawnSync("pdftotext", ["-layout", pdf, "-"], { encoding: "utf8" }).stdout;
+      const printed = ["Introduction", "Method", "Details", "Summary"].map((title) =>
+        pageText.indexOf(title),
+      );
+      expect(printed.every((index) => index >= 0)).toBe(true);
+      expect([...printed].sort((left, right) => left - right)).toEqual(printed);
+      // The PDF outline carries every heading at the level the pane shows:
+      // section, subsection, subsubsection, section, in document order.
+      const titles = pdfOutlineTitles(pdf);
+      expect(titles).toHaveLength(4);
+      expect(titles.sort()).toEqual(["Details", "Introduction", "Method", "Summary"]);
+      const outline = readFileSync(resolve(directory, "document.out"), "utf8");
+      const bookmarks = outline
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("\\BOOKMARK"));
+      // xdvipdfmx writes each bookmark as [level][style]{anchor}{title}{parent};
+      // the anchor names the sectioning command and the number it took.
+      expect(
+        bookmarks.map((line) => line.match(/^\\BOOKMARK \[(\d+)\]\[[^\]]*\]\{([^}]*)\}/)?.slice(1)),
+      ).toEqual([
+        ["1", "section.1"],
+        ["2", "subsection.1.1"],
+        ["3", "subsubsection.1.1.1"],
+        ["1", "section.2"],
+      ]);
+    },
+    120_000,
+  );
 });

@@ -48,6 +48,7 @@ import {
   unrepresentableLatexFeatures,
 } from "./latex";
 import { PARAGRAPH_STYLES, STYLE_LATEX, type ParagraphStyleKey } from "./textStyles";
+import { outlineEntries } from "./outline";
 import {
   acceptRevisions,
   pendingRevisions,
@@ -14417,5 +14418,100 @@ describe("zoom presets (PAR-67)", () => {
     expect(clampZoomPercent(5)).toBe(MIN_ZOOM_PERCENT);
     expect(clampZoomPercent(1000)).toBe(MAX_ZOOM_PERCENT);
     expect(zoomSettingOf({})).toEqual({ mode: "custom", percent: 100 });
+  });
+});
+
+describe("navigation pane from headings (PAR-68)", () => {
+  it("lists every heading in document order with its level", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 2 },
+          content: [{ type: "text", text: "Method" }],
+        },
+        { type: "paragraph", content: [{ type: "text", text: "Body." }] },
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [
+            { type: "text", text: "Section " },
+            { type: "mathInline", attrs: { latex: "x^2" } },
+          ],
+        },
+        {
+          type: "blockquote",
+          content: [
+            {
+              type: "heading",
+              attrs: { level: 3 },
+              content: [{ type: "text", text: "Details" }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(outlineEntries(document)).toEqual([
+      { level: 2, text: "Method", position: 0 },
+      { level: 1, text: "Section x^2", position: 1 },
+      { level: 3, text: "Details", position: 2 },
+    ]);
+  });
+
+  it("adds a new heading as soon as the model has it and keeps the export byte-identical", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "Introduction" }],
+        },
+      ],
+    };
+    const before = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(outlineEntries(document).map((entry) => entry.text)).toEqual(["Introduction"]);
+    const extended: SentenceDocument = {
+      ...document,
+      content: [
+        ...document.content,
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "Summary" }],
+        },
+      ],
+    };
+    expect(outlineEntries(extended)).toEqual([
+      { level: 1, text: "Introduction", position: 0 },
+      { level: 1, text: "Summary", position: 1 },
+    ]);
+    // Reading the outline must not touch the model, so the old export is
+    // unchanged until the new heading itself is exported.
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).toBe(before);
+    expect(documentToLatex(extended, DEFAULT_SETTINGS)).toContain("\\section{Summary}");
+  });
+
+  it("keeps the committed PAR-68 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-68");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(outlineEntries(saved.document)).toEqual([
+      { level: 1, text: "Introduction", position: 0 },
+      { level: 2, text: "Method", position: 1 },
+      { level: 3, text: "Details", position: 2 },
+      { level: 1, text: "Summary", position: 3 },
+    ]);
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("\\section{Introduction}");
+    expect(tex).toContain("\\subsection{Method}");
+    expect(tex).toContain("\\subsubsection{Details}");
+    expect(tex).toContain("\\section{Summary}");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
   });
 });

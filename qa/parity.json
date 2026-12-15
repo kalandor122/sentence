@@ -1151,7 +1151,7 @@
       "n": 68,
       "title": "Navigation pane from headings",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "none \u2014 built from the table-of-contents model, no separate export",
       "assertion": "export byte-identical",
       "acceptance": "the pane lists every heading in document order with its level; clicking scrolls to it; a new heading appears immediately",

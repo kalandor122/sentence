@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommentThread, SentenceDocument } from "../lib/types";
 import Sidebar from "./Sidebar";
 
@@ -57,6 +57,52 @@ const comments: CommentThread[] = [
     replies: [],
   },
 ];
+
+function headings(...items: [number, string][]): SentenceDocument {
+  return {
+    type: "doc",
+    content: items.map(([level, text]) => ({
+      type: "heading",
+      attrs: { level },
+      content: [{ type: "text", text }],
+    })),
+  };
+}
+
+function sidebar(
+  document: SentenceDocument,
+  onHeadingClick: (position: number) => void,
+) {
+  return (
+    <Sidebar
+      open
+      panel="outline"
+      document={document}
+      comments={[]}
+      revisions={[]}
+      history={[]}
+      bibliography=""
+      activeCommentId={null}
+      canInsertCitations
+      onPanelChange={() => {}}
+      onBibliographyChange={() => {}}
+      onInsertCitationKey={() => {}}
+      onInsertCitationManually={() => {}}
+      onAddBibliographyEntry={() => {}}
+      onAddBibliographyEntryForKey={() => {}}
+      onEditBibliographyEntry={() => {}}
+      onHeadingClick={onHeadingClick}
+      onCommentSelected={() => {}}
+      onResolveComment={() => {}}
+      onDeleteComment={() => {}}
+      onAddReply={() => {}}
+      onAcceptRevision={() => {}}
+      onRejectRevision={() => {}}
+      onAcceptAllRevisions={() => {}}
+      onRejectAllRevisions={() => {}}
+    />
+  );
+}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -175,5 +221,50 @@ describe("comment threads (PAR-64)", () => {
     await click(reopened?.querySelector<HTMLButtonElement>('[aria-label="Reopen comment"]') ?? null);
     expect(container.querySelector(".comment-list")?.textContent).toContain("Open thread body.");
     expect(container.querySelectorAll("#resolved-comments .comment-thread")).toHaveLength(1);
+  });
+});
+
+describe("navigation pane outline", () => {
+  it("lists every heading in document order with its level and jumps on click", async () => {
+    const onHeadingClick = vi.fn();
+    await act(async () => {
+      root.render(sidebar(headings([1, "Introduction"], [2, "Method"], [3, "Details"]), onHeadingClick));
+    });
+    const entries = [...container.querySelectorAll<HTMLButtonElement>(".outline-entry")];
+    expect(entries.map((entry) => entry.querySelector("span")?.textContent)).toEqual([
+      "Introduction",
+      "Method",
+      "Details",
+    ]);
+    expect(entries.map((entry) => entry.querySelector("small")?.textContent)).toEqual([
+      "H1",
+      "H2",
+      "H3",
+    ]);
+    expect(entries.map((entry) => entry.className)).toEqual([
+      "outline-entry level-1",
+      "outline-entry level-2",
+      "outline-entry level-3",
+    ]);
+    await act(async () => {
+      entries[1].click();
+    });
+    expect(onHeadingClick).toHaveBeenCalledWith(1);
+  });
+
+  it("shows a new heading immediately when the document changes", async () => {
+    await act(async () => {
+      root.render(sidebar(headings([1, "Introduction"]), () => {}));
+    });
+    expect(container.querySelectorAll(".outline-entry")).toHaveLength(1);
+    await act(async () => {
+      root.render(sidebar(headings([1, "Introduction"], [1, "Summary"]), () => {}));
+    });
+    const entries = [...container.querySelectorAll(".outline-entry")];
+    expect(entries.map((entry) => entry.querySelector("span")?.textContent)).toEqual([
+      "Introduction",
+      "Summary",
+    ]);
+    expect(entries[1].querySelector("small")?.textContent).toBe("H1");
   });
 });

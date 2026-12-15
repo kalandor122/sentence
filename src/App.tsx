@@ -3770,7 +3770,7 @@ export default function App() {
               >
                 {activeFindPane === "visual" ? findBar : null}
                 {sidebarOpen ? null : (
-                  <button className="restore-sidebar" type="button" onClick={() => setSidebarOpen(true)} title="Show navigation">
+                  <button className="restore-sidebar" type="button" onClick={() => setSidebarOpen(true)} title="Show navigation" aria-label="Show navigation">
                     <FolderOpen size={15} />
                   </button>
                 )}
