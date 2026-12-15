@@ -47,6 +47,11 @@ export default function SpecialCharacterControl({
     };
   }, [open]);
 
+  const close = (returnFocus = true) => {
+    setOpen(false);
+    if (returnFocus) button.current?.focus();
+  };
+
   const insert = (character: string) => {
     if (!editor) return;
     editor.chain().focus().insertContent(character).run();
@@ -68,7 +73,7 @@ export default function SpecialCharacterControl({
           const rect = event.currentTarget.getBoundingClientRect();
           setAnchor({
             top: rect.bottom + 6,
-            left: Math.max(8, Math.min(rect.left, window.innerWidth - 230)),
+            left: Math.max(6, Math.min(rect.left, window.innerWidth - 226)),
           });
           setOpen((value) => !value);
         }}
@@ -83,6 +88,25 @@ export default function SpecialCharacterControl({
               aria-label="Insert special character"
               ref={panel}
               style={{ position: "fixed", top: anchor.top, left: anchor.left }}
+              onKeyDown={(event) => {
+                if (event.key !== "Tab") return;
+                const choices = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLElement>("button"),
+                );
+                const first = choices[0];
+                const last = choices[choices.length - 1];
+                if (!first || !last) return;
+                // The panel is portalled to <body>, so the browser's tab order
+                // would leave it for the page chrome. Keep the ends anchored to
+                // the trigger instead.
+                if (
+                  (event.shiftKey && document.activeElement === first) ||
+                  (!event.shiftKey && document.activeElement === last)
+                ) {
+                  event.preventDefault();
+                  close();
+                }
+              }}
             >
               <strong>Special characters</strong>
               <div

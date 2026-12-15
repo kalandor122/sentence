@@ -87,6 +87,11 @@ export default function BibliographyDialog({
   const keyValid = /^[^\s,{}()]+$/.test(key);
   const duplicate = keyValid && existingKeys.includes(key) && key !== entry?.key;
   const canSave = keyValid && !duplicate;
+  // Keep an existing entry's nonstandard BibTeX type visible and intact.
+  const typeOptions =
+    draft.type && !ENTRY_TYPES.includes(draft.type)
+      ? [...ENTRY_TYPES, draft.type]
+      : ENTRY_TYPES;
   const set = (patch: Partial<BibliographyDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
   return (
@@ -164,15 +169,17 @@ export default function BibliographyDialog({
       >
         <label className="dialog-field">
           <span>Type</span>
-          <input
-            list="bibliography-entry-types"
+          <select
             value={draft.type}
             onChange={(event) => set({ type: event.target.value })}
-          />
+          >
+            {typeOptions.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
         </label>
-        <datalist id="bibliography-entry-types">
-          {ENTRY_TYPES.map((type) => <option key={type} value={type} />)}
-        </datalist>
         <label className="dialog-field">
           <span>BibTeX key</span>
           <input

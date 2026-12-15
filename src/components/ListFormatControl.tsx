@@ -105,7 +105,10 @@ export default function ListFormatControl({
         disabled={!editor || !current}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
-          setAnchor({ top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 230) });
+          setAnchor({
+            top: rect.bottom + 6,
+            left: Math.max(6, Math.min(rect.left, window.innerWidth - 226)),
+          });
           setOpen((value) => !value);
         }}
       >
@@ -293,7 +296,7 @@ export default function ListFormatControl({
                 </div>
                 <button
                   type="button"
-                  className="list-format-choice list-format-reset"
+                  className="secondary-button small full-width"
                   onClick={resetLayout}
                 >
                   Use defaults

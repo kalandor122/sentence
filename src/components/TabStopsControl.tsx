@@ -1,8 +1,9 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useState } from "react";
-import { MoveHorizontal, Pencil, Plus } from "lucide-react";
+import { MoveHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { insertTab, setTabStops, tabStopsAt } from "../editor/tabStops";
 import type { TabStop, TabStopAlignment, TabStopLeader } from "../lib/types";
+import IconButton from "./IconButton";
 import Modal from "./Modal";
 
 const ALIGNMENT_OPTIONS: Array<{ value: TabStopAlignment; label: string }> = [
@@ -93,70 +94,71 @@ export default function TabStopsControl({
         <section className="dialog-section" aria-label="Tab stops">
           <h3 className="dialog-section-title">Stops</h3>
           {stops.length === 0 ? <p>No tab stops yet.</p> : null}
-          {stops.map((stop, index) => (
-            <div className="dialog-row" key={index}>
-              <label className="dialog-field">
+          {stops.length > 0 ? (
+            <div className="tab-stops-grid">
+              <div className="tab-stops-header" aria-hidden="true">
                 <span>Position (cm)</span>
-                <input
-                  type="number"
-                  min={0.1}
-                  max={100}
-                  step={0.1}
-                  aria-label={`Tab stop ${index + 1} position (cm)`}
-                  value={stop.position}
-                  onChange={(event) =>
-                    updateStop(index, {
-                      position: Math.max(0.1, Math.min(100, Number(event.target.value) || 0.1)),
-                    })
-                  }
-                />
-              </label>
-              <label className="dialog-field">
                 <span>Alignment</span>
-                <select
-                  aria-label={`Tab stop ${index + 1} alignment`}
-                  value={stop.alignment}
-                  onChange={(event) =>
-                    updateStop(index, { alignment: event.target.value as TabStopAlignment })
-                  }
-                >
-                  {ALIGNMENT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="dialog-field">
                 <span>Leader</span>
-                <select
-                  aria-label={`Tab stop ${index + 1} leader`}
-                  value={stop.leader}
-                  onChange={(event) =>
-                    updateStop(index, { leader: event.target.value as TabStopLeader })
-                  }
-                >
-                  {LEADER_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() =>
-                  setStops((current) => current.filter((_, stopIndex) => stopIndex !== index))
-                }
-              >
-                Remove
-              </button>
+                <span />
+              </div>
+              {stops.map((stop, index) => (
+                <div className="tab-stop-row" key={index}>
+                  <input
+                    type="number"
+                    min={0.1}
+                    max={100}
+                    step={0.1}
+                    aria-label={`Tab stop ${index + 1} position (cm)`}
+                    value={stop.position}
+                    onChange={(event) =>
+                      updateStop(index, {
+                        position: Math.max(0.1, Math.min(100, Number(event.target.value) || 0.1)),
+                      })
+                    }
+                  />
+                  <select
+                    aria-label={`Tab stop ${index + 1} alignment`}
+                    value={stop.alignment}
+                    onChange={(event) =>
+                      updateStop(index, { alignment: event.target.value as TabStopAlignment })
+                    }
+                  >
+                    {ALIGNMENT_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={`Tab stop ${index + 1} leader`}
+                    value={stop.leader}
+                    onChange={(event) =>
+                      updateStop(index, { leader: event.target.value as TabStopLeader })
+                    }
+                  >
+                    {LEADER_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <IconButton
+                    label={`Remove tab stop ${index + 1}`}
+                    compact
+                    onClick={() =>
+                      setStops((current) => current.filter((_, stopIndex) => stopIndex !== index))
+                    }
+                  >
+                    <Trash2 size={14} />
+                  </IconButton>
+                </div>
+              ))}
             </div>
-          ))}
+          ) : null}
           <button
             type="button"
-            className="secondary-button"
+            className="secondary-button tab-stop-add"
             onClick={() =>
               setStops((current) => [
                 ...current,

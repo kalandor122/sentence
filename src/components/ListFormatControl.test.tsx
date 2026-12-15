@@ -105,11 +105,12 @@ describe("ListFormatControl (PAR-58)", () => {
       "\\begin{itemize}[leftmargin=1.5cm,labelsep=0.5cm,labelwidth=1.2cm,align=left]",
     );
 
-    await click(
-      [...popover.querySelectorAll<HTMLButtonElement>("button")].find(
-        (button) => button.textContent === "Use defaults",
-      ) ?? null,
+    const reset = [...popover.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent === "Use defaults",
     );
+    expect(reset?.classList.contains("secondary-button")).toBe(true);
+    expect(reset?.classList.contains("small")).toBe(true);
+    await click(reset ?? null);
     expect(listStyleAt(editor)).toMatchObject({
       leftMargin: null,
       labelSep: null,

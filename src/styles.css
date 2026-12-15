@@ -3384,7 +3384,11 @@ button:disabled {
 .remote-field input,
 .inline-create input,
 .dialog-field input,
+.dialog-field select,
 .dialog-field textarea,
+.tab-stop-row input,
+.tab-stop-row select,
+.zotero-search input,
 .comment-reply-field textarea {
   width: 100%;
   min-height: 31px;
@@ -4467,6 +4471,29 @@ button:disabled {
   gap: 10px;
 }
 
+.tab-stops-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.tab-stops-header,
+.tab-stop-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.tab-stops-header {
+  color: #626860;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tab-stop-add {
+  justify-self: start;
+}
+
 .dialog-field > .dialog-field-error {
   color: var(--danger);
   font-size: 10px;
@@ -4479,7 +4506,11 @@ button:disabled {
 }
 
 .dialog-field input,
-.dialog-field textarea {
+.dialog-field select,
+.dialog-field textarea,
+.tab-stop-row input,
+.tab-stop-row select,
+.zotero-search input {
   min-height: 36px;
   font-size: 12px;
 }
@@ -4621,7 +4652,7 @@ button:disabled {
   z-index: 40;
   display: grid;
   gap: 8px;
-  width: 210px;
+  width: 220px;
   padding: 12px;
   background: var(--paper);
   border: 1px solid var(--line-strong);
@@ -4691,19 +4722,10 @@ button:disabled {
   accent-color: var(--accent);
 }
 
-/* List format popover: one button per glyph or number style. */
-.list-format-panel {
-  width: 210px;
-}
-
 /* Special characters popover: one row per character and its LaTeX sequence. */
 .special-character-control {
   position: relative;
   display: inline-flex;
-}
-
-.special-character-panel {
-  width: 220px;
 }
 
 .special-character-choices {
@@ -4730,19 +4752,30 @@ button:disabled {
   background: var(--chrome-strong);
 }
 
+.special-character-choice > span:first-child,
+.special-character-latex {
+  flex: none;
+  white-space: nowrap;
+}
+
 .special-character-latex {
   color: var(--muted);
   font-family: monospace;
 }
 
+/* List format popover: one button per glyph or number style. */
 .list-format-choices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
 
+.list-format-align .list-format-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .list-format-choice {
-  min-width: 36px;
+  min-width: 0;
   padding: 4px 6px;
   border: 1px solid var(--line-strong);
   border-radius: 3px;
@@ -4751,6 +4784,7 @@ button:disabled {
   font: inherit;
   font-size: 13px;
   line-height: 1.2;
+  cursor: pointer;
 }
 
 .list-format-choice:hover {
@@ -4774,10 +4808,6 @@ button:disabled {
   gap: 4px;
 }
 
-.list-format-reset {
-  width: 100%;
-}
-
 .spacing-panel input::placeholder {
   color: var(--faint);
 }
@@ -4792,21 +4822,22 @@ button:disabled {
 }
 
 .symbol-choices {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 
 .symbol-choice {
-  min-width: 36px;
+  min-width: 0;
   padding: 4px 6px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: 3px;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
   line-height: 1.2;
+  cursor: pointer;
 }
 
 .symbol-choice:hover {
@@ -4825,6 +4856,7 @@ button:disabled {
 
 .zotero-search {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 

@@ -93,7 +93,10 @@ export default function ParagraphSpacingControl({
         aria-expanded={open}
         onClick={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
-          setAnchor({ top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 230) });
+          setAnchor({
+            top: rect.bottom + 6,
+            left: Math.max(6, Math.min(rect.left, window.innerWidth - 226)),
+          });
           setOpen((current) => !current);
         }}
         disabled={!editor}
