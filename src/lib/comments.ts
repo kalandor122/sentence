@@ -1,4 +1,4 @@
-import type { DocumentNode, SentenceDocument } from "./types";
+import type { CommentReply, CommentThread, DocumentNode, SentenceDocument } from "./types";
 
 export interface CommentAnchor {
   markId: string;
@@ -75,6 +75,52 @@ function anchorSegments(anchor: CommentAnchor): Array<{ needle: string; expected
     start += part.length + BLOCK_BOUNDARY.length;
   }
   return segments;
+}
+
+function stringField(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function normalizeCommentReplies(value: unknown): CommentReply[] {
+  if (!Array.isArray(value)) return [];
+  const replies: CommentReply[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.id !== "string" || !record.id) continue;
+    replies.push({
+      id: record.id,
+      author: stringField(record.author),
+      body: stringField(record.body),
+      createdAt: stringField(record.createdAt),
+    });
+  }
+  return replies;
+}
+
+// Review state is stored as JSON outside the visual document, so older files can
+// lack a thread's replies or resolved flag. Normalising on load keeps the
+// reply list and resolved state intact across a save/load round trip and gives
+// the UI an array to render even for a thread written before replies existed.
+export function normalizeCommentThreads(value: unknown): CommentThread[] {
+  if (!Array.isArray(value)) return [];
+  const threads: CommentThread[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.id !== "string" || !record.id) continue;
+    if (typeof record.markId !== "string" || !record.markId) continue;
+    threads.push({
+      id: record.id,
+      markId: record.markId,
+      author: stringField(record.author),
+      body: stringField(record.body),
+      createdAt: stringField(record.createdAt),
+      resolved: record.resolved === true,
+      replies: normalizeCommentReplies(record.replies),
+    });
+  }
+  return threads;
 }
 
 export function commentAnchors(document: SentenceDocument): CommentAnchor[] {

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-64 comment replies and resolved threads",
+  "settings": {
+    "title": "",
+    "author": "",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "",
+    "abstract": "",
+    "keywords": "",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "language": "english",
+    "hyphenation": "auto",
+    "justification": "justify",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 10,
+    "columns": "one",
+    "columnRule": false,
+    "columnRuleWidth": 0.5,
+    "columnGap": 10,
+    "figureCaptionPosition": "bottom",
+    "tableCaptionPosition": "top",
+    "figureNumberFormat": "arabic",
+    "figureNumberStart": 1,
+    "tableNumberFormat": "arabic",
+    "tableNumberStart": 1,
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "footnoteNumberFormat": "arabic",
+    "footnoteNumberRestart": "continuous",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "differentFirstPage": false,
+    "mirrorMargins": false,
+    "lineNumbers": false,
+    "lineNumberRestart": "continuous",
+    "watermark": "",
+    "watermarkScale": 1,
+    "watermarkColor": "gray",
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "PAR64 open passage",
+            "marks": [
+              {
+                "type": "comment",
+                "attrs": {
+                  "markId": "c-open"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " and "
+          },
+          {
+            "type": "text",
+            "text": "resolved passage",
+            "marks": [
+              {
+                "type": "comment",
+                "attrs": {
+                  "markId": "c-resolved"
+                }
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ]
+      }
+    ]
+  },
+  "comments": [
+    {
+      "id": "t-open",
+      "markId": "c-open",
+      "author": "Ada",
+      "body": "Check this claim.",
+      "createdAt": "2026-12-15T09:00:00Z",
+      "resolved": false,
+      "replies": [
+        {
+          "id": "r-open-1",
+          "author": "Grace",
+          "body": "Tightened in the next draft.",
+          "createdAt": "2026-12-15T09:05:00Z"
+        }
+      ]
+    },
+    {
+      "id": "t-resolved",
+      "markId": "c-resolved",
+      "author": "Ada",
+      "body": "Already fixed.",
+      "createdAt": "2026-12-15T09:10:00Z",
+      "resolved": true,
+      "replies": []
+    }
+  ]
+}

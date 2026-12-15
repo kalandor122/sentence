@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { commentAnchors, normalizeCommentThreads, restoreCommentMarks } from "./comments";
 import { formatDateField } from "./dateField";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { latexDiff } from "./latexDiff";
@@ -43,6 +44,7 @@ import {
 } from "./revisions";
 import type {
   BreakType,
+  CommentThread,
   DocumentMark,
   DocumentNode,
   JSONValue,
@@ -13647,5 +13649,102 @@ alpha & 1 \\
     expect(tex.match(/\\begin\{tablenotes\}/g)).toHaveLength(1);
     expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
     expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+  });
+});
+
+describe("comment replies and resolved threads (PAR-64)", () => {
+  const root = resolve(process.cwd(), "qa", "fixtures", "PAR-64");
+  const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+    document: SentenceDocument;
+    settings: ProjectSettings;
+    comments: CommentThread[];
+  };
+  const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+  const stripCommentMarks = (document: SentenceDocument): SentenceDocument => {
+    const strip = (node: DocumentNode): DocumentNode => {
+      const marks = node.marks?.filter((mark) => mark.type !== "comment");
+      const next: DocumentNode = { ...node };
+      if (marks && marks.length > 0) next.marks = marks;
+      else delete next.marks;
+      if (node.content) next.content = node.content.map(strip);
+      return next;
+    };
+    return { ...document, content: document.content.map(strip) };
+  };
+
+  it("keeps the committed fixture in step with the exporter", () => {
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex).toContain("PAR64 open passage and resolved passage.");
+    // No comment thread or reply text is ever written into the LaTeX source.
+    for (const thread of saved.comments) {
+      expect(tex).not.toContain(thread.body);
+      for (const reply of thread.replies) expect(tex).not.toContain(reply.body);
+    }
+    expect(tex).not.toMatch(/\\comment|Sentence comment/);
+  });
+
+  it("exports byte-identically with and without replies and resolved flags", () => {
+    const plain = stripCommentMarks(saved.document);
+    const plainTex = documentToLatex(plain, saved.settings);
+    // The document's comment anchors are visual-only, so neither the marks nor
+    // the thread state (replies, resolved flags) can change a single byte.
+    expect(documentToLatex(saved.document, saved.settings)).toBe(plainTex);
+    expect(plainTex).toBe(tex);
+
+    const changed = {
+      ...saved,
+      comments: saved.comments.map((thread) => ({
+        ...thread,
+        resolved: !thread.resolved,
+        replies: [...thread.replies, {
+          id: `extra-${thread.id}`,
+          author: "Ada",
+          body: "Extra reply.",
+          createdAt: "2026-12-15T10:00:00Z",
+        }],
+      })),
+    };
+    expect(documentToLatex(changed.document, changed.settings)).toBe(tex);
+    expect(documentToLatex(changed.document, changed.settings)).toBe(plainTex);
+  });
+
+  it("round-trips the comment anchors and keeps replies and resolved flags", () => {
+    const parsed = latexToDocument(tex, saved.settings).document;
+    // The exporter drops comment marks, so the imported paragraph is the plain
+    // single run of text.
+    expect(parsed).toEqual({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [{ type: "text", text: "PAR64 open passage and resolved passage." }],
+        },
+      ],
+    });
+    // LaTeX carries no comment markup, so restoring the anchors puts the
+    // visual highlights back on the untouched text.
+    const restored = restoreCommentMarks(parsed, commentAnchors(saved.document));
+    expect(restored.detached).toEqual([]);
+    expect(restored.document).toEqual(saved.document);
+
+    // Review state lives beside the LaTeX and survives a JSON save/load round
+    // trip with its replies and resolved flags intact.
+    const stored = JSON.parse(JSON.stringify(saved.comments)) as unknown;
+    const reloaded = normalizeCommentThreads(stored);
+    expect(reloaded).toEqual(saved.comments);
+    expect(reloaded.find((thread) => thread.id === "t-open")?.replies).toHaveLength(1);
+    expect(reloaded.find((thread) => thread.id === "t-open")?.replies[0]?.body).toBe(
+      "Tightened in the next draft.",
+    );
+    expect(reloaded.find((thread) => thread.id === "t-resolved")?.resolved).toBe(true);
+    expect(normalizeCommentThreads(JSON.parse(JSON.stringify(reloaded)))).toEqual(reloaded);
+  });
+
+  it("defaults a reply list that an older saved thread does not carry", () => {
+    const legacy = saved.comments.map(({ replies: _replies, ...thread }) => thread);
+    const normalized = normalizeCommentThreads(legacy);
+    expect(normalized).toHaveLength(2);
+    expect(normalized.every((thread) => thread.replies.length === 0)).toBe(true);
+    expect(normalized.find((thread) => thread.id === "t-resolved")?.resolved).toBe(true);
   });
 });

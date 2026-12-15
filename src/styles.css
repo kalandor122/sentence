@@ -2925,6 +2925,15 @@ button:disabled {
   padding: 10px;
 }
 
+.comment-resolved-toggle {
+  margin: 0 10px 16px;
+  font-size: 10px;
+}
+
+.resolved-list {
+  padding-top: 0;
+}
+
 .comment-thread {
   padding: 10px;
   background: #fffdf8;
@@ -3003,11 +3012,20 @@ button:disabled {
   margin-top: 1px;
 }
 
+/* Replies sit indented under their thread's card in the comment margin, with a
+   rule tying each one to the thread it answers. */
+.comment-replies {
+  display: grid;
+  gap: 6px;
+  margin: 9px 0 0 1em;
+  padding-left: 10px;
+  border-left: 2px solid var(--line-strong);
+}
+
 .comment-reply {
-  margin-top: 9px;
   padding: 8px;
-  background: #f3f1eb;
-  border-radius: 4px;
+  background: var(--chrome-strong);
+  border-radius: var(--radius);
 }
 
 .comment-reply strong {

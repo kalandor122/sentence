@@ -1077,7 +1077,7 @@
       "n": 64,
       "title": "Comment replies and resolved threads",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "model-only (sentence.json); the export carries no comment markup",
       "assertion": "export byte-identical with and without replies and resolved flags",
       "acceptance": "a reply nests under its thread and a resolved thread leaves the margin; the export is unchanged; round-trip keeps replies",

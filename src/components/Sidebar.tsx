@@ -138,28 +138,27 @@ function CommentThreadCard({
           <strong>{thread.author}</strong>
           <small>{new Date(thread.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
         </div>
-        <button
-          type="button"
-          className="icon-button compact"
+        <IconButton
+          label={thread.resolved ? "Reopen comment" : "Resolve comment"}
+          compact
           onClick={(event) => {
             event.stopPropagation();
             onResolve(thread.id, !thread.resolved);
           }}
-          title={thread.resolved ? "Reopen comment" : "Resolve comment"}
         >
           {thread.resolved ? <Undo2 size={14} /> : <CheckCircle2 size={14} />}
-        </button>
-        <button
-          type="button"
-          className="icon-button compact danger"
+        </IconButton>
+        <IconButton
+          label="Delete comment"
+          compact
+          className="danger"
           onClick={(event) => {
             event.stopPropagation();
             onDelete(thread.id);
           }}
-          title="Delete comment"
         >
           <Trash2 size={14} />
-        </button>
+        </IconButton>
       </header>
       <p>{thread.body}</p>
       {anchored ? null : (
@@ -168,12 +167,20 @@ function CommentThreadCard({
           <span>The text this comment was attached to was deleted, so it has no highlight in the document.</span>
         </div>
       )}
-      {thread.replies.map((item) => (
-        <div className="comment-reply" key={item.id}>
-          <strong>{item.author}</strong>
-          <p>{item.body}</p>
+      {thread.replies.length > 0 ? (
+        <div
+          className="comment-replies"
+          role="group"
+          aria-label={`Replies to ${thread.author}'s comment`}
+        >
+          {thread.replies.map((item) => (
+            <div className="comment-reply" key={item.id}>
+              <strong>{item.author}</strong>
+              <p>{item.body}</p>
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
       {replyOpen ? (
         <form
           className="comment-reply-form"
@@ -568,7 +575,13 @@ export default function Sidebar({
     () => new Set(commentAnchors(document).map((anchor) => anchor.markId)),
     [document],
   );
+  const [showResolved, setShowResolved] = useState(false);
   const unresolved = comments.filter((thread) => !thread.resolved);
+  const resolved = comments.filter((thread) => thread.resolved);
+  const activeResolved = comments.some((thread) => thread.resolved && thread.markId === activeCommentId);
+  useEffect(() => {
+    if (activeResolved) setShowResolved(true);
+  }, [activeResolved]);
   const pending = pendingRevisions(revisions);
   const bibliographyCount = useMemo(() => parseBibliography(bibliography).length, [bibliography]);
 
@@ -659,7 +672,10 @@ export default function Sidebar({
             </header>
             <div className="comment-list">
               {comments.length === 0 ? <p className="panel-empty">Select text and choose New comment from the Review tab.</p> : null}
-              {comments.map((thread) => (
+              {comments.length > 0 && unresolved.length === 0 ? (
+                <p className="panel-empty">No open comments.</p>
+              ) : null}
+              {unresolved.map((thread) => (
                 <CommentThreadCard
                   key={thread.id}
                   thread={thread}
@@ -672,6 +688,40 @@ export default function Sidebar({
                 />
               ))}
             </div>
+            {resolved.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className="text-button comment-resolved-toggle"
+                  aria-expanded={showResolved}
+                  aria-controls="resolved-comments"
+                  onClick={() => setShowResolved((value) => !value)}
+                >
+                  {showResolved ? `Hide resolved (${resolved.length})` : `Show resolved (${resolved.length})`}
+                </button>
+                {showResolved ? (
+                  <div
+                    className="comment-list resolved-list"
+                    id="resolved-comments"
+                    role="group"
+                    aria-label="Resolved comments"
+                  >
+                    {resolved.map((thread) => (
+                      <CommentThreadCard
+                        key={thread.id}
+                        thread={thread}
+                        active={activeCommentId === thread.markId}
+                        anchored={anchoredCommentIds.has(thread.markId)}
+                        onSelected={onCommentSelected}
+                        onResolve={onResolveComment}
+                        onDelete={onDeleteComment}
+                        onAddReply={onAddReply}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
           </>
         ) : null}
 

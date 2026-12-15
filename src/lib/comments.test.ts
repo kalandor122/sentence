@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commentAnchors, restoreCommentMarks, restoreThreadComments } from "./comments";
+import { commentAnchors, normalizeCommentThreads, restoreCommentMarks, restoreThreadComments } from "./comments";
 import { rejectRevisions } from "./revisions";
 import type { DocumentNode, Revision, SentenceDocument } from "./types";
 
@@ -11,6 +11,96 @@ function paragraph(...content: DocumentNode[]): DocumentNode {
 
 const commentMarks = (node: DocumentNode) =>
   (node.marks ?? []).filter((mark) => mark.type === "comment").map((mark) => mark.attrs?.markId);
+
+describe("normalizeCommentThreads", () => {
+  it("keeps replies and resolved flags through a JSON round trip", () => {
+    const threads = [
+      {
+        id: "t1",
+        markId: "c1",
+        author: "Ada",
+        body: "Open.",
+        createdAt: "2026-12-15T09:00:00Z",
+        resolved: false,
+        replies: [
+          {
+            id: "r1",
+            author: "Grace",
+            body: "Nested reply.",
+            createdAt: "2026-12-15T09:05:00Z",
+          },
+        ],
+      },
+      {
+        id: "t2",
+        markId: "c2",
+        author: "Ada",
+        body: "Resolved.",
+        createdAt: "2026-12-15T09:10:00Z",
+        resolved: true,
+        replies: [],
+      },
+    ];
+
+    const roundTripped = normalizeCommentThreads(JSON.parse(JSON.stringify(threads)));
+
+    expect(roundTripped).toEqual(threads);
+  });
+
+  it("gives an older thread without replies or a resolved flag safe defaults", () => {
+    expect(
+      normalizeCommentThreads([
+        { id: "t1", markId: "c1", author: "Ada", body: "Legacy.", createdAt: "2026-12-15T09:00:00Z" },
+      ]),
+    ).toEqual([
+      {
+        id: "t1",
+        markId: "c1",
+        author: "Ada",
+        body: "Legacy.",
+        createdAt: "2026-12-15T09:00:00Z",
+        resolved: false,
+        replies: [],
+      },
+    ]);
+  });
+
+  it("drops entries that cannot identify a thread or reply", () => {
+    expect(normalizeCommentThreads({})).toEqual([]);
+    expect(
+      normalizeCommentThreads([
+        null,
+        { id: "no-mark" },
+        {
+          id: "t1",
+          markId: "c1",
+          author: "Ada",
+          body: "Body.",
+          createdAt: "2026-12-15T09:00:00Z",
+          resolved: true,
+          replies: [{ body: "missing id" }, { id: "r1", author: "Grace", body: "Kept." }],
+        },
+      ]),
+    ).toEqual([
+      {
+        id: "t1",
+        markId: "c1",
+        author: "Ada",
+        body: "Body.",
+        createdAt: "2026-12-15T09:00:00Z",
+        resolved: true,
+        replies: [
+          {
+            id: "r1",
+            author: "Grace",
+            body: "Kept.",
+            createdAt: "",
+          },
+        ],
+      },
+    ]);
+  });
+});
 
 describe("commentAnchors", () => {
   it("collects the text covered by each comment mark", () => {

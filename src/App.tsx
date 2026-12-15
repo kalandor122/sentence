@@ -55,7 +55,7 @@ import {
   type BibliographyDraft,
   type BibliographyEntry,
 } from "./lib/bibliography";
-import { commentAnchors, restoreCommentMarks, restoreThreadComments } from "./lib/comments";
+import { commentAnchors, normalizeCommentThreads, restoreCommentMarks, restoreThreadComments } from "./lib/comments";
 import { nextTabIndex } from "./lib/tabKeys";
 import {
   documentToHtml,
@@ -244,7 +244,7 @@ function loadBrowserWorkspace(): Workspace | null {
       document: saved.document,
       bibliography: saved.bibliography ?? "",
       settings: { ...DEFAULT_SETTINGS, ...saved.settings },
-      comments: Array.isArray(saved.comments) ? saved.comments : [],
+      comments: normalizeCommentThreads(saved.comments),
       revisions: Array.isArray(saved.revisions) ? saved.revisions : [],
       source: typeof saved.source === "string" && saved.source.length > 0 ? saved.source : undefined,
       git: {
@@ -304,7 +304,7 @@ function hydrate(snapshot: ProjectSnapshot): Workspace {
     document: snapshot.document,
     bibliography: snapshot.bibliography ?? "",
     settings: { ...DEFAULT_SETTINGS, ...snapshot.settings },
-    comments: snapshot.comments ?? [],
+    comments: normalizeCommentThreads(snapshot.comments),
     revisions: snapshot.revisions ?? [],
     git: { ...EMPTY_GIT_STATE, ...snapshot.git },
   };
@@ -3606,10 +3606,16 @@ export default function App() {
             setSidebarPanel("comments");
           }}
           onResolveComment={(id, resolved) => {
+            const thread = workspace.comments.find((item) => item.id === id);
             setWorkspace((current) => current ? {
               ...current,
-              comments: current.comments.map((thread) => thread.id === id ? { ...thread, resolved } : thread),
+              comments: current.comments.map((item) => item.id === id ? { ...item, resolved } : item),
             } : current);
+            // A resolved thread leaves the comment margin, so its highlight is
+            // no longer the selected one.
+            if (resolved && thread) {
+              setActiveCommentId((current) => current === thread.markId ? null : current);
+            }
             markDirty();
           }}
           onDeleteComment={(id) => {
