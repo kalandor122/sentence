@@ -12,6 +12,7 @@ interface StatusBarProps {
   compileState: "idle" | "compiling" | "success" | "error";
   onZoomChange: Dispatch<SetStateAction<number>>;
   onModeChange: (mode: EditorMode) => void;
+  onOpenWordCount: () => void;
 }
 
 const MODES: { value: EditorMode; label: string; shortcut: string; icon: typeof Monitor }[] = [
@@ -30,10 +31,19 @@ export default function StatusBar({
   compileState,
   onZoomChange,
   onModeChange,
+  onOpenWordCount,
 }: StatusBarProps) {
   return (
     <footer className="status-bar">
-      <span>{words.toLocaleString()} words</span>
+      <button
+        type="button"
+        className="status-words"
+        title="Word count and document statistics"
+        aria-haspopup="dialog"
+        onClick={onOpenWordCount}
+      >
+        {words.toLocaleString()} words
+      </button>
       <span>{pages} {pages === 1 ? "page" : "pages"}</span>
       <span>English (US)</span>
       {tracking ? (

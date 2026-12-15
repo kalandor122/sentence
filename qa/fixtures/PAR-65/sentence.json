@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "name": "PAR-65 word count and document statistics",
+  "settings": {
+    "title": "PAR65 Document Statistics",
+    "author": "Ada Lovelace",
+    "affiliation": "",
+    "email": "",
+    "subtitle": "",
+    "date": "2026",
+    "abstract": "Short fixture text for the statistics dialog.",
+    "keywords": "statistics, word count",
+    "primaryCategory": "",
+    "crossListCategories": "",
+    "arxivComment": "",
+    "documentClass": "article",
+    "paperSize": "a4paper",
+    "fontSize": "11pt",
+    "margins": "normal",
+    "fontFamily": "default",
+    "lineSpacing": "single",
+    "language": "english",
+    "hyphenation": "none",
+    "justification": "justify",
+    "paragraphSpacing": "indent",
+    "paragraphSpaceBefore": 0,
+    "paragraphSpaceAfter": 10,
+    "columns": "one",
+    "columnRule": false,
+    "columnRuleWidth": 0.5,
+    "columnGap": 10,
+    "figureCaptionPosition": "bottom",
+    "tableCaptionPosition": "top",
+    "figureNumberFormat": "arabic",
+    "figureNumberStart": 1,
+    "tableNumberFormat": "arabic",
+    "tableNumberStart": 1,
+    "citationStyle": "numeric",
+    "includeToc": false,
+    "pageNumberFormat": "arabic",
+    "footnoteNumberFormat": "arabic",
+    "footnoteNumberRestart": "continuous",
+    "pageNumberStart": 1,
+    "pageNumberXOfY": false,
+    "header": "",
+    "footer": "",
+    "differentFirstPage": true,
+    "mirrorMargins": false,
+    "lineNumbers": false,
+    "lineNumberRestart": "continuous",
+    "watermark": "",
+    "watermarkScale": 1,
+    "watermarkColor": "gray",
+    "spellcheck": true,
+    "preamble": ""
+  },
+  "document": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Sentence counts words characters and pages without compiling the document. The statistics dialog reports each figure and a reading time at two hundred words per minute."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "The fixture keeps the text short so the counts stay easy to check."
+          }
+        ]
+      }
+    ]
+  }
+}

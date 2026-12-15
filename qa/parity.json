@@ -1096,7 +1096,7 @@
       "n": 65,
       "title": "Word count and document statistics",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "none \u2014 computed from the model, compiles nothing",
       "assertion": "export unchanged when the dialog opens",
       "acceptance": "words/characters/pages match pdftotext for a fixture (>=99% word match); reading time shown; no .tex change",

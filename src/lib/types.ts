@@ -278,6 +278,21 @@ export interface SentenceDocument {
   sections?: SectionSetup[];
 }
 
+/**
+ * Word's Word Count dialog figures, computed from the visual model and
+ * settings without compiling the document. Pages come from the editor's real
+ * layout when it is known, otherwise from the model's own layout estimate.
+ */
+export interface DocumentStatistics {
+  pages: number;
+  words: number;
+  charactersWithSpaces: number;
+  charactersNoSpaces: number;
+  paragraphs: number;
+  /** Whole minutes at 200 words per minute; 0 for an empty document. */
+  readingTimeMinutes: number;
+}
+
 export interface ProjectSettings {
   title: string;
   author: string;

@@ -29,6 +29,7 @@ import Ribbon from "./components/Ribbon";
 import Sidebar, { type SidebarPanel } from "./components/Sidebar";
 import SourceEditor, { type SourceHistory } from "./components/SourceEditor";
 import StartScreen, { type RecentProject } from "./components/StartScreen";
+import StatisticsDialog from "./components/StatisticsDialog";
 import StatusBar from "./components/StatusBar";
 import TopBar from "./components/TopBar";
 import WorkspaceTabs, {
@@ -67,13 +68,13 @@ import {
   breakNodeType,
   citationKeys,
   completeLinkAddress,
-  countWords,
   displayMathSourceAttributes,
   documentEquationLabels,
   documentHasToc,
   documentLabels,
   documentBookmarks,
   documentPlainText,
+  documentStatistics,
   documentToLatex,
   hasCitations,
   internalLinkKey,
@@ -138,6 +139,7 @@ import type {
   CommentThread,
   CompileResult,
   DocumentNode,
+  DocumentStatistics,
   EditorMode,
   GitAuthor,
   GitState,
@@ -843,6 +845,7 @@ export default function App() {
   const [sidebarPanel, setSidebarPanel] = useState<SidebarPanel>("outline");
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
+  const [statisticsOpen, setStatisticsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   // True while the preview column shows the out-of-band comparison PDF rather
   // than the clean build, so the pane does not offer the clean export.
@@ -3388,12 +3391,16 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   });
 
-  const words = useMemo(
-    () => (workspace ? countWords(workspace.document) : 0),
-    [workspace?.document],
-  );
   const [visualPages, setVisualPages] = useState<number | null>(null);
-  const pages = visualPages ?? 1;
+  const statistics = useMemo(
+    () =>
+      workspace
+        ? documentStatistics(workspace.document, workspace.settings, visualPages ?? undefined)
+        : null,
+    [workspace?.document, workspace?.settings, visualPages],
+  );
+  const words = statistics?.words ?? 0;
+  const pages = visualPages ?? statistics?.pages ?? 1;
   const branch = workspace?.git.status.branch ?? "main";
   const showTabs = isDesktop && tabs.length > 0;
   const activeTabIndex = tabs.findIndex((tab) => tab.path === workspace?.path);
@@ -3441,6 +3448,15 @@ export default function App() {
       </>
     );
   }
+
+  const activeStatistics: DocumentStatistics = statistics ?? {
+    pages: 1,
+    words: 0,
+    charactersWithSpaces: 0,
+    charactersNoSpaces: 0,
+    paragraphs: 0,
+    readingTimeMinutes: 0,
+  };
 
   return (
     <div className={`app-shell ${showTabs ? "with-document-tabs" : ""}`}>
@@ -3519,6 +3535,7 @@ export default function App() {
         onToggleInspector={() => { setInspectorOpen(!inspectorOpen); setGitOpen(false); }}
         onCompile={() => void handleCompile()}
         onCompare={() => void handleCompare()}
+        onOpenWordCount={() => setStatisticsOpen(true)}
         onExportArxiv={() => { setArxivError(null); setArxivOpen(true); }}
         onExportLatex={() => void handleExportText("latex")}
         onExportHtml={() => void handleExportText("html")}
@@ -3875,6 +3892,7 @@ export default function App() {
         compileState={compiling ? "compiling" : compileResult?.success ? "success" : compileResult ? "error" : "idle"}
         onZoomChange={setZoom}
         onModeChange={handleModeChange}
+        onOpenWordCount={() => setStatisticsOpen(true)}
       />
       {saveError ? (
         <button className="save-error" type="button" title={saveError} aria-label={`Retry save: ${saveError}`} onClick={() => void handleSave()}>
@@ -3990,6 +4008,11 @@ export default function App() {
         initialLabel={mathEditor?.label ?? ""}
         onClose={closeMathEditor}
         onSubmit={handleMathSubmit}
+      />
+      <StatisticsDialog
+        open={statisticsOpen}
+        statistics={activeStatistics}
+        onClose={() => setStatisticsOpen(false)}
       />
     </div>
   );

@@ -181,6 +181,7 @@ interface RibbonProps {
   onToggleInspector: () => void;
   onCompile: () => void;
   onCompare: () => void;
+  onOpenWordCount: () => void;
   onExportArxiv: () => void;
   onExportLatex: () => void;
   onExportHtml: () => void;
@@ -452,6 +453,7 @@ export default function Ribbon({
   onToggleInspector,
   onCompile,
   onCompare,
+  onOpenWordCount,
   onExportArxiv,
   onExportLatex,
   onExportHtml,
@@ -1560,6 +1562,18 @@ export default function Ribbon({
 
         {activeTab === "Review" ? (
           <>
+            <RibbonGroup label="Proofing">
+              <button
+                type="button"
+                className="ribbon-command wide"
+                title="Count words, characters, pages and reading time for the document."
+                aria-haspopup="dialog"
+                onClick={onOpenWordCount}
+              >
+                <FileText size={18} />
+                <span>Word count</span>
+              </button>
+            </RibbonGroup>
             <RibbonGroup label="Comments">
               <button type="button" className="ribbon-command wide" disabled={disabled || !canComment} onClick={onAddComment}>
                 <MessageSquareText size={18} />

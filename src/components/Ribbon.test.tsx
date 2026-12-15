@@ -74,6 +74,7 @@ function ribbon(
     pendingRevisionCount?: number;
     onAcceptAllRevisions?: () => void;
     onRejectAllRevisions?: () => void;
+    onOpenWordCount?: () => void;
   } = {},
 ): ReactNode {
   return (
@@ -122,6 +123,7 @@ function ribbon(
       onToggleInspector={noop}
       onCompile={noop}
       onCompare={noop}
+      onOpenWordCount={handlers.onOpenWordCount ?? noop}
       onExportArxiv={noop}
       onExportLatex={noop}
       onExportHtml={noop}
@@ -581,5 +583,30 @@ describe("accept and reject all tracked changes on the Review tab (PAR-63)", () 
     await click(reject ?? null);
     expect(onAcceptAllRevisions).toHaveBeenCalledTimes(1);
     expect(onRejectAllRevisions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Review ▸ Word count (PAR-65)", () => {
+  it("opens the statistics dialog from the Review tab without touching the export", async () => {
+    const editor = makeEditor();
+    editor.commands.selectAll();
+    const before = documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS);
+    let opened = 0;
+    await mount(
+      ribbon(editor, "Review", {
+        onOpenWordCount: () => {
+          opened += 1;
+        },
+      }),
+    );
+    const commands = [...document.querySelectorAll<HTMLButtonElement>(".ribbon-command")];
+    const wordCount = commands.find(
+      (candidate) => candidate.querySelector("span")?.textContent === "Word count",
+    );
+    expect(wordCount).toBeDefined();
+    expect(wordCount?.getAttribute("aria-haspopup")).toBe("dialog");
+    await click(wordCount ?? null);
+    expect(opened).toBe(1);
+    expect(documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS)).toBe(before);
   });
 });

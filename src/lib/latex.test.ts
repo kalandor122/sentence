@@ -19,8 +19,10 @@ import {
   documentEquationLabels,
   documentLabels,
   documentPlainText,
+  documentStatistics,
   documentToLatex,
   escapeLatex,
+  estimateDocumentPages,
   hasCitations,
   internalLinkKey,
   isLatexBookmarkTarget,
@@ -29,6 +31,7 @@ import {
   latexBookmarkKey,
   latexToDocument,
   normalizeIncludePath,
+  READING_WORDS_PER_MINUTE,
   normalizeLinkAddress,
   restoreImageSources,
   TEXT_SYMBOLS,
@@ -8011,6 +8014,157 @@ describe("document statistics", () => {
       ],
     };
     expect(countWords(document)).toBe(5);
+  });
+
+  it("counts front matter, characters, paragraphs and reading time from the model", () => {
+    const saved = JSON.parse(
+      readFileSync(resolve(process.cwd(), "qa", "fixtures", "PAR-65", "sentence.json"), "utf8"),
+    ) as { document: SentenceDocument; settings: ProjectSettings };
+    const stats = documentStatistics(saved.document, saved.settings);
+    expect(stats).toEqual({
+      pages: 1,
+      words: 57,
+      charactersWithSpaces: 367,
+      charactersNoSpaces: 311,
+      paragraphs: 2,
+      readingTimeMinutes: 1,
+    });
+    expect(countWords(saved.document, saved.settings)).toBe(57);
+  });
+
+  it("keeps the committed PAR-65 fixture in step with the exporter and leaves .tex unchanged", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-65");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    const before = documentToLatex(saved.document, saved.settings);
+    expect(before).toBe(tex);
+    const restored = latexToDocument(tex, saved.settings);
+    expect(restored.document).toEqual(saved.document);
+    expect(documentToLatex(restored.document, restored.settings)).toBe(tex);
+    // PAR-65 assertion: reading the statistics leaves the export byte-identical.
+    const stats = documentStatistics(saved.document, saved.settings);
+    expect(stats.words).toBeGreaterThan(0);
+    expect(documentToLatex(saved.document, saved.settings)).toBe(before);
+  });
+
+  it("counts a title heading once and adds reading time at 200 words per minute", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "Shared Title" }],
+        },
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: Array.from({ length: 201 }, (_, index) => `w${index}`).join(" "),
+            },
+          ],
+        },
+      ],
+    };
+    const stats = documentStatistics(document, { ...DEFAULT_SETTINGS, title: "Shared Title" });
+    expect(stats.words).toBe(203);
+    expect(stats.paragraphs).toBe(1);
+    expect(stats.readingTimeMinutes).toBe(2);
+    expect(READING_WORDS_PER_MINUTE).toBe(200);
+    expect(
+      documentStatistics(
+        { type: "doc", content: [] },
+        { ...DEFAULT_SETTINGS, title: "" },
+      ).readingTimeMinutes,
+    ).toBe(0);
+  });
+
+  it("counts explicit page breaks and honours a measured page count", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "First page." }] },
+        { type: "pageBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Second page." }] },
+      ],
+    };
+    const settings = { ...DEFAULT_SETTINGS, title: "" };
+    expect(documentStatistics(document, settings).pages).toBe(2);
+    expect(estimateDocumentPages(document, settings)).toBe(2);
+    expect(documentStatistics(document, settings, 5).pages).toBe(5);
+    expect(documentStatistics(document, settings).words).toBe(4);
+  });
+
+  it("keeps blank pages for consecutive breaks and measures front matter", () => {
+    const breaks: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "One." }] },
+        { type: "pageBreak" },
+        { type: "pageBreak" },
+        { type: "paragraph", content: [{ type: "text", text: "Two." }] },
+      ],
+    };
+    const settings = { ...DEFAULT_SETTINGS, title: "" };
+    expect(estimateDocumentPages(breaks, settings)).toBe(3);
+
+    const longAbstract = Array.from({ length: 700 }, (_, index) => `abstract${index}`).join(" ");
+    const withAbstractSettings = {
+      ...DEFAULT_SETTINGS,
+      title: "Paper Title",
+      abstract: longAbstract,
+    };
+    const body: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Body text." }] }],
+    };
+    expect(estimateDocumentPages(body, withAbstractSettings)).toBeGreaterThan(1);
+    expect(documentStatistics(body, withAbstractSettings).pages).toBeGreaterThan(1);
+
+    // The repeated title H1 folds into \maketitle alongside the front matter.
+    const withTitleHeading: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "heading",
+          attrs: { level: 1 },
+          content: [{ type: "text", text: "Paper Title" }],
+        },
+        { type: "paragraph", content: [{ type: "text", text: "Body text." }] },
+      ],
+    };
+    expect(estimateDocumentPages(withTitleHeading, withAbstractSettings)).toBe(
+      estimateDocumentPages(body, withAbstractSettings),
+    );
+  });
+
+  it("ignores visual-only comment marks when counting", () => {
+    const plain: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "paragraph", content: [{ type: "text", text: "Visible text." }] }],
+    };
+    const commented: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              marks: [{ type: "comment", attrs: { markId: "c1" } }],
+              text: "Visible text.",
+            },
+          ],
+        },
+      ],
+    };
+    expect(documentStatistics(commented, DEFAULT_SETTINGS)).toEqual(
+      documentStatistics(plain, DEFAULT_SETTINGS),
+    );
   });
 });
 

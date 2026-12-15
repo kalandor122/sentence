@@ -1,6 +1,6 @@
 import { latexHasError } from "../editor/KatexMath";
 import { pageGeometry } from "../editor/pagination";
-import { DEFAULT_FOOTER_DISTANCE, DEFAULT_HEADER_DISTANCE } from "./defaults";
+import { DEFAULT_FOOTER_DISTANCE, DEFAULT_HEADER_DISTANCE, DEFAULT_SETTINGS } from "./defaults";
 import {
   dateFieldStyleName,
   dateFormatToLatex,
@@ -15,6 +15,7 @@ import type {
   DocumentLanguage,
   DocumentMark,
   DocumentNode,
+  DocumentStatistics,
   EditableParagraphStyle,
   FootnoteNumberFormat,
   ListBulletStyle,
@@ -10585,12 +10586,269 @@ export function documentPlainText(document: SentenceDocument): string {
   return (document.content ?? []).map(visit).join("").trim();
 }
 
-export function countWords(document: SentenceDocument): number {
-  const text = documentPlainText(document);
+export const READING_WORDS_PER_MINUTE = 200;
+
+// Statistics read the same text the PDF prints, including the front matter
+// the exporter typesets from settings and captions stored on figure/table
+// nodes. Visual-only marks (comments, tracked changes) have no text nodes of
+// their own and stay out of the count.
+function statisticsNodeText(node: DocumentNode): string {
+  if (node.text) return node.text;
+  if (node.type === "hardBreak") return "\n";
+  if (node.type === "footnote" || node.type === "endnote") {
+    return attribute(node, "text") ?? "";
+  }
+  if (node.type === "dateField") {
+    return formatDateField(attribute(node, "format") ?? "");
+  }
+  const printed =
+    node.type === "image" || node.type === "table"
+      ? [attribute(node, "caption") ?? "", attribute(node, "source") ?? ""]
+          .map((value) => value.trim())
+          .filter(Boolean)
+      : [];
+  const inner = (node.content ?? []).map(statisticsNodeText).join("");
+  const text = [...printed, inner].filter(Boolean).join("\n\n");
+  return ["paragraph", "heading", "listItem", "blockquote"].includes(node.type)
+    ? `${text}\n\n`
+    : text;
+}
+
+function frontMatterText(settings: ProjectSettings): string {
+  const parts: string[] = [];
+  const title = settings.title.trim();
+  // \maketitle emits the title together with the author block and date; an
+  // empty title writes none of them.
+  if (title) {
+    parts.push(title);
+    const authors = settings.author
+      .split(/\r?\n|;/)
+      .map((name) => name.trim())
+      .filter(Boolean);
+    if (authors.length > 0) parts.push(authors.join(" "));
+    const affiliation = settings.affiliation.trim();
+    if (affiliation) parts.push(affiliation);
+    const email = settings.email.trim();
+    if (email) parts.push(email);
+    const date = settings.date.trim();
+    if (date) parts.push(date);
+  }
+  const subtitle = settings.subtitle.trim();
+  if (subtitle) parts.push(subtitle.replace(/\s+/g, " "));
+  const abstract = settings.abstract.trim();
+  if (abstract) {
+    // article.cls prints the abstract heading above its text.
+    parts.push("Abstract", abstract.replace(/\s+/g, " "));
+  }
+  const keywords = settings.keywords.trim();
+  if (keywords) {
+    // \keywords prints its own label in front of the list.
+    parts.push("Keywords:", keywords.replace(/\s+/g, " "));
+  }
+  return parts.join("\n\n");
+}
+
+// The exporter folds a leading H1 that repeats the title into \maketitle, so
+// the statistics count that heading once, as front matter, not twice.
+function statisticsBody(document: SentenceDocument, settings?: ProjectSettings): DocumentNode[] {
+  const content = document.content ?? [];
+  if (!settings || !settings.title.trim()) return content;
+  const titleIndex = titleHeadingIndex(content, settings.title);
+  return titleIndex < 0 ? content : content.filter((_, index) => index !== titleIndex);
+}
+
+function statisticsText(document: SentenceDocument, settings?: ProjectSettings): string {
+  const body = statisticsBody(document, settings).map(statisticsNodeText).join("").trim();
+  const front = settings ? frontMatterText(settings) : "";
+  return [front, body].filter(Boolean).join("\n\n");
+}
+
+function countTokens(text: string): number {
   // Counting word starts avoids building an array of every word, which for a
   // long manuscript is most of the cost of the status bar counter.
   let words = 0;
   const matcher = /\S+/g;
   while (matcher.exec(text)) words += 1;
   return words;
+}
+
+function countStatisticParagraphs(nodes: DocumentNode[]): number {
+  let paragraphs = 0;
+  const visit = (node: DocumentNode) => {
+    if (
+      (node.type === "paragraph" || node.type === "heading") &&
+      statisticsNodeText(node).trim()
+    ) {
+      paragraphs += 1;
+    }
+    for (const child of node.content ?? []) visit(child);
+  };
+  for (const node of nodes) visit(node);
+  return paragraphs;
+}
+
+// A model-only page estimate for the statistics dialog when the editor has not
+// measured its real layout yet. It measures text blocks against the paper,
+// margins, columns, font size and line spacing in settings, and honours
+// explicit page/column/section breaks.
+export function estimateDocumentPages(
+  document: SentenceDocument,
+  settings?: ProjectSettings,
+): number {
+  const base: ProjectSettings = { ...DEFAULT_SETTINGS, ...(settings ?? {}) };
+  const margins = document.sections?.[0]?.margins ?? base.margins;
+  const geometry = pageGeometry({ ...base, margins });
+  const columns = base.columns === "two" ? 2 : 1;
+  const fontSize = geometry.fontSize;
+  const lineFactor =
+    base.lineSpacing === "double" ? 1.667 : base.lineSpacing === "onehalf" ? 1.25 : 1;
+  const lineHeight = fontSize * 1.2 * lineFactor;
+  const contentWidth = geometry.width - 2 * geometry.margin;
+  const gap = columns === 2 ? (Number(base.columnGap) || 10) * (96 / 72) : 0;
+  const columnWidth = columns === 2 ? (contentWidth - gap) / 2 : contentWidth;
+  const paragraphGap =
+    ((Number(base.paragraphSpaceBefore) || 0) + (Number(base.paragraphSpaceAfter) || 0)) *
+    (96 / 72);
+
+  let page = 1;
+  let column = 0;
+  let used = 0;
+
+  const advanceColumn = () => {
+    if (column + 1 < columns) {
+      column += 1;
+      used = 0;
+    } else {
+      page += 1;
+      column = 0;
+      used = 0;
+    }
+  };
+  const advancePage = () => {
+    page += 1;
+    column = 0;
+    used = 0;
+  };
+  const placeHeight = (height: number) => {
+    let remaining = height;
+    while (remaining > 0) {
+      const available = Math.max(0, geometry.contentHeight - used);
+      if (remaining <= available) {
+        used += remaining;
+        return;
+      }
+      remaining -= available;
+      advanceColumn();
+    }
+  };
+  const placeBlock = (text: string, sizeFactor = 1) => {
+    const normalized = text.replace(/\s+/g, " ").trim();
+    if (!normalized) return;
+    const charsPerLine = Math.max(
+      1,
+      Math.floor(columnWidth / (fontSize * sizeFactor * 0.5)),
+    );
+    const lines = Math.max(1, Math.ceil([...normalized].length / charsPerLine));
+    placeHeight(lines * lineHeight * sizeFactor + paragraphGap);
+  };
+
+  const visitNodes = (nodes: DocumentNode[]) => {
+    for (let index = 0; index < nodes.length; index += 1) {
+      const node = nodes[index];
+      switch (node.type) {
+        case "pageBreak":
+        case "continuousBreak": {
+          if (used > 0 || column > 0) advancePage();
+          // The exporter writes an empty box after a page break that another
+          // page-shipping break (or the end) follows, so TeX keeps the blank
+          // page instead of dropping it.
+          if (followedByPageBreak(nodes, index, isPageShippingBreak)) {
+            used = Math.max(used, lineHeight);
+          }
+          break;
+        }
+        case "sectionBreak":
+          if (used > 0 || column > 0) advancePage();
+          break;
+        case "columnBreak":
+          if (columns === 2) advanceColumn();
+          else if (used > 0 || column > 0) advancePage();
+          break;
+        case "paragraph":
+        case "heading":
+          placeBlock(statisticsNodeText(node), node.type === "heading" ? 1.35 : 1);
+          break;
+        case "listItem":
+          placeBlock(statisticsNodeText(node));
+          break;
+        case "table": {
+          const printed = [attribute(node, "caption") ?? "", attribute(node, "source") ?? ""]
+            .map((value) => value.trim())
+            .filter(Boolean)
+            .join("\n\n");
+          if (printed) placeBlock(printed);
+          visitNodes(node.content ?? []);
+          break;
+        }
+        case "tableRow":
+        case "tableCell":
+        case "tableHeader":
+        case "blockquote":
+        case "bulletList":
+        case "orderedList":
+        case "list":
+          visitNodes(node.content ?? []);
+          break;
+        case "image":
+        case "inlineImage": {
+          const caption = [attribute(node, "caption") ?? "", attribute(node, "source") ?? ""]
+            .map((value) => value.trim())
+            .filter(Boolean)
+            .join("\n\n");
+          if (caption) placeBlock(caption);
+          placeHeight(lineHeight * 8 + paragraphGap);
+          break;
+        }
+        case "mathBlock":
+          placeHeight(lineHeight * 2 + paragraphGap);
+          break;
+        default:
+          if (node.content) visitNodes(node.content);
+      }
+    }
+  };
+  if (settings) {
+    for (const part of frontMatterText(settings).split(/\n\n+/)) {
+      placeBlock(part);
+    }
+  }
+  visitNodes(statisticsBody(document, settings));
+  return Math.max(1, page);
+}
+
+export function documentStatistics(
+  document: SentenceDocument,
+  settings?: ProjectSettings,
+  pages?: number,
+): DocumentStatistics {
+  const text = statisticsText(document, settings);
+  const words = countTokens(text);
+  const normalized = text.replace(/\s+/g, " ").trim();
+  const pageCount =
+    pages !== undefined && Number.isFinite(pages) && pages > 0
+      ? Math.max(1, Math.round(pages))
+      : estimateDocumentPages(document, settings);
+  return {
+    pages: pageCount,
+    words,
+    charactersWithSpaces: [...normalized].length,
+    charactersNoSpaces: [...normalized.replace(/\s+/g, "")].length,
+    paragraphs: countStatisticParagraphs(statisticsBody(document, settings)),
+    readingTimeMinutes:
+      words === 0 ? 0 : Math.ceil(words / READING_WORDS_PER_MINUTE),
+  };
+}
+
+export function countWords(document: SentenceDocument, settings?: ProjectSettings): number {
+  return countTokens(statisticsText(document, settings));
 }
