@@ -182,6 +182,13 @@ export type ListNumberFormat =
   | "upper-roman";
 
 /**
+ * How a list marker sits inside its label box. enumitem right-aligns labels by
+ * default; "left" flushes the marker against the left edge of the configured
+ * label width, which is the alternate spelling of `align=`.
+ */
+export type ListLabelAlign = "left" | "right";
+
+/**
  * The break a pageBreak-family node asks for: a new page, the next column of a
  * two-column layout, or a new page after flushing pending floats. The document
  * stores each as its own node type (`pageBreak`, `columnBreak`,

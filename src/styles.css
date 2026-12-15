@@ -4533,6 +4533,26 @@ button:disabled {
   background: var(--accent-soft);
 }
 
+.list-format-layout {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.list-format-align {
+  display: grid;
+  gap: 4px;
+}
+
+.list-format-reset {
+  width: 100%;
+}
+
+.spacing-panel input::placeholder {
+  color: var(--faint);
+}
+
 /* Symbol palette popover: one button per Unicode symbol. */
 .symbol-palette {
   display: inline-flex;

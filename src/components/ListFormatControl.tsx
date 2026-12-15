@@ -8,6 +8,16 @@ import {
   listStyleAt,
   setListStyle,
 } from "../editor/listStyle";
+import type { ListLabelAlign } from "../lib/types";
+
+const MAX_LAYOUT_CM = 10;
+
+function parseLengthInput(raw: string): number | null {
+  if (raw.trim() === "") return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Number(Math.min(MAX_LAYOUT_CM, value).toFixed(4));
+}
 
 /**
  * Word's Define New Number Format for the list under the cursor: pick the
@@ -65,6 +75,21 @@ export default function ListFormatControl({
     button.current?.focus();
   };
 
+  const updateLayout = (patch: {
+    leftMargin?: number | null;
+    labelSep?: number | null;
+    labelWidth?: number | null;
+    labelAlign?: ListLabelAlign | null;
+  }) => {
+    if (!current) return;
+    setCurrent({ ...current, ...patch });
+    setListStyle(editor, patch);
+  };
+
+  const resetLayout = () => {
+    updateLayout({ leftMargin: null, labelSep: null, labelWidth: null, labelAlign: null });
+  };
+
   return (
     <div className="list-format-control">
       <button
@@ -94,7 +119,9 @@ export default function ListFormatControl({
               onKeyDown={(event) => {
                 if (event.key !== "Tab") return;
                 const choices = Array.from(
-                  event.currentTarget.querySelectorAll<HTMLElement>("button"),
+                  event.currentTarget.querySelectorAll<HTMLElement>(
+                    "input, button, select, textarea",
+                  ),
                 );
                 const first = choices[0];
                 const last = choices[choices.length - 1];
@@ -155,11 +182,99 @@ export default function ListFormatControl({
                       </button>
                     ))}
               </div>
+              <div
+                className="list-format-layout"
+                role="group"
+                aria-label="Indent and label"
+              >
+                <strong>Indent and label</strong>
+                <label>
+                  <span>Left margin (cm)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={MAX_LAYOUT_CM}
+                    step={0.1}
+                    placeholder="Default"
+                    aria-label="Left margin (cm)"
+                    value={current.leftMargin ?? ""}
+                    onChange={(event) =>
+                      updateLayout({ leftMargin: parseLengthInput(event.target.value) })
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Label gap (cm)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={MAX_LAYOUT_CM}
+                    step={0.1}
+                    placeholder="Default"
+                    aria-label="Label gap (cm)"
+                    value={current.labelSep ?? ""}
+                    onChange={(event) =>
+                      updateLayout({ labelSep: parseLengthInput(event.target.value) })
+                    }
+                  />
+                </label>
+                <label>
+                  <span>Label width (cm)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={MAX_LAYOUT_CM}
+                    step={0.1}
+                    placeholder="Default"
+                    aria-label="Label width (cm)"
+                    value={current.labelWidth ?? ""}
+                    onChange={(event) =>
+                      updateLayout({ labelWidth: parseLengthInput(event.target.value) })
+                    }
+                  />
+                </label>
+                <div className="list-format-align">
+                  <span>Label alignment</span>
+                  <div
+                    className="list-format-choices"
+                    role="group"
+                    aria-label="Label alignment"
+                  >
+                    <button
+                      type="button"
+                      className="list-format-choice"
+                      aria-label="Align labels left"
+                      title="Align labels left"
+                      aria-pressed={current.labelAlign === "left"}
+                      onClick={() => updateLayout({ labelAlign: "left" })}
+                    >
+                      Left
+                    </button>
+                    <button
+                      type="button"
+                      className="list-format-choice"
+                      aria-label="Align labels right"
+                      title="Align labels right"
+                      aria-pressed={current.labelAlign !== "left"}
+                      onClick={() => updateLayout({ labelAlign: null })}
+                    >
+                      Right
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="list-format-choice list-format-reset"
+                  onClick={resetLayout}
+                >
+                  Use defaults
+                </button>
+              </div>
               <p className="spacing-hint">
                 {current.type === "bulletList"
                   ? "Changes the bullet of this list."
                   : "Changes the numbering of this list."}{" "}
-                A sublist keeps its own format.
+                A sublist keeps its own format and layout.
               </p>
             </div>,
             document.body,

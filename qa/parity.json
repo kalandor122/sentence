@@ -970,7 +970,7 @@
       "n": 58,
       "title": "List indentation and label alignment",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "enumitem leftmargin/labelsep/labelwidth/align=left per level",
       "assertion": "options only for levels whose indent differs from the default",
       "acceptance": "an indented list's label x-position moves by the configured amount; round-trip keeps per-level values",

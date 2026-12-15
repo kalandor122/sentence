@@ -79,4 +79,71 @@ describe("list style", () => {
     expect(json(editor).content[0]?.attrs?.bullet).toBeUndefined();
     editor.destroy();
   });
+
+  it("stores per-level layout on the innermost list and renders the indent", () => {
+    const editor = createEditor(
+      "<ul><li><p>outer</p><ul><li><p>child</p></li></ul></li></ul>",
+    );
+    caretAt(editor, "child");
+    setListStyle(editor, {
+      leftMargin: 1.5,
+      labelSep: 0.5,
+      labelWidth: 1.2,
+      labelAlign: "left",
+    });
+    expect(listStyleAt(editor)).toMatchObject({
+      leftMargin: 1.5,
+      labelSep: 0.5,
+      labelWidth: 1.2,
+      labelAlign: "left",
+    });
+    const outer = json(editor).content[0];
+    const nested = outer?.content?.[0]?.content?.[1];
+    expect(outer?.attrs?.leftMargin ?? null).toBeNull();
+    expect(nested?.attrs?.leftMargin).toBe(1.5);
+
+    const rendered = html(editor);
+    expect(rendered).toContain('data-left-margin="1.5"');
+    expect(rendered).toContain('data-label-sep="0.5"');
+    expect(rendered).toContain('data-label-width="1.2"');
+    expect(rendered).toContain('data-label-align="left"');
+    expect(rendered).toContain("padding-left: 1.5cm");
+    expect(rendered).toContain("<ul><li><p>outer</p>");
+
+    const reparsed = createEditor(editor.getHTML());
+    caretAt(reparsed, "child");
+    expect(listStyleAt(reparsed)).toMatchObject({
+      leftMargin: 1.5,
+      labelSep: 0.5,
+      labelWidth: 1.2,
+      labelAlign: "left",
+    });
+    reparsed.destroy();
+    editor.destroy();
+  });
+
+  it("clears layout back to the default and folds right alignment into it", () => {
+    const editor = createEditor("<ol><li><p>one</p></li></ol>");
+    caretAt(editor, "one");
+    setListStyle(editor, { leftMargin: 2, labelAlign: "right" });
+    expect(listStyleAt(editor)).toMatchObject({ leftMargin: 2, labelAlign: null });
+    expect(html(editor)).toContain('data-left-margin="2"');
+    expect(html(editor)).toContain("padding-left: 2cm");
+    expect(html(editor)).not.toContain("data-label-align");
+
+    setListStyle(editor, {
+      leftMargin: null,
+      labelSep: null,
+      labelWidth: null,
+      labelAlign: null,
+    });
+    expect(listStyleAt(editor)).toMatchObject({
+      leftMargin: null,
+      labelSep: null,
+      labelWidth: null,
+      labelAlign: null,
+    });
+    expect(html(editor)).toBe("<ol><li><p>one</p></li></ol>");
+    editor.destroy();
+  });
 });

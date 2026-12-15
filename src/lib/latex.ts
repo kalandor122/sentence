@@ -18,6 +18,7 @@ import type {
   EditableParagraphStyle,
   FootnoteNumberFormat,
   ListBulletStyle,
+  ListLabelAlign,
   ListNumberFormat,
   PageColorToken,
   ParagraphStyleDefinition,
@@ -32,6 +33,7 @@ import type {
   TabStopLeader,
 } from "./types";
 import { normalizeTabStops, paragraphTabStops } from "./tabStops";
+import { hasListLayout, listLayoutOptions } from "./listLayout";
 import {
   COLOR_BY_LATEX,
   colorLatex,
@@ -2251,9 +2253,11 @@ function listInCellToLatex(
     return `${label}${body}`;
   });
   const marker = listCellMarker(node);
+  const layout = listLayoutOptions(node);
   return [
     "\\begin{tabular}[t]{@{}l@{}}",
     ...(marker ? [marker] : []),
+    ...(layout.length > 0 ? [`% Sentence list layout: ${layout.join(",")}`] : []),
     items.join("\\tabularnewline\n"),
     "\\end{tabular}",
   ].join("\n");
@@ -2712,8 +2716,12 @@ function listNumberFormat(node: DocumentNode): ListNumberFormat {
   }
 }
 
-function listLabelOption(label: string | null): string {
-  return label === null ? "" : `[label=${label}]`;
+function listOptions(node: DocumentNode, label: string | null): string {
+  const options = [
+    ...(label === null ? [] : [`label=${label}`]),
+    ...listLayoutOptions(node),
+  ];
+  return options.length > 0 ? `[${options.join(",")}]` : "";
 }
 
 function bulletListLabel(node: DocumentNode): string | null {
@@ -2796,15 +2804,16 @@ function orderedLabelText(number: number, format: ListNumberFormat): string {
 }
 
 // enumitem is only in the preamble when a list environment actually carries a
-// label, so an unformatted document compiles with the same package set as
-// before. A list in a table cell prints its marker as text instead, so it does
-// not pull the package in.
+// label or a layout option, so an unformatted document compiles with the same
+// package set as before. A list in a table cell prints its marker as text
+// instead, so it does not pull the package in.
 function containsListLabel(nodes: DocumentNode[] | undefined, inTable = false): boolean {
   return (nodes ?? []).some((node) => {
     if (node.type === "table") return containsListLabel(node.content, true);
     const labelled =
       (node.type === "bulletList" && attribute(node, "bullet") !== null) ||
-      (node.type === "orderedList" && attribute(node, "numberFormat") !== null);
+      (node.type === "orderedList" && attribute(node, "numberFormat") !== null) ||
+      hasListLayout(node);
     if (!inTable && labelled) return true;
     return containsListLabel(node.content, inTable);
   });
@@ -3209,7 +3218,7 @@ function blockToLatex(
     }
     case "bulletList":
       return [
-        `\\begin{itemize}${listLabelOption(bulletListLabel(node))}`,
+        `\\begin{itemize}${listOptions(node, bulletListLabel(node))}`,
         ...(node.content ?? []).map((item) => listItemToLatex(item, settings, enumDepth)),
         "\\end{itemize}",
       ].join("\n");
@@ -3228,6 +3237,7 @@ function blockToLatex(
       const options = [
         ...(resumed ? ["resume"] : []),
         ...(label === null ? [] : [`label=${label}`]),
+        ...listLayoutOptions(node),
       ].join(",");
       return [
         `\\begin{enumerate}${options ? `[${options}]` : ""}`,
@@ -6777,59 +6787,97 @@ function attachHeadingLabels(blocks: string[]): string[] {
 // instead of storing a document that can never compile.
 const MAX_LIST_DEPTH = 4;
 
-// enumitem prints a chosen marker through `label=`. Read the option back so the
-// visual model keeps the format; any other option (a hand-written leftmargin,
-// an unknown glyph) has no setting and is reported rather than dropped, as an
-// Apply does for other LaTeX it cannot model.
-function parseListLabel(
+interface ParsedListOptions {
+  bullet?: ListBulletStyle;
+  numberFormat?: ListNumberFormat;
+  leftMargin?: number;
+  labelSep?: number;
+  labelWidth?: number;
+  labelAlign?: ListLabelAlign;
+}
+
+// enumitem prints a chosen marker through `label=` and a configured layout
+// through leftmargin/labelsep/labelwidth/align. Read every option back so the
+// visual model keeps the per-level values; any other option (a hand-written
+// `leftmargin=*`, an unknown glyph or key) has no setting and is reported
+// rather than dropped, as an Apply does for other LaTeX it cannot model.
+function parseListOptions(
   type: "bulletList" | "orderedList",
   options: string | undefined,
-): { bullet?: ListBulletStyle; numberFormat?: ListNumberFormat } {
+): ParsedListOptions {
   if (options === undefined) return {};
   const parts = options.split(",").map((part) => part.trim()).filter(Boolean);
-  const label = parts.length === 1 ? parts[0].match(/^label\s*=\s*([\s\S]+)$/) : null;
-  if (!label) {
-    throw new Error(`Invalid LaTeX: unsupported list option "${options.trim()}".`);
-  }
-  const value = label[1]
-    .trim()
-    .replace(/^\$([\s\S]*)\$$/, "$1")
-    .replace(/\s+/g, "");
-  if (type === "bulletList") {
-    const bullet: ListBulletStyle | null =
-      value === "\\circ"
-        ? "circle"
-        : value === "\\blacksquare"
-          ? "square"
-          : value === "--" || value === "\\textendash"
-            ? "dash"
-            : value === "\\textbullet" || value === "\\bullet"
-              ? "disc"
-              : null;
-    if (bullet === null) {
-      throw new Error(`Invalid LaTeX: unsupported list label "${label[1].trim()}".`);
+  const attrs: ParsedListOptions = {};
+  for (const part of parts) {
+    const match = part.match(/^([a-zA-Z]+)\s*=\s*([\s\S]+)$/);
+    if (!match) {
+      throw new Error(`Invalid LaTeX: unsupported list option "${options.trim()}".`);
     }
-    return { bullet };
+    const key = match[1];
+    const raw = match[2].trim();
+    if (key === "label") {
+      const value = raw
+        .replace(/^\$([\s\S]*)\$$/, "$1")
+        .replace(/\s+/g, "");
+      if (type === "bulletList") {
+        const bullet: ListBulletStyle | null =
+          value === "\\circ"
+            ? "circle"
+            : value === "\\blacksquare"
+              ? "square"
+              : value === "--" || value === "\\textendash"
+                ? "dash"
+                : value === "\\textbullet" || value === "\\bullet"
+                  ? "disc"
+                  : null;
+        if (bullet === null) {
+          throw new Error(`Invalid LaTeX: unsupported list label "${raw}".`);
+        }
+        attrs.bullet = bullet;
+      } else {
+        // Only the spelling the exporter writes is representable: the model
+        // holds no punctuation setting, so a hand-written `\alph*` (which
+        // prints "a" without the period) is reported instead of silently
+        // gaining one.
+        const numberFormat: ListNumberFormat | null =
+          value === "\\alph*."
+            ? "lower-alpha"
+            : value === "\\Alph*."
+              ? "upper-alpha"
+              : value === "\\roman*."
+                ? "lower-roman"
+                : value === "\\Roman*."
+                  ? "upper-roman"
+                  : value === "\\arabic*."
+                    ? "arabic"
+                    : null;
+        if (numberFormat === null) {
+          throw new Error(`Invalid LaTeX: unsupported list label "${raw}".`);
+        }
+        attrs.numberFormat = numberFormat;
+      }
+      continue;
+    }
+    if (key === "leftmargin" || key === "labelsep" || key === "labelwidth") {
+      const length = parseCmValue(raw);
+      if (length === null) {
+        throw new Error(`Invalid LaTeX: unsupported list option "${part}".`);
+      }
+      if (key === "leftmargin") attrs.leftMargin = length;
+      else if (key === "labelsep") attrs.labelSep = length;
+      else attrs.labelWidth = length;
+      continue;
+    }
+    if (key === "align") {
+      if (raw === "left") attrs.labelAlign = "left";
+      else if (raw !== "right") {
+        throw new Error(`Invalid LaTeX: unsupported list option "${part}".`);
+      }
+      continue;
+    }
+    throw new Error(`Invalid LaTeX: unsupported list option "${part}".`);
   }
-  // Only the spelling the exporter writes is representable: the model holds no
-  // punctuation setting, so a hand-written `\alph*` (which prints "a" without
-  // the period) is reported instead of silently gaining one.
-  const numberFormat: ListNumberFormat | null =
-    value === "\\alph*."
-      ? "lower-alpha"
-      : value === "\\Alph*."
-        ? "upper-alpha"
-        : value === "\\roman*."
-          ? "lower-roman"
-          : value === "\\Roman*."
-            ? "upper-roman"
-            : value === "\\arabic*."
-              ? "arabic"
-              : null;
-  if (numberFormat === null) {
-    throw new Error(`Invalid LaTeX: unsupported list label "${label[1].trim()}".`);
-  }
-  return { numberFormat };
+  return attrs;
 }
 
 function parseList(source: string, type: "bulletList" | "orderedList", listDepth = 1): DocumentNode {
@@ -6878,7 +6926,7 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
   }
   if (starts.length === 0) starts.push({ start: 0, bodyStart: 0 });
   // [resume] is read above as a continuation, not as a marker choice; the
-  // label parser sees only the remaining options.
+  // option parser sees only the remaining options.
   const labelOptions =
     options === undefined
       ? undefined
@@ -6888,7 +6936,7 @@ function parseList(source: string, type: "bulletList" | "orderedList", listDepth
           .filter((option) => option && !(type === "orderedList" && option === "resume"))
           .join(",");
   const attrs = {
-    ...parseListLabel(type, labelOptions === "" ? undefined : labelOptions),
+    ...parseListOptions(type, labelOptions === "" ? undefined : labelOptions),
     ...(start !== null && start !== 1 ? { start } : {}),
   };
   return {
@@ -7015,29 +7063,51 @@ function inCellOrderedFormat(labels: string[]): ListNumberFormat | null {
   return null;
 }
 
+function layoutAttributes(parsed: ParsedListOptions): Record<string, string | number> {
+  const attrs: Record<string, string | number> = {};
+  if (parsed.leftMargin !== undefined) attrs.leftMargin = parsed.leftMargin;
+  if (parsed.labelSep !== undefined) attrs.labelSep = parsed.labelSep;
+  if (parsed.labelWidth !== undefined) attrs.labelWidth = parsed.labelWidth;
+  if (parsed.labelAlign !== undefined) attrs.labelAlign = parsed.labelAlign;
+  return attrs;
+}
+
 function inCellMarker(source: string): {
   bullet: ListBulletStyle | null;
   numberFormat: ListNumberFormat | null;
+  layout: Record<string, string | number>;
   rest: string;
 } {
-  const match = source.match(/^\s*% Sentence list (bullet|number): ([a-z-]+)[ \t]*(?:\r?\n|$)/);
-  if (!match) return { bullet: null, numberFormat: null, rest: source };
-  const value = match[2];
-  const bullet =
-    match[1] === "bullet" &&
-    (value === "disc" || value === "circle" || value === "square" || value === "dash")
-      ? value
-      : null;
-  const numberFormat =
-    match[1] === "number" &&
-    (value === "arabic" ||
-      value === "lower-alpha" ||
-      value === "upper-alpha" ||
-      value === "lower-roman" ||
-      value === "upper-roman")
-      ? value
-      : null;
-  return { bullet, numberFormat, rest: source.slice(match[0].length) };
+  let rest = source;
+  let bullet: ListBulletStyle | null = null;
+  let numberFormat: ListNumberFormat | null = null;
+  let layout: Record<string, string | number> = {};
+  for (;;) {
+    const match = rest.match(
+      /^\s*% Sentence list (bullet|number|layout): ([^\r\n]*)[ \t]*(?:\r?\n|$)/,
+    );
+    if (!match) break;
+    const value = match[2].trim();
+    if (match[1] === "bullet") {
+      bullet =
+        value === "disc" || value === "circle" || value === "square" || value === "dash"
+          ? value
+          : null;
+    } else if (match[1] === "number") {
+      numberFormat =
+        value === "arabic" ||
+        value === "lower-alpha" ||
+        value === "upper-alpha" ||
+        value === "lower-roman" ||
+        value === "upper-roman"
+          ? value
+          : null;
+    } else {
+      layout = { ...layout, ...layoutAttributes(parseListOptions("bulletList", value)) };
+    }
+    rest = rest.slice(match[0].length);
+  }
+  return { bullet, numberFormat, layout, rest };
 }
 
 function tableCellListToNode(source: string): DocumentNode | null {
@@ -7050,9 +7120,13 @@ function tableCellListToNode(source: string): DocumentNode | null {
   const firstBullet = bulletRows[0];
   if (firstBullet && bulletRows.every((row) => row?.style === firstBullet.style)) {
     const style = marker.bullet ?? firstBullet.style;
+    const attrs: Record<string, string | number> = {
+      ...marker.layout,
+      ...(style !== "disc" || marker.bullet !== null ? { bullet: style } : {}),
+    };
     return {
       type: "bulletList",
-      ...(style !== "disc" || marker.bullet !== null ? { attrs: { bullet: style } } : {}),
+      ...(Object.keys(attrs).length > 0 ? { attrs } : {}),
       content: rows.map((row, index) => ({
         type: "listItem",
         content: parseListItemContent(bulletRows[index]?.body ?? row),
@@ -7067,7 +7141,7 @@ function tableCellListToNode(source: string): DocumentNode | null {
   const numbers = labels.map((label) => inCellNumber(label, format));
   if (numbers.some((number) => number === null)) return null;
   const start = numbers[0] as number;
-  const attrs: Record<string, string | number> = {};
+  const attrs: Record<string, string | number> = { ...marker.layout };
   if (format !== "arabic" || marker.numberFormat !== null) attrs.numberFormat = format;
   if (start !== 1) attrs.start = start;
   return {
@@ -7651,6 +7725,7 @@ function isSentenceMarkerComment(comment: string): boolean {
     comment.startsWith("% Sentence table header:") ||
     comment.startsWith("% Sentence list bullet:") ||
     comment.startsWith("% Sentence list number:") ||
+    comment.startsWith("% Sentence list layout:") ||
     comment.startsWith("% Sentence source") ||
     comment.startsWith("% Sentence tab stops:")
   );

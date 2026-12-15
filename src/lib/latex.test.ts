@@ -2083,6 +2083,194 @@ describe("LaTeX generation", () => {
     expect(unrepresentableLatexFeatures(discLatex)).toEqual([]);
   });
 
+  it("emits list layout options only for the levels that were configured", () => {
+    const item = (text: string, nested?: DocumentNode): DocumentNode => ({
+      type: "listItem",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text }] },
+        ...(nested ? [nested] : []),
+      ],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          attrs: { leftMargin: 1.5, labelSep: 0.5, labelWidth: 1.2, labelAlign: "left" },
+          content: [
+            item(
+              "outer",
+              {
+                type: "bulletList",
+                content: [item("inner")],
+              },
+            ),
+          ],
+        },
+        {
+          type: "orderedList",
+          content: [item("plain")],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    // PAR-58 assertion: options only for levels whose indent differs from the
+    // default. The configured outer level carries every enumitem key; the
+    // default inner level and the second list carry no options at all.
+    expect(latex).toContain("\\usepackage{enumitem}");
+    expect(latex).toContain(
+      "\\begin{itemize}[leftmargin=1.5cm,labelsep=0.5cm,labelwidth=1.2cm,align=left]",
+    );
+    expect(latex).toContain("\\begin{itemize}\n\\item inner");
+    expect(latex).toContain("\\begin{enumerate}\n\\item plain");
+    expect(latex.match(/\\begin\{itemize\}\[/g)).toHaveLength(1);
+    expect(latex.match(/\\begin\{enumerate\}\[/g)).toBeNull();
+
+    // enumitem's own right alignment is the default, so choosing it writes
+    // neither the option nor the package.
+    const rightOnly: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "bulletList",
+          attrs: { labelAlign: "right" },
+          content: [item("default layout")],
+        },
+      ],
+    };
+    const rightLatex = documentToLatex(rightOnly, settings);
+    expect(rightLatex).not.toContain("enumitem");
+    expect(rightLatex).not.toContain("align=");
+    expect(rightLatex).toContain("\\begin{itemize}\n\\item default layout");
+  });
+
+  it("round-trips per-level list layout values through the source", () => {
+    const item = (text: string, nested?: DocumentNode): DocumentNode => ({
+      type: "listItem",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text }] },
+        ...(nested ? [nested] : []),
+      ],
+    });
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "orderedList",
+          attrs: {
+            numberFormat: "lower-alpha",
+            leftMargin: 1.25,
+            labelSep: 0.5,
+            labelWidth: 1.5,
+            labelAlign: "left",
+          },
+          content: [
+            item(
+              "outer",
+              {
+                type: "orderedList",
+                attrs: { leftMargin: 0 },
+                content: [item("inner")],
+              },
+            ),
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain(
+      "\\begin{enumerate}[label=\\alph*.,leftmargin=1.25cm,labelsep=0.5cm,labelwidth=1.5cm,align=left]",
+    );
+    // Zero is an explicit flush-left margin, not an absent default.
+    expect(latex).toContain("\\begin{enumerate}[leftmargin=0cm]");
+    const parsed = latexToDocument(latex, settings).document;
+    expect(parsed).toEqual(document);
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+  });
+
+  it("reads layout options beside resume and label on the same list", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage{enumitem}",
+      "\\begin{document}",
+      "\\begin{enumerate}[resume,label=\\alph*.,leftmargin=2cm,align=left]",
+      "\\item one",
+      "\\end{enumerate}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.attrs).toEqual({
+      numberFormat: "lower-alpha",
+      leftMargin: 2,
+      labelAlign: "left",
+      resume: true,
+    });
+    expect(documentToLatex(parsed, DEFAULT_SETTINGS)).toContain(
+      "\\begin{enumerate}[resume,label=\\alph*.,leftmargin=2cm,align=left]",
+    );
+  });
+
+  it("keeps an in-cell list layout across the source round trip", () => {
+    const tableWith = (list: DocumentNode): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            { type: "tableRow", content: [{ type: "tableCell", content: [list] }] },
+          ],
+        },
+      ],
+    });
+    const list: DocumentNode = {
+      type: "bulletList",
+      attrs: { leftMargin: 2, labelAlign: "left" },
+      content: [
+        {
+          type: "listItem",
+          content: [{ type: "paragraph", content: [{ type: "text", text: "cell" }] }],
+        },
+      ],
+    };
+    const latex = documentToLatex(tableWith(list), settings);
+    expect(latex).toContain("% Sentence list layout: leftmargin=2cm,align=left");
+    const parsed = latexToDocument(latex, settings).document;
+    expect(
+      parsed.content[0]?.content?.[0]?.content?.[0]?.content?.[0]?.attrs,
+    ).toEqual({ leftMargin: 2, labelAlign: "left" });
+    expect(documentToLatex(parsed, settings)).toBe(latex);
+  });
+
+  it("reports list layout options the visual model cannot hold", () => {
+    const source = (option: string) =>
+      [
+        "\\documentclass{article}",
+        "\\usepackage{enumitem}",
+        "\\begin{document}",
+        `\\begin{enumerate}[${option}]`,
+        "\\item one",
+        "\\end{enumerate}",
+        "\\end{document}",
+      ].join("\n");
+    expect(() => latexToDocument(source("leftmargin=2em"), DEFAULT_SETTINGS)).toThrow(
+      /unsupported list option/,
+    );
+    expect(() => latexToDocument(source("align=center"), DEFAULT_SETTINGS)).toThrow(
+      /unsupported list option/,
+    );
+    // enumitem's right alignment is the default: it imports as no attribute and
+    // re-exports without an align option.
+    const right = latexToDocument(
+      source("leftmargin=2cm,align=right"),
+      DEFAULT_SETTINGS,
+    ).document;
+    expect(right.content[0]?.attrs).toEqual({ leftMargin: 2 });
+    expect(documentToLatex(right, DEFAULT_SETTINGS)).toContain(
+      "\\begin{enumerate}[leftmargin=2cm]",
+    );
+  });
+
   it("keeps two paragraphs of one list item as two paragraphs", () => {
     const document: SentenceDocument = {
       type: "doc",

@@ -1,13 +1,62 @@
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { NodeSelection } from "@tiptap/pm/state";
-import type { ListBulletStyle, ListNumberFormat } from "../lib/types";
+import { formatListLength, normalizeListLayout } from "../lib/listLayout";
+import type { ListBulletStyle, ListLabelAlign, ListNumberFormat } from "../lib/types";
+
+function layoutHtml(attributes: Record<string, unknown>): Record<string, string> {
+  const layout = normalizeListLayout(attributes);
+  const html: Record<string, string> = {};
+  if (layout.leftMargin !== null) {
+    html["data-left-margin"] = String(layout.leftMargin);
+    html.style = `padding-left:${formatListLength(layout.leftMargin)}`;
+  }
+  if (layout.labelSep !== null) html["data-label-sep"] = String(layout.labelSep);
+  if (layout.labelWidth !== null) html["data-label-width"] = String(layout.labelWidth);
+  if (layout.labelAlign === "left") html["data-label-align"] = "left";
+  return html;
+}
+
+// The layout attributes ride on both list node types, one per enumitem key.
+function layoutAttributes() {
+  return {
+    leftMargin: {
+      default: null,
+      parseHTML: (element: HTMLElement) =>
+        normalizeListLayout({ leftMargin: element.getAttribute("data-left-margin") }).leftMargin,
+      renderHTML: (attributes: Record<string, unknown>) =>
+        normalizeListLayout(attributes).leftMargin !== null ? layoutHtml(attributes) : {},
+    },
+    labelSep: {
+      default: null,
+      parseHTML: (element: HTMLElement) =>
+        normalizeListLayout({ labelSep: element.getAttribute("data-label-sep") }).labelSep,
+      renderHTML: (attributes: Record<string, unknown>) =>
+        normalizeListLayout(attributes).labelSep !== null ? layoutHtml(attributes) : {},
+    },
+    labelWidth: {
+      default: null,
+      parseHTML: (element: HTMLElement) =>
+        normalizeListLayout({ labelWidth: element.getAttribute("data-label-width") }).labelWidth,
+      renderHTML: (attributes: Record<string, unknown>) =>
+        normalizeListLayout(attributes).labelWidth !== null ? layoutHtml(attributes) : {},
+    },
+    labelAlign: {
+      default: null,
+      parseHTML: (element: HTMLElement) =>
+        normalizeListLayout({ labelAlign: element.getAttribute("data-label-align") }).labelAlign,
+      renderHTML: (attributes: Record<string, unknown>) =>
+        normalizeListLayout(attributes).labelAlign !== null ? layoutHtml(attributes) : {},
+    },
+  };
+}
 
 /**
  * Word's Define New Number Format, for the list the cursor sits in. The choice
- * lives on the list node as `bullet` / `numberFormat`, rendered as a data
- * attribute so the page shows the chosen marker and written by the LaTeX
- * exporter as an enumitem `label=`.
+ * lives on the list node as `bullet` / `numberFormat`, and the indent and
+ * label geometry as `leftMargin` / `labelSep` / `labelWidth` / `labelAlign`,
+ * rendered as data attributes so the page shows the chosen marker and written
+ * by the LaTeX exporter as enumitem options on that level's list.
  */
 export const ListStyle = Extension.create({
   name: "sentenceListStyle",
@@ -23,6 +72,7 @@ export const ListStyle = Extension.create({
             renderHTML: (attributes) =>
               attributes.bullet ? { "data-bullet": attributes.bullet } : {},
           },
+          ...layoutAttributes(),
         },
       },
       {
@@ -36,6 +86,7 @@ export const ListStyle = Extension.create({
                 ? { "data-number-format": attributes.numberFormat }
                 : {},
           },
+          ...layoutAttributes(),
         },
       },
     ];
@@ -69,6 +120,10 @@ export interface ListStyleState {
   type: "bulletList" | "orderedList";
   bullet: ListBulletStyle;
   numberFormat: ListNumberFormat;
+  leftMargin: number | null;
+  labelSep: number | null;
+  labelWidth: number | null;
+  labelAlign: ListLabelAlign | null;
   pos: number;
   attrs: Record<string, unknown>;
 }
@@ -76,6 +131,7 @@ export interface ListStyleState {
 function stateAt(node: PMNode, pos: number): ListStyleState {
   const bullet = node.attrs.bullet;
   const numberFormat = node.attrs.numberFormat;
+  const layout = normalizeListLayout(node.attrs);
   return {
     type: node.type.name as "bulletList" | "orderedList",
     bullet:
@@ -87,6 +143,10 @@ function stateAt(node: PMNode, pos: number): ListStyleState {
       numberFormat === "upper-roman"
         ? numberFormat
         : "arabic",
+    leftMargin: layout.leftMargin,
+    labelSep: layout.labelSep,
+    labelWidth: layout.labelWidth,
+    labelAlign: layout.labelAlign,
     pos,
     attrs: node.attrs,
   };
@@ -110,13 +170,25 @@ export function listStyleAt(editor: Editor | null): ListStyleState | null {
 /** Apply the choice to the list around the selection, leaving the items alone. */
 export function setListStyle(
   editor: Editor | null,
-  patch: { bullet?: ListBulletStyle; numberFormat?: ListNumberFormat },
+  patch: {
+    bullet?: ListBulletStyle;
+    numberFormat?: ListNumberFormat;
+    leftMargin?: number | null;
+    labelSep?: number | null;
+    labelWidth?: number | null;
+    labelAlign?: ListLabelAlign | null;
+  },
 ): void {
   if (!editor) return;
   const current = listStyleAt(editor);
   if (!current) return;
   const { state, view } = editor;
+  const merged = { ...current.attrs, ...patch };
+  const layout = normalizeListLayout(merged);
   view.dispatch(
-    state.tr.setNodeMarkup(current.pos, undefined, { ...current.attrs, ...patch }),
+    state.tr.setNodeMarkup(current.pos, undefined, {
+      ...merged,
+      ...layout,
+    }),
   );
 }
