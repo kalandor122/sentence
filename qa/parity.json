@@ -953,7 +953,7 @@
       "n": 57,
       "title": "Table notes",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "threeparttable with \\begin{tablenotes}\\item \u2026",
       "assertion": "threeparttable loaded only when notes exist, notes inside tablenotes",
       "acceptance": "a note prints under the table at the note size; a table without notes is byte-identical; round-trip keeps notes",

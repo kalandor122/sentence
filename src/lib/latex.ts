@@ -1237,6 +1237,60 @@ function sourceNoteToLatex(raw: string): string {
 
 const SOURCE_NOTE_PATTERN = /\{\\footnotesize ([\s\S]*?)\\par\}% Sentence source/;
 
+// Word's Data ▸ Table notes print as small-type items under the table, tied to
+// the table width. threeparttable supplies that layout; the package is loaded
+// only when a table actually carries notes, so a table without them keeps the
+// exact source it always had.
+const TABLE_NOTES_FONT = "\\footnotesize";
+
+function tableNotes(node: DocumentNode): string[] {
+  const value = node.attrs?.notes;
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+}
+
+function nodesContainTableNotes(nodes: DocumentNode[] | undefined): boolean {
+  return (nodes ?? []).some((node) =>
+    node.type === "table" ? tableNotes(node).length > 0 : nodesContainTableNotes(node.content),
+  );
+}
+
+// `\item` reads a leading bracket as its optional label, so a note that starts
+// with `[` is guarded the same way a list item is; decodeLatexText reads the
+// guard back off.
+function tableNoteItemToLatex(note: string): string {
+  return `\\item ${escapeLatex(note).replace(/^([ \t]*)\[/, "$1{[}")}`;
+}
+
+function tableNotesToLatex(notes: string[]): string[] {
+  if (notes.length === 0) return [];
+  return [
+    "\\begin{tablenotes}",
+    TABLE_NOTES_FONT,
+    ...notes.map(tableNoteItemToLatex),
+    "\\end{tablenotes}",
+  ];
+}
+
+const TABLE_NOTES_PATTERN =
+  /\\begin\{tablenotes\}(?:\[[^\]]*\])?([\s\S]*?)\\end\{tablenotes\}/g;
+
+function parseTableNotes(source: string): string[] {
+  const notes: string[] = [];
+  for (const match of source.matchAll(TABLE_NOTES_PATTERN)) {
+    const body = match[1].replace(/^\s*\\(?:footnotesize|small|scriptsize|tiny)\b\s*/, "");
+    for (const part of body.split(/\\item(?![a-zA-Z])/).slice(1)) {
+      const item = part.trim().replace(/^\[[^\]]*\]\s*/, "").trim();
+      const text = decodeLatexText(item).trim();
+      if (text) notes.push(text);
+    }
+  }
+  return notes;
+}
+
 function captionSetupLines(settings: ProjectSettings): string[] {
   const lines: string[] = [];
   if ((settings.figureCaptionPosition ?? "bottom") === "top") {
@@ -2495,6 +2549,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
     label ? `\\label{${label}}` : "",
   ].filter(Boolean);
   const sourceNote = sourceNoteToLatex(attribute(node, "source") ?? "");
+  const notesLines = tableNotesToLatex(tableNotes(node));
   const captionBelow = (settings.tableCaptionPosition ?? "top") === "bottom";
   const widths = tableColumnWidths(node);
   // Both commands scope to the table float's group, so a custom padding or
@@ -2503,7 +2558,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   const rowHeight = tableRowHeight(node);
   const align = tableAlign(node);
   if (tableRepeatsHeader(node)) {
-    return longtableToLatex(
+    const longtable = longtableToLatex(
       renderedRows,
       headerRow,
       borders,
@@ -2513,19 +2568,28 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
       captionBelow,
       align,
     );
+    // threeparttable's tabular hooks do not apply to longtable, so a
+    // repeat-header table prints its notes after the longtable instead of
+    // wrapping it; wrapping would also stop the header repeating per page.
+    return notesLines.length > 0 ? `${longtable}\n${notesLines.join("\n")}` : longtable;
   }
-  return [
-    `\\begin{table}[${placement}]`,
-    tableAlignCommand(node),
-    padding === null ? "" : `\\setlength{\\tabcolsep}{${formatTableSpacing(padding)}pt}`,
-    rowHeight === null ? "" : `\\renewcommand{\\arraystretch}{${formatTableSpacing(rowHeight)}}`,
-    ...(captionBelow ? [] : captionLines),
+  const tabularLines = [
     headerRow ? "" : "% Sentence table header: none",
     widths
       ? `\\begin{tabularx}{\\textwidth}{${tabularxSpec(widths, columnAligns)}}`
       : `\\begin{tabular}{${columnAligns.join("")}}`,
     ...rowLines,
     widths ? "\\end{tabularx}" : "\\end{tabular}",
+  ].filter(Boolean);
+  return [
+    `\\begin{table}[${placement}]`,
+    tableAlignCommand(node),
+    padding === null ? "" : `\\setlength{\\tabcolsep}{${formatTableSpacing(padding)}pt}`,
+    rowHeight === null ? "" : `\\renewcommand{\\arraystretch}{${formatTableSpacing(rowHeight)}}`,
+    ...(captionBelow ? [] : captionLines),
+    ...(notesLines.length > 0
+      ? ["\\begin{threeparttable}", ...tabularLines, ...notesLines, "\\end{threeparttable}"]
+      : tabularLines),
     ...(captionBelow ? captionLines : []),
     ...(sourceNote ? [sourceNote] : []),
     "\\end{table}",
@@ -4470,6 +4534,9 @@ function buildDocumentToLatex(
   const usesTabularx = nodesContainColumnWidths(content);
   const usesLongtable = nodesContainRepeatedHeader(content);
   const usesLongtableWidths = nodesContainLongtableWidths(content);
+  const usesThreeparttable = nodesContainTableNotes(content);
+  const threeparttableFromPreamble =
+    usesThreeparttable && preambleLoadsPackage(preamble, "threeparttable");
   const usesAdjustwidth = nodesContainAdjustwidth(content);
   const shadedHeader = nodesContainHeaderShade(content);
   // A chosen bullet or number format is an enumitem label=, so the package is
@@ -4534,7 +4601,7 @@ function buildDocumentToLatex(
 ${restoreToday ? "\\let\\sentenceToday\\today\n" : ""}${justificationPreamble}${typography}
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
-${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesLongtableWidths ? "\\usepackage{array}\n" : ""}${usesLongtable ? "\\usepackage{longtable}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
+${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesLongtableWidths ? "\\usepackage{array}\n" : ""}${usesLongtable ? "\\usepackage{longtable}\n" : ""}${usesThreeparttable && !threeparttableFromPreamble ? "\\usepackage{threeparttable}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
 ${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
@@ -4776,8 +4843,15 @@ function extractCustomPreamble(
       if (kept.length === 0) {
         // The caption package carries options (font=, labelfont=) the model
         // cannot hold. Keep the project's own line: the exporter leaves the
-        // load to the preamble and writes only its \captionsetup lines.
-        if (names.length === 1 && names[0] === "caption" && packages[1] !== undefined) {
+        // load to the preamble and writes only its \captionsetup lines. The
+        // same holds for threeparttable's note layout options (para,
+        // flushleft, online, normal): keep the project's load instead of
+        // silently dropping the options.
+        if (
+          names.length === 1 &&
+          (names[0] === "caption" || names[0] === "threeparttable") &&
+          packages[1] !== undefined
+        ) {
           custom.push(line.trimEnd());
         }
         continue;
@@ -8371,6 +8445,18 @@ export function unrepresentableLatexFeatures(latex: string): string[] {
   ) {
     features.push("a hand-written row colour");
   }
+  // threeparttable options, labeled note items and \tnote cell markers have no
+  // field in the visual model; regenerating would drop them silently.
+  if (
+    /\\begin\{threeparttable\}\s*\[/.test(masked) ||
+    /\\begin\{tablenotes\}\s*\[/.test(masked) ||
+    [...masked.matchAll(/\\begin\{tablenotes\}([\s\S]*?)\\end\{tablenotes\}/g)].some(
+      (match) => /\\item\s*\[/.test(match[1]),
+    ) ||
+    /\\tnote(?![a-zA-Z])/.test(masked)
+  ) {
+    features.push("a hand-written table note option");
+  }
   // The table padding is held in points and the row height as a positive
   // multiplier. A length in another unit or a zero stretch has no setting, so
   // an Apply would quietly change the spacing.
@@ -9315,6 +9401,19 @@ export function latexToDocument(
     // block of its own in the visual model. Skip it before the raw-block check
     // so a tolerant import cannot keep it as verbatim text.
     if (/^\\nopagebreak(?:\[4\])?$/.test(block.trim())) continue;
+    // A longtable cannot be wrapped in threeparttable, so the exporter writes
+    // a repeat-header table's notes as a tablenotes block right after the
+    // longtable. Attach that block back to the table before it.
+    if (/^\\begin\{tablenotes\}/.test(block)) {
+      const previous = content[content.length - 1];
+      if (previous?.type === "table") {
+        const notes = parseTableNotes(block);
+        if (notes.length > 0) {
+          previous.attrs = { ...(previous.attrs ?? {}), notes };
+        }
+        continue;
+      }
+    }
     if (rawBlocks.has(blockIndex)) {
       content.push({ type: "rawLatex", content: [{ type: "text", text: block }] });
       continue;
@@ -9801,6 +9900,7 @@ export function latexToDocument(
       const label = tableFrame.match(/\\label\{([^{}]*)\}/)?.[1];
       const printedLabel = tableFrame.match(/\\captionsetup\{name=\{([^{}]*)\}\}/)?.[1];
       const sourceNote = tableFrame.match(SOURCE_NOTE_PATTERN)?.[1];
+      const notes = parseTableNotes(tableFrame);
       const headerless = /% Sentence table header:\s*(?:none|off|false)/i.test(block);
       // A row break may carry an optional vertical-space argument such as
       // \\[4pt]; it is row spacing, not cell text, so it ends the row too.
@@ -9864,11 +9964,12 @@ export function latexToDocument(
           return grid;
         });
         const coveredRows: boolean[][] = rowCells.map(() => []);
-        const attrs: Record<string, string | boolean | number | number[]> = {};
+        const attrs: Record<string, string | boolean | number | number[] | string[]> = {};
         if (caption !== null) attrs.caption = decodeLatexText(caption);
         if (label) attrs.label = label;
         if (printedLabel) attrs.captionLabel = decodeLatexText(printedLabel);
         if (sourceNote) attrs.source = decodeLatexText(sourceNote);
+        if (notes.length > 0) attrs.notes = notes;
         // A ratio spec only describes the model when every column is an X:
         // a fixed l, c, r or p column has a width the percentages cannot
         // express. A longtable's p columns do carry the width share, so they

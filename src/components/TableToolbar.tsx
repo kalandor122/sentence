@@ -121,6 +121,11 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
     typeof rawRowHeight === "number" && Number.isFinite(rawRowHeight) && rawRowHeight > 0
       ? rawRowHeight
       : null;
+  const rawNotes = table?.attrs.notes;
+  const notes =
+    Array.isArray(rawNotes) && rawNotes.every((entry) => typeof entry === "string")
+      ? (rawNotes as string[])
+      : [];
   // The width field is a draft until blur or Enter: committing on each
   // keystroke would clamp the "4" of "40" to the minimum before the "0" lands.
   const [widthDraft, setWidthDraft] = useState<string | null>(null);
@@ -135,6 +140,9 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
   useEffect(() => {
     setRowHeightDraft(null);
   }, [rowHeight]);
+  // The notes draft keeps the raw newlines while typing, so a trailing line
+  // break is not stripped before the next note can be typed on it.
+  const [notesDraft, setNotesDraft] = useState<string | null>(null);
 
   if (!editor || !active || !table) return null;
 
@@ -403,6 +411,26 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
             value={sourceNote}
             placeholder="Source: own research"
             onChange={(event) => editor.commands.updateAttributes("table", { source: event.target.value })}
+          />
+        </label>
+        <label className="table-toolbar-caption table-toolbar-notes">
+          Notes
+          <textarea
+            aria-label="Table notes"
+            title="Notes printed under the table, one per line."
+            rows={1}
+            value={notesDraft ?? notes.join("\n")}
+            placeholder="One note per line"
+            onChange={(event) => {
+              const raw = event.target.value;
+              setNotesDraft(raw);
+              const parsed = raw
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean);
+              editor.commands.updateAttributes("table", { notes: parsed.length > 0 ? parsed : null });
+            }}
+            onBlur={() => setNotesDraft(null)}
           />
         </label>
         <label className="table-toolbar-caption">

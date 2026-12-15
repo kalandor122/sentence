@@ -796,7 +796,8 @@ button:disabled {
 }
 
 .table-toolbar-caption input,
-.table-toolbar-caption select {
+.table-toolbar-caption select,
+.table-toolbar-caption textarea {
   width: 150px;
   height: 25px;
   padding: 0 6px;
@@ -806,6 +807,11 @@ button:disabled {
   border-radius: 4px;
   font-size: 11px;
   user-select: text;
+}
+
+.table-toolbar-caption textarea {
+  font-family: inherit;
+  resize: vertical;
 }
 
 .table-toolbar-caption select {
@@ -1941,6 +1947,14 @@ button:disabled {
   font-size: 0.78em;
   line-height: 1.4;
   text-align: center;
+}
+
+.sentence-editor .table-notes {
+  margin-top: 0.35em;
+  color: var(--muted);
+  font-size: 0.78em;
+  line-height: 1.4;
+  text-align: left;
 }
 
 .sentence-editor .table-caption-label {

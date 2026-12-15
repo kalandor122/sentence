@@ -772,4 +772,38 @@ describe("CaptionTable", () => {
     expect(editor.state.doc.child(1).type.name).toBe("table");
     editor.destroy();
   });
+
+  it("keeps table notes on the node, in its HTML and under the table on the page", () => {
+    const editor = createSizedEditor(2, 2);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    expect(editor.view.dom.querySelector(".table-notes")).toBeNull();
+    editor.commands.updateAttributes("table", { notes: ["First note.", "Second note."] });
+    const html = editor.getHTML();
+    expect(html).toContain("data-notes");
+    const notes = editor.view.dom.querySelector(".table-notes");
+    expect(notes?.querySelectorAll(".table-notes-item")).toHaveLength(2);
+    expect(notes?.textContent).toContain("First note.");
+    const saved = editor.getJSON() as SentenceDocument;
+    const node = saved.content.find((item) => item.type === "table");
+    expect(node?.attrs?.notes).toEqual(["First note.", "Second note."]);
+    const reloaded = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: html,
+    });
+    expect(
+      (reloaded.getJSON() as SentenceDocument).content.find((item) => item.type === "table")
+        ?.attrs?.notes,
+    ).toEqual(["First note.", "Second note."]);
+    const exported = documentToLatex(saved, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\begin{tablenotes}");
+    expect(
+      (latexToDocument(exported, DEFAULT_SETTINGS).document.content.find(
+        (item) => item.type === "table",
+      )?.attrs?.notes),
+    ).toEqual(["First note.", "Second note."]);
+    editor.commands.updateAttributes("table", { notes: null });
+    expect(editor.view.dom.querySelector(".table-notes")).toBeNull();
+    editor.destroy();
+    reloaded.destroy();
+  });
 });

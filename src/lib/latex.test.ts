@@ -13319,3 +13319,164 @@ describe("accepting and rejecting all tracked revisions (PAR-63)", () => {
     expect(latexToDocument(rejectedTex, fixture.settings).document).toEqual(preEditDocument);
   });
 });
+
+describe("table notes (PAR-57)", () => {
+  const documentOf = (content: DocumentNode[]): SentenceDocument => ({
+    type: "doc",
+    content,
+  });
+  const table = (attrs: Record<string, JSONValue> = {}): DocumentNode =>
+    tableWithRows(attrs, [
+      ["Name", "Value"],
+      ["alpha", "1"],
+    ]);
+
+  it("emits threeparttable only for tables with notes", () => {
+    const without = documentToLatex(documentOf([table()]), DEFAULT_SETTINGS);
+    const empty = documentToLatex(documentOf([table({ notes: [] })]), DEFAULT_SETTINGS);
+    const blank = documentToLatex(documentOf([table({ notes: [""] })]), DEFAULT_SETTINGS);
+    expect(without).toContain(String.raw`\begin{table}[htbp]
+\centering
+\begin{tabular}{ll}
+\hline
+Name & Value \\
+alpha & 1 \\
+\hline
+\end{tabular}
+\end{table}`);
+    expect(empty).toBe(without);
+    expect(blank).toBe(without);
+    expect(without).not.toContain("threeparttable");
+    expect(without).not.toContain("tablenotes");
+
+    const withNotes = documentToLatex(
+      documentOf([table({ notes: ["Measured at 20 C.", "Second note."] })]),
+      DEFAULT_SETTINGS,
+    );
+    expect(withNotes).toContain("\\usepackage{threeparttable}");
+    expect(withNotes).toContain("\\begin{threeparttable}");
+    expect(withNotes).toContain("\\begin{tablenotes}");
+    expect(withNotes).toContain("\\footnotesize");
+    expect(withNotes).toContain("\\item Measured at 20 C.");
+    expect(withNotes).toContain("\\item Second note.");
+    expect(withNotes).toContain("\\end{tablenotes}");
+    expect(withNotes).toContain("\\end{threeparttable}");
+    // Notes print after the tabular inside the table float, not in the preamble.
+    expect(withNotes.indexOf("\\end{tabular}")).toBeLessThan(
+      withNotes.indexOf("\\begin{tablenotes}"),
+    );
+    expect(withNotes.indexOf("\\begin{tablenotes}")).toBeLessThan(
+      withNotes.indexOf("\\end{table}"),
+    );
+  });
+
+  it("round-trips notes, escaping and the leading-bracket guard", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        table({
+          caption: "Results",
+          notes: ["Measured in & below [0, 1]% of runs.", "[bracketed] note"],
+        }),
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\item Measured in \\& below [0, 1]\\% of runs.");
+    expect(latex).toContain("\\item {[}bracketed] note");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(parsed.settings.preamble).toBe("");
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("imports hand-written threeparttable notes and reports unsupported options", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{threeparttable}",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "Name & Value \\\\",
+      "alpha & 1 \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\begin{tablenotes}",
+      "\\footnotesize",
+      "\\item Hand-written note.",
+      "\\end{tablenotes}",
+      "\\end{threeparttable}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.attrs?.notes).toEqual(["Hand-written note."]);
+    expect(unrepresentableLatexFeatures(source)).toEqual([]);
+    const optionSource = source.replace(
+      "\\begin{tablenotes}",
+      "\\begin{tablenotes}[flushleft]",
+    );
+    expect(unrepresentableLatexFeatures(optionSource)).toContain(
+      "a hand-written table note option",
+    );
+  });
+
+  it("round-trips notes on a repeat-header longtable", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [table({ repeatHeader: true, notes: ["Long note."] })],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).toContain("\\begin{longtable}");
+    expect(latex).toContain("\\begin{tablenotes}");
+    expect(latex).toContain("\\item Long note.");
+    expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(parsed.document).toEqual(document);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+  });
+
+  it("preserves threeparttable package options in the project preamble", () => {
+    const source = [
+      "\\documentclass{article}",
+      "\\usepackage[flushleft]{threeparttable}",
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\centering",
+      "\\begin{threeparttable}",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "Name & Value \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\begin{tablenotes}",
+      "\\footnotesize",
+      "\\item Note.",
+      "\\end{tablenotes}",
+      "\\end{threeparttable}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS);
+    expect(parsed.settings.preamble).toContain("\\usepackage[flushleft]{threeparttable}");
+    const exported = documentToLatex(parsed.document, parsed.settings);
+    expect(exported).toContain("\\usepackage[flushleft]{threeparttable}");
+    expect(exported).not.toContain("\\usepackage{threeparttable}\n");
+    expect(exported).toContain("\\item Note.");
+  });
+
+  it("keeps the committed PAR-57 fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-57");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(tex.match(/\\usepackage\{threeparttable\}/g)).toHaveLength(1);
+    expect(tex.match(/\\begin\{tablenotes\}/g)).toHaveLength(1);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+  });
+});

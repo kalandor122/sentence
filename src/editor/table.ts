@@ -17,6 +17,15 @@ function labelText(node: { attrs?: Record<string, unknown> }): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function notesText(node: { attrs?: Record<string, unknown> }): string[] {
+  const value = node.attrs?.notes;
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+}
+
 // Column widths are integer percentages set from the table toolbar. The LaTeX
 // export turns them into tabularx ratios; on the page they size the columns so
 // the control has a visible effect.
@@ -61,6 +70,7 @@ class CaptionTableView extends TableView {
   // view has to take it back off when the widths are cleared.
   private ratioLayout = false;
   private captionEl: HTMLTableCaptionElement | null = null;
+  private notesEl: HTMLDivElement | null = null;
 
   constructor(
     node: ProseMirrorNode,
@@ -70,12 +80,14 @@ class CaptionTableView extends TableView {
   ) {
     super(node, cellMinWidth, view, HTMLAttributes);
     this.syncCaption(node);
+    this.syncNotes(node);
     this.applyColumnRatios(node);
   }
 
   update(node: ProseMirrorNode): boolean {
     if (!super.update(node)) return false;
     this.syncCaption(node);
+    this.syncNotes(node);
     this.applyColumnRatios(node);
     return true;
   }
@@ -115,6 +127,30 @@ class CaptionTableView extends TableView {
       badge.textContent = `#${label}`;
       badge.title = `\\label{${label}}`;
       this.captionEl.append(badge);
+    }
+  }
+
+  // Table notes print in small type under the table in the PDF; show them the
+  // same way on the page, outside the table grid so they cannot join the rows.
+  private syncNotes(node: ProseMirrorNode): void {
+    const notes = notesText(node);
+    if (notes.length === 0) {
+      this.notesEl?.remove();
+      this.notesEl = null;
+      return;
+    }
+    if (!this.notesEl) {
+      this.notesEl = document.createElement("div");
+      this.notesEl.className = "table-notes";
+      this.notesEl.contentEditable = "false";
+      this.dom.appendChild(this.notesEl);
+    }
+    this.notesEl.textContent = "";
+    for (const note of notes) {
+      const item = document.createElement("div");
+      item.className = "table-notes-item";
+      item.textContent = note;
+      this.notesEl.append(item);
     }
   }
 
@@ -272,6 +308,27 @@ export const CaptionTable = Table.extend({
         default: "",
         parseHTML: (element) => element.getAttribute("data-source") ?? "",
         renderHTML: (attributes) => (attributes.source ? { "data-source": attributes.source } : {}),
+      },
+      // Table notes are itemized small print under the table, exported with
+      // threeparttable. They live on the node so a visual edit keeps them.
+      notes: {
+        default: null,
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-notes");
+          if (!raw) return null;
+          try {
+            const parsed: unknown = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.every((value) => typeof value === "string")
+              ? parsed
+              : null;
+          } catch {
+            return null;
+          }
+        },
+        renderHTML: (attributes) =>
+          Array.isArray(attributes.notes) && attributes.notes.length > 0
+            ? { "data-notes": JSON.stringify(attributes.notes) }
+            : {},
       },
       // The border preset and the header shade are table design, held on the
       // table node so the LaTeX export and the page preview agree. "lines" is
