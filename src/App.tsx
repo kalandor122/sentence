@@ -865,6 +865,9 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [gitOpen, setGitOpen] = useState(false);
   const [statisticsOpen, setStatisticsOpen] = useState(false);
+  // Nonprinting formatting marks are a view toggle like Word's Show/Hide ¶:
+  // they live in the editor decorations and never in the document or export.
+  const [formattingMarks, setFormattingMarks] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   // True while the preview column shows the out-of-band comparison PDF rather
   // than the clean build, so the pane does not offer the clean export.
@@ -3568,6 +3571,7 @@ export default function App() {
         sectionStart={currentSectionStart(editor, workspace.document)}
         tracking={tracking}
         pendingRevisionCount={pendingRevisions(editorRevisions).length}
+        formattingMarks={formattingMarks}
         editorVersion={editorVersion}
         inspectorOpen={inspectorOpen}
         gitOpen={gitOpen}
@@ -3598,6 +3602,7 @@ export default function App() {
         onSectionMarginsChange={handleSectionMarginsChange}
         onSectionPageNumberStartChange={handleSectionPageNumberStartChange}
         onSectionStartChange={handleSectionStartChange}
+        onToggleFormattingMarks={() => setFormattingMarks((current) => !current)}
         onToggleTracking={() => {
           const next = !tracking;
           if (!next) commitTrackedRevision();
@@ -3782,6 +3787,7 @@ export default function App() {
                     activeCommentId={activeCommentId}
                     commentReveal={commentReveal}
                     revisions={editorRevisions}
+                    formattingMarks={formattingMarks}
                     editable
                     zoom={zoomSetting}
                     onZoomStep={stepZoom}

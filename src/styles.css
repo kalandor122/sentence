@@ -2297,6 +2297,25 @@ button:disabled {
   white-space: pre-wrap;
 }
 
+/* Nonprinting formatting marks (Word's Show/Hide ¶). They are view-only
+   decorations over the page, never document text, so they stay inert. */
+.formatting-mark {
+  color: var(--faint);
+  font-family: inherit;
+  font-weight: 400;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.formatting-mark-space::before {
+  content: "·";
+}
+
+.formatting-mark-tab::before {
+  content: "→";
+}
+
 /* Find and replace */
 
 .find-bar {

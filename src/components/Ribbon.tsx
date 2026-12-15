@@ -38,6 +38,7 @@ import {
   PanelRight,
   Paperclip,
   Pencil,
+  Pilcrow,
   Quote,
   Redo2,
   SeparatorHorizontal,
@@ -208,6 +209,7 @@ interface RibbonProps {
   tracking: boolean;
   /** Pending tracked changes; enables Accept all and Reject all. */
   pendingRevisionCount: number;
+  formattingMarks: boolean;
   editorVersion: number;
   inspectorOpen: boolean;
   gitOpen: boolean;
@@ -239,6 +241,7 @@ interface RibbonProps {
   onToggleTracking: () => void;
   onAcceptAllRevisions: () => void;
   onRejectAllRevisions: () => void;
+  onToggleFormattingMarks: () => void;
   onAddComment: () => void;
   onOpenGit: () => void;
   onToggleInspector: () => void;
@@ -483,6 +486,7 @@ export default function Ribbon({
   sectionStart,
   tracking,
   pendingRevisionCount,
+  formattingMarks,
   editorVersion,
   inspectorOpen,
   gitOpen,
@@ -514,6 +518,7 @@ export default function Ribbon({
   onToggleTracking,
   onAcceptAllRevisions,
   onRejectAllRevisions,
+  onToggleFormattingMarks,
   onAddComment,
   onOpenGit,
   onToggleInspector,
@@ -838,6 +843,9 @@ export default function Ribbon({
               </IconButton>
               <IconButton label="Block quote" active={editor?.isActive("blockquote")} disabled={disabled} onClick={() => editor?.chain().focus().toggleBlockquote().run()}>
                 <Quote size={18} />
+              </IconButton>
+              <IconButton label="Show formatting marks" active={formattingMarks} disabled={disabled} onClick={onToggleFormattingMarks}>
+                <Pilcrow size={18} />
               </IconButton>
                       <ParagraphSpacingControl editor={editor} editorVersion={editorVersion} />
         </RibbonGroup>
@@ -1803,6 +1811,11 @@ export default function Ribbon({
                 percent={zoom ?? zoomSetting?.percent ?? 100}
                 onZoomChange={onZoomChange}
               />
+            </RibbonGroup>
+            <RibbonGroup label="Show">
+              <IconButton label="Show formatting marks" active={formattingMarks} disabled={disabled} onClick={onToggleFormattingMarks}>
+                <Pilcrow size={18} />
+              </IconButton>
             </RibbonGroup>
             <RibbonGroup label="Output">
               <button type="button" className="ribbon-command wide" onClick={onCompile}>

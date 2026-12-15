@@ -1169,7 +1169,7 @@
       "n": 69,
       "title": "Formatting marks",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "none \u2014 decorations only",
       "assertion": "export byte-identical with the marks on",
       "acceptance": "paragraph marks, spaces and tabs show as decorations; toggling off restores the clean view; no .tex change",

@@ -103,7 +103,7 @@ Status: `gap` = not implemented · `partial` = exists but limited/unverified aga
 | PAR-66 | Find and replace with options | `none — a text operation through the editor` | `the export reflects the replaced text exactly, with no leftover matches` | replace-all with match case replaces only matching case; whole-word skips substrings; undo restores a byte-identical .tex | done |
 | PAR-67 | Zoom presets | `none — view state only` | `export byte-identical at every zoom level` | page width, whole page, 100% and a custom zoom render the sheet at the expected scale and the caret stays aligned with the text | done |
 | PAR-68 | Navigation pane from headings | `none — built from the table-of-contents model, no separate export` | `export byte-identical` | the pane lists every heading in document order with its level; clicking scrolls to it; a new heading appears immediately | done |
-| PAR-69 | Formatting marks | `none — decorations only` | `export byte-identical with the marks on` | paragraph marks, spaces and tabs show as decorations; toggling off restores the clean view; no .tex change | open |
+| PAR-69 | Formatting marks | `none — decorations only` | `export byte-identical with the marks on` | paragraph marks, spaces and tabs show as decorations; toggling off restores the clean view; no .tex change | done |
 | PAR-70 | Print the document | `none of its own — compile with Tectonic, then hand the current PDF to the system printer` | `printing produces no .tex change and never prints a stale build` | File ▸ Print opens the system dialog with the current PDF; cancelling leaves the tree clean; a stale build recompiles first | open |
 
 ## Explicitly unsupported — and therefore absent from the UI (D2)

@@ -14515,3 +14515,21 @@ describe("navigation pane from headings (PAR-68)", () => {
     expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
   });
 });
+
+describe("formatting marks (PAR-69)", () => {
+  it("matches the committed formatting-marks fixture and round-trips spaces and tabs", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-69");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    // The marks are view decorations only, so the export is byte-identical
+    // whatever the editor shows.
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    expect(tex).toContain("Alpha beta\tGamma");
+    expect(tex).toContain("Delta  epsilon");
+  });
+});

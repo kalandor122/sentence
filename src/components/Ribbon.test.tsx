@@ -75,6 +75,8 @@ function ribbon(
     onAcceptAllRevisions?: () => void;
     onRejectAllRevisions?: () => void;
     onOpenWordCount?: () => void;
+    formattingMarks?: boolean;
+    onToggleFormattingMarks?: () => void;
   } = {},
 ): ReactNode {
   return (
@@ -88,6 +90,7 @@ function ribbon(
       sectionStart={handlers.sectionStart ?? "nextPage"}
       tracking={false}
       pendingRevisionCount={handlers.pendingRevisionCount ?? 0}
+      formattingMarks={handlers.formattingMarks ?? false}
       editorVersion={1}
       inspectorOpen={false}
       gitOpen={false}
@@ -118,6 +121,7 @@ function ribbon(
       onToggleTracking={noop}
       onAcceptAllRevisions={handlers.onAcceptAllRevisions ?? noop}
       onRejectAllRevisions={handlers.onRejectAllRevisions ?? noop}
+      onToggleFormattingMarks={handlers.onToggleFormattingMarks ?? noop}
       onAddComment={noop}
       onOpenGit={noop}
       onToggleInspector={noop}
@@ -608,5 +612,31 @@ describe("Review ▸ Word count (PAR-65)", () => {
     await click(wordCount ?? null);
     expect(opened).toBe(1);
     expect(documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS)).toBe(before);
+  });
+});
+
+describe("formatting marks toggle (PAR-69)", () => {
+  it("offers the pilcrow toggle on the Home and View tabs", async () => {
+    let toggles = 0;
+    await mount(
+      ribbon(makeEditor(), "Home", {
+        formattingMarks: true,
+        onToggleFormattingMarks: () => {
+          toggles += 1;
+        },
+      }),
+    );
+    const homeButton = document.querySelector<HTMLButtonElement>(
+      '[aria-label="Show formatting marks"]',
+    );
+    expect(homeButton?.getAttribute("aria-pressed")).toBe("true");
+    await click(homeButton);
+    expect(toggles).toBe(1);
+
+    await mount(ribbon(makeEditor(), "View", { formattingMarks: false }));
+    const viewButton = document.querySelector<HTMLButtonElement>(
+      '[aria-label="Show formatting marks"]',
+    );
+    expect(viewButton?.getAttribute("aria-pressed")).toBe("false");
   });
 });

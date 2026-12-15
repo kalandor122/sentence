@@ -72,6 +72,7 @@ import {
   sheetScrollMax,
   zoomAnchor,
 } from "./pagination";
+import { FormattingMarks, setFormattingMarks } from "./formattingMarks";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
 import {
   AllCapsMark,
@@ -112,6 +113,7 @@ interface EditorSurfaceProps {
   // thread still scrolls its highlight back into view.
   commentReveal: number;
   revisions: Revision[];
+  formattingMarks: boolean;
   editable?: boolean;
   zoom: ZoomSetting;
   onZoomStep: (delta: number) => void;
@@ -489,6 +491,7 @@ export default function EditorSurface({
   activeCommentId,
   commentReveal,
   revisions,
+  formattingMarks,
   editable = true,
   zoom,
   onZoomStep,
@@ -960,6 +963,7 @@ export default function EditorSurface({
       ListOfTables,
       CommentMark,
       FindHighlight,
+      FormattingMarks,
       RevisionMarks,
       LineSpacing,
       TabIndent,
@@ -1346,6 +1350,11 @@ export default function EditorSurface({
     if (!editor) return;
     setRevisionMarks(editor, revisions);
   }, [editor, revisions]);
+
+  useEffect(() => {
+    if (!editor) return;
+    setFormattingMarks(editor, formattingMarks);
+  }, [editor, formattingMarks]);
 
   useEffect(() => {
     if (!editor) return;
