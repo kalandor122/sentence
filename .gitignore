@@ -54,4 +54,4 @@ qa/STOP
 qa/probes/
 
 # graphify code graph (local build artifact)
-graphify-out/
+graphify-out
