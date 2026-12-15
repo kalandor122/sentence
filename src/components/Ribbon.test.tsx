@@ -71,6 +71,9 @@ function ribbon(
     sectionStart?: SectionStart;
     onInsertBookmark?: () => void;
     onInsertInternalLink?: () => void;
+    pendingRevisionCount?: number;
+    onAcceptAllRevisions?: () => void;
+    onRejectAllRevisions?: () => void;
   } = {},
 ): ReactNode {
   return (
@@ -83,6 +86,7 @@ function ribbon(
       sectionPageNumbering={handlers.sectionPageNumbering ?? null}
       sectionStart={handlers.sectionStart ?? "nextPage"}
       tracking={false}
+      pendingRevisionCount={handlers.pendingRevisionCount ?? 0}
       editorVersion={1}
       inspectorOpen={false}
       gitOpen={false}
@@ -111,6 +115,8 @@ function ribbon(
       onSectionPageNumberStartChange={handlers.onSectionPageNumberStartChange ?? noop}
       onSectionStartChange={handlers.onSectionStartChange ?? noop}
       onToggleTracking={noop}
+      onAcceptAllRevisions={handlers.onAcceptAllRevisions ?? noop}
+      onRejectAllRevisions={handlers.onRejectAllRevisions ?? noop}
       onAddComment={noop}
       onOpenGit={noop}
       onToggleInspector={noop}
@@ -542,5 +548,38 @@ describe("bookmark commands on the Insert tab (PAR-36)", () => {
     await click(internalLinkButton ?? null);
     expect(bookmarks).toBe(1);
     expect(internalLinks).toBe(1);
+  });
+});
+
+describe("accept and reject all tracked changes on the Review tab (PAR-63)", () => {
+  const command = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>(".ribbon-command")].find(
+      (candidate) => candidate.querySelector("span")?.textContent === label,
+    );
+
+  it("disables Accept all and Reject all when there is nothing to review", async () => {
+    await mount(ribbon(makeEditor(), "Review", { pendingRevisionCount: 0 }));
+    expect(command("Accept all")?.disabled).toBe(true);
+    expect(command("Reject all")?.disabled).toBe(true);
+  });
+
+  it("wires Accept all and Reject all to the review actions", async () => {
+    const onAcceptAllRevisions = vi.fn();
+    const onRejectAllRevisions = vi.fn();
+    await mount(
+      ribbon(makeEditor(), "Review", {
+        pendingRevisionCount: 2,
+        onAcceptAllRevisions,
+        onRejectAllRevisions,
+      }),
+    );
+    const accept = command("Accept all");
+    const reject = command("Reject all");
+    expect(accept?.disabled).toBe(false);
+    expect(reject?.disabled).toBe(false);
+    await click(accept ?? null);
+    await click(reject ?? null);
+    expect(onAcceptAllRevisions).toHaveBeenCalledTimes(1);
+    expect(onRejectAllRevisions).toHaveBeenCalledTimes(1);
   });
 });

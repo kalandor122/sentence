@@ -1832,7 +1832,12 @@ export default function App() {
     const current = workspaceRef.current;
     if (!current || ids.length === 0) return;
     const pending = withPendingRevision(current, pendingLiveRevision(current, ids));
-    const next: Workspace = { ...pending, revisions: acceptRevisions(pending.revisions, ids) };
+    // A decided revision is not pending anymore: drop it from the stored model
+    // so accepting or rejecting every change leaves the review state empty.
+    const next: Workspace = {
+      ...pending,
+      revisions: pendingRevisions(acceptRevisions(pending.revisions, ids)),
+    };
     workspaceRef.current = next;
     setWorkspace(next);
     // Reviewing is a decision about an edit, not another edit. Keep the typing
@@ -1870,7 +1875,7 @@ export default function App() {
       (current.comments ?? []).map((thread) => thread.markId),
     );
     if (revisionTimer.current) window.clearTimeout(revisionTimer.current);
-    const next: Workspace = { ...current, document, revisions };
+    const next: Workspace = { ...pending, document, revisions: pendingRevisions(revisions) };
     workspaceRef.current = next;
     setWorkspace(next);
     revisionBaseline.current = document;
@@ -3467,6 +3472,7 @@ export default function App() {
         sectionPageNumbering={currentSectionPageNumbering(editor, workspace.document)}
         sectionStart={currentSectionStart(editor, workspace.document)}
         tracking={tracking}
+        pendingRevisionCount={pendingRevisions(editorRevisions).length}
         editorVersion={editorVersion}
         inspectorOpen={inspectorOpen}
         gitOpen={gitOpen}
@@ -3506,6 +3512,8 @@ export default function App() {
           // from the document and the next keystrokes go nowhere. Hand it back.
           focusWritingSurface();
         }}
+        onAcceptAllRevisions={() => acceptTrackedChanges(activeRevisionIds())}
+        onRejectAllRevisions={() => rejectTrackedChanges(activeRevisionIds())}
         onAddComment={() => setDialog({ kind: "comment" })}
         onOpenGit={() => { setGitOpen(true); setInspectorOpen(false); }}
         onToggleInspector={() => { setInspectorOpen(!inspectorOpen); setGitOpen(false); }}

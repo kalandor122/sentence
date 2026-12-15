@@ -33,12 +33,19 @@ import {
   unrepresentableLatexFeatures,
 } from "./latex";
 import { PARAGRAPH_STYLES, STYLE_LATEX, type ParagraphStyleKey } from "./textStyles";
+import {
+  acceptRevisions,
+  pendingRevisions,
+  rejectRevisions,
+  revisionChanges,
+} from "./revisions";
 import type {
   BreakType,
   DocumentMark,
   DocumentNode,
   JSONValue,
   ProjectSettings,
+  Revision,
   SectionSetup,
   SectionStart,
   SentenceDocument,
@@ -12867,5 +12874,70 @@ describe("bookmarks and internal links (PAR-36)", () => {
         DEFAULT_SETTINGS,
       ),
     ).toBe(plainTex);
+  });
+});
+
+describe("accepting and rejecting all tracked revisions (PAR-63)", () => {
+  const directory = resolve("qa", "fixtures", "PAR-63");
+  const fixture = JSON.parse(
+    readFileSync(resolve(directory, "sentence.json"), "utf8"),
+  ) as { document: SentenceDocument; settings: ProjectSettings };
+  const tex = readFileSync(resolve(directory, "document.tex"), "utf8");
+  // The project stores review.json under .sentence/, which is gitignored; the
+  // fixture keeps the same { comments, revisions } payload beside its model.
+  const review = JSON.parse(
+    readFileSync(resolve(directory, "review.json"), "utf8"),
+  ) as { comments: unknown[]; revisions: Revision[] };
+  const insertedWords = ["zulu", "kilo", "lima", "mike"];
+  const deletedWords = ["delta", "foxtrot"];
+  const preEditDocument = review.revisions[review.revisions.length - 1].beforeDocument!;
+
+  it("keeps the committed PAR-63 fixture in step with the exporter and round-trips it", () => {
+    expect(documentToLatex(fixture.document, fixture.settings)).toBe(tex);
+    expect(latexToDocument(tex, fixture.settings).document).toEqual(fixture.document);
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+    const edits = review.revisions.flatMap(revisionChanges);
+    expect(
+      edits.filter((change) => change.kind === "text" && change.inserted),
+    ).toHaveLength(4);
+    expect(
+      edits.filter((change) => change.kind === "text" && change.removed),
+    ).toHaveLength(2);
+    for (const word of insertedWords) expect(tex).toContain(word);
+    for (const word of deletedWords) expect(tex).not.toMatch(new RegExp(`\\b${word}\\b`));
+    expect(tex).not.toMatch(/revision|Tracked edit|Ada/);
+  });
+
+  it("accepts all revisions into a clean export with none of the rejected text", () => {
+    const pending = pendingRevisions(review.revisions);
+    expect(pending).toHaveLength(6);
+    const accepted = acceptRevisions(review.revisions, pending.map((revision) => revision.id));
+    expect(pendingRevisions(accepted)).toEqual([]);
+
+    const acceptedTex = documentToLatex(fixture.document, fixture.settings);
+    expect(acceptedTex).toBe(tex);
+    for (const word of insertedWords) expect(acceptedTex).toContain(word);
+    for (const word of deletedWords) expect(acceptedTex).not.toMatch(new RegExp(`\\b${word}\\b`));
+    expect(acceptedTex).not.toMatch(/revision|Tracked edit|Ada/);
+    expect(latexToDocument(acceptedTex, fixture.settings).document).toEqual(fixture.document);
+  });
+
+  it("rejecting all revisions restores the pre-edit export byte for byte", () => {
+    const pending = pendingRevisions(review.revisions);
+    const { document: rejected, revisions } = rejectRevisions(
+      fixture.document,
+      review.revisions,
+      pending.map((revision) => revision.id),
+    );
+    expect(pendingRevisions(revisions)).toEqual([]);
+    expect(rejected).toEqual(preEditDocument);
+
+    const preEditTex = documentToLatex(preEditDocument, fixture.settings);
+    const rejectedTex = documentToLatex(rejected, fixture.settings);
+    expect(rejectedTex).toBe(preEditTex);
+    for (const word of deletedWords) expect(rejectedTex).toContain(word);
+    for (const word of insertedWords) expect(rejectedTex).not.toContain(word);
+    expect(rejectedTex).not.toMatch(/revision|Tracked edit|Ada/);
+    expect(latexToDocument(rejectedTex, fixture.settings).document).toEqual(preEditDocument);
   });
 });

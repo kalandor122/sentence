@@ -15,6 +15,7 @@ import {
   Calendar,
   CaseSensitive,
   CaseUpper,
+  CheckCheck,
   ChevronDown,
   Code2,
   Columns2,
@@ -57,6 +58,7 @@ import {
   FileDiff,
   FileText,
   FileType2,
+  XCircle,
 } from "lucide-react";
 import IconButton from "./IconButton";
 import ImageToolbar from "./ImageToolbar";
@@ -137,6 +139,8 @@ interface RibbonProps {
   // there is no boundary to set.
   sectionStart: SectionStart;
   tracking: boolean;
+  /** Pending tracked changes; enables Accept all and Reject all. */
+  pendingRevisionCount: number;
   editorVersion: number;
   inspectorOpen: boolean;
   gitOpen: boolean;
@@ -165,6 +169,8 @@ interface RibbonProps {
   onSectionPageNumberStartChange: (start: number | null) => void;
   onSectionStartChange: (start: SectionStart) => void;
   onToggleTracking: () => void;
+  onAcceptAllRevisions: () => void;
+  onRejectAllRevisions: () => void;
   onAddComment: () => void;
   onOpenGit: () => void;
   onToggleInspector: () => void;
@@ -405,6 +411,7 @@ export default function Ribbon({
   sectionPageNumbering,
   sectionStart,
   tracking,
+  pendingRevisionCount,
   editorVersion,
   inspectorOpen,
   gitOpen,
@@ -433,6 +440,8 @@ export default function Ribbon({
   onSectionPageNumberStartChange,
   onSectionStartChange,
   onToggleTracking,
+  onAcceptAllRevisions,
+  onRejectAllRevisions,
   onAddComment,
   onOpenGit,
   onToggleInspector,
@@ -1541,6 +1550,26 @@ export default function Ribbon({
               >
                 <ChevronDown size={17} />
                 <span>{tracking ? "Tracking on" : "Track changes"}</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || pendingRevisionCount === 0}
+                title="Accept every pending tracked change and keep the current text."
+                onClick={onAcceptAllRevisions}
+              >
+                <CheckCheck size={17} />
+                <span>Accept all</span>
+              </button>
+              <button
+                type="button"
+                className="ribbon-command wide"
+                disabled={disabled || pendingRevisionCount === 0}
+                title="Reject every pending tracked change and restore the pre-edit text."
+                onClick={onRejectAllRevisions}
+              >
+                <XCircle size={17} />
+                <span>Reject all</span>
               </button>
             </RibbonGroup>
             <RibbonGroup label="Spelling">

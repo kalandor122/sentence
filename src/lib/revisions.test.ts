@@ -6,6 +6,7 @@ import {
   applyRejection,
   documentChanges,
   nodeText,
+  pendingRevisions,
   rejectRevisions,
   revisionCardPreview,
   revisionCardPreviews,
@@ -990,6 +991,26 @@ describe("reviewing tracked changes", () => {
     expect(reviewed.every((item) => item.accepted && item.rejected)).toBe(true);
     const latex = documentToLatex(document, DEFAULT_SETTINGS);
     expect(latex).not.toMatch(/revision|accepted|rejected|Ada/);
+  });
+
+  it("rejects a batch newest first without corrupting older snapshots", () => {
+    const base = doc("alpha juliet2 golf");
+    const first = doc("alpha juliet2 INSx0 golf");
+    const second = doc("alpha INSx1 juliet2 INSx0 golf");
+    const third = doc("alpha INSx2 INSx1 juliet2 INSx0 golf");
+    // The diff for the newest insertion is "2 INSx", which also appears inside
+    // "juliet2 INSx0" in the oldest snapshot. Reject All used to undo that
+    // change against every remaining snapshot, rewriting the older revision to
+    // "juliet0" and leaving its insertion behind.
+    const revisions = [
+      revision("r3", second, third),
+      revision("r2", first, second),
+      revision("r1", base, first),
+    ];
+    const { document, revisions: reviewed } = rejectRevisions(third, revisions, ["r3", "r2", "r1"]);
+    expect(documentPlainText(document)).toBe("alpha juliet2 golf");
+    expect(documentToLatex(document, DEFAULT_SETTINGS)).toBe(documentToLatex(base, DEFAULT_SETTINGS));
+    expect(pendingRevisions(reviewed)).toEqual([]);
   });
 
   it("keeps a newer uncommitted edit reviewable when an older revision is rejected", () => {

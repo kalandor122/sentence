@@ -1058,7 +1058,7 @@
       "n": 63,
       "title": "Accept or reject all revisions",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "no export idiom \u2014 the editor applies or discards tracked edits and the .tex equals the accepted text",
       "assertion": "after Accept All the export contains none of the rejected text; after Reject All it equals the pre-edit export",
       "acceptance": "a document with 4 insertions and 2 deletions is clean after accept; reject restores a byte-identical .tex; the revision model is empty",

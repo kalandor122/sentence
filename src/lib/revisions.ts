@@ -881,8 +881,11 @@ export function acceptRevisions(revisions: Revision[], ids: string[]): Revision[
   );
 }
 
-// Process newest first: each rejection rewrites the remaining revisions'
-// snapshots, so older changes must still be locatable in the resulting text.
+// Revisions are stored newest first. Each rejection rewrites the snapshots of
+// newer pending revisions, so their change still describes the resulting text.
+// Older revisions predate the rejected change and keep their snapshots: undoing
+// the change there would match its text inside unrelated words ("2 INS0x" in
+// "juliet2 INS0x0") and corrupt the next rejection in a Reject All.
 export function rejectRevisions(
   document: SentenceDocument,
   revisions: Revision[],
@@ -891,12 +894,15 @@ export function rejectRevisions(
   let nextDocument = document;
   let nextRevisions = revisions;
   for (const id of ids) {
-    const revision = nextRevisions.find((item) => item.id === id);
-    if (!revision || revision.accepted || revision.rejected) continue;
+    const index = nextRevisions.findIndex((item) => item.id === id);
+    if (index < 0) continue;
+    const revision = nextRevisions[index];
+    if (revision.accepted || revision.rejected) continue;
     const { document: undone, changes } = applyRejection(nextDocument, revision);
     nextDocument = undone;
-    nextRevisions = nextRevisions.map((item) => {
+    nextRevisions = nextRevisions.map((item, itemIndex) => {
       if (item.id === id) return { ...item, accepted: true, rejected: true };
+      if (itemIndex > index) return item;
       if (!item.beforeDocument || !item.afterDocument) return item;
       const beforeDocument = undoDocumentChanges(item.beforeDocument, changes);
       const afterDocument = undoDocumentChanges(item.afterDocument, changes);

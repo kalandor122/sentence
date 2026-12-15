@@ -1,0 +1,227 @@
+{
+  "comments": [],
+  "revisions": [
+    {
+      "id": "par63-r6",
+      "author": "Ada",
+      "createdAt": "2026-12-15T00:00:06.000Z",
+      "summary": "Tracked edit",
+      "before": "zulu alpha bravo kilo charlie echo golf lima hotel",
+      "after": "zulu alpha bravo kilo charlie echo golf lima hotel mike",
+      "beforeDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo golf lima hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "afterDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo golf lima hotel mike"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false
+    },
+    {
+      "id": "par63-r5",
+      "author": "Ada",
+      "createdAt": "2026-12-15T00:00:05.000Z",
+      "summary": "Tracked edit",
+      "before": "zulu alpha bravo kilo charlie echo foxtrot golf lima hotel",
+      "after": "zulu alpha bravo kilo charlie echo golf lima hotel",
+      "beforeDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo foxtrot golf lima hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "afterDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo golf lima hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false
+    },
+    {
+      "id": "par63-r4",
+      "author": "Ada",
+      "createdAt": "2026-12-15T00:00:04.000Z",
+      "summary": "Tracked edit",
+      "before": "zulu alpha bravo kilo charlie echo foxtrot golf hotel",
+      "after": "zulu alpha bravo kilo charlie echo foxtrot golf lima hotel",
+      "beforeDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "afterDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo foxtrot golf lima hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false
+    },
+    {
+      "id": "par63-r3",
+      "author": "Ada",
+      "createdAt": "2026-12-15T00:00:03.000Z",
+      "summary": "Tracked edit",
+      "before": "zulu alpha bravo kilo charlie delta echo foxtrot golf hotel",
+      "after": "zulu alpha bravo kilo charlie echo foxtrot golf hotel",
+      "beforeDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie delta echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "afterDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false
+    },
+    {
+      "id": "par63-r2",
+      "author": "Ada",
+      "createdAt": "2026-12-15T00:00:02.000Z",
+      "summary": "Tracked edit",
+      "before": "zulu alpha bravo charlie delta echo foxtrot golf hotel",
+      "after": "zulu alpha bravo kilo charlie delta echo foxtrot golf hotel",
+      "beforeDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo charlie delta echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "afterDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo kilo charlie delta echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false
+    },
+    {
+      "id": "par63-r1",
+      "author": "Ada",
+      "createdAt": "2026-12-15T00:00:01.000Z",
+      "summary": "Tracked edit",
+      "before": "alpha bravo charlie delta echo foxtrot golf hotel",
+      "after": "zulu alpha bravo charlie delta echo foxtrot golf hotel",
+      "beforeDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "alpha bravo charlie delta echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "afterDocument": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "zulu alpha bravo charlie delta echo foxtrot golf hotel"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false
+    }
+  ]
+}
