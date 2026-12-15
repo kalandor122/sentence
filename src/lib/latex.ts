@@ -2045,7 +2045,8 @@ function inlineImageToLatex(
   const src = attribute(node, "path") ?? attribute(node, "src") ?? "";
   const alt = attribute(node, "alt") ?? "";
   const filename = imageSourcePath(src, alt);
-  const options = imageOptions(node, settings, inline, columns) ?? (inline ? "height=1.5em" : null);
+  const sizing = imageOptions(node, settings, inline, columns) ?? (inline ? "height=1.5em" : null);
+  const options = graphicsOptions(node, sizing);
   const image = options
     ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
     : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
@@ -3446,6 +3447,22 @@ function figureWidthFraction(node: DocumentNode): number | null {
   return Number.isFinite(fraction) && fraction > 0 && fraction <= 1 ? fraction : null;
 }
 
+// A picture's rotation in degrees, as graphicx's angle=. Any angle folds into
+// one orientation in (0, 360); zero and a full turn are the upright picture and
+// become null so the exporter writes no angle at all. The model stores a
+// number, but a hand-written source and an HTML reload can hand over a string.
+export function pictureRotation(value: unknown): number | null {
+  const degrees =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : NaN;
+  if (!Number.isFinite(degrees)) return null;
+  const folded = Math.round((((degrees % 360) + 360) % 360) * 1000) / 1000;
+  return folded === 0 || folded === 360 ? null : folded;
+}
+
 function imageOptions(
   node: DocumentNode,
   settings: ProjectSettings,
@@ -3490,6 +3507,16 @@ function imageOptions(
   );
 }
 
+// graphicx rotates a picture about its own origin with angle=; the default
+// origin is kept as the anchor. An upright picture writes no angle option, so
+// the source stays byte-identical to what it was before rotation existed.
+function graphicsOptions(node: DocumentNode, options: string | null): string | null {
+  const rotation = pictureRotation(node.attrs?.rotation);
+  if (rotation === null) return options;
+  const angle = `angle=${rotation}`;
+  return options ? `${options},${angle}` : angle;
+}
+
 function imageToLatex(
   node: DocumentNode,
   settings: ProjectSettings,
@@ -3512,7 +3539,10 @@ function imageToLatex(
     const textWidth = geometry.width - 2 * geometry.margin;
     // wrapfig sets \linewidth to the wrap box, so an image too wide for it is
     // pinned to \linewidth there instead of running over the text beside it.
-    const options = imageOptions(node, settings, false, 0, textWidth * fraction);
+    const options = graphicsOptions(
+      node,
+      imageOptions(node, settings, false, 0, textWidth * fraction),
+    );
     const graphics = options
       ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
       : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
@@ -3526,7 +3556,7 @@ function imageToLatex(
       .filter(Boolean)
       .join("\n");
   }
-  const options = imageOptions(node, settings, false);
+  const options = graphicsOptions(node, imageOptions(node, settings, false));
   const graphics = options
     ? `\\includegraphics[${options}]{${escapeLatexLiteral(filename)}}`
     : `\\includegraphics{${escapeLatexLiteral(filename)}}`;
@@ -5789,6 +5819,7 @@ function parseInline(
         alt = decodeLatexText(altComment[1].trim(), false);
         cursor += altComment[0].length;
       }
+      const rotation = imageRotation(inlineImageMatch[1] ?? "");
       content.push({
         type: "inlineImage",
         attrs: {
@@ -5796,6 +5827,7 @@ function parseInline(
           path: fileName,
           ...(alt ? { alt } : {}),
           ...imageCropAttrs(inlineImageMatch[1] ?? ""),
+          ...(rotation !== null ? { rotation } : {}),
         },
       });
       index = cursor;
@@ -6151,6 +6183,15 @@ function imageCropAttrs(options: string): Record<string, number> {
   };
 }
 
+// The rotation the exporter writes as graphicx's angle=. Its origin stays the
+// default anchor, so nothing else is read; zero and a full turn are upright.
+function imageRotation(options: string): number | null {
+  const match = options.match(
+    /(?:^|,)\s*angle\s*=\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(?=,|$)/,
+  );
+  return match ? pictureRotation(match[1]) : null;
+}
+
 // A figure's caption is the only text LaTeX carries for it, so it doubles as the
 // alt text unless an explicit alt comment says otherwise.
 function figureImageNode(source: string): DocumentNode {
@@ -6174,6 +6215,7 @@ function figureImageNode(source: string): DocumentNode {
     env !== "figure*" &&
     (begin?.[2] ?? "").split(",").some((option) => option.trim() === "H");
   const widthFraction = imageWidthFraction(graphic?.[1] ?? "");
+  const rotation = imageRotation(graphic?.[1] ?? "");
   return {
     type: "image",
     attrs: {
@@ -6188,6 +6230,7 @@ function figureImageNode(source: string): DocumentNode {
       ...(inLine ? { placement: "inline" } : {}),
       ...(widthFraction !== null ? { widthFraction } : {}),
       ...imageCropAttrs(graphic?.[1] ?? ""),
+      ...(rotation !== null ? { rotation } : {}),
     },
   };
 }
@@ -7299,6 +7342,7 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
     const altComment = minipage[1].match(/% Sentence alt: ([^\r\n]*)/);
     // The alt comment is raw text, so it carries no escapes or guards.
     const altText = altComment ? decodeLatexText(altComment[1].trim(), false) : "";
+    const rotation = imageRotation(graphics[1] ?? "");
     return {
       type: "image",
       attrs: {
@@ -7306,6 +7350,7 @@ function tableCellParagraphToNode(paragraph: string): DocumentNode {
         alt: altText || captionText,
         caption: captionText,
         ...imageCropAttrs(graphics[1] ?? ""),
+        ...(rotation !== null ? { rotation } : {}),
       },
     };
   }

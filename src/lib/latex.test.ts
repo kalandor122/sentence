@@ -7381,6 +7381,208 @@ describe("LaTeX generation", () => {
     }
   });
 
+  // PAR-61: a rotated picture carries graphicx's angle=; an upright picture
+  // (0 or a full turn) writes no angle at all.
+  it("writes angle= only for a rotated picture and normalizes a full turn away", () => {
+    const figure = (rotation: number | string | undefined): SentenceDocument => ({
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/probe.png",
+            naturalWidth: 200,
+            naturalHeight: 150,
+            ...(rotation === undefined ? {} : { rotation }),
+          },
+        },
+      ],
+    });
+    // 200 CSS px are 150bp; the angle follows the sizing options.
+    expect(documentToLatex(figure(90), settings)).toContain(
+      "\\includegraphics[width=150.00bp,angle=90]{assets/images/probe.png}",
+    );
+    const upright = documentToLatex(figure(0), settings);
+    expect(upright).not.toContain("angle=");
+    expect(documentToLatex(figure(360), settings)).toBe(upright);
+    expect(documentToLatex(figure(undefined), settings)).toBe(upright);
+    // A string from an HTML reload and a negative or over-turned angle fold to
+    // the same orientation.
+    expect(documentToLatex(figure("90"), settings)).toContain("angle=90");
+    expect(documentToLatex(figure(-90), settings)).toContain("angle=270");
+    expect(documentToLatex(figure(450), settings)).toContain("angle=90");
+    // Without a size the option clause is exactly the idiom.
+    const bare: SentenceDocument = {
+      type: "doc",
+      content: [{ type: "image", attrs: { src: "figure.pdf", alt: "figure", rotation: 90 } }],
+    };
+    expect(documentToLatex(bare, settings)).toContain("\\includegraphics[angle=90]{figure.pdf}");
+  });
+
+  it("round-trips a rotated picture's angle and drops a full turn", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/probe.png",
+            src: "assets/images/probe.png",
+            alt: "probe",
+            naturalWidth: 200,
+            naturalHeight: 150,
+            caption: "Rotated probe",
+            rotation: 90,
+          },
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("angle=90");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS);
+    const image = parsed.document.content?.[0];
+    expect(image?.attrs).toMatchObject({
+      src: "assets/images/probe.png",
+      caption: "Rotated probe",
+      rotation: 90,
+    });
+    const restored = restoreImageSources(parsed.document, document);
+    expect(documentToLatex(restored, settings)).toBe(latex);
+
+    // 0 and 360 in the source are the upright picture: no rotation survives
+    // and the export writes no angle option.
+    const figureSource = (options: string) =>
+      [
+        "\\documentclass{article}",
+        "\\begin{document}",
+        "\\begin{figure}[htbp]",
+        "\\centering",
+        options
+          ? `\\includegraphics[${options}]{assets/images/probe.png}`
+          : "\\includegraphics{assets/images/probe.png}",
+        "\\end{figure}",
+        "\\end{document}",
+        "",
+      ].join("\n");
+    for (const angle of ["0", "360"]) {
+      const parsedUpright = latexToDocument(
+        figureSource(`width=0.5\\textwidth,angle=${angle}`),
+        DEFAULT_SETTINGS,
+      ).document;
+      expect(parsedUpright.content?.[0]?.attrs?.rotation).toBeUndefined();
+      expect(documentToLatex(parsedUpright, DEFAULT_SETTINGS)).not.toContain("angle=");
+      expect(documentToLatex(parsedUpright, DEFAULT_SETTINGS)).toBe(
+        documentToLatex(
+          latexToDocument(figureSource("width=0.5\\textwidth"), DEFAULT_SETTINGS).document,
+          DEFAULT_SETTINGS,
+        ),
+      );
+    }
+    // A plus sign and scientific notation are the same numeric angle; a token
+    // with trailing letters is not a number the exporter wrote.
+    const parsedAngle = (options: string) =>
+      latexToDocument(figureSource(options), DEFAULT_SETTINGS).document.content?.[0]?.attrs
+        ?.rotation;
+    expect(parsedAngle("angle=+90")).toBe(90);
+    expect(parsedAngle("angle=1e2")).toBe(100);
+    expect(parsedAngle("angle=90deg")).toBeUndefined();
+  });
+
+  it("rotates an inline picture inside a paragraph and keeps it on round-trip", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Before " },
+            {
+              type: "inlineImage",
+              attrs: { path: "assets/images/icon.png", alt: "icon", rotation: 180 },
+            },
+          ],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, settings);
+    expect(latex).toContain("\\includegraphics[height=1.5em,angle=180]{assets/images/icon.png}");
+    const parsed = latexToDocument(latex, DEFAULT_SETTINGS).document.content?.[0];
+    const inline = parsed?.content?.find((child) => child.type === "inlineImage");
+    expect(inline?.attrs).toMatchObject({ src: "assets/images/icon.png", rotation: 180 });
+  });
+
+  it("rotates a wrapped picture and a captioned cell picture on round-trip", () => {
+    const wrapped: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "image",
+          attrs: {
+            path: "assets/images/probe.png",
+            src: "assets/images/probe.png",
+            alt: "probe",
+            naturalWidth: 200,
+            naturalHeight: 150,
+            caption: "Probe caption",
+            wrap: "left",
+            wrapWidth: 0.5,
+            rotation: 270,
+          },
+        },
+      ],
+    };
+    const wrappedLatex = documentToLatex(wrapped, settings);
+    expect(wrappedLatex).toContain("\\begin{wrapfigure}{l}{0.5\\textwidth}");
+    expect(wrappedLatex).toContain("angle=270");
+    const wrappedParsed = latexToDocument(wrappedLatex, DEFAULT_SETTINGS);
+    expect(wrappedParsed.document.content?.[0]?.attrs).toMatchObject({
+      rotation: 270,
+      wrap: "left",
+      wrapWidth: 0.5,
+    });
+    const wrappedRestored = restoreImageSources(wrappedParsed.document, wrapped);
+    expect(documentToLatex(wrappedRestored, settings)).toBe(wrappedLatex);
+
+    const cell: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [
+                {
+                  type: "tableCell",
+                  content: [
+                    {
+                      type: "image",
+                      attrs: {
+                        src: "assets/images/cell.png",
+                        alt: "cell image",
+                        caption: "CELL CAPTION",
+                        rotation: 90,
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const cellLatex = documentToLatex(cell, settings);
+    expect(cellLatex).toContain("\\includegraphics[angle=90]{assets/images/cell.png}");
+    const cellParsed = latexToDocument(cellLatex, settings).document;
+    const cellImage = cellParsed.content?.[0]?.content?.[0]?.content?.[0]?.content?.[0];
+    expect(cellImage?.attrs).toMatchObject({
+      src: "assets/images/cell.png",
+      rotation: 90,
+    });
+    expect(documentToLatex(cellParsed, settings)).toBe(cellLatex);
+  });
+
   it("keeps an inline image inside a heading and its title intact", () => {
     const document: SentenceDocument = {
       type: "doc",

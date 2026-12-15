@@ -440,6 +440,24 @@ describe("ProjectImage", () => {
     editor.destroy();
     reloaded.destroy();
   });
+
+  it("keeps a picture's rotation through an HTML reload", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, ProjectImage],
+      content: {
+        type: "doc",
+        content: [{ type: "image", attrs: { src: "assets/plot.png", rotation: 90 } }],
+      },
+    });
+    const html = editor.getHTML();
+    expect(html).toContain('data-figure-rotation="90"');
+
+    const reloaded = new Editor({ extensions: [StarterKit, ProjectImage], content: html });
+    const image = reloaded.getJSON().content?.[0];
+    expect(image?.attrs?.rotation).toBe(90);
+    editor.destroy();
+    reloaded.destroy();
+  });
 });
 
 describe("Footnote", () => {

@@ -1,6 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useState } from "react";
-import { WRAP_WIDTHS } from "../lib/latex";
+import { pictureRotation, WRAP_WIDTHS } from "../lib/latex";
 import type { ProjectSettings } from "../lib/types";
 
 interface ImageToolbarProps {
@@ -44,6 +44,15 @@ function cropNumber(value: unknown): number {
     typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
+
+// Rotation choices in degrees, matching graphicx's angle=. 90° turns a
+// landscape picture portrait; 0° is the upright default and writes nothing.
+const FIGURE_ROTATIONS = [
+  { value: 0, label: "0°" },
+  { value: 90, label: "90°" },
+  { value: 180, label: "180°" },
+  { value: 270, label: "270°" },
+];
 
 // The stored fraction is a number the exporter reads; a source import or an
 // HTML paste can hand the editor a string, so both are understood.
@@ -147,6 +156,16 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
           ...FIGURE_WIDTHS.slice(1),
         ]
       : FIGURE_WIDTHS;
+  const rotation = pictureRotation(attributes.rotation) ?? 0;
+  // A hand-written source can carry an angle the presets do not cover; show it
+  // as its own option instead of snapping the picture back upright.
+  const rotationChoices = FIGURE_ROTATIONS.some((choice) => choice.value === rotation)
+    ? FIGURE_ROTATIONS
+    : [
+        FIGURE_ROTATIONS[0],
+        { value: rotation, label: `${rotation}°` },
+        ...FIGURE_ROTATIONS.slice(1),
+      ];
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Image tools">
@@ -185,6 +204,24 @@ export default function ImageToolbar({ editor, columns }: ImageToolbarProps) {
             }
           >
             {widthChoices.map((choice) => (
+              <option key={choice.value} value={choice.value}>{choice.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="table-toolbar-caption">
+          Rotation
+          <select
+            className="ribbon-select size-select"
+            aria-label="Picture rotation"
+            title="Turns the picture in the compiled PDF. 90° turns landscape pictures portrait."
+            value={rotation}
+            onChange={(event) =>
+              editor.commands.updateAttributes("image", {
+                rotation: pictureRotation(event.target.value),
+              })
+            }
+          >
+            {rotationChoices.map((choice) => (
               <option key={choice.value} value={choice.value}>{choice.label}</option>
             ))}
           </select>

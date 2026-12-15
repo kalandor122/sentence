@@ -4,6 +4,7 @@ import type { DOMOutputSpec, Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { formatDateField } from "../lib/dateField";
+import { pictureRotation } from "../lib/latex";
 import type { ProjectSettings } from "../lib/types";
 import { endnoteNodeView, footnoteNodeView } from "./Footnote";
 import { katexNodeView } from "./KatexMath";
@@ -281,6 +282,17 @@ export const ProjectImage = Image.extend({
         parseHTML: (element) => cropAttribute(element, "data-crop-bottom"),
         renderHTML: (attributes) =>
           attributes.cropBottom ? { "data-crop-bottom": String(attributes.cropBottom) } : {},
+      },
+      // How far the picture turns in the PDF, in degrees, written as graphicx's
+      // angle=. An upright picture stores null and renders no attribute.
+      rotation: {
+        default: null,
+        parseHTML: (element) =>
+          pictureRotation(element.getAttribute("data-figure-rotation")),
+        renderHTML: (attributes) => {
+          const rotation = pictureRotation(attributes.rotation);
+          return rotation === null ? {} : { "data-figure-rotation": String(rotation) };
+        },
       },
     };
   },

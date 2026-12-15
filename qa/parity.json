@@ -1022,7 +1022,7 @@
       "n": 61,
       "title": "Picture rotation",
       "batch": "R7",
-      "status": "open",
+      "status": "done",
       "idiom": "\\includegraphics[angle=90]{\u2026} with origin kept for the anchor",
       "assertion": "angle only when rotated; 0 or 360 emit nothing",
       "acceptance": "a 90\u00b0 picture renders landscape with its bounding box swapped; round-trip keeps the angle",
