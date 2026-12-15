@@ -412,6 +412,13 @@ export interface ProjectSettings {
    */
   styles?: Partial<Record<EditableParagraphStyle, ParagraphStyleDefinition>>;
   spellcheck: boolean;
+  /**
+   * Editor zoom view state. "pageWidth" fits the sheet to the pane width,
+   * "wholePage" fits one page in the pane, and "custom" uses `percent`
+   * (100 = actual size). Absent means custom 100%. It stays in sentence.json
+   * and never affects the exported LaTeX.
+   */
+  zoom?: ZoomSetting;
   // Preamble lines the visual model does not own (packages, macro and
   // environment definitions typed in the LaTeX source). Kept verbatim so a
   // source round trip neither drops them nor has to understand them.
@@ -557,3 +564,12 @@ export interface GitHubPollResult {
 
 export type EditorMode = "visual" | "source" | "split";
 export type RibbonTab = "File" | "Home" | "Insert" | "Layout" | "References" | "Review" | "Paper" | "View" | "Git";
+
+/** How the editor scales the page sheet; view state only, never exported. */
+export type ZoomMode = "pageWidth" | "wholePage" | "custom";
+
+export interface ZoomSetting {
+  mode: ZoomMode;
+  /** Zoom percentage for custom mode; 100 is actual size. */
+  percent: number;
+}

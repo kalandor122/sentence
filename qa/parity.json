@@ -1132,7 +1132,7 @@
       "n": 67,
       "title": "Zoom presets",
       "batch": "R8",
-      "status": "open",
+      "status": "done",
       "idiom": "none \u2014 view state only",
       "assertion": "export byte-identical at every zoom level",
       "acceptance": "page width, whole page, 100% and a custom zoom render the sheet at the expected scale and the caret stays aligned with the text",

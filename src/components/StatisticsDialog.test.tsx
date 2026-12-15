@@ -64,8 +64,10 @@ describe("Word Count dialog (PAR-65)", () => {
             branch="main"
             tracking={false}
             zoom={100}
+            zoomSetting={{ mode: "custom", percent: 100 }}
             compileState="idle"
             onZoomChange={() => {}}
+            onZoomStep={() => {}}
             onModeChange={() => {}}
             onOpenWordCount={() => setOpen(true)}
           />

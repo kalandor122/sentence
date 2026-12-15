@@ -1077,6 +1077,11 @@ button:disabled {
   padding: 0 6px;
 }
 
+.zoom-field input {
+  width: 6ch;
+  padding: 0 0.55em;
+}
+
 .compile-button {
   display: inline-flex;
   align-items: center;
@@ -4173,6 +4178,41 @@ button:disabled {
 
 .zoom-control button:hover {
   background: #e2dfd8;
+}
+
+.zoom-control input,
+.zoom-control select {
+  height: 2em;
+  padding: 0 0.45em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-size: 9px;
+  user-select: text;
+}
+
+.zoom-control input {
+  width: 4.5ch;
+  padding: 0 0.25em;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.zoom-control input::-webkit-inner-spin-button,
+.zoom-control input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.zoom-percent {
+  color: var(--muted);
+}
+
+.zoom-preset {
+  max-width: 11ch;
+  padding: 0 0.25em;
 }
 
 .toast {

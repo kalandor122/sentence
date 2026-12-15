@@ -13,8 +13,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type Dispatch,
-  type SetStateAction,
 } from "react";
 import {
   Bookmark,
@@ -68,8 +66,6 @@ import {
   pageRowShifts,
   scrollLeftForCaret,
   scrollLeftForZoom,
-  scrollTopForFit,
-  scrollTopForFitPoint,
   scrollTopForZoom,
   scrollTopForZoomPoint,
   scrollportWidth,
@@ -91,12 +87,14 @@ import { setGeneratedToc, setTocDocumentClass, setTocTitle } from "./TocBlock";
 import { commentAnchors } from "../lib/comments";
 import { titleHeadingIndex } from "../lib/latex";
 import { pageColorCss } from "../lib/pageColor";
+import { normalizeZoomSetting, resolveZoomScale } from "../lib/zoom";
 import type {
   CommentThread,
   ProjectSettings,
   Revision,
   SectionSetup,
   SentenceDocument,
+  ZoomSetting,
 } from "../lib/types";
 
 // Inline atoms that have no in-place text: clicking one selects the whole node,
@@ -115,8 +113,11 @@ interface EditorSurfaceProps {
   commentReveal: number;
   revisions: Revision[];
   editable?: boolean;
-  zoom: number;
-  onZoomChange: Dispatch<SetStateAction<number>>;
+  zoom: ZoomSetting;
+  onZoomStep: (delta: number) => void;
+  // Reports the effective percentage (page width and whole page depend on the
+  // pane) so the status bar and custom field can show it.
+  onZoomResolved?: (percent: number) => void;
   // removedComments carries the comment marks a history step removed from the
   // document, so their threads can go with the highlight.
   onUpdate: (document: SentenceDocument, removedComments?: string[]) => void;
@@ -142,10 +143,6 @@ interface EditorSurfaceProps {
   onEditDateField: (format: string, position: number) => void;
   onPageCountChange: (pages: number) => void;
 }
-
-// Breathing room left on each side of a page that had to be scaled down to fit
-// the pane, matching the sheet gutter in the stylesheet.
-const PAPER_GUTTER = 52;
 
 // Tab is focus navigation, so outside lists it leaves the page instead of
 // editing the manuscript. Lists still nest, tables keep their own cell walk and
@@ -494,7 +491,8 @@ export default function EditorSurface({
   revisions,
   editable = true,
   zoom,
-  onZoomChange,
+  onZoomStep,
+  onZoomResolved,
   onUpdate,
   onTitleChange,
   onReady,
@@ -653,118 +651,60 @@ export default function EditorSurface({
     scrollTopRef.current = scrollRef.current.scrollTop;
     scrollLeftRef.current = scrollRef.current.scrollLeft;
   }
-  const previousZoomRef = useRef(zoom);
-  const fitScaleRef = useRef<number | null>(null);
   const [pageCount, setPageCount] = useState(1);
+  const [paneMetrics, setPaneMetrics] = useState<{ width: number; height: number } | null>(null);
   const geometry = pageGeometry(settings);
   const typeset = typesetMetrics(settings);
+  const zoomSetting = normalizeZoomSetting(zoom);
+  const zoomScale = resolveZoomScale(zoomSetting, {
+    availableWidth: paneMetrics?.width ?? geometry.width,
+    availableHeight: paneMetrics?.height ?? geometry.height,
+    paperWidth: geometry.width,
+    paperHeight: geometry.height,
+  });
+  const previousScaleRef = useRef(zoomScale);
+  const onZoomStepRef = useRef(onZoomStep);
+  onZoomStepRef.current = onZoomStep;
+  const onZoomResolvedRef = useRef(onZoomResolved);
+  onZoomResolvedRef.current = onZoomResolved;
 
-  // A page is laid out at its real paper width and only scaled down when the
-  // pane is narrower, so opening Split or the inspector never reflows the text
-  // or moves the page boundaries. That scale defines the scroll range just like
-  // the zoom does, so it has to move the scroll offsets with it: otherwise
-  // closing a side panel at the end of a long document leaves the viewport
-  // thousands of pixels away from the page the reader was on.
+  // The sheet is scaled around its top centre, and the page-width and
+  // whole-page presets depend on the pane's content box. Keep those dimensions
+  // in state so a preset recomputes on resize; the sheet stays at its real
+  // paper width and is only transformed, so opening a side panel never reflows
+  // the text or moves the page boundaries.
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    fitScaleRef.current = null;
-    const fit = () => {
+    const measure = () => {
       const styles = getComputedStyle(scroller);
       const paddingLeft = parseFloat(styles.paddingLeft) || 0;
       const paddingRight = parseFloat(styles.paddingRight) || 0;
       const paddingTop = parseFloat(styles.paddingTop) || 0;
       const paddingBottom = parseFloat(styles.paddingBottom) || 0;
-      const available = scroller.clientWidth - paddingLeft - paddingRight - PAPER_GUTTER;
-      if (available <= 0) return;
-      const scale = Math.min(1, available / geometry.width);
-      const previous = fitScaleRef.current;
-      fitScaleRef.current = scale;
-      if (previous === null || previous === scale) {
-        scroller.style.setProperty("--paper-fit-scale", String(scale));
-        // The pane can change width without changing the fit scale (opening the
-        // inspector, for example). The stage keeps the inline size reserved by
-        // the last zoom, so it has to follow the pane even on this path: a stage
-        // left at the old width holds a scroll range wider than the page and
-        // lets a page that fits the pane sit partly outside it.
-        reserveSheetInStage(scroller);
-        return;
-      }
-      // Capture the offsets before the sheet is rescaled, then hold the
-      // document point at the top of the viewport and clamp both offsets to the
-      // new, scaled sheet so the range can never extend past the page.
-      const scrollTop = scroller.scrollTop;
-      const scrollLeft = scroller.scrollLeft;
-      // A wider pane grows the sheet below the reader, so capture the caret's
-      // screen position before the rescale. Focus outside the page (a dialog,
-      // the source pane, the toolbar) leaves nothing to hold and keeps the
-      // top-of-viewport anchor.
-      const caretBefore = caretScreenBox(scroller);
-      const caretTop = caretBefore
-        ? caretBefore.rect.top - scroller.getBoundingClientRect().top
-        : null;
-      const caretVisibleBefore =
-        caretTop !== null &&
-        caretTop + (caretBefore?.rect.height ?? 0) > 0 &&
-        caretTop < scroller.clientHeight;
-      scroller.style.setProperty("--paper-fit-scale", String(scale));
-      reserveSheetInStage(scroller);
-      const bounds = scroller.getBoundingClientRect();
-      const sheet = scroller.querySelector<HTMLElement>(".paper-sheet");
-      const sheetBox = sheet?.getBoundingClientRect();
-      const maxScrollTop = sheetBox
-        ? sheetScrollMax(
-            sheetBox.bottom - bounds.top + scroller.scrollTop,
-            paddingBottom,
-            scroller.clientHeight,
-          )
-        : scroller.scrollHeight - scroller.clientHeight;
-      const maxScrollLeft = sheetBox
-        ? sheetScrollMax(
-            sheetBox.right - bounds.left + scroller.scrollLeft,
-            paddingRight,
-            scrollportWidth(scroller.clientWidth, scroller.offsetWidth),
-          )
-        : scroller.scrollWidth - scrollportWidth(scroller.clientWidth, scroller.offsetWidth);
-      scroller.scrollTop = scrollTopForFit(
-        scrollTop,
-        paddingTop,
-        previous,
-        scale,
-        maxScrollTop,
+      const width = Math.max(1, scroller.clientWidth - paddingLeft - paddingRight);
+      const height = Math.max(1, scroller.clientHeight - paddingTop - paddingBottom);
+      setPaneMetrics((previous) =>
+        previous &&
+        Math.abs(previous.width - width) < 0.5 &&
+        Math.abs(previous.height - height) < 0.5
+          ? previous
+          : { width, height },
       );
-      // The top anchor can push the line being edited past the foot of the
-      // viewport when the pane grows. When that line was on screen before the
-      // rescale, hold its old screen position instead, so resizing never leaves
-      // the reader typing at a caret they cannot see. A scale of 1 keeps the
-      // measured line in the rescaled sheet's pixels, the unit the fit
-      // correction works in.
-      const caret = caretTop === null ? null : caretDocumentBox(scroller, paddingTop, 1);
-      const caretScreen = caret ? paddingTop + caret.top - scroller.scrollTop : 0;
-      if (
-        caret &&
-        caretVisibleBefore &&
-        caretTop !== null &&
-        (caretScreen < 0 || caretScreen + caret.height > scroller.clientHeight)
-      ) {
-        scroller.scrollTop = scrollTopForFitPoint(
-          caret.top,
-          caretTop,
-          paddingTop,
-          scroller.clientHeight,
-          maxScrollTop,
-          caret.height,
-        );
-      }
-      scroller.scrollLeft = scrollLeftForZoom(scrollLeft, previous, scale, maxScrollLeft);
+      reserveSheetInStage(scroller);
+      clampScrollToSheet(scroller);
       scrollTopRef.current = scroller.scrollTop;
       scrollLeftRef.current = scroller.scrollLeft;
     };
-    fit();
-    const observer = new ResizeObserver(fit);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [geometry.width]);
+  }, []);
+
+  useEffect(() => {
+    onZoomResolvedRef.current?.(zoomScale * 100);
+  }, [zoomScale]);
 
   // Scaling happens around the top of the sheet, so the scroll position has to
   // be rescaled with it: otherwise zooming out at the end leaves the viewport
@@ -773,12 +713,10 @@ export default function EditorSurface({
   // the same way instead of snapping back to the left edge.
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
-    const previousZoom = previousZoomRef.current;
-    previousZoomRef.current = zoom;
-    if (!scroller || previousZoom === zoom) return;
-    // The zoom prop is a percentage; the scroll helpers work in scale factors.
-    const previousScale = previousZoom / 100;
-    const scale = zoom / 100;
+    const previousScale = previousScaleRef.current;
+    previousScaleRef.current = zoomScale;
+    if (!scroller || previousScale === zoomScale) return;
+    const scale = zoomScale;
     const styles = getComputedStyle(scroller);
     const paddingTop = parseFloat(styles.paddingTop) || 0;
     const paddingRight = parseFloat(styles.paddingRight) || 0;
@@ -918,7 +856,7 @@ export default function EditorSurface({
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [zoom]);
+  }, [zoomScale]);
 
   // Pagination updates the page count after the last zoom correction, and the
   // stage reserves the sheet from that count. Follow the new page in the same
@@ -952,11 +890,11 @@ export default function EditorSurface({
       const step = event.deltaY < 0 ? 10 : -10;
       // Step from the latest state so a burst of wheel events cannot stack
       // against the zoom value of an older render.
-      onZoomChange((current) => Math.max(70, Math.min(150, current + step)));
+      onZoomStepRef.current(step);
     };
     scroller.addEventListener("wheel", onWheel, { passive: false });
     return () => scroller.removeEventListener("wheel", onWheel);
-  }, [onZoomChange]);
+  }, []);
 
   const editor = useEditor({
     extensions: [
@@ -1534,12 +1472,13 @@ export default function EditorSurface({
       const rows = Array.from(table.querySelectorAll("tr")) as HTMLElement[];
       if (rows.length === 0) return false;
       const sheetRect = sheet.getBoundingClientRect();
+      const scale = sheet.offsetHeight ? sheetRect.height / sheet.offsetHeight : 1;
       const planned = pageRowShifts(
         rows.map((row) => {
           const rect = row.getBoundingClientRect();
           return {
-            top: (rect.top - sheetRect.top) / zoom,
-            bottom: (rect.bottom - sheetRect.top) / zoom,
+            top: (rect.top - sheetRect.top) / scale,
+            bottom: (rect.bottom - sheetRect.top) / scale,
           };
         }),
         geometry,
@@ -1891,7 +1830,7 @@ export default function EditorSurface({
   // in one commit means a zoom change can never update the transform without
   // also updating the scrollable range it has to be clamped against.
   const paperStyle = {
-    "--editor-zoom": zoom / 100,
+    "--editor-zoom": zoomScale,
     // Every page is tinted because the sheet paints one background behind all
     // page heights; the default token is the white --paper itself.
     "--paper-background": pageColorCss(settings.pageColor),

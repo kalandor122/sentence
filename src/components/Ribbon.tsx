@@ -93,6 +93,7 @@ import type {
   ProjectSettings,
   RibbonTab,
   SectionStart,
+  ZoomSetting,
 } from "../lib/types";
 import {
   HIGHLIGHT_COLORS,
@@ -104,6 +105,7 @@ import {
   type TextColorOption,
 } from "../lib/textStyles";
 import { nextTabIndex } from "../lib/tabKeys";
+import { MAX_ZOOM_PERCENT, MIN_ZOOM_PERCENT, clampZoomPercent } from "../lib/zoom";
 
 const TABS: RibbonTab[] = ["File", "Home", "Insert", "Layout", "References", "Review", "Paper", "View", "Git"];
 
@@ -129,11 +131,71 @@ const WATERMARK_COLORS: { value: ProjectSettings["watermarkColor"]; label: strin
   { value: "black", label: "Black" },
 ];
 
+function ZoomCustomInput({
+  percent,
+  onZoomChange,
+}: {
+  percent: number;
+  onZoomChange?: (setting: ZoomSetting) => void;
+}) {
+  const rounded = Math.round(percent);
+  const [draft, setDraft] = useState(String(rounded));
+  useEffect(() => {
+    setDraft(String(rounded));
+  }, [rounded]);
+  return (
+    <label className="ribbon-field zoom-field">
+      <span>Custom %</span>
+      <input
+        type="number"
+        aria-label="Custom zoom percentage"
+        title="Custom zoom percentage"
+        min={MIN_ZOOM_PERCENT}
+        max={MAX_ZOOM_PERCENT}
+        step={1}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          const value = Number(event.target.value);
+          if (
+            event.target.value.trim() !== "" &&
+            Number.isFinite(value) &&
+            value >= MIN_ZOOM_PERCENT &&
+            value <= MAX_ZOOM_PERCENT
+          ) {
+            onZoomChange?.({ mode: "custom", percent: clampZoomPercent(value) });
+          }
+        }}
+        onBlur={(event) => {
+          const raw = event.target.value.trim();
+          const value = Number(raw);
+          if (raw !== "" && Number.isFinite(value) && raw !== String(rounded)) {
+            onZoomChange?.({ mode: "custom", percent: clampZoomPercent(value) });
+          } else {
+            setDraft(String(rounded));
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+          if (event.key === "Escape") {
+            event.currentTarget.value = String(rounded);
+            setDraft(String(rounded));
+            event.currentTarget.blur();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
 interface RibbonProps {
   editor: Editor | null;
   activeTab: RibbonTab;
   mode: EditorMode;
   settings: ProjectSettings;
+  // Effective zoom percentage reported by the editor, and the view setting.
+  zoom?: number;
+  zoomSetting?: ZoomSetting;
   // Margins of the section that holds the caret; the document-wide setting
   // when the document has no section breaks.
   sectionMargins: ProjectSettings["margins"];
@@ -152,6 +214,7 @@ interface RibbonProps {
   onTabChange: (tab: RibbonTab) => void;
   onModeChange: (mode: EditorMode) => void;
   onSettingsChange: (patch: Partial<ProjectSettings>) => void;
+  onZoomChange?: (setting: ZoomSetting) => void;
   onInsertImage: () => void;
   onInsertIncludeFile: () => void;
   onInsertMath: (display: boolean) => void;
@@ -413,6 +476,8 @@ export default function Ribbon({
   activeTab,
   mode,
   settings,
+  zoom,
+  zoomSetting,
   sectionMargins,
   sectionPageNumbering,
   sectionStart,
@@ -424,6 +489,7 @@ export default function Ribbon({
   onTabChange,
   onModeChange,
   onSettingsChange,
+  onZoomChange,
   onInsertImage,
   onInsertIncludeFile,
   onInsertMath,
@@ -1697,6 +1763,46 @@ export default function Ribbon({
               <IconButton label="Git history" active={gitOpen} onClick={onOpenGit}>
                 <GitBranch size={18} />
               </IconButton>
+            </RibbonGroup>
+            <RibbonGroup label="Zoom">
+              <button
+                type="button"
+                className={`ribbon-command ${zoomSetting?.mode === "pageWidth" ? "active" : ""}`}
+                aria-pressed={zoomSetting?.mode === "pageWidth"}
+                title="Fit page width to the pane"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  onZoomChange?.({ mode: "pageWidth", percent: zoomSetting?.percent ?? 100 })
+                }
+              >
+                Page width
+              </button>
+              <button
+                type="button"
+                className={`ribbon-command ${zoomSetting?.mode === "wholePage" ? "active" : ""}`}
+                aria-pressed={zoomSetting?.mode === "wholePage"}
+                title="Fit a whole page in the pane"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  onZoomChange?.({ mode: "wholePage", percent: zoomSetting?.percent ?? 100 })
+                }
+              >
+                Whole page
+              </button>
+              <button
+                type="button"
+                className={`ribbon-command ${zoomSetting?.mode === "custom" && zoomSetting.percent === 100 ? "active" : ""}`}
+                aria-pressed={zoomSetting?.mode === "custom" && zoomSetting.percent === 100}
+                title="Actual size (Ctrl+0)"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onZoomChange?.({ mode: "custom", percent: 100 })}
+              >
+                100%
+              </button>
+              <ZoomCustomInput
+                percent={zoom ?? zoomSetting?.percent ?? 100}
+                onZoomChange={onZoomChange}
+              />
             </RibbonGroup>
             <RibbonGroup label="Output">
               <button type="button" className="ribbon-command wide" onClick={onCompile}>

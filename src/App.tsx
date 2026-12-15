@@ -158,7 +158,15 @@ import type {
   SectionSetup,
   SectionStart,
   SentenceDocument,
+  ZoomSetting,
 } from "./lib/types";
+import {
+  DEFAULT_ZOOM_SETTING,
+  clampZoomPercent,
+  normalizeZoomSetting,
+  sameZoomSetting,
+  zoomSettingOf,
+} from "./lib/zoom";
 
 const EditorSurface = lazy(() => import("./editor/EditorSurface"));
 
@@ -861,7 +869,17 @@ export default function App() {
   // True while the preview column shows the out-of-band comparison PDF rather
   // than the clean build, so the pane does not offer the clean export.
   const [previewComparison, setPreviewComparison] = useState(false);
-  const [zoom, setZoom] = useState(100);
+  // The editor reports the effective percentage because Page width and Whole
+  // page depend on the pane size. The chosen preset/custom value itself lives
+  // in workspace.settings.zoom, so it stays in sentence.json but never in the
+  // exported LaTeX.
+  const [effectiveZoom, setEffectiveZoom] = useState(100);
+  const effectiveZoomRef = useRef(100);
+  const reportEffectiveZoom = useCallback((percent: number) => {
+    effectiveZoomRef.current = percent;
+    setEffectiveZoom(percent);
+  }, []);
+  const zoomSetting = workspace ? zoomSettingOf(workspace.settings) : DEFAULT_ZOOM_SETTING;
   const [dirty, setDirty] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving" | "error">("saved");
   const [compiling, setCompiling] = useState(false);
@@ -1126,6 +1144,35 @@ export default function App() {
     if (isDesktop && path && tabsRef.current.some((tab) => tab.path === path && !tab.dirty)) {
       setTabs(tabsRef.current.map((tab) => tab.path === path ? { ...tab, dirty: true } : tab));
     }
+  };
+
+  // Zoom is view state: update sentence.json's settings without regenerating
+  // the source, so a hand-written draft or a source view is never disturbed by
+  // a zoom change. The exported LaTeX is unaffected at every zoom level.
+  const applyZoomChange = (change: ZoomSetting | ((current: ZoomSetting) => ZoomSetting)) => {
+    const current = workspaceRef.current;
+    if (!current) return;
+    const previous = zoomSettingOf(current.settings);
+    const next = normalizeZoomSetting(
+      typeof change === "function" ? change(previous) : change,
+    );
+    if (sameZoomSetting(previous, next)) return;
+    const nextWorkspace: Workspace = {
+      ...current,
+      settings: { ...current.settings, zoom: next },
+    };
+    workspaceRef.current = nextWorkspace;
+    setWorkspace(nextWorkspace);
+    markDirty();
+  };
+
+  const stepZoom = (delta: number) => {
+    applyZoomChange((current) => ({
+      mode: "custom",
+      percent: clampZoomPercent(
+        Math.round(current.mode === "custom" ? current.percent : effectiveZoomRef.current) + delta,
+      ),
+    }));
   };
 
   // A visual edit made after the draft started makes the draft older than the
@@ -3359,10 +3406,10 @@ export default function App() {
               : null;
         if (step !== null) {
           event.preventDefault();
-          setZoom((current) => Math.max(70, Math.min(150, current + step)));
+          stepZoom(step);
         } else if (pressedDigit("0")) {
           event.preventDefault();
-          setZoom(100);
+          applyZoomChange({ mode: "custom", percent: 100 });
         }
       }
       if (mod && event.key.toLowerCase() === "s") {
@@ -3514,6 +3561,8 @@ export default function App() {
         activeTab={ribbonTab}
         mode={mode}
         settings={workspace.settings}
+        zoom={effectiveZoom}
+        zoomSetting={zoomSetting}
         sectionMargins={currentSectionMargins(editor, workspace.document, workspace.settings)}
         sectionPageNumbering={currentSectionPageNumbering(editor, workspace.document)}
         sectionStart={currentSectionStart(editor, workspace.document)}
@@ -3525,6 +3574,7 @@ export default function App() {
         onTabChange={setRibbonTab}
         onModeChange={handleModeChange}
         onSettingsChange={handleSettingsChange}
+        onZoomChange={applyZoomChange}
         onInsertImage={() => imageInput.current?.click()}
         onInsertIncludeFile={() => void openIncludeFileDialog()}
         onInsertMath={(display) =>
@@ -3733,8 +3783,9 @@ export default function App() {
                     commentReveal={commentReveal}
                     revisions={editorRevisions}
                     editable
-                    zoom={zoom}
-                    onZoomChange={setZoom}
+                    zoom={zoomSetting}
+                    onZoomStep={stepZoom}
+                    onZoomResolved={reportEffectiveZoom}
                     onUpdate={handleDocumentUpdate}
                     onTitleChange={(title) => handleSettingsChange({ title })}
                     onReady={setEditor}
@@ -3918,9 +3969,11 @@ export default function App() {
         mode={mode}
         branch={branch}
         tracking={tracking}
-        zoom={zoom}
+        zoom={effectiveZoom}
+        zoomSetting={zoomSetting}
         compileState={compiling ? "compiling" : compileResult?.success ? "success" : compileResult ? "error" : "idle"}
-        onZoomChange={setZoom}
+        onZoomChange={applyZoomChange}
+        onZoomStep={stepZoom}
         onModeChange={handleModeChange}
         onOpenWordCount={() => setStatisticsOpen(true)}
       />

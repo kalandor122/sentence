@@ -54,6 +54,13 @@ import {
   rejectRevisions,
   revisionChanges,
 } from "./revisions";
+import {
+  MAX_ZOOM_PERCENT,
+  MIN_ZOOM_PERCENT,
+  clampZoomPercent,
+  resolveZoomScale,
+  zoomSettingOf,
+} from "./zoom";
 import type {
   BreakType,
   CommentThread,
@@ -65,6 +72,7 @@ import type {
   SectionSetup,
   SectionStart,
   SentenceDocument,
+  ZoomSetting,
 } from "./types";
 
 const settings: ProjectSettings = {
@@ -14342,5 +14350,72 @@ describe("find and replace with options (PAR-66)", () => {
       state = state.apply(undoTr);
     });
     expect(documentToLatex(state.doc.toJSON() as SentenceDocument, fixture.settings)).toBe(beforeReplace);
+  });
+});
+
+describe("zoom presets (PAR-67)", () => {
+  const directory = resolve("qa", "fixtures", "PAR-67");
+  const fixture = JSON.parse(
+    readFileSync(resolve(directory, "sentence.json"), "utf8"),
+  ) as { document: SentenceDocument; settings: ProjectSettings };
+  const tex = readFileSync(resolve(directory, "document.tex"), "utf8");
+
+  it("matches the committed fixture and round-trips the view setting", () => {
+    expect(documentToLatex(fixture.document, fixture.settings)).toBe(tex);
+    const parsed = latexToDocument(tex, fixture.settings);
+    expect(parsed.document).toEqual(fixture.document);
+    expect(parsed.settings.zoom).toEqual({ mode: "custom", percent: 125 });
+    expect(parsed.settings).toEqual(fixture.settings);
+    expect(documentToLatex(parsed.document, parsed.settings)).toBe(tex);
+  });
+
+  it("exports byte-identical LaTeX at every zoom preset and custom level", () => {
+    const baseline = documentToLatex(fixture.document, {
+      ...fixture.settings,
+      zoom: undefined,
+    });
+    const levels: ZoomSetting[] = [
+      { mode: "pageWidth", percent: 100 },
+      { mode: "wholePage", percent: 100 },
+      { mode: "custom", percent: MIN_ZOOM_PERCENT },
+      { mode: "custom", percent: 100 },
+      { mode: "custom", percent: 125 },
+      { mode: "custom", percent: MAX_ZOOM_PERCENT },
+    ];
+    for (const zoom of levels) {
+      const settingsAtZoom = { ...fixture.settings, zoom };
+      expect(documentToLatex(fixture.document, settingsAtZoom)).toBe(baseline);
+      expect(documentToLatex(fixture.document, settingsAtZoom)).toBe(tex);
+      expect(latexToDocument(baseline, settingsAtZoom).settings.zoom).toEqual(zoom);
+    }
+  });
+
+  it("resolves page width, whole page, 100% and custom to their expected scale", () => {
+    const metrics = {
+      availableWidth: 900,
+      availableHeight: 600,
+      paperWidth: 794,
+      paperHeight: 1123,
+    };
+    expect(resolveZoomScale({ mode: "pageWidth", percent: 100 }, metrics)).toBeCloseTo(
+      900 / 794,
+      6,
+    );
+    expect(resolveZoomScale({ mode: "wholePage", percent: 100 }, metrics)).toBeCloseTo(
+      600 / 1123,
+      6,
+    );
+    expect(resolveZoomScale({ mode: "custom", percent: 100 }, metrics)).toBe(1);
+    expect(resolveZoomScale({ mode: "custom", percent: 125 }, metrics)).toBe(1.25);
+    // Page width scales up as well as down; whole page is the tighter axis.
+    expect(
+      resolveZoomScale({ mode: "pageWidth", percent: 100 }, { ...metrics, availableWidth: 500 }),
+    ).toBeCloseTo(500 / 794, 6);
+    expect(
+      resolveZoomScale({ mode: "wholePage", percent: 100 }, { ...metrics, availableHeight: 2000 }),
+    ).toBeCloseTo(900 / 794, 6);
+    expect(clampZoomPercent(5)).toBe(MIN_ZOOM_PERCENT);
+    expect(clampZoomPercent(1000)).toBe(MAX_ZOOM_PERCENT);
+    expect(zoomSettingOf({})).toEqual({ mode: "custom", percent: 100 });
   });
 });
