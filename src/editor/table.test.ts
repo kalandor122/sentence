@@ -380,6 +380,70 @@ describe("CaptionTable", () => {
     editor.destroy();
   });
 
+  it("renders table horizontal alignment on the table and keeps it through HTML", () => {
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const editor = createSizedEditor(2, 2, host);
+    editor.commands.setTextSelection(cellPositions(editor)[0]);
+    const table = () => editor.view.dom.querySelector("table");
+    // Centred is the default float alignment, so it writes no attribute.
+    expect(table()?.hasAttribute("data-table-align")).toBe(false);
+    editor.commands.updateAttributes("table", { tableAlign: "left" });
+    expect(table()?.getAttribute("data-table-align")).toBe("left");
+    expect(editor.getHTML()).toContain('data-table-align="left"');
+    editor.commands.updateAttributes("table", { tableAlign: "right" });
+    expect(table()?.getAttribute("data-table-align")).toBe("right");
+    const html = editor.getHTML();
+    const reloaded = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: html,
+    });
+    const reloadedDocument = reloaded.getJSON() as SentenceDocument;
+    const saved = reloadedDocument.content.find((node) => node.type === "table");
+    expect(saved?.attrs?.tableAlign).toBe("right");
+    const exported = documentToLatex(reloadedDocument, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\begin{table}[htbp]\n\\raggedleft\n");
+    expect(exported).toContain("\\begin{tabular}{ll}");
+    expect(exported).not.toContain("\\centering");
+    editor.commands.updateAttributes("table", { tableAlign: null });
+    expect(table()?.hasAttribute("data-table-align")).toBe(false);
+    editor.destroy();
+    reloaded.destroy();
+    host.remove();
+  });
+
+  it("keeps table horizontal alignment through a visual edit", () => {
+    const source = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\raggedleft",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "Name & Value \\\\",
+      "alpha & 1 \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    const editor = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: parsed,
+    });
+    editor.commands.setTextSelection(cellPositions(editor)[2]);
+    editor.commands.insertContent("edited ");
+    const document = editor.getJSON() as SentenceDocument;
+    const table = document.content.find((node) => node.type === "table");
+    expect(table?.attrs?.tableAlign).toBe("right");
+    expect(editor.view.dom.querySelector("table")?.getAttribute("data-table-align")).toBe("right");
+    const exported = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(exported).toContain("\\begin{table}[htbp]\n\\raggedleft\n\\begin{tabular}{ll}");
+    expect(exported).not.toContain("\\centering");
+    expect(exported).toContain("edited alpha & 1 \\\\");
+    editor.destroy();
+  });
+
   it("keeps the repeat-header flag on the node and in its HTML", () => {
     const host = document.createElement("div");
     document.body.appendChild(host);

@@ -25,6 +25,7 @@ import type {
   SectionSetup,
   SectionStart,
   SentenceDocument,
+  TableAlignment,
   TableBorders,
   TabStop,
   TabStopAlignment,
@@ -2127,6 +2128,40 @@ function formatTableSpacing(value: number): string {
   return String(Number(value.toFixed(2)));
 }
 
+// A table float centres its tabular by default, which is also the model's
+// default; the two other choices are stored on the node. Left writes no
+// command at all, so an unadorned float stays byte-identical.
+const TABLE_DEFAULT_ALIGN: TableAlignment = "center";
+
+function tableAlign(node: DocumentNode): TableAlignment {
+  const value = attribute(node, "tableAlign");
+  return value === "left" || value === "right" ? value : TABLE_DEFAULT_ALIGN;
+}
+
+// The alignment wrapper written at the top of the float. \centering is the
+// centre alignment LaTeX tables have always carried; \raggedleft flushes the
+// tabular to the right margin, and left needs no declaration because a float
+// starts in paragraph mode with the normal left margin.
+function tableAlignCommand(node: DocumentNode): string {
+  const align = tableAlign(node);
+  return align === "center" ? "\\centering" : align === "right" ? "\\raggedleft" : "";
+}
+
+// Read the alignment wrapper from the frame around the tabular. A hand-written
+// source may spell it as the paragraph declaration or as the centre/flush
+// environment; the first marker in the frame wins. No marker means the float's
+// natural flush-left position.
+function parseTableAlign(frame: string): TableAlignment {
+  const marker = frame.match(
+    /\\(centering|raggedleft|raggedright)(?![a-zA-Z])|\\begin\{(center|flushleft|flushright)\}/,
+  );
+  if (!marker) return "left";
+  const token = marker[1] ?? marker[2];
+  if (token === "centering" || token === "center") return "center";
+  if (token === "raggedleft" || token === "flushright") return "right";
+  return "left";
+}
+
 // LaTeX has no display-math environment that a tabular cell can hold: both
 // \[...\] and equation fail there with "Missing $ inserted". A block equation
 // in a cell is written as inline math in display style instead, and the
@@ -2340,6 +2375,7 @@ function longtableToLatex(
   widths: number[] | null,
   captionLines: string[],
   captionBelow: boolean,
+  align: TableAlignment,
 ): string {
   const topRule = borders === "booktabs" ? "\\toprule" : borders === "lines" ? "\\hline" : "";
   const bottomRule = borders === "booktabs" ? "\\bottomrule" : borders === "lines" ? "\\hline" : "";
@@ -2351,8 +2387,11 @@ function longtableToLatex(
     borders === "booktabs" && headerRow && bodyRows.length > 0 ? "\\midrule" : "",
   ].filter(Boolean);
   const captionRow = captionLines.length > 0 ? `${captionLines.join(" ")} \\\\` : "";
+  // longtable takes its alignment as the optional [l]/[r]/[c] argument before
+  // the column spec; its default is centred, so the default writes nothing.
+  const position = align === "left" ? "[l]" : align === "right" ? "[r]" : "";
   return [
-    `\\begin{longtable}{${longtableSpec(widths, columnAligns)}}${headerRow ? "" : "% Sentence table header: none"}`,
+    `\\begin{longtable}${position}{${longtableSpec(widths, columnAligns)}}${headerRow ? "" : "% Sentence table header: none"}`,
     ...(captionBelow || !captionRow ? [] : [captionRow]),
     ...headerLines,
     "\\endfirsthead",
@@ -2457,6 +2496,7 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
   // row height never leaks into the next table or the surrounding text.
   const padding = tableCellPadding(node);
   const rowHeight = tableRowHeight(node);
+  const align = tableAlign(node);
   if (tableRepeatsHeader(node)) {
     return longtableToLatex(
       renderedRows,
@@ -2466,11 +2506,12 @@ function tableToLatex(node: DocumentNode, settings: ProjectSettings): string {
       widths,
       captionLines,
       captionBelow,
+      align,
     );
   }
   return [
     `\\begin{table}[${placement}]`,
-    "\\centering",
+    tableAlignCommand(node),
     padding === null ? "" : `\\setlength{\\tabcolsep}{${formatTableSpacing(padding)}pt}`,
     rowHeight === null ? "" : `\\renewcommand{\\arraystretch}{${formatTableSpacing(rowHeight)}}`,
     ...(captionBelow ? [] : captionLines),
@@ -7165,6 +7206,7 @@ function tabularContent(block: string): {
   body: string;
   start: number;
   end: number;
+  position: string | null;
 } | null {
   const begin = block.match(/\\begin\{(tabularx?|longtable)\}/);
   if (!begin) return null;
@@ -7172,9 +7214,11 @@ function tabularContent(block: string): {
   const start = begin.index ?? 0;
   let index = start + begin[0].length;
   while (index < block.length && /\s/.test(block[index])) index += 1;
+  let position: string | null = null;
   if (environment === "longtable" && block[index] === "[") {
     const close = block.indexOf("]", index);
     if (close < 0) return null;
+    position = block.slice(index + 1, close).trim();
     index = close + 1;
     while (index < block.length && /\s/.test(block[index])) index += 1;
   }
@@ -7197,7 +7241,7 @@ function tabularContent(block: string): {
       ? matchingLongtableEnd(block, index)
       : matchingTabularEnd(block, index);
   if (end < 0) return null;
-  return { environment, spec, body: block.slice(index, end), start, end };
+  return { environment, spec, body: block.slice(index, end), start, end, position };
 }
 
 function columnSpecGroup(source: string, start: number): { content: string; end: number } | null {
@@ -9625,6 +9669,17 @@ export function latexToDocument(
           attrs.columnWidths = percentageShares(layout.map((column) => column.multiplier));
         }
         if (isLongtable) attrs.repeatHeader = true;
+        // Table alignment: longtable keeps it in the optional [l]/[r]/[c]
+        // argument, a float in the frame around the tabular. The centred
+        // default is absent from the model, matching the exporter's omission.
+        const parsedAlign: TableAlignment = isLongtable
+          ? tabular?.position === "l"
+            ? "left"
+            : tabular?.position === "r"
+              ? "right"
+              : "center"
+          : parseTableAlign(tableFrame);
+        if (parsedAlign !== "center") attrs.tableAlign = parsedAlign;
         // Plain \hline is the exporter's default, so it stays an absent
         // attribute; the other styles ride on the table node.
         if (sourceBorders !== "lines") attrs.borders = sourceBorders;

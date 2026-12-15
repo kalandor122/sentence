@@ -919,7 +919,7 @@
       "n": 55,
       "title": "Table horizontal alignment",
       "batch": "R6",
-      "status": "open",
+      "status": "done",
       "idiom": "a center/flushleft/flushright wrapper (or \\centering inside the float)",
       "assertion": "the wrapper for the chosen alignment; left alignment emits nothing extra",
       "acceptance": "a narrow table sits centre/left/right of the text block (bbox x); round-trip keeps the choice",

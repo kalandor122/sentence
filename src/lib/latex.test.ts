@@ -3978,6 +3978,129 @@ describe("LaTeX generation", () => {
     expect(unrepresentableLatexFeatures(tex)).toEqual([]);
   });
 
+  it("writes a table alignment wrapper and omits it for left", () => {
+    const rows = [
+      ["Name", "Value"],
+      ["alpha", "1"],
+    ];
+    const documentFor = (tableAlign?: "left" | "center" | "right"): SentenceDocument => ({
+      type: "doc",
+      content: [tableWithRows(tableAlign ? { tableAlign } : {}, rows)],
+    });
+    const centered = documentToLatex(documentFor(), settings);
+    expect(centered).toContain("\\begin{table}[htbp]\n\\centering\n\\begin{tabular}{ll}");
+    expect(documentToLatex(documentFor("center"), settings)).toBe(centered);
+    const left = documentToLatex(documentFor("left"), settings);
+    expect(left).toContain("\\begin{table}[htbp]\n\\begin{tabular}{ll}");
+    expect(left).not.toContain("\\centering");
+    expect(left).not.toContain("\\raggedleft");
+    // Left emits nothing extra: it is the centred float minus \centering.
+    expect(left).toBe(centered.replace("\\centering\n", ""));
+    const right = documentToLatex(documentFor("right"), settings);
+    expect(right).toContain("\\begin{table}[htbp]\n\\raggedleft\n\\begin{tabular}{ll}");
+    expect(right).not.toContain("\\centering");
+  });
+
+  it("round-trips table horizontal alignment through the source", () => {
+    const rows = [
+      ["Name", "Value"],
+      ["alpha", "1"],
+    ];
+    for (const tableAlign of ["left", "right"] as const) {
+      const document: SentenceDocument = {
+        type: "doc",
+        content: [tableWithRows({ tableAlign }, rows)],
+      };
+      const latex = documentToLatex(document, settings);
+      const parsed = latexToDocument(latex, settings);
+      expect(parsed.document).toEqual(document);
+      expect(parsed.settings.preamble).toBe("");
+      expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
+      expect(unrepresentableLatexFeatures(latex)).toEqual([]);
+    }
+    // The centred default is absent from the model on import.
+    const centered = documentToLatex(
+      { type: "doc", content: [tableWithRows({}, rows)] },
+      settings,
+    );
+    const parsedCentered = latexToDocument(centered, settings).document;
+    expect(parsedCentered.content[0]?.attrs).toBeUndefined();
+    expect(documentToLatex(parsedCentered, settings)).toBe(centered);
+    // A hand-written flush-right environment reads back as the right choice.
+    const handWritten = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\begin{flushright}",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "A & B \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{flushright}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(latexToDocument(handWritten, DEFAULT_SETTINGS).document.content[0]?.attrs).toEqual({
+      tableAlign: "right",
+    });
+    // No alignment wrapper is LaTeX's flush-left float, so it imports as left.
+    const bare = [
+      "\\begin{document}",
+      "\\begin{table}[htbp]",
+      "\\begin{tabular}{ll}",
+      "\\hline",
+      "A & B \\\\",
+      "\\hline",
+      "\\end{tabular}",
+      "\\end{table}",
+      "\\end{document}",
+    ].join("\n");
+    expect(latexToDocument(bare, DEFAULT_SETTINGS).document.content[0]?.attrs).toEqual({
+      tableAlign: "left",
+    });
+  });
+
+  it("carries the table alignment on a repeat-header longtable", () => {
+    const rows = [
+      ["Name", "Value"],
+      ["alpha", "1"],
+    ];
+    const documentFor = (tableAlign?: "left" | "right"): SentenceDocument => ({
+      type: "doc",
+      content: [
+        tableWithRows(
+          { repeatHeader: true, ...(tableAlign ? { tableAlign } : {}) },
+          rows,
+        ),
+      ],
+    });
+    expect(documentToLatex(documentFor(), settings)).toContain("\\begin{longtable}{ll}");
+    expect(documentToLatex(documentFor("left"), settings)).toContain("\\begin{longtable}[l]{ll}");
+    expect(documentToLatex(documentFor("right"), settings)).toContain("\\begin{longtable}[r]{ll}");
+    for (const tableAlign of ["left", "right"] as const) {
+      const document = documentFor(tableAlign);
+      const latex = documentToLatex(document, settings);
+      const parsed = latexToDocument(latex, settings);
+      expect(parsed.document).toEqual(document);
+      expect(parsed.settings.preamble).toBe("");
+    }
+  });
+
+  it("keeps the committed PAR-55 alignment fixture in step with the exporter", () => {
+    const root = resolve(process.cwd(), "qa", "fixtures", "PAR-55");
+    const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {
+      document: SentenceDocument;
+      settings: ProjectSettings;
+    };
+    const tex = readFileSync(resolve(root, "document.tex"), "utf8");
+    expect(documentToLatex(saved.document, saved.settings)).toBe(tex);
+    expect(latexToDocument(tex, saved.settings).document).toEqual(saved.document);
+    expect(saved.document.content[0]?.attrs?.tableAlign).toBe("right");
+    expect(tex).toContain("\\begin{table}[htbp]\n\\raggedleft\n\\begin{tabular}{l}");
+    expect(tex).not.toContain("\\centering");
+    expect(unrepresentableLatexFeatures(tex)).toEqual([]);
+  });
+
   it("imports a single-row tabular that has no row break at all", () => {
     const source = [
       "\\begin{document}",

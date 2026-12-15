@@ -331,6 +331,20 @@ export const CaptionTable = Table.extend({
         renderHTML: (attributes) =>
           attributes.repeatHeader ? { "data-repeat-header": "" } : {},
       },
+      // Horizontal placement of the table in the text block. Centred is the
+      // default LaTeX float and carries no attribute; left and right are
+      // stored so the export and the page preview match the toolbar choice.
+      tableAlign: {
+        default: null,
+        parseHTML: (element) => {
+          const value = element.getAttribute("data-table-align");
+          return value === "left" || value === "right" ? value : null;
+        },
+        renderHTML: (attributes) =>
+          attributes.tableAlign === "left" || attributes.tableAlign === "right"
+            ? { "data-table-align": attributes.tableAlign }
+            : {},
+      },
     };
   },
 

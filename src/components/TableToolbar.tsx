@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { TableBorders } from "../lib/types";
+import type { TableAlignment, TableBorders } from "../lib/types";
 import IconButton from "./IconButton";
 
 interface TableToolbarProps {
@@ -159,6 +159,11 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
     currentBorders === "booktabs" || currentBorders === "none" ? currentBorders : "lines";
   const headerShade = editor.getAttributes("table").headerShade === true;
   const repeatHeader = editor.getAttributes("table").repeatHeader === true;
+  const currentTableAlign = editor.getAttributes("table").tableAlign;
+  const tableAlign: TableAlignment =
+    currentTableAlign === "left" || currentTableAlign === "right"
+      ? currentTableAlign
+      : "center";
 
   return (
     <div className="table-toolbar" role="toolbar" aria-label="Table tools">
@@ -228,6 +233,17 @@ export default function TableToolbar({ editor }: TableToolbarProps) {
             editor.chain().focus().updateAttributes("table", { headerShade: !headerShade }).run()
           }
         />
+      </div>
+      <div className="table-toolbar-group" role="group" aria-label="Table alignment">
+        <IconButton label="Align table left" compact active={tableAlign === "left"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: "left" }).run()}>
+          <AlignLeft size={15} />
+        </IconButton>
+        <IconButton label="Align table center" compact active={tableAlign === "center"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: null }).run()}>
+          <AlignCenter size={15} />
+        </IconButton>
+        <IconButton label="Align table right" compact active={tableAlign === "right"} onMouseDown={(event) => event.preventDefault()} onClick={() => editor.chain().focus().updateAttributes("table", { tableAlign: "right" }).run()}>
+          <AlignRight size={15} />
+        </IconButton>
       </div>
       <div className="table-toolbar-group" role="group" aria-label="Cell spacing">
         <label className="table-toolbar-caption table-toolbar-compact">

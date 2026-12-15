@@ -197,6 +197,13 @@ export type BreakType = "page" | "column" | "continuous";
 export type TableBorders = "lines" | "booktabs" | "none";
 
 /**
+ * Horizontal placement of a table inside the text block. LaTeX centres a
+ * table float by default; "left" flushes it to the left margin and emits no
+ * alignment command at all, while "right" flushes it to the right margin.
+ */
+export type TableAlignment = "left" | "center" | "right";
+
+/**
  * Page background colour, picked from the design tokens in docs/DESIGN.md.
  * "default" is the uncoloured white paper; every other token is written as
  * `\pagecolor{token}` and defined in the preamble from its token value.
