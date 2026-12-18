@@ -51,6 +51,7 @@ pub fn run() {
             git::git_state,
             git::git_diff,
             git::git_commit_diff,
+            git::git_commit_source,
             git::git_commit,
             git::git_create_branch,
             git::git_checkout_branch,

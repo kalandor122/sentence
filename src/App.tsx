@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
-import { FolderOpen, Save, X } from "lucide-react";
+import { Eye, FolderOpen, Save, X } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -126,6 +126,7 @@ import {
   exportTextFile,
   fetchRemote,
   getCommitDiff,
+  getCommitSource,
   getGitDiff,
   getGitHubSession,
   getGitState,
@@ -151,6 +152,7 @@ import type {
   DocumentStatistics,
   EditorMode,
   GitAuthor,
+  GitCommit,
   GitState,
   GitHubAccount,
   ProjectSettings,
@@ -197,6 +199,19 @@ interface WorkspaceTab extends WorkspaceTabInfo {
   // The visual document the unapplied source draft started from. A visual edit
   // after this point means the draft is older than the visible text.
   sourceDraftDocument: string | null;
+}
+
+// A commit picked in the History panel: the visual editor shows that commit's
+// document read-only, with its changes against the parent highlighted like
+// tracked changes. Built from the repository's .tex, so it needs no change
+// tracking and covers commits made in Overleaf or on GitHub.
+interface HistoryPreview {
+  commitId: string;
+  shortId: string;
+  message: string;
+  revision: Revision;
+  document: SentenceDocument;
+  settings: ProjectSettings;
 }
 
 type DialogState =
@@ -931,6 +946,11 @@ export default function App() {
   const [pendingClone, setPendingClone] = useState(false);
   const [gitBusy, setGitBusy] = useState(false);
   const [gitDiff, setGitDiff] = useState("");
+  const [historyPreview, setHistoryPreview] = useState<HistoryPreview | null>(null);
+  const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null);
+  const historyPreviewRef = useRef<HistoryPreview | null>(null);
+  historyPreviewRef.current = historyPreview;
+  const historyRequest = useRef(0);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [bibliographyEntry, setBibliographyEntry] = useState<BibliographyEntry | null | undefined>(undefined);
   // Search text handed to the Zotero picker when the References panel cannot
@@ -1276,6 +1296,9 @@ export default function App() {
   };
 
   const clearWorkspace = () => {
+    historyRequest.current += 1;
+    setHistoryPreview(null);
+    setHistoryLoadingId(null);
     workspaceRef.current = null;
     setWorkspace(null);
     sourceRef.current = "";
@@ -1326,6 +1349,9 @@ export default function App() {
   };
 
   const adoptWorkspace = (project: Workspace) => {
+    historyRequest.current += 1;
+    setHistoryPreview(null);
+    setHistoryLoadingId(null);
     const latex = project.source ?? documentSource(project.document, project.settings);
     if (isDesktop && project.path) {
       stashActive();
@@ -1612,6 +1638,72 @@ export default function App() {
     }
   };
 
+  const closeHistoryPreview = () => {
+    historyRequest.current += 1;
+    setHistoryPreview(null);
+    setHistoryLoadingId(null);
+  };
+
+  // Selecting a commit reads its document.tex and its parent's, parses both
+  // into the visual model and previews the commit in the editor with the
+  // differences highlighted. Clicking the same commit again returns to the
+  // current document.
+  const selectHistoryCommit = async (commit: GitCommit) => {
+    const current = workspaceRef.current;
+    if (!current?.path) return;
+    if (historyPreviewRef.current?.commitId === commit.id) {
+      closeHistoryPreview();
+      return;
+    }
+    const request = ++historyRequest.current;
+    setHistoryLoadingId(commit.id);
+    try {
+      const parentId = commit.parents[0] ?? null;
+      const [afterText, beforeText] = await Promise.all([
+        getCommitSource(current.path, commit.id),
+        parentId ? getCommitSource(current.path, parentId) : Promise.resolve(null),
+      ]);
+      if (request !== historyRequest.current) return;
+      if (afterText === null) {
+        setToast("This commit has no document.tex to preview.");
+        setHistoryLoadingId(null);
+        return;
+      }
+      const parse = (text: string | null) =>
+        text === null
+          ? { document: { ...current.document, content: [] }, settings: current.settings }
+          : parseSourceDocument(current.document, text, current.settings);
+      const before = parse(beforeText).document;
+      const parsedAfter = parse(afterText);
+      const after = parsedAfter.document;
+      const revision: Revision = {
+        id: `history-${commit.id}`,
+        author: commit.author || "Author",
+        createdAt: new Date(commit.timestamp * 1000).toISOString(),
+        summary: commit.message.split("\n")[0],
+        before: revisionText(before),
+        after: revisionText(after),
+        beforeDocument: before,
+        afterDocument: after,
+        accepted: false,
+      };
+      setHistoryPreview({
+        commitId: commit.id,
+        shortId: commit.shortId,
+        message: commit.message.split("\n")[0],
+        revision,
+        document: after,
+        settings: parsedAfter.settings,
+      });
+    } catch (error) {
+      if (request === historyRequest.current) {
+        setToast(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      if (request === historyRequest.current) setHistoryLoadingId(null);
+    }
+  };
+
   // Clicking the Sentence wordmark leaves the open document and returns to
   // the start screen. Dirty tabs are saved first, like closing them.
   const goHome = async () => {
@@ -1845,6 +1937,9 @@ export default function App() {
   };
 
   const handleDocumentUpdate = (document: SentenceDocument, removedComments: string[] = []) => {
+    // The editor shows a historical commit read-only; nothing it emits may
+    // touch the live workspace.
+    if (historyPreviewRef.current) return;
     const before = workspaceRef.current?.document;
     if (!isDesktop && before === document) return;
     const currentSettings = workspaceRef.current?.settings;
@@ -2218,6 +2313,7 @@ export default function App() {
 
   const handleModeChange = (nextMode: EditorMode) => {
     if (nextMode === mode) return;
+    if (historyPreviewRef.current) closeHistoryPreview();
     // Leaving the visual editor unmounts it; remember the caret so the next
     // insertion after returning is not placed at the start of the document.
     if (nextMode === "source" && editor) {
@@ -3239,6 +3335,7 @@ export default function App() {
       setToast("Save or open a project before using Git.");
       return;
     }
+    if (historyPreviewRef.current) closeHistoryPreview();
     setGitBusy(true);
     try {
       await persist();
@@ -3735,6 +3832,10 @@ export default function App() {
           comments={workspace.comments}
           revisions={editorRevisions}
           history={workspace.git.history}
+          selectedCommitId={historyPreview?.commitId ?? null}
+          historyLoadingId={historyLoadingId}
+          historyPreviewRevision={historyPreview?.revision ?? null}
+          onSelectHistoryCommit={(commit) => void selectHistoryCommit(commit)}
           bibliography={workspace.bibliography}
           activeCommentId={activeCommentId}
           canInsertCitations={mode !== "source"}
@@ -3865,21 +3966,36 @@ export default function App() {
                     <FolderOpen size={15} />
                   </button>
                 )}
+                {historyPreview ? (
+                  <div className="history-preview-bar" role="status">
+                    <Eye size={14} />
+                    <p>
+                      Viewing commit <code>{historyPreview.shortId}</code>
+                      <span>{historyPreview.message}</span>
+                      <small>Changes against the previous commit are highlighted. Editing is off while previewing.</small>
+                    </p>
+                    <button className="secondary-button small" type="button" onClick={closeHistoryPreview}>
+                      Back to current
+                    </button>
+                  </div>
+                ) : null}
                 <Suspense fallback={<div className="editor-loading">Opening document</div>}>
                   <EditorSurface
-                    document={workspace.document}
-                    settings={workspace.settings}
-                    comments={workspace.comments}
-                    activeCommentId={activeCommentId}
+                    document={historyPreview ? historyPreview.document : workspace.document}
+                    settings={historyPreview ? historyPreview.settings : workspace.settings}
+                    comments={historyPreview ? [] : workspace.comments}
+                    activeCommentId={historyPreview ? null : activeCommentId}
                     commentReveal={commentReveal}
-                    revisions={editorRevisions}
+                    revisions={historyPreview ? [historyPreview.revision] : editorRevisions}
                     formattingMarks={formattingMarks}
-                    editable
+                    editable={!historyPreview}
                     zoom={zoomSetting}
                     onZoomStep={stepZoom}
                     onZoomResolved={reportEffectiveZoom}
                     onUpdate={handleDocumentUpdate}
-                    onTitleChange={(title) => handleSettingsChange({ title })}
+                    onTitleChange={(title) => {
+                      if (!historyPreviewRef.current) handleSettingsChange({ title });
+                    }}
                     onReady={setEditor}
                     onStateChange={bumpEditorVersion}
                     onCommentSelected={(id) => {

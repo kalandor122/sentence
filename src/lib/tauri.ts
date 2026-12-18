@@ -173,6 +173,10 @@ export async function getCommitDiff(path: string, commit: string): Promise<strin
   return invoke<string>("git_commit_diff", { path, commit });
 }
 
+export async function getCommitSource(path: string, commit: string): Promise<string | null> {
+  return invoke<string | null>("git_commit_source", { path, commit });
+}
+
 export async function getGitDiff(path: string): Promise<string> {
   return invoke<string>("git_diff", { path });
 }

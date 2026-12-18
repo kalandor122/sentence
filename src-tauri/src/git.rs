@@ -552,6 +552,30 @@ pub fn git_commit_diff(path: String, commit: String) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output).to_string())
 }
 
+/// Contents of `document.tex` as of one commit, used by the History preview to
+/// show an old version and highlight what the commit changed. `None` when that
+/// commit has no `document.tex` (for example the very first commit of a project
+/// created before the file existed).
+#[tauri::command]
+pub fn git_commit_source(path: String, commit: String) -> Result<Option<String>, String> {
+    let repository =
+        Repository::discover(Path::new(&path)).map_err(|error| error.to_string())?;
+    let oid =
+        git2::Oid::from_str(commit.trim()).map_err(|error| format!("Unknown commit: {error}"))?;
+    let target = repository
+        .find_commit(oid)
+        .map_err(|error| format!("Unknown commit: {error}"))?;
+    let tree = target.tree().map_err(|error| error.to_string())?;
+    let entry = match tree.get_path(Path::new("document.tex")) {
+        Ok(entry) => entry,
+        Err(_) => return Ok(None),
+    };
+    let blob = repository
+        .find_blob(entry.id())
+        .map_err(|error| error.to_string())?;
+    Ok(Some(String::from_utf8_lossy(blob.content()).to_string()))
+}
+
 #[tauri::command]
 pub fn git_commit(path: String, message: String, author: GitAuthor) -> Result<GitState, String> {
     let mut repository = match Repository::discover(Path::new(&path)) {
@@ -1100,11 +1124,19 @@ mod tests {
         fs::write(root.join("document.tex"), "first line\nsecond line\n").unwrap();
         git_commit(path.clone(), "second".to_string(), author).unwrap();
         let second_id = read_git_state(&root).unwrap().history[0].id.clone();
-        let root_diff = git_commit_diff(path.clone(), first_id).unwrap();
+        let root_diff = git_commit_diff(path.clone(), first_id.clone()).unwrap();
         assert!(root_diff.contains("+first line"), "{root_diff}");
-        let second_diff = git_commit_diff(path, second_id).unwrap();
+        let second_diff = git_commit_diff(path.clone(), second_id.clone()).unwrap();
         assert!(second_diff.contains("+second line"), "{second_diff}");
         assert!(second_diff.contains(" first line"), "{second_diff}");
+        assert_eq!(
+            git_commit_source(path.clone(), first_id).unwrap().as_deref(),
+            Some("first line\n")
+        );
+        assert_eq!(
+            git_commit_source(path, second_id).unwrap().as_deref(),
+            Some("first line\nsecond line\n")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -3405,6 +3405,111 @@ button:disabled {
   font-size: 8px;
 }
 
+.mini-history-select {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 3px 5px;
+  margin: -3px -5px 0;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.mini-history-select:hover {
+  background: #eef1ec;
+}
+
+.mini-history-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mini-history-entry.selected .history-rail {
+  color: var(--accent);
+}
+
+.mini-history-entry.selected .mini-history-select {
+  background: #e7ece7;
+}
+
+.history-panel-hint {
+  margin: 0 0 8px;
+  color: #8d9189;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.commit-change-card {
+  display: grid;
+  gap: 6px;
+  margin-top: 5px;
+  padding: 8px;
+  background: #fbf8f0;
+  border: 1px solid #dfd8c8;
+  border-radius: 4px;
+}
+
+.commit-change-card p {
+  max-height: 64px;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 9px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.commit-change-status {
+  margin: 5px 0 0;
+  color: #8d9189;
+  font-size: 9px;
+}
+
+.history-preview-bar {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(680px, calc(100% - 40px));
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  color: #4a4a38;
+  background: #fbf8f0;
+  border: 1px solid #d8cfa9;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(60, 50, 30, 0.14);
+}
+
+.history-preview-bar > p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  font-size: 10px;
+}
+
+.history-preview-bar code {
+  margin-right: 5px;
+  font-family: "Cascadia Mono", monospace;
+  font-size: 9px;
+}
+
+.history-preview-bar small {
+  color: #8a8e86;
+  font-size: 8.5px;
+}
+
+.history-preview-bar button {
+  flex: none;
+}
+
 .mini-history-entry code,
 .commit-row code {
   color: #8d9189;

@@ -488,6 +488,10 @@ interface SidebarProps {
   comments: CommentThread[];
   revisions: Revision[];
   history: GitCommit[];
+  selectedCommitId?: string | null;
+  historyLoadingId?: string | null;
+  historyPreviewRevision?: Revision | null;
+  onSelectHistoryCommit?: (commit: GitCommit) => void;
   bibliography: string;
   activeCommentId: string | null;
   canInsertCitations: boolean;
@@ -516,6 +520,10 @@ export default function Sidebar({
   comments,
   revisions,
   history,
+  selectedCommitId = null,
+  historyLoadingId = null,
+  historyPreviewRevision = null,
+  onSelectHistoryCommit,
   bibliography,
   activeCommentId,
   canInsertCitations,
@@ -715,17 +723,42 @@ export default function Sidebar({
               <span className="count-badge">{history.length}</span>
             </header>
             <div className="mini-history">
-              {history.length === 0 ? <p className="panel-empty">Your first commit will begin the history.</p> : null}
-              {history.map((commit, index) => (
-                <div className="mini-history-entry" key={commit.id}>
-                  <span className="history-rail"><Circle size={9} fill="currentColor" />{index < history.length - 1 ? <i /> : null}</span>
-                  <div>
-                    <strong>{commit.message.split("\n")[0]}</strong>
-                    <small>{commit.author} · {new Date(commit.timestamp * 1000).toLocaleDateString()}</small>
-                    <code>{commit.shortId}</code>
+              {history.length === 0 ? <p className="panel-empty">Your first commit will begin the history.</p> : (
+                <p className="history-panel-hint">Select a commit to see its changes here and highlighted in the editor.</p>
+              )}
+              {history.map((commit, index) => {
+                const selected = commit.id === selectedCommitId;
+                const loading = commit.id === historyLoadingId;
+                const preview = selected && historyPreviewRevision
+                  ? revisionCardPreviews(historyPreviewRevision)
+                  : null;
+                return (
+                  <div className={`mini-history-entry ${selected ? "selected" : ""}`} key={commit.id}>
+                    <span className="history-rail"><Circle size={9} fill="currentColor" />{index < history.length - 1 ? <i /> : null}</span>
+                    <div>
+                      <button
+                        type="button"
+                        className="mini-history-select"
+                        aria-expanded={selected}
+                        title="Show this commit in the editor"
+                        onClick={() => onSelectHistoryCommit?.(commit)}
+                      >
+                        <strong>{commit.message.split("\n")[0]}</strong>
+                        <small>{commit.author} · {new Date(commit.timestamp * 1000).toLocaleDateString()}</small>
+                        <code>{commit.shortId}</code>
+                      </button>
+                      {selected ? (
+                        loading ? <p className="commit-change-status">Loading changes…</p> : preview ? (
+                          <div className="commit-change-card" aria-label={`Changes in ${commit.shortId}`}>
+                            <p className="revision-before">{preview.before || "Empty document"}</p>
+                            <p className="revision-after">{preview.after}</p>
+                          </div>
+                        ) : null
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
             <RevisionList
               revisions={pending}
