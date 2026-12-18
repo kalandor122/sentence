@@ -24,8 +24,15 @@ export default function GitHubAuthDialog({
   const [device, setDevice] = useState<GitHubDeviceStart | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const polling = useRef(false);
   const mounted = useRef(true);
+  // Callbacks are read through refs so a parent re-render cannot tear down
+  // and restart the poll timer before it fires.
+  const onCloseRef = useRef(onClose);
+  const onConnectedRef = useRef(onConnected);
+  onCloseRef.current = onClose;
+  onConnectedRef.current = onConnected;
 
   useEffect(() => {
     mounted.current = true;
@@ -40,14 +47,41 @@ export default function GitHubAuthDialog({
       setDevice(null);
       setMessage(null);
       setCopied(false);
+      setElapsed(0);
     }
   }, [open]);
+
+  // Show a ticking clock so a stalled sign-in is visibly still alive, and
+  // stop polling once the one-time code GitHub issued has expired.
+  useEffect(() => {
+    if (phase !== "waiting" || !device) return;
+    setElapsed(0);
+    const expiresAt = Date.now() + device.expiresIn * 1000;
+    const ticker = window.setInterval(() => {
+      if (Date.now() >= expiresAt) {
+        window.clearInterval(ticker);
+        setPhase("idle");
+        setDevice(null);
+        setMessage("The sign-in code expired. Start again to get a new code.");
+        return;
+      }
+      setElapsed((current) => current + 1);
+    }, 1000);
+    return () => window.clearInterval(ticker);
+  }, [device, phase]);
 
   useEffect(() => {
     if (!open || phase !== "waiting" || !device) return;
     let cancelled = false;
-    const interval = window.setInterval(async () => {
-      if (polling.current || cancelled) return;
+    let timer: number | undefined;
+    // GitHub asks for at least `interval` seconds between polls; a hair of
+    // slack keeps an early-firing timer from tripping slow_down.
+    let delay = (Math.max(device.interval, 5) + 0.5) * 1000;
+    const schedule = () => {
+      if (!cancelled) timer = window.setTimeout(() => void poll(), delay);
+    };
+    const poll = async () => {
+      if (cancelled || polling.current) return;
       polling.current = true;
       try {
         const result = await pollGitHubDeviceFlow(device.deviceCode);
@@ -55,27 +89,35 @@ export default function GitHubAuthDialog({
         if (result.status === "connected" && result.token && result.account) {
           setPhase("connected");
           setMessage(`Connected as ${result.account.login}.`);
-          onConnected(result.token, result.account);
-          window.setTimeout(onClose, 650);
-        } else if (result.status === "error") {
+          onConnectedRef.current(result.token, result.account);
+          window.setTimeout(() => onCloseRef.current(), 650);
+          return;
+        }
+        if (result.status === "error") {
           setPhase("idle");
           setDevice(null);
           setMessage(result.message ?? "GitHub authorization failed.");
+          return;
         }
+        // slow_down means GitHub wants us to back off: the device flow spec
+        // requires adding 5 seconds to the interval for every slow_down.
+        if (result.status === "slow_down") delay = Math.min(delay + 5000, 60000);
       } catch (error) {
+        // A transient network error should not throw the user out of the
+        // waiting screen — show it and let the next tick try again.
         if (cancelled || !mounted.current) return;
-        setPhase("idle");
-        setDevice(null);
         setMessage(error instanceof Error ? error.message : String(error));
       } finally {
         polling.current = false;
       }
-    }, Math.max(device.interval, 5) * 1000);
+      schedule();
+    };
+    schedule();
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [device, onClose, onConnected, open, phase]);
+  }, [device, open, phase]);
 
   const begin = async () => {
     setPhase("starting");
@@ -150,7 +192,7 @@ export default function GitHubAuthDialog({
               {copied ? "Copied" : "Copy code"}
             </button>
             <span className="device-code-hint">
-              Waiting for you to authorize on GitHub…
+              {polling.current ? "Checking…" : `Waiting on GitHub — ${elapsed}s`}
             </span>
           </div>
         </div>

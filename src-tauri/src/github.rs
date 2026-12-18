@@ -68,6 +68,28 @@ fn token_entry() -> Result<Entry, String> {
     Entry::new(KEYRING_SERVICE, KEYRING_USER).map_err(|error| error.to_string())
 }
 
+fn gh_log(message: &str) {
+    use std::io::Write;
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(std::env::temp_dir().join("sentence-gh.log"))
+    {
+        let millis = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        let _ = writeln!(file, "{millis} {message}");
+    }
+}
+
+fn github_http() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .map_err(|error| format!("Could not create the GitHub HTTP client: {error}"))
+}
+
 async fn account_for_token(token: &str) -> Result<GitHubAccount, String> {
     let response = reqwest::Client::new()
         .get(format!("{GITHUB_API}/user"))
@@ -103,7 +125,8 @@ async fn account_for_token(token: &str) -> Result<GitHubAccount, String> {
 #[tauri::command]
 pub async fn github_start_device_flow() -> Result<DeviceFlowStart, String> {
     let client_id = resolve_client_id()?;
-    let response = reqwest::Client::new()
+    gh_log(&format!("start: client_id_len={}", client_id.len()));
+    let response = github_http()?
         .post(GITHUB_DEVICE_CODE)
         .header(USER_AGENT, "Sentence/0.1")
         .header(ACCEPT, "application/json")
@@ -120,8 +143,11 @@ pub async fn github_start_device_flow() -> Result<DeviceFlowStart, String> {
         return Err(format!("GitHub sign-in failed ({status}): {body}"));
     }
     let device: DeviceCodeResponse = response.json().await.map_err(|error| error.to_string())?;
-    open::that(&device.verification_uri)
-        .map_err(|error| format!("Could not open the browser: {error}"))?;
+    gh_log(&format!("start: ok user_code={} interval={} expires_in={}", device.user_code, device.interval, device.expires_in));
+    match open::that(&device.verification_uri) {
+        Ok(()) => gh_log("start: browser opened"),
+        Err(error) => gh_log(&format!("start: browser open failed: {error}")),
+    }
     Ok(DeviceFlowStart {
         device_code: device.device_code,
         user_code: device.user_code,
@@ -134,7 +160,7 @@ pub async fn github_start_device_flow() -> Result<DeviceFlowStart, String> {
 #[tauri::command]
 pub async fn github_poll_device_flow(device_code: String) -> Result<PollResult, String> {
     let client_id = resolve_client_id()?;
-    let response = reqwest::Client::new()
+    let response = github_http()?
         .post(GITHUB_ACCESS_TOKEN)
         .header(USER_AGENT, "Sentence/0.1")
         .header(ACCEPT, "application/json")
@@ -145,18 +171,29 @@ pub async fn github_poll_device_flow(device_code: String) -> Result<PollResult, 
         ])
         .send()
         .await
-        .map_err(|error| format!("Could not check GitHub sign-in: {error}"))?;
+        .map_err(|error| {
+            gh_log(&format!("poll: request failed: {error}"));
+            format!("Could not check GitHub sign-in: {error}")
+        })?;
+    gh_log(&format!("poll: http {}", response.status()));
     let value: Value = response.json().await.map_err(|error| error.to_string())?;
+    let has_token = value.get("access_token").and_then(Value::as_str).is_some();
+    let error_code = value.get("error").and_then(Value::as_str).map(str::to_string);
+    gh_log(&format!("poll: has_token={has_token} error={error_code:?}"));
     if let Some(error) = value.get("error").and_then(Value::as_str) {
         let message = value
             .get("error_description")
             .and_then(Value::as_str)
             .unwrap_or(error);
         return Ok(PollResult {
-            status: if error == "authorization_pending" || error == "slow_down" {
-                "pending".to_string()
-            } else {
-                "error".to_string()
+            status: match error {
+                "authorization_pending" => "pending".to_string(),
+                // GitHub throttles the device flow when it is polled too fast;
+                // the client must grow its polling interval by 5 s each time,
+                // otherwise slow_down repeats forever even after the user
+                // authorizes.
+                "slow_down" => "slow_down".to_string(),
+                _ => "error".to_string(),
             },
             account: None,
             token: None,
@@ -174,8 +211,19 @@ pub async fn github_poll_device_flow(device_code: String) -> Result<PollResult, 
                 .set_password(&token)
                 .map_err(|error| error.to_string())
         })
-        .map_err(|error| format!("GitHub connected, but the token could not be saved: {error}"))?;
-    let account = account_for_token(&token).await?;
+        .map_err(|error| {
+            gh_log(&format!("poll: keyring save failed: {error}"));
+            format!("GitHub connected, but the token could not be saved: {error}")
+        })?;
+    gh_log("poll: token saved");
+    let account = match account_for_token(&token).await {
+        Ok(account) => account,
+        Err(error) => {
+            gh_log(&format!("poll: account lookup failed: {error}"));
+            return Err(error);
+        }
+    };
+    gh_log(&format!("poll: connected as {}", account.login));
     Ok(PollResult {
         status: "connected".to_string(),
         account: Some(account),

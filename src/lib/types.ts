@@ -578,7 +578,7 @@ export interface GitHubDeviceStart {
 }
 
 export interface GitHubPollResult {
-  status: "pending" | "connected" | "error";
+  status: "pending" | "slow_down" | "connected" | "error";
   account: GitHubAccount | null;
   token: string | null;
   message: string | null;
