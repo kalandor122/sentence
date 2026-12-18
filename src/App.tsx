@@ -1592,6 +1592,17 @@ export default function App() {
     }
   };
 
+  // Clicking the Sentence wordmark leaves the open document and returns to
+  // the start screen. Dirty tabs are saved first, like closing them.
+  const goHome = async () => {
+    stashActive();
+    for (const tab of tabsRef.current) {
+      if (tab.dirty && !(await persistTab(tab))) return;
+    }
+    setTabs([]);
+    clearWorkspace();
+  };
+
   const closeTab = async (path: string) => {
     const index = tabsRef.current.findIndex((tab) => tab.path === path);
     if (index < 0) return;
@@ -3594,6 +3605,7 @@ export default function App() {
         onSave={() => void handleSave()}
         onOpenSettings={() => { setInspectorOpen(true); setGitOpen(false); }}
         onOpenGit={() => { setGitOpen(!gitOpen); setInspectorOpen(false); }}
+        onHome={() => void goHome()}
       />
       <Ribbon
         editor={editor}

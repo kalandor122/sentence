@@ -20,20 +20,26 @@ export default function GitHubAuthDialog({
   onClose,
   onConnected,
 }: GitHubAuthDialogProps) {
-  const [clientId, setClientId] = useState(
-    () => localStorage.getItem("sentence.githubClientId") ?? "",
-  );
   const [phase, setPhase] = useState<Phase>("idle");
   const [device, setDevice] = useState<GitHubDeviceStart | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const polling = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) {
       setPhase("idle");
       setDevice(null);
       setMessage(null);
+      setCopied(false);
     }
   }, [open]);
 
@@ -44,10 +50,8 @@ export default function GitHubAuthDialog({
       if (polling.current || cancelled) return;
       polling.current = true;
       try {
-        const result = await pollGitHubDeviceFlow(
-          clientId.trim() || null,
-          device.deviceCode,
-        );
+        const result = await pollGitHubDeviceFlow(device.deviceCode);
+        if (cancelled || !mounted.current) return;
         if (result.status === "connected" && result.token && result.account) {
           setPhase("connected");
           setMessage(`Connected as ${result.account.login}.`);
@@ -55,10 +59,13 @@ export default function GitHubAuthDialog({
           window.setTimeout(onClose, 650);
         } else if (result.status === "error") {
           setPhase("idle");
+          setDevice(null);
           setMessage(result.message ?? "GitHub authorization failed.");
         }
       } catch (error) {
+        if (cancelled || !mounted.current) return;
         setPhase("idle");
+        setDevice(null);
         setMessage(error instanceof Error ? error.message : String(error));
       } finally {
         polling.current = false;
@@ -68,18 +75,14 @@ export default function GitHubAuthDialog({
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [clientId, device, onClose, onConnected, open, phase]);
+  }, [device, onClose, onConnected, open, phase]);
 
   const begin = async () => {
-    if (!clientId.trim()) {
-      setMessage("Enter the OAuth Client ID for the Sentence GitHub app.");
-      return;
-    }
-    localStorage.setItem("sentence.githubClientId", clientId.trim());
     setPhase("starting");
     setMessage(null);
     try {
-      const started = await startGitHubDeviceFlow(clientId.trim());
+      const started = await startGitHubDeviceFlow();
+      if (!mounted.current) return;
       setDevice(started);
       setPhase("waiting");
     } catch (error) {
@@ -105,6 +108,12 @@ export default function GitHubAuthDialog({
               Continue in browser
             </button>
           ) : null}
+          {phase === "waiting" && device ? (
+            <a className="primary-button" href={device.verificationUri} target="_blank" rel="noreferrer">
+              <ExternalLink size={15} />
+              Open GitHub
+            </a>
+          ) : null}
         </>
       }
     >
@@ -113,11 +122,13 @@ export default function GitHubAuthDialog({
           {phase === "starting" || phase === "waiting" ? <LoaderCircle className="spin" size={26} /> : phase === "connected" ? <Check size={26} /> : <Github size={26} />}
         </span>
         <div>
-          <h3>{phase === "connected" ? "GitHub connected" : "Sentence for GitHub"}</h3>
+          <h3>{phase === "connected" ? "GitHub connected" : "Sign in with GitHub"}</h3>
           <p>
             {phase === "waiting"
-              ? "Enter the code below in the GitHub page that just opened."
-              : "Use a GitHub OAuth app client ID to authorize repository access."}
+              ? "GitHub opened in your browser. Enter the one-time code below to finish signing in."
+              : phase === "connected"
+                ? "Sentence can now work with your GitHub repositories."
+                : "You will get a one-time code and GitHub opens in your browser — no client ID or password to type."}
           </p>
         </div>
       </div>
@@ -138,23 +149,12 @@ export default function GitHubAuthDialog({
               {copied ? <Check size={14} /> : <Clipboard size={14} />}
               {copied ? "Copied" : "Copy code"}
             </button>
-            <a className="secondary-button" href={device.verificationUri} target="_blank" rel="noreferrer">
-              <ExternalLink size={14} />
-              Open GitHub
-            </a>
+            <span className="device-code-hint">
+              Waiting for you to authorize on GitHub…
+            </span>
           </div>
         </div>
-      ) : (
-        <label className="dialog-field">
-          <span>OAuth Client ID</span>
-          <input
-            value={clientId}
-            placeholder="Iv1.0123456789abcdef"
-            onChange={(event) => setClientId(event.target.value)}
-            disabled={phase === "starting" || phase === "connected"}
-          />
-        </label>
-      )}
+      ) : null}
       {message ? <p className={`auth-message ${phase === "connected" ? "success" : ""}`}>{message}</p> : null}
     </Modal>
   );

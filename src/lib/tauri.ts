@@ -217,20 +217,14 @@ export async function setRemote(path: string, url: string): Promise<GitState> {
   return invoke<GitState>("git_set_remote", { path, url });
 }
 
-export async function startGitHubDeviceFlow(
-  clientId: string | null,
-): Promise<GitHubDeviceStart> {
-  return invoke<GitHubDeviceStart>("github_start_device_flow", { clientId });
+export async function startGitHubDeviceFlow(): Promise<GitHubDeviceStart> {
+  return invoke<GitHubDeviceStart>("github_start_device_flow");
 }
 
 export async function pollGitHubDeviceFlow(
-  clientId: string | null,
   deviceCode: string,
 ): Promise<GitHubPollResult> {
-  return invoke<GitHubPollResult>("github_poll_device_flow", {
-    clientId,
-    deviceCode,
-  });
+  return invoke<GitHubPollResult>("github_poll_device_flow", { deviceCode });
 }
 
 export async function getGitHubSession(): Promise<GitHubPollResult | null> {

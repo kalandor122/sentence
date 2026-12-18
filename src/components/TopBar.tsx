@@ -15,6 +15,7 @@ interface TopBarProps {
   onSave: () => void;
   onOpenSettings: () => void;
   onOpenGit: () => void;
+  onHome: () => void;
 }
 
 export default function TopBar({
@@ -25,13 +26,20 @@ export default function TopBar({
   onSave,
   onOpenSettings,
   onOpenGit,
+  onHome,
 }: TopBarProps) {
   return (
     <header className="top-bar">
-      <div className="wordmark">
+      <button
+        className="wordmark"
+        type="button"
+        onClick={onHome}
+        title="Back to start page"
+        aria-label="Back to start page"
+      >
         <span className="app-mark"><BookOpenText size={17} /></span>
         <span>Sentence</span>
-      </div>
+      </button>
       <button className="quick-access" type="button" onClick={onSave} title="Save (Ctrl+S)">
         {saveState === "saving" ? <LoaderCircle className="spin" size={15} /> : saveState === "saved" && !dirty ? <Check size={15} /> : null}
         Save

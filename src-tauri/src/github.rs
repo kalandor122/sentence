@@ -48,15 +48,20 @@ pub struct PollResult {
     message: Option<String>,
 }
 
-fn resolve_client_id(client_id: Option<String>) -> Result<String, String> {
-    let value = client_id
+/// OAuth App client ID compiled into the app so sign-in needs no setup from
+/// the user. Client IDs are public by design; the device flow never sends a
+/// client secret. `SENTENCE_GITHUB_CLIENT_ID` overrides it for development.
+const BUILTIN_CLIENT_ID: &str = "Ov23liOituQx9q9ivlhR";
+
+fn resolve_client_id() -> Result<String, String> {
+    let value = std::env::var("SENTENCE_GITHUB_CLIENT_ID")
+        .ok()
         .filter(|value| !value.trim().is_empty())
-        .or_else(|| std::env::var("SENTENCE_GITHUB_CLIENT_ID").ok())
-        .or_else(|| option_env!("SENTENCE_GITHUB_CLIENT_ID").map(str::to_string))
-        .ok_or_else(|| {
-            "Add a GitHub OAuth Client ID in Sentence before using browser sign-in.".to_string()
-        })?;
-    Ok(value.trim().to_string())
+        .unwrap_or_else(|| BUILTIN_CLIENT_ID.trim().to_string());
+    if value.is_empty() {
+        return Err("GitHub sign-in is not configured in this build.".to_string());
+    }
+    Ok(value)
 }
 
 fn token_entry() -> Result<Entry, String> {
@@ -96,10 +101,8 @@ async fn account_for_token(token: &str) -> Result<GitHubAccount, String> {
 }
 
 #[tauri::command]
-pub async fn github_start_device_flow(
-    client_id: Option<String>,
-) -> Result<DeviceFlowStart, String> {
-    let client_id = resolve_client_id(client_id)?;
+pub async fn github_start_device_flow() -> Result<DeviceFlowStart, String> {
+    let client_id = resolve_client_id()?;
     let response = reqwest::Client::new()
         .post(GITHUB_DEVICE_CODE)
         .header(USER_AGENT, "Sentence/0.1")
@@ -129,11 +132,8 @@ pub async fn github_start_device_flow(
 }
 
 #[tauri::command]
-pub async fn github_poll_device_flow(
-    client_id: Option<String>,
-    device_code: String,
-) -> Result<PollResult, String> {
-    let client_id = resolve_client_id(client_id)?;
+pub async fn github_poll_device_flow(device_code: String) -> Result<PollResult, String> {
+    let client_id = resolve_client_id()?;
     let response = reqwest::Client::new()
         .post(GITHUB_ACCESS_TOKEN)
         .header(USER_AGENT, "Sentence/0.1")

@@ -571,9 +571,24 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding-right: 11px;
+  padding: 0 11px 0 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
   font-size: 13px;
   font-weight: 640;
+  cursor: pointer;
+}
+
+.wordmark:hover .app-mark {
+  filter: brightness(1.1);
+}
+
+.wordmark:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .app-mark {
@@ -3784,6 +3799,12 @@ button:disabled {
 
 .device-code-card a {
   text-decoration: none;
+}
+
+.device-code-hint {
+  align-self: center;
+  color: #747d75;
+  font-size: 10px;
 }
 
 .auth-message {
