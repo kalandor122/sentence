@@ -684,8 +684,11 @@ pub fn git_merge(path: String, branch: String, author: GitAuthor) -> Result<GitS
         return read_git_state(Path::new(&path));
     }
     if analysis.is_fast_forward() {
+        // HEAD is symbolic: resolve it to the branch ref before moving it,
+        // otherwise libgit2 fails with "cannot set OID on symbolic reference".
         let mut reference = repository
             .find_reference("HEAD")
+            .and_then(|head| head.resolve())
             .map_err(|error| error.to_string())?;
         reference
             .set_target(annotated.id(), "Fast-forward merge")
@@ -788,8 +791,11 @@ pub fn git_pull(path: String, token: Option<String>) -> Result<GitState, String>
         return read_git_state(Path::new(&path));
     }
     if analysis.is_fast_forward() {
+        // Resolve the symbolic HEAD to its branch ref: set_target on HEAD
+        // itself fails with "cannot set OID on symbolic reference".
         let mut head = repository
             .find_reference("HEAD")
+            .and_then(|head| head.resolve())
             .map_err(|error| error.to_string())?;
         head.set_target(annotated.id(), "Fast-forward pull")
             .map_err(|error| error.to_string())?;
@@ -978,6 +984,65 @@ mod tests {
         fs::write(root.join("document.tex"), "resolved\n").unwrap();
         let committed = git_commit(path, "resolve".to_string(), author).unwrap();
         assert_eq!(committed.history[0].parents.len(), 2);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fast_forward_merge_rewrites_branch_not_symbolic_head() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join(".tools");
+        let root = workspace.join(format!("sentence-ff-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&root).unwrap();
+        ensure_repository(&root).unwrap();
+        let author = GitAuthor {
+            name: "FF Tester".to_string(),
+            email: "ff@example.com".to_string(),
+        };
+        let path = root.to_string_lossy().to_string();
+        fs::write(root.join("document.tex"), "base\n").unwrap();
+        git_commit(path.clone(), "base".to_string(), author.clone()).unwrap();
+        git_create_branch(path.clone(), "feature".to_string()).unwrap();
+        git_checkout_branch(path.clone(), "feature".to_string()).unwrap();
+        fs::write(root.join("document.tex"), "feature\n").unwrap();
+        git_commit(path.clone(), "feature".to_string(), author.clone()).unwrap();
+        git_checkout_branch(path.clone(), "main".to_string()).unwrap();
+        let merged = git_merge(path, "feature".to_string(), author).unwrap();
+        assert_eq!(merged.status.branch, "main");
+        assert_eq!(merged.history[0].message, "feature");
+        assert_eq!(merged.history[0].parents.len(), 1);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fast_forward_pull_moves_branch_and_updates_worktree() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join(".tools");
+        let root = workspace.join(format!("sentence-pull-test-{}", uuid::Uuid::new_v4()));
+        let origin = root.join("origin");
+        let clone = root.join("clone");
+        fs::create_dir_all(&origin).unwrap();
+        ensure_repository(&origin).unwrap();
+        let author = GitAuthor {
+            name: "Pull Tester".to_string(),
+            email: "pull@example.com".to_string(),
+        };
+        let origin_path = origin.to_string_lossy().to_string();
+        fs::write(origin.join("document.tex"), "base\n").unwrap();
+        git_commit(origin_path.clone(), "base".to_string(), author.clone()).unwrap();
+        Repository::clone(&origin_path, &clone).unwrap();
+        fs::write(origin.join("document.tex"), "remote update\n").unwrap();
+        git_commit(origin_path, "remote".to_string(), author).unwrap();
+        let state = git_pull(clone.to_string_lossy().to_string(), None).unwrap();
+        assert_eq!(state.history[0].message, "remote");
+        assert_eq!(
+            fs::read_to_string(clone.join("document.tex")).unwrap(),
+            "remote update\n"
+        );
+        assert!(!state.status.detached);
         fs::remove_dir_all(root).unwrap();
     }
 }
