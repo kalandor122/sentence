@@ -3198,7 +3198,22 @@ export default function App() {
     }
   };
 
-  const runGit = async (action: () => Promise<GitState>, success: string) => {
+  // Git actions that rewrite the working tree (pull, branch switch, merge)
+  // must reload the project from disk, otherwise the editor keeps showing the
+  // text that was on screen before the action.
+  const reloadProjectFromDisk = async (path: string) => {
+    const snapshot = await openProject(path);
+    const loaded = hydrate(snapshot);
+    const prepared = await prepareWorkspace(loaded);
+    adoptWorkspace(prepared);
+    if (prepared !== loaded) markDirty();
+  };
+
+  const runGit = async (
+    action: () => Promise<GitState>,
+    success: string,
+    reload = false,
+  ) => {
     const current = workspaceRef.current;
     if (!current?.path) {
       setToast("Save or open a project before using Git.");
@@ -3208,6 +3223,7 @@ export default function App() {
     try {
       await persist();
       await action();
+      if (reload && isDesktop) await reloadProjectFromDisk(current.path);
       await refreshGit();
       setGitDiff(await getGitDiff(current.path));
       setToast(success);
@@ -3993,10 +4009,10 @@ export default function App() {
             onAuthorChange={(patch) => setGitAuthor((author) => ({ ...author, ...patch }))}
             onCommit={(message) => void runGit(() => commitChanges(workspace.path, message, gitAuthor), "Commit created.")}
             onCreateBranch={(name) => void runGit(() => createBranch(workspace.path, name), `Branch ${name} created.`)}
-            onCheckoutBranch={(name) => void runGit(() => checkoutBranch(workspace.path, name), `Checked out ${name}.`)}
-            onMergeBranch={(name) => void runGit(() => mergeBranch(workspace.path, name, gitAuthor), `Merged ${name}.`)}
+            onCheckoutBranch={(name) => void runGit(() => checkoutBranch(workspace.path, name), `Checked out ${name}.`, true)}
+            onMergeBranch={(name) => void runGit(() => mergeBranch(workspace.path, name, gitAuthor), `Merged ${name}.`, true)}
             onFetch={() => void runGit(() => fetchRemote(workspace.path, githubToken), "Fetched remote changes.")}
-            onPull={() => void runGit(() => pullRemote(workspace.path, githubToken), "Pulled remote changes.")}
+            onPull={() => void runGit(() => pullRemote(workspace.path, githubToken), "Pulled remote changes.", true)}
             onPush={() => void runGit(() => pushRemote(workspace.path, githubToken), "Pushed branch to GitHub.")}
             onSetRemote={(url) => void runGit(() => setRemote(workspace.path, url), "Remote configured.")}
             onConnectGitHub={() => setGithubOpen(true)}
