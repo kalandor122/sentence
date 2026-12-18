@@ -318,15 +318,34 @@ function saveBrowserDraft(draft: BrowserDraft | null): void {
 }
 
 function hydrate(snapshot: ProjectSnapshot): Workspace {
+  let settings: ProjectSettings = { ...DEFAULT_SETTINGS, ...snapshot.settings };
+  let document = snapshot.document;
+  let source: string | undefined;
+  const latex = snapshot.latex ?? "";
+  // document.tex is the contract. When the file on disk no longer matches what
+  // the visual model would generate (a hand edit on GitHub, a pull, a branch
+  // checkout), the LaTeX wins so the editor shows it and the next save follows
+  // the file instead of overwriting it with the stale sentence.json copy.
+  if (latex.trim() && latex !== documentSource(document, settings)) {
+    try {
+      const parsed = parseSourceDocument(document, latex, settings);
+      document = parsed.document;
+      settings = parsed.settings;
+    } catch {
+      // Keep the visual model if the file cannot be read at all.
+    }
+    source = latex;
+  }
   return {
     path: snapshot.path,
     name: snapshot.name,
-    document: snapshot.document,
+    document,
     bibliography: snapshot.bibliography ?? "",
-    settings: { ...DEFAULT_SETTINGS, ...snapshot.settings },
+    settings,
     comments: normalizeCommentThreads(snapshot.comments),
     revisions: snapshot.revisions ?? [],
     git: { ...EMPTY_GIT_STATE, ...snapshot.git },
+    ...(source !== undefined ? { source } : {}),
   };
 }
 
