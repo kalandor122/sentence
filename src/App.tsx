@@ -125,6 +125,7 @@ import {
   exportPdf,
   exportTextFile,
   fetchRemote,
+  getCommitDiff,
   getGitDiff,
   getGitHubSession,
   getGitState,
@@ -4037,6 +4038,7 @@ export default function App() {
             onConnectGitHub={() => setGithubOpen(true)}
             onPublish={(name, isPrivate) => void handlePublish(name, isPrivate)}
             onLoadDiff={() => void getGitDiff(workspace.path).then(setGitDiff).catch((error) => setToast(String(error)))}
+            onLoadCommitDiff={(commitId) => getCommitDiff(workspace.path, commitId)}
           />
         ) : null}
         {inspectorOpen && !gitOpen ? (

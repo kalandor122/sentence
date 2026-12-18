@@ -5,6 +5,14 @@ interface GraphNode {
   lane: number;
 }
 
+interface GitGraphProps {
+  commits: GitCommit[];
+  selectedCommitId: string | null;
+  loadingCommitId: string | null;
+  diff: string;
+  onSelectCommit: (commit: GitCommit) => void;
+}
+
 const COLORS = ["#4f7f66", "#b4714b", "#55768d", "#8b6f99", "#a48b45"];
 
 function layout(commits: GitCommit[]): {
@@ -38,7 +46,13 @@ function layout(commits: GitCommit[]): {
   };
 }
 
-export default function GitGraph({ commits }: { commits: GitCommit[] }) {
+export default function GitGraph({
+  commits,
+  selectedCommitId,
+  loadingCommitId,
+  diff,
+  onSelectCommit,
+}: GitGraphProps) {
   if (commits.length === 0) return <p className="git-empty">No commits yet.</p>;
   const graph = layout(commits);
   const width = graph.lanes * 15 + 12;
@@ -49,6 +63,8 @@ export default function GitGraph({ commits }: { commits: GitCommit[] }) {
         const parents = node.commit.parents
           .map((parent) => graph.lookup.get(parent))
           .filter((parent): parent is GraphNode => Boolean(parent));
+        const selected = node.commit.id === selectedCommitId;
+        const loading = node.commit.id === loadingCommitId;
         return (
           <article className="commit-row" key={node.commit.id}>
             <svg className="commit-lanes" width={width} height="58" viewBox={`0 0 ${width} 58`} aria-hidden="true">
@@ -71,9 +87,24 @@ export default function GitGraph({ commits }: { commits: GitCommit[] }) {
               <circle cx={x} cy="8" r="4.2" fill={COLORS[node.lane % COLORS.length]} stroke="#f6f4ef" strokeWidth="2" />
             </svg>
             <div>
-              <strong>{node.commit.message.split("\n")[0]}</strong>
-              <small>{node.commit.author} · {new Date(node.commit.timestamp * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
-              <code>{node.commit.shortId}</code>
+              <button
+                type="button"
+                className="commit-select"
+                aria-expanded={selected}
+                title="Show what this commit changed"
+                onClick={() => onSelectCommit(node.commit)}
+              >
+                <strong>{node.commit.message.split("\n")[0]}</strong>
+                <small>{node.commit.author} · {new Date(node.commit.timestamp * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
+                <code>{node.commit.shortId}</code>
+              </button>
+              {selected ? (
+                loading ? (
+                  <p className="commit-diff-status">Loading changes…</p>
+                ) : (
+                  <pre className="diff-view commit-diff">{diff || "This commit changed no files."}</pre>
+                )
+              ) : null}
             </div>
           </article>
         );

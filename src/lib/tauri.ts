@@ -169,6 +169,10 @@ export async function getGitState(path: string): Promise<GitState> {
   return invoke<GitState>("git_state", { path });
 }
 
+export async function getCommitDiff(path: string, commit: string): Promise<string> {
+  return invoke<string>("git_commit_diff", { path, commit });
+}
+
 export async function getGitDiff(path: string): Promise<string> {
   return invoke<string>("git_diff", { path });
 }

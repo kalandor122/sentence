@@ -50,6 +50,7 @@ pub fn run() {
             zotero::zotero_search,
             git::git_state,
             git::git_diff,
+            git::git_commit_diff,
             git::git_commit,
             git::git_create_branch,
             git::git_checkout_branch,

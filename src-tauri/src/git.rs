@@ -518,6 +518,40 @@ pub fn git_diff(path: String) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output).to_string())
 }
 
+/// Patch for one commit against its first parent (root commits diff against
+/// the empty tree). Works for any commit in the repo regardless of whether the
+/// project has change tracking enabled — co-authors editing elsewhere (Overleaf,
+/// GitHub web) still show exactly what their commit changed.
+#[tauri::command]
+pub fn git_commit_diff(path: String, commit: String) -> Result<String, String> {
+    let repository =
+        Repository::discover(Path::new(&path)).map_err(|error| error.to_string())?;
+    let oid =
+        git2::Oid::from_str(commit.trim()).map_err(|error| format!("Unknown commit: {error}"))?;
+    let target = repository
+        .find_commit(oid)
+        .map_err(|error| format!("Unknown commit: {error}"))?;
+    let tree = target.tree().map_err(|error| error.to_string())?;
+    let parent_tree = match target.parent(0) {
+        Ok(parent) => Some(parent.tree().map_err(|error| error.to_string())?),
+        Err(_) => None,
+    };
+    let diff = repository
+        .diff_tree_to_tree(parent_tree.as_ref(), Some(&tree), None)
+        .map_err(|error| error.to_string())?;
+    let mut output = Vec::new();
+    diff.print(git2::DiffFormat::Patch, |_delta, _hunk, line| {
+        match line.origin() {
+            '+' | '-' | ' ' => output.push(line.origin() as u8),
+            _ => {}
+        }
+        output.extend_from_slice(line.content());
+        true
+    })
+    .map_err(|error| error.to_string())?;
+    Ok(String::from_utf8_lossy(&output).to_string())
+}
+
 #[tauri::command]
 pub fn git_commit(path: String, message: String, author: GitAuthor) -> Result<GitState, String> {
     let mut repository = match Repository::discover(Path::new(&path)) {
@@ -1043,6 +1077,34 @@ mod tests {
             "remote update\n"
         );
         assert!(!state.status.detached);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn commit_diff_shows_each_commit_against_its_parent() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join(".tools");
+        let root = workspace.join(format!("sentence-commit-diff-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&root).unwrap();
+        ensure_repository(&root).unwrap();
+        let author = GitAuthor {
+            name: "Diff Tester".to_string(),
+            email: "diff@example.com".to_string(),
+        };
+        let path = root.to_string_lossy().to_string();
+        fs::write(root.join("document.tex"), "first line\n").unwrap();
+        git_commit(path.clone(), "first".to_string(), author.clone()).unwrap();
+        let first_id = read_git_state(&root).unwrap().history[0].id.clone();
+        fs::write(root.join("document.tex"), "first line\nsecond line\n").unwrap();
+        git_commit(path.clone(), "second".to_string(), author).unwrap();
+        let second_id = read_git_state(&root).unwrap().history[0].id.clone();
+        let root_diff = git_commit_diff(path.clone(), first_id).unwrap();
+        assert!(root_diff.contains("+first line"), "{root_diff}");
+        let second_diff = git_commit_diff(path, second_id).unwrap();
+        assert!(second_diff.contains("+second line"), "{second_diff}");
+        assert!(second_diff.contains(" first line"), "{second_diff}");
         fs::remove_dir_all(root).unwrap();
     }
 }

@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { GitAuthor, GitState, GitHubAccount } from "../lib/types";
+import type { GitAuthor, GitCommit, GitState, GitHubAccount } from "../lib/types";
 import GitGraph from "./GitGraph";
 
 interface GitPanelProps {
@@ -36,6 +36,7 @@ interface GitPanelProps {
   onConnectGitHub: () => void;
   onPublish: (name: string, isPrivate: boolean) => void;
   onLoadDiff: () => void;
+  onLoadCommitDiff: (commitId: string) => Promise<string>;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -69,6 +70,7 @@ export default function GitPanel({
   onConnectGitHub,
   onPublish,
   onLoadDiff,
+  onLoadCommitDiff,
 }: GitPanelProps) {
   const [commitMessage, setCommitMessage] = useState("");
   const [branchName, setBranchName] = useState("");
@@ -79,6 +81,9 @@ export default function GitPanel({
   const [privateRepository, setPrivateRepository] = useState(true);
   const [showDiff, setShowDiff] = useState(false);
   const [showBranches, setShowBranches] = useState(false);
+  const [selectedCommit, setSelectedCommit] = useState<{ id: string; text: string } | null>(null);
+  const [loadingCommitId, setLoadingCommitId] = useState<string | null>(null);
+  const commitRequest = useRef(0);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -86,6 +91,13 @@ export default function GitPanel({
   useEffect(() => {
     setRemoteUrl(git.status.remoteUrl ?? "");
   }, [git.status.remoteUrl]);
+
+  useEffect(() => {
+    if (selectedCommit && !git.history.some((commit) => commit.id === selectedCommit.id)) {
+      setSelectedCommit(null);
+      setLoadingCommitId(null);
+    }
+  }, [git.history, selectedCommit]);
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +119,34 @@ export default function GitPanel({
 
   if (!open) return null;
   const conflicts = git.status.changes.filter((change) => change.status === "conflicted");
+
+  // Clicking a commit shows its own patch against the previous commit, read
+  // straight from Git — it works whether or not change tracking was ever on,
+  // so commits from co-authors editing in Overleaf or on GitHub are covered.
+  const handleSelectCommit = async (commit: GitCommit) => {
+    if (selectedCommit?.id === commit.id) {
+      commitRequest.current += 1;
+      setSelectedCommit(null);
+      setLoadingCommitId(null);
+      return;
+    }
+    const request = ++commitRequest.current;
+    setLoadingCommitId(commit.id);
+    setSelectedCommit({ id: commit.id, text: "" });
+    try {
+      const text = await onLoadCommitDiff(commit.id);
+      if (request !== commitRequest.current) return;
+      setSelectedCommit({ id: commit.id, text });
+    } catch (error) {
+      if (request !== commitRequest.current) return;
+      setSelectedCommit({
+        id: commit.id,
+        text: `Could not load this commit's diff: ${error instanceof Error ? error.message : String(error)}`,
+      });
+    } finally {
+      if (request === commitRequest.current) setLoadingCommitId(null);
+    }
+  };
 
   return (
     <aside className="git-panel" aria-label="Source control">
@@ -264,8 +304,17 @@ export default function GitPanel({
         </section>
 
         <section className="git-section">
-          <h3>History</h3>
-          <GitGraph commits={git.history} />
+          <div className="git-section-title">
+            <h3>History</h3>
+            <span className="git-history-hint">Select a commit to see its changes</span>
+          </div>
+          <GitGraph
+            commits={git.history}
+            selectedCommitId={selectedCommit?.id ?? null}
+            loadingCommitId={loadingCommitId}
+            diff={selectedCommit?.text ?? ""}
+            onSelectCommit={(commit) => void handleSelectCommit(commit)}
+          />
         </section>
       </div>
     </aside>
