@@ -6,6 +6,20 @@ books and notes through a bundled Tectonic engine.
 
 ![The Sentence editor](docs/screenshots/editor.png)
 
+## Download
+
+Installers are attached to [GitHub Releases](https://github.com/kalandor122/sentence/releases):
+
+- **Windows (x64)** — `Sentence_<version>_x64-setup.exe` (NSIS installer, installs
+  per-user and fetches WebView2 if it is missing) or the `.msi` package.
+- **Linux (x86_64)** — `Sentence_<version>_amd64.AppImage` (make it executable
+  and run it) or the `.deb` package.
+
+Tectonic is bundled with every build, so no TeX installation is required.
+Releases are produced by `.github/workflows/release.yml` on GitHub's runners
+whenever a `v*` tag is pushed; the version lives in `package.json`,
+`src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` and stays in step.
+
 ## Why
 
 Word is comfortable and cannot typeset maths. LaTeX typesets anything and is

@@ -1,6 +1,6 @@
 [package]
 name = "sentence"
-version = "0.2.0"
+version = "0.3.0"
 description = "A focused visual document editor that writes LaTeX"
 authors = ["Sentence"]
 edition = "2021"
