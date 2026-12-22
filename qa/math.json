@@ -20,7 +20,7 @@
       "id": "DMI-2",
       "n": 2,
       "batch": "W1",
-      "status": "open",
+      "status": "done",
       "title": "Desmos-style math palette component and data (src/lib/mathPalette.ts, MathPalette.tsx)",
       "areas": [
         "src/lib/mathPalette.ts",
