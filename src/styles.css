@@ -2328,6 +2328,53 @@ button:disabled {
   font-size: 13px;
 }
 
+/* Visual math input field (MathLive) */
+.visual-math-field {
+  display: block;
+  width: 100%;
+}
+
+math-field.visual-math-field-field {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1.6;
+  --caret-color: var(--accent);
+  --selection-color: var(--ink);
+  --selection-background-color: var(--accent-soft);
+  --placeholder-color: var(--muted);
+  --placeholder-opacity: 1;
+  --text-font-family: "Segoe UI Variable Text", "Segoe UI Web (West European)", "Segoe UI", system-ui, sans-serif;
+}
+
+.visual-math-field-display math-field.visual-math-field-field {
+  font-size: 28px;
+}
+
+math-field.visual-math-field-field:focus,
+math-field.visual-math-field-field:focus-visible,
+.visual-math-field:focus-within math-field.visual-math-field-field {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+math-field.visual-math-field-field::part(menu-toggle) {
+  display: none;
+}
+
+math-field.visual-math-field-field::part(virtual-keyboard-toggle) {
+  display: flex;
+  visibility: visible;
+}
+
 /* Desmos-style math input dialog */
 .math-mode-switch {
   display: inline-flex;

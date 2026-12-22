@@ -5,7 +5,7 @@
       "id": "MVI-1",
       "n": 1,
       "batch": "W1",
-      "status": "open",
+      "status": "done",
       "title": "MathLive dependency + VisualMathField wrapper (visual boxes, offline fonts, styling)",
       "areas": [
         "package.json",
