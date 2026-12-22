@@ -1,0 +1,38 @@
+{
+  "notes": "Visual math fixes: export styling that compiles + MathLive dialog bugs + Playwright QA. Spec: docs/specs/MATH_VISUAL_FIXES.md.",
+  "items": [
+    {
+      "id": "MFX-1",
+      "n": 1,
+      "batch": "W1",
+      "status": "open",
+      "title": "Export styling: inline math marks and display equation alignment that compile",
+      "areas": [
+        "src/lib/latex.ts",
+        "src/lib/latex.test.ts"
+      ],
+      "blocked_by": [],
+      "assertion": "docs/specs/MATH_VISUAL_FIXES.md MFX-1 is implemented: mathInline marks (bold->\\\\boldsymbol, italic->\\\\mathit, underline, strike, color, highlight, fontSize) are applied to exported LaTeX; mathBlock left/right alignment exports flalign*/flalign with && so Tectonic actually moves the equation; center/unset unchanged; explicit environments unchanged; unit tests for all cases; Tectonic compile verified.",
+      "acceptance": "`npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green; only src/lib/latex.ts and src/lib/latex.test.ts changed; report includes the Tectonic compile check."
+    },
+    {
+      "id": "MFX-2",
+      "n": 2,
+      "batch": "W1",
+      "status": "open",
+      "title": "MathLive dialog fixes (no virtual keyboard overlay, no empty-template insert, palette labels) + qa/math-visual.mjs",
+      "areas": [
+        "src/components/VisualMathField.tsx",
+        "src/components/MathDialog.tsx",
+        "src/components/MathDialog.test.tsx",
+        "src/components/MathPalette.tsx",
+        "src/lib/mathPalette.ts",
+        "src/styles.css",
+        "qa/math-visual.mjs"
+      ],
+      "blocked_by": [],
+      "assertion": "docs/specs/MATH_VISUAL_FIXES.md MFX-2 is implemented: MathLive's built-in virtual keyboard can never cover the dialog (toggle hidden / keyboard disabled); Insert/Update disabled when the field only contains unfilled template boxes; palette root labels legible; qa/math-visual.mjs is committed and covers dialog flows listed in the spec, passing except possibly the two export assertions that depend on MFX-1.",
+      "acceptance": "`npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green; `QA_BASE=http://localhost:<dev-port> node qa/math-visual.mjs` run and output pasted in the report; only owned files changed."
+    }
+  ]
+}
