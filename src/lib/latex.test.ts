@@ -13417,6 +13417,26 @@ describe("tab stops with alignment and leaders (PAR-51)", () => {
     expect(documentToLatex(parsed.document, parsed.settings)).toBe(latex);
   });
 
+  it("ignores tab stops on a paragraph that contains no tab character, so its alignment works", () => {
+    const document: SentenceDocument = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          attrs: {
+            tabStops: [{ position: 2, alignment: "left", leader: "none" }],
+            textAlign: "center",
+          },
+          content: [{ type: "mathInline", attrs: { latex: "\\sum_3^{x>1}\\sin(y^2)" } }],
+        },
+      ],
+    };
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex).not.toContain("\\begin{tabbing}");
+    expect(latex).toContain("\\centering");
+    expect(latex).toContain("\\(\\sum_3^{x>1}\\sin(y^2)\\)");
+  });
+
   it("keeps the committed PAR-51 fixture in step with the exporter", () => {
     const root = resolve(process.cwd(), "qa", "fixtures", "PAR-51");
     const saved = JSON.parse(readFileSync(resolve(root, "sentence.json"), "utf8")) as {

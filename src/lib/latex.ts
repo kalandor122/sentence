@@ -3321,6 +3321,16 @@ const TAB_DEFAULT_SPACING = 1.27;
 // Split a paragraph's inline content into visual lines (hard breaks) and cells
 // (tab characters). A tab that sits inside a marked run splits the text but
 // keeps each half's marks, so the cells round-trip through inlineContent.
+// Tab stops only affect layout through tab characters inside the text. A
+// paragraph that carries stops but contains no tab must not become a tabbing
+// environment: tabbing ignores \centering/\raggedleft and shifts the line to
+// its first stop, so a centred equation would compile flush left.
+function paragraphUsesTabs(node: DocumentNode): boolean {
+  return (node.content ?? []).some(
+    (child) => child.type === "text" && (child.text ?? "").includes("\t"),
+  );
+}
+
 function paragraphTabLines(nodes: DocumentNode[] | undefined): DocumentNode[][][] {
   const lines: DocumentNode[][][] = [];
   let cells: DocumentNode[][] = [[]];
@@ -3450,14 +3460,15 @@ function paragraphBodyToLatex(node: DocumentNode, settings: ProjectSettings): st
   // line inside the box instead of collapsing to the same gap.
   const box = paragraphBoxTokens(node);
   const tabStops = paragraphTabStops(node);
-  if (isBlankParagraph(node) && !caption && tabStops.length === 0) {
+  const usesTabs = tabStops.length > 0 && paragraphUsesTabs(node);
+  if (isBlankParagraph(node) && !caption && !usesTabs) {
     return box
       ? `\\begin{sentencebox}{${box.fill}}{${box.frame}}\n\\mbox{\\strut}\n\\end{sentencebox}`
       : "\\vspace{\\baselineskip}";
   }
   const dropCap = dropCapToLatex(node, settings);
   let text: string;
-  if (tabStops.length > 0) {
+  if (usesTabs) {
     const tabbing = tabbingEnvironmentToLatex(node, tabStops, settings);
     // A caption's argument cannot hold a tabbing environment directly, so the
     // caption keeps its style and wraps the tabbing in a full-width parbox.
