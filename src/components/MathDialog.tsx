@@ -39,6 +39,41 @@ function stripPlaceholders(latex: string): string {
   return latex.replace(/\\placeholder\s*\{\}/g, "");
 }
 
+// Commands that only build a template box. Once their placeholder boxes are
+// stripped, `\frac{\placeholder{}}{\placeholder{}}` becomes `\frac{}{}`,
+// which is still non-empty text but has nothing for the user to submit.
+const TEMPLATE_COMMANDS = new Set([
+  "frac",
+  "sqrt",
+  "left",
+  "right",
+  "sin",
+  "cos",
+  "tan",
+  "ln",
+  "log",
+  "exp",
+  "sum",
+  "prod",
+  "int",
+  "lim",
+  "placeholder",
+  "quad",
+  "qquad",
+]);
+
+export function hasVisualMathContent(latex: string): boolean {
+  const remainder = stripPlaceholders(latex)
+    // The fixed cube-root index belongs to the template, not the user.
+    .replace(/\\sqrt\s*\[\s*3\s*\]/g, "\\sqrt")
+    .replace(/\\([a-zA-Z]+)/g, (command, name: string) =>
+      TEMPLATE_COMMANDS.has(name) ? "" : command,
+    )
+    .replace(/\\[,;:! ]/g, "")
+    .replace(/[{}^_+\-*/=<>()[\]|.,;:!?'"\s]/g, "");
+  return remainder.length > 0;
+}
+
 export default function MathDialog({
   open,
   display,
@@ -70,6 +105,10 @@ export default function MathDialog({
   const visual = mode === "visual";
   const sourceLatex = useMemo(
     () => (visual ? stripPlaceholders(latex) : latex),
+    [latex, visual],
+  );
+  const hasContent = useMemo(
+    () => (visual ? hasVisualMathContent(latex) : latex.trim().length > 0),
     [latex, visual],
   );
 
@@ -147,7 +186,7 @@ export default function MathDialog({
   };
 
   const submit = () => {
-    if (!sourceLatex.trim() || invalid || labelError) return;
+    if (!hasContent || invalid || labelError) return;
     onSubmit(sourceLatex.trim(), {
       numbered: equationOptions ? numbered : false,
       label: equationOptions && numbered ? label.trim() : "",
@@ -193,7 +232,7 @@ export default function MathDialog({
       footer={
         <>
           <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
-          <button className="primary-button" type="button" disabled={!sourceLatex.trim() || invalid || Boolean(labelError)} onClick={submit}>
+          <button className="primary-button" type="button" disabled={!hasContent || invalid || Boolean(labelError)} onClick={submit}>
             {editing ? "Update" : "Insert"}
           </button>
         </>
@@ -259,8 +298,8 @@ export default function MathDialog({
             <summary>How to type math</summary>
             <p>
               Click a box or use the arrow keys / Tab to move between boxes. The buttons below insert
-              templates; you can also type / for a fraction, ^ for a power, _ for an index, sqrt for √,
-              pi for π.
+              templates and are the keypad; you can also type / for a fraction, ^ for a power, _ for an
+              index, sqrt for √, pi for π.
             </p>
           </details>
         ) : null}

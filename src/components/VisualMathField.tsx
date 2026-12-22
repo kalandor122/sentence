@@ -31,6 +31,22 @@ interface VisualMathFieldProps {
 type MathliveModule = typeof import("mathlive");
 
 let mathlivePromise: Promise<MathliveModule> | null = null;
+let virtualKeyboardBlocked = false;
+
+// MathLive's built-in keyboard duplicates the dialog's palette and its
+// full-width overlay covers the modal. Cancel every show request, including
+// the Alt+Shift+Space shortcut, before the keyboard element is created.
+function blockVirtualKeyboard(): void {
+  if (virtualKeyboardBlocked || typeof window === "undefined") return;
+  const keyboard = window.mathVirtualKeyboard;
+  if (!keyboard) return;
+  virtualKeyboardBlocked = true;
+  keyboard.addEventListener("before-virtual-keyboard-toggle", (event) => {
+    const detail = (event as CustomEvent<{ visible?: boolean }>).detail;
+    if (detail?.visible) event.preventDefault();
+  });
+  keyboard.hide();
+}
 
 // MathLive touches `window`/custom elements as soon as it is imported, so it
 // can only be loaded from a client effect. The static fonts stylesheet ships
@@ -45,6 +61,7 @@ function loadMathlive(): Promise<MathliveModule> {
       import("mathlive/fonts.css"),
     ]).then(([mathlive]) => {
       mathlive.MathfieldElement.fontsDirectory = null;
+      blockVirtualKeyboard();
       return mathlive;
     });
     mathlivePromise = loading.catch((error: unknown) => {

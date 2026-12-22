@@ -2371,8 +2371,7 @@ math-field.visual-math-field-field::part(menu-toggle) {
 }
 
 math-field.visual-math-field-field::part(virtual-keyboard-toggle) {
-  display: flex;
-  visibility: visible;
+  display: none;
 }
 
 /* Visual math input dialog */

@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VisualMathFieldHandle } from "./VisualMathField";
-import MathDialog, { type MathSubmitOptions } from "./MathDialog";
+import MathDialog, { hasVisualMathContent, type MathSubmitOptions } from "./MathDialog";
 import { insertAtSelection } from "./mathInputHelpers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -150,8 +150,9 @@ describe("MathDialog visual mode", () => {
         "Click a box or use the arrow keys / Tab to move between boxes.",
       );
       expect(help?.textContent).toContain(
-        "The buttons below insert templates; you can also type / for a fraction, ^ for a power, _ for an index, sqrt for √, pi for π.",
+        "The buttons below insert templates and are the keypad; you can also type / for a fraction, ^ for a power, _ for an index, sqrt for √, pi for π.",
       );
+      expect(help?.textContent).not.toMatch(/on-screen keyboard|built-in keyboard/i);
       expect(host.textContent).not.toContain("Desmos");
       expect(host.querySelector('[role="listbox"]')).toBeNull();
     }
@@ -176,6 +177,54 @@ describe("MathDialog visual mode", () => {
     );
     expect(host.querySelector("math-field")).toBeNull();
     expect(host.querySelector("details.math-visual-help")).toBeNull();
+  });
+});
+
+describe("hasVisualMathContent", () => {
+  it("treats placeholder-only templates as blank", () => {
+    const templates = [
+      "",
+      "\\frac{\\placeholder{}}{\\placeholder{}}",
+      "\\sqrt{\\placeholder{}}",
+      "^{\\placeholder{}}",
+      "_{\\placeholder{}}",
+      "\\sqrt[3]{\\placeholder{}}",
+      "\\sqrt[\\placeholder{}]{\\placeholder{}}",
+      "\\left|\\placeholder{}\\right|",
+      "\\sin(\\placeholder{})",
+      "\\log_{\\placeholder{}}(\\placeholder{})",
+      "\\sum_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}",
+      "\\prod_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}",
+      "\\int_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}",
+      "\\lim_{\\placeholder{}}\\placeholder{}",
+      "{}",
+      "+",
+    ];
+    for (const latex of templates) {
+      expect(hasVisualMathContent(latex), latex).toBe(false);
+    }
+  });
+
+  it("accepts real content including symbols, marks and filled boxes", () => {
+    const content = [
+      "x",
+      "2+2",
+      "\\frac{1}{\\placeholder{}}",
+      "\\frac{\\placeholder{}}{2}",
+      "\\sqrt{x}",
+      "x^{2}",
+      "\\sqrt[3]{8}",
+      "\\sqrt[n]{x}",
+      "\\left|x\\right|",
+      "\\sin(x)",
+      "\\sum_{i=1}^{n}x_i",
+      "\\pi",
+      "\\alpha + \\beta",
+      "\\text{katex-error}",
+    ];
+    for (const latex of content) {
+      expect(hasVisualMathContent(latex), latex).toBe(true);
+    }
   });
 });
 
@@ -335,13 +384,24 @@ describe("MathDialog interactions", () => {
     await changeVisualField("\\frac{\\placeholder{}}{\\placeholder{}}");
     expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
     expect(container.textContent).not.toContain("This LaTeX could not be rendered");
-    expect(primary().disabled).toBe(false);
+    expect(primary().disabled).toBe(true);
     expect(visualField.props?.value).toBe("\\frac{\\placeholder{}}{\\placeholder{}}");
+
+    await changeVisualField("\\frac{1}{\\placeholder{}}");
+    expect(primary().disabled).toBe(false);
 
     await changeVisualField("\\frac{");
     expect(container.querySelector('.math-visual[aria-invalid="true"]')).not.toBeNull();
     expect(container.textContent).toContain("This LaTeX could not be rendered");
     expect(primary().disabled).toBe(true);
+  });
+
+  it("keeps the LaTeX-mode blank check unchanged", async () => {
+    await mountDialog();
+    await click(modeButton("LaTeX"));
+    expect(primary().disabled).toBe(true);
+    await typeInto(textarea(), "\\frac{}{}");
+    expect(primary().disabled).toBe(false);
   });
 
   it("renders literal text containing the marker used to report render errors", async () => {

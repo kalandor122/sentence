@@ -73,7 +73,7 @@ export const MATH_PALETTE: MathPaletteGroup[] = [
       },
       {
         id: "cbrt",
-        label: "∛",
+        label: "√[3]",
         title: "Cube root — cbrt(",
         ariaLabel: "Insert cube root",
         visual: "\\sqrt[3]{\\placeholder{}}",
@@ -82,7 +82,7 @@ export const MATH_PALETTE: MathPaletteGroup[] = [
       },
       {
         id: "nthroot",
-        label: "ⁿ√",
+        label: "√[n]",
         title: "Nth root — nthroot(n, x)",
         ariaLabel: "Insert nth root",
         visual: "\\sqrt[\\placeholder{}]{\\placeholder{}}",

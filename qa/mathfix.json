@@ -19,7 +19,7 @@
       "id": "MFX-2",
       "n": 2,
       "batch": "W1",
-      "status": "open",
+      "status": "done",
       "title": "MathLive dialog fixes (no virtual keyboard overlay, no empty-template insert, palette labels) + qa/math-visual.mjs",
       "areas": [
         "src/components/VisualMathField.tsx",
