@@ -1,0 +1,72 @@
+{
+  "notes": "Desmos-style math input for Sentence. Spec: docs/specs/DESMOS_MATH_INPUT.md. Batches: W1 = engine + palette (parallel); W2 = dialog integration + inline $...$ typing (after W1 merges).",
+  "items": [
+    {
+      "id": "DMI-1",
+      "n": 1,
+      "batch": "W1",
+      "status": "open",
+      "title": "Desmos-style math syntax engine (src/lib/desmosMath.ts)",
+      "areas": [
+        "src/lib/desmosMath.ts",
+        "src/lib/desmosMath.test.ts",
+        "src/lib/desmosMath.tectonic.test.ts"
+      ],
+      "blocked_by": [],
+      "assertion": "docs/specs/DESMOS_MATH_INPUT.md section 3 is implemented exactly: desmosToLatex, desmosSuggestions, latexToDesmos, isLosslessDesmos, normalizeLatexForCompare exported from src/lib/desmosMath.ts; every row of the section 3.7 corpus table passes; the section 3.8 round-trip spot checks and null cases pass; fuzz of random/truncated inputs never throws and every complete-corpus output renders in KaTeX with throwOnError; a Tectonic compile test (gated by SENTENCE_TECTONIC_TEST=1) compiles the section 3.10 sample document via the bundled sidecar.",
+      "acceptance": "`npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` are green in the worktree; new tests live in src/lib/desmosMath.test.ts and src/lib/desmosMath.tectonic.test.ts; no existing test weakened; no new dependencies; no any."
+    },
+    {
+      "id": "DMI-2",
+      "n": 2,
+      "batch": "W1",
+      "status": "open",
+      "title": "Desmos-style math palette component and data (src/lib/mathPalette.ts, MathPalette.tsx)",
+      "areas": [
+        "src/lib/mathPalette.ts",
+        "src/components/MathPalette.tsx",
+        "src/components/MathPalette.test.tsx",
+        "src/styles.css"
+      ],
+      "blocked_by": [],
+      "assertion": "docs/specs/DESMOS_MATH_INPUT.md section 5 is implemented: MATH_PALETTE groups (Basic, Symbols, Functions, Structures) with every required item and exact desmos/latex strings and caretFromEnd values; MathPalette component renders grouped buttons with title/aria-label, calls onInsert(text, caretFromEnd) for the active mode, wraps in a grid with no horizontal scroll using existing style tokens; component and table tests pass. Do NOT import src/lib/desmosMath.ts (it does not exist yet). Only append new CSS classes to styles.css under the math-toolbar area.",
+      "acceptance": "`npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green in the worktree; src/components/MathPalette.test.tsx covers groups, required items, mode-dependent insert strings and aria labels; existing tests untouched."
+    },
+    {
+      "id": "DMI-3",
+      "n": 3,
+      "batch": "W2",
+      "status": "open",
+      "title": "MathDialog Desmos mode: toggle, live converted preview, autocomplete, auto-pairing, palette",
+      "areas": [
+        "src/components/MathDialog.tsx",
+        "src/components/MathDialog.test.tsx",
+        "src/components/mathInputHelpers.ts",
+        "src/styles.css"
+      ],
+      "blocked_by": [
+        "DMI-1",
+        "DMI-2"
+      ],
+      "assertion": "docs/specs/DESMOS_MATH_INPUT.md section 4 is implemented: mode segmented control with defaults and lossless guard; preview and submit use desmosToLatex in Desmos mode and raw latex in LaTeX mode; environment blocks force LaTeX and disable Desmos; suggestions listbox with keyboard/mouse accept using desmosSuggestions; auto-pairing of (), {}, | in Desmos mode; palette wired with caretFromEnd; notices rendered non-blocking; help details; CSS with existing tokens.",
+      "acceptance": "All old MathDialog tests pass unchanged; new tests from section 4.7 pass; `npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green; LaTeX-mode submit output is byte-identical to before."
+    },
+    {
+      "id": "DMI-4",
+      "n": 4,
+      "batch": "W2",
+      "status": "open",
+      "title": "Inline math typing in the visual editor: $...$ becomes a mathInline node",
+      "areas": [
+        "src/editor/mathTyping.ts",
+        "src/editor/mathTyping.test.ts",
+        "src/editor/EditorSurface.tsx"
+      ],
+      "blocked_by": [
+        "DMI-1"
+      ],
+      "assertion": "docs/specs/DESMOS_MATH_INPUT.md section 6 is implemented: typing $content$ in the visual editor turns it into a mathInline node whose latex is desmosToLatex(content).latex, with the safety guards (notices empty, latexHasError false, no dangling operator, space rules, \\$ escape) leaving prose like $5 and $10 and $hello$ untouched; undo works through normal history.",
+      "acceptance": "New jsdom editor tests in src/editor/mathTyping.test.ts pass (conversions, rejections, undo); existing editor tests pass; `npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green; only the one registration line added to EditorSurface.tsx."
+    }
+  ]
+}
