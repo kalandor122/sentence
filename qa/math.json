@@ -36,7 +36,7 @@
       "id": "DMI-3",
       "n": 3,
       "batch": "W2",
-      "status": "open",
+      "status": "done",
       "title": "MathDialog Desmos mode: toggle, live converted preview, autocomplete, auto-pairing, palette",
       "areas": [
         "src/components/MathDialog.tsx",

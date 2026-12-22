@@ -2328,6 +2328,120 @@ button:disabled {
   font-size: 13px;
 }
 
+/* Desmos-style math input dialog */
+.math-mode-switch {
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
+  gap: 2px;
+  padding: 2px;
+  background: var(--chrome-strong);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.math-mode-switch button {
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.math-mode-switch button:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.math-mode-switch button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--accent);
+}
+
+.math-input-wrap {
+  position: relative;
+}
+
+.math-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  display: grid;
+  max-height: 224px;
+  padding: 3px;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sheet);
+}
+
+.math-suggestion {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.math-suggestion.active,
+.math-suggestion:hover {
+  background: var(--accent-soft);
+}
+
+.math-suggestion-name {
+  color: var(--ink);
+  font-family: "Cambria Math", "Palatino Linotype", serif;
+  font-size: 13px;
+}
+
+.math-suggestion-detail {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.math-notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.math-typing-help {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.math-typing-help summary {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.math-typing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 4px 8px;
+  margin-top: 6px;
+}
+
+.math-typing-grid code {
+  color: var(--ink);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.math-typing-help p {
+  margin: 6px 0 0;
+}
+
 .citation {
   display: inline-block;
   padding: 0 4px;
