@@ -2000,6 +2000,53 @@ function inlineContent(
   return rendered;
 }
 
+// Visual formatting marks on an inline formula become math-mode commands.
+// A highlight box is a text-mode command with the formula back in dollars, and
+// a font size around the whole delimiter scales the formula: math ignores size
+// commands written inside math mode. Unsupported marks leave the formula alone.
+function inlineMathToLatex(math: string, marks: DocumentMark[] | undefined): string {
+  let rendered = math;
+  const sizes: string[] = [];
+  for (const mark of marks ?? []) {
+    switch (mark.type) {
+      case "bold":
+        rendered = `\\boldsymbol{${rendered}}`;
+        break;
+      case "italic":
+        rendered = `\\mathit{${rendered}}`;
+        break;
+      case "underline":
+        rendered = `\\underline{${rendered}}`;
+        break;
+      case "strike":
+        rendered = `\\sout{${rendered}}`;
+        break;
+      case "color": {
+        const hex = typeof mark.attrs?.color === "string" ? mark.attrs.color : "";
+        const name = colorLatex(hex);
+        if (name) rendered = `\\textcolor{${name}}{${rendered}}`;
+        break;
+      }
+      case "highlight": {
+        const hex = typeof mark.attrs?.color === "string" ? mark.attrs.color : "";
+        const name = highlightLatex(hex);
+        if (name) rendered = `\\colorbox{${name}}{$${rendered}$}`;
+        break;
+      }
+      case "fontSize": {
+        const size = typeof mark.attrs?.size === "string" ? mark.attrs.size : "";
+        if (size && size !== "normal" && size in SIZE_PX) sizes.push(size);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  let latex = `\\(${rendered}\\)`;
+  for (const size of sizes) latex = `{\\${size} ${latex}}`;
+  return latex;
+}
+
 function inlineNodeToLatex(
   node: DocumentNode,
   settings: ProjectSettings,
@@ -2026,7 +2073,7 @@ function inlineNodeToLatex(
     return protectFragile ? `\\texorpdfstring{\\protect${target}}{}` : target;
   }
   if (node.type === "mathInline") {
-    return `\\(${unicodeMathToLatex(attribute(node, "latex") ?? "")}\\)`;
+    return inlineMathToLatex(unicodeMathToLatex(attribute(node, "latex") ?? ""), node.marks);
   }
   if (node.type === "citation") {
     const note = attribute(node, "note");
@@ -3615,6 +3662,27 @@ function blockToLatex(
       const tagged = label
         ? `${labelledRows}${labelledRows ? "\n" : ""}\\label{${label}}`
         : labelledRows;
+      // Display math ignores paragraph raggedness, so a flush-left or
+      // flush-right equation needs amsmath's flalign: its && pairs leave the
+      // outer column empty and pin the row to that margin. An explicit
+      // environment keeps its own layout wrapped as before, and centre (or
+      // unset) is already LaTeX's default.
+      const align = attribute(node, "textAlign");
+      if (!mathEnvironment && (align === "left" || align === "right")) {
+        const alignedEnvironment = node.attrs?.numbered === true ? "flalign" : "flalign*";
+        const alignedRows =
+          labelledRows === ""
+            ? ""
+            : align === "left"
+              ? `${labelledRows} &&`
+              : `&& ${labelledRows}`;
+        const alignedTagged = [alignedRows, label ? `\\label{${label}}` : ""]
+          .filter(Boolean)
+          .join("\n");
+        return alignedTagged
+          ? `\\begin{${alignedEnvironment}}\n${alignedTagged}\n\\end{${alignedEnvironment}}`
+          : `\\begin{${alignedEnvironment}}\\end{${alignedEnvironment}}`;
+      }
       const content = tagged
         ? `\\begin{${environment}}${argument}\n${tagged}\n\\end{${environment}}`
         : `\\begin{${environment}}${argument}\\end{${environment}}`;

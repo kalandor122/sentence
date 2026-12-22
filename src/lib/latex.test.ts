@@ -2921,13 +2921,97 @@ describe("LaTeX generation", () => {
     expect(exported).toContain(
       "{\\centering\n\\begin{equation}\nE=mc^2\n\\end{equation}\n\\par}",
     );
-    expect(exported).toContain(
-      "{\\raggedright\n\\begin{equation*}\nF=ma\n\\end{equation*}\n\\par}",
-    );
-    expect(exported).toContain(
-      "{\\raggedleft\n\\begin{equation*}\nG=mg\n\\end{equation*}\n\\par}",
-    );
+    expect(exported).toContain("\\begin{flalign*}\nF=ma &&\n\\end{flalign*}");
+    expect(exported).toContain("\\begin{flalign*}\n&& G=mg\n\\end{flalign*}");
+    expect(exported).not.toContain("\\raggedright");
+    expect(exported).not.toContain("\\raggedleft");
     expect(exported).not.toContain("\\textbackslash{}");
+  });
+
+  it("aligns display math with flalign so the compiled PDF leaves the centre", () => {
+    const equation = (attrs: NonNullable<DocumentNode["attrs"]>) =>
+      documentToLatex(
+        {
+          type: "doc",
+          content: [{ type: "mathBlock", attrs: { latex: "x=1", ...attrs } }],
+        },
+        settings,
+      );
+
+    const left = equation({ numbered: false, textAlign: "left" });
+    expect(left).toContain("\\begin{flalign*}\nx=1 &&\n\\end{flalign*}");
+    expect(left).not.toContain("\\raggedright");
+    expect(left).not.toContain("\\begin{equation*}");
+
+    const right = equation({ latex: "y=2", numbered: false, textAlign: "right" });
+    expect(right).toContain("\\begin{flalign*}\n&& y=2\n\\end{flalign*}");
+    expect(right).not.toContain("\\raggedleft");
+    expect(right).not.toContain("\\begin{equation*}");
+
+    const centered = equation({ latex: "z=3", numbered: false, textAlign: "center" });
+    expect(centered).toContain(
+      "{\\centering\n\\begin{equation*}\nz=3\n\\end{equation*}\n\\par}",
+    );
+    expect(centered).not.toContain("flalign");
+
+    const unset = equation({ latex: "w=4", numbered: false });
+    expect(unset).toContain("\\begin{equation*}\nw=4\n\\end{equation*}");
+    expect(unset).not.toContain("flalign");
+    expect(unset).not.toContain("{\\centering");
+
+    const numberedLeft = equation({
+      numbered: true,
+      label: "eq:left",
+      textAlign: "left",
+    });
+    expect(numberedLeft).toContain(
+      "\\begin{flalign}\nx=1 &&\n\\label{eq:left}\n\\end{flalign}",
+    );
+    expect(numberedLeft).not.toContain("\\begin{equation}");
+
+    const numberedRight = equation({
+      latex: "y=2",
+      numbered: true,
+      label: "eq:right",
+      textAlign: "right",
+    });
+    expect(numberedRight).toContain(
+      "\\begin{flalign}\n&& y=2\n\\label{eq:right}\n\\end{flalign}",
+    );
+
+    const explicit = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          {
+            type: "mathBlock",
+            attrs: {
+              latex: "a &= b",
+              environment: "align",
+              numbered: false,
+              textAlign: "left",
+            },
+          },
+        ],
+      },
+      settings,
+    );
+    expect(explicit).toContain(
+      "{\\raggedright\n\\begin{align}\na &= b\n\\end{align}\n\\par}",
+    );
+    expect(explicit).not.toContain("flalign");
+
+    const emptyLeft = documentToLatex(
+      {
+        type: "doc",
+        content: [
+          { type: "mathBlock", attrs: { latex: "", numbered: false, textAlign: "left" } },
+        ],
+      },
+      settings,
+    );
+    expect(emptyLeft).toContain("\\begin{flalign*}\\end{flalign*}");
+    expect(emptyLeft).not.toContain("\\raggedright");
   });
 
   it("parses $...$ source as editable inline math and keeps it on export", () => {
@@ -6929,6 +7013,108 @@ describe("LaTeX generation", () => {
       settings,
     );
     expect(plainLatex).not.toContain("xcolor");
+  });
+
+  it("serializes visual marks on inline math as compilable LaTeX", () => {
+    const exported = (marks: DocumentMark[] | undefined, latex = "x+y") =>
+      documentToLatex(
+        {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Before " },
+                {
+                  type: "mathInline",
+                  attrs: { latex },
+                  ...(marks ? { marks } : {}),
+                },
+                { type: "text", text: " after." },
+              ],
+            },
+          ],
+        },
+        settings,
+      );
+
+    expect(exported([{ type: "bold" }])).toContain(
+      "Before \\(\\boldsymbol{x+y}\\) after.",
+    );
+    expect(exported([{ type: "italic" }])).toContain(
+      "Before \\(\\mathit{x+y}\\) after.",
+    );
+    expect(exported([{ type: "underline" }])).toContain(
+      "Before \\(\\underline{x+y}\\) after.",
+    );
+    expect(exported([{ type: "strike" }])).toContain(
+      "Before \\(\\sout{x+y}\\) after.",
+    );
+    expect(exported([{ type: "color", attrs: { color: "#c00000" } }])).toContain(
+      "Before \\(\\textcolor{red}{x+y}\\) after.",
+    );
+    expect(exported([{ type: "highlight", attrs: { color: "#fff3a3" } }])).toContain(
+      "Before \\(\\colorbox{yellow}{$x+y$}\\) after.",
+    );
+    expect(exported([{ type: "fontSize", attrs: { size: "large" } }])).toContain(
+      "Before {\\large \\(x+y\\)} after.",
+    );
+    expect(exported([{ type: "fontSize", attrs: { size: "normal" } }])).toContain(
+      "Before \\(x+y\\) after.",
+    );
+    expect(exported([{ type: "fontSize", attrs: { size: "massive" } }])).toContain(
+      "Before \\(x+y\\) after.",
+    );
+    // Two stacked marks follow the same wrap order as text marks: each mark
+    // wraps the rendered formula in array order.
+    expect(
+      exported([
+        { type: "bold" },
+        { type: "color", attrs: { color: "#c00000" } },
+      ]),
+    ).toContain("Before \\(\\textcolor{red}{\\boldsymbol{x+y}}\\) after.");
+    // Unicode conversion happens before the marks skin the formula.
+    expect(exported([{ type: "bold" }], "α=β")).toContain(
+      "Before \\(\\boldsymbol{\\alpha=\\beta}\\) after.",
+    );
+    // Marks with no math spelling leave the formula untouched.
+    const unchanged: DocumentMark[] = [
+      { type: "fontFamily", attrs: { family: "times" } },
+      { type: "link", attrs: { href: "https://example.org" } },
+      { type: "code" },
+      { type: "allCaps" },
+      { type: "smallCaps" },
+      { type: "letterSpacing", attrs: { amount: "250" } },
+      { type: "superscript" },
+      { type: "subscript" },
+    ];
+    for (const mark of unchanged) {
+      expect(exported([mark])).toContain("Before \\(x+y\\) after.");
+    }
+    // An unmarked formula exports exactly as before.
+    expect(exported(undefined)).toContain("Before \\(x+y\\) after.");
+    expect(exported([])).toBe(exported(undefined));
+  });
+
+  it("loads xcolor for a colour mark on an inline formula", () => {
+    for (const mark of [
+      { type: "color", attrs: { color: "#c00000" } },
+      { type: "highlight", attrs: { color: "#fff3a3" } },
+    ] as DocumentMark[]) {
+      const latex = documentToLatex(
+        {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [{ type: "mathInline", attrs: { latex: "x+y" }, marks: [mark] }],
+            },
+          ],
+        },
+        settings,
+      );
+      expect(latex).toContain("\\usepackage{xcolor}");
+    }
   });
 
   it("serializes and round-trips small caps, all caps and letter spacing", () => {
