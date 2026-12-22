@@ -74,6 +74,7 @@ import {
 } from "./pagination";
 import { FormattingMarks, setFormattingMarks } from "./formattingMarks";
 import { RevisionMarks, setRevisionMarks } from "./revisions";
+import { MathTyping } from "./mathTyping";
 import {
   AllCapsMark,
   ColorMark,
@@ -967,6 +968,7 @@ export default function EditorSurface({
       FindHighlight,
       FormattingMarks,
       RevisionMarks,
+      MathTyping,
       LineSpacing,
       TabIndent,
       ListShortcuts,

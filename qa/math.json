@@ -55,7 +55,7 @@
       "id": "DMI-4",
       "n": 4,
       "batch": "W2",
-      "status": "open",
+      "status": "done",
       "title": "Inline math typing in the visual editor: $...$ becomes a mathInline node",
       "areas": [
         "src/editor/mathTyping.ts",
