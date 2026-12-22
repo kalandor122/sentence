@@ -5,7 +5,7 @@
       "id": "MFX-1",
       "n": 1,
       "batch": "W1",
-      "status": "open",
+      "status": "done",
       "title": "Export styling: inline math marks and display equation alignment that compile",
       "areas": [
         "src/lib/latex.ts",
