@@ -1,0 +1,43 @@
+{
+  "notes": "Visual math input: replace the dialog's text-conversion UX with a MathLive visual math field. Spec: docs/specs/VISUAL_MATH_INPUT.md.",
+  "items": [
+    {
+      "id": "MVI-1",
+      "n": 1,
+      "batch": "W1",
+      "status": "open",
+      "title": "MathLive dependency + VisualMathField wrapper (visual boxes, offline fonts, styling)",
+      "areas": [
+        "package.json",
+        "package-lock.json",
+        "src/components/VisualMathField.tsx",
+        "src/components/VisualMathField.test.tsx",
+        "src/styles.css"
+      ],
+      "blocked_by": [],
+      "assertion": "docs/specs/VISUAL_MATH_INPUT.md sections 2, 5 and 6 (MVI-1) are implemented: mathlive@^0.111.4 added to package.json + lock; VisualMathField wraps <math-field>, lazily loads mathlive client-side so SSR does not throw, syncs value/onChange, exposes insert()/focus() via ref, configures fontsDirectory to bundled offline fonts, manual virtual-keyboard policy; browser check (playwright-core chromium + vite dev server) proves the element upgrades, MathLive fonts load, typing 1 / 2 produces a fraction and insert with placeholders focuses a placeholder box; styles use existing tokens.",
+      "acceptance": "`npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green in the worktree; `npm run build` contains MathLive fonts and the browser probe shows no CDN font requests; only MVI-1 owned files changed."
+    },
+    {
+      "id": "MVI-2",
+      "n": 2,
+      "batch": "W2",
+      "status": "open",
+      "title": "MathDialog visual mode on MathLive + placeholder keypad templates, remove Desmos text mode",
+      "areas": [
+        "src/components/MathDialog.tsx",
+        "src/components/MathDialog.test.tsx",
+        "src/components/MathPalette.tsx",
+        "src/components/MathPalette.test.tsx",
+        "src/lib/mathPalette.ts",
+        "src/components/mathInputHelpers.ts",
+        "src/styles.css"
+      ],
+      "blocked_by": [
+        "MVI-1"
+      ],
+      "assertion": "docs/specs/VISUAL_MATH_INPUT.md sections 3, 4 and 6 (MVI-2) are implemented: Visual/LaTeX mode toggle with visual default and environment forcing LaTeX; VisualMathField is the editor and preview; palette buttons insert LaTeX templates with \\placeholder{} boxes via field.insert (caret in first box) in visual mode and keep latex insertion in LaTeX mode; validation/submit contract unchanged; Ctrl/Cmd+Enter submits from inside the math field; old Desmos-text UI removed from the dialog; desmosMath.ts and mathTyping.ts untouched; MathDialog and MathPalette tests updated and green.",
+      "acceptance": "`npx tsc -b` and `SENTENCE_TECTONIC_TEST=1 npx vitest run` green in the worktree; existing MathDialog contracts (invalid blocks, numbered/label display-only, environment) still tested; no imports of desmosToLatex/latexToDesmos left in MathDialog."
+    }
+  ]
+}

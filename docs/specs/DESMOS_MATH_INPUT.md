@@ -1,6 +1,12 @@
 # Desmos-style math input for Sentence — specification & work orders
 
-Status: ready for agents (batch W1 then W2)
+> SUPERSEDED (2026-12-22): the user rejected the text-conversion approach — the equation input
+> must be a real **visual** box editor (Desmos / Casio natural-display style). See
+> `docs/specs/VISUAL_MATH_INPUT.md` and `qa/mathv.json` for the active spec. This file describes
+> what already shipped (DMI-1..4, `src/lib/desmosMath.ts`, `$...$` inline typing); keep those,
+> but the dialog now uses MathLive.
+
+Status: superseded (DMI-1..4 shipped and merged; see note above)
 Owner: Sentence repo (`~/Projects/sentence/sentence`)
 Work queue: `qa/math.json` (machine-readable; IDs DMI-1 … DMI-4)
 Related: `AGENTS.md`, `docs/DESIGN.md`, `src/components/MathDialog.tsx`, `src/editor/KatexMath.tsx`, `src/lib/latex.ts`
