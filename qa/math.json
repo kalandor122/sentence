@@ -5,7 +5,7 @@
       "id": "DMI-1",
       "n": 1,
       "batch": "W1",
-      "status": "open",
+      "status": "done",
       "title": "Desmos-style math syntax engine (src/lib/desmosMath.ts)",
       "areas": [
         "src/lib/desmosMath.ts",
