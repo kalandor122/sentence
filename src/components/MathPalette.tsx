@@ -1,7 +1,7 @@
 import { MATH_PALETTE } from "../lib/mathPalette";
 
 interface MathPaletteProps {
-  mode: "desmos" | "latex";
+  mode: "visual" | "latex";
   onInsert: (text: string, caretFromEnd: number) => void;
 }
 
@@ -27,8 +27,8 @@ export default function MathPalette({ mode, onInsert }: MathPaletteProps) {
                 title={item.title}
                 aria-label={item.ariaLabel}
                 onClick={() =>
-                  mode === "desmos"
-                    ? onInsert(item.desmos, item.caretFromEnd)
+                  mode === "visual"
+                    ? onInsert(item.visual, 0)
                     : onInsert(item.latex, item.latexCaretFromEnd ?? item.caretFromEnd)
                 }
               >

@@ -1,17 +1,60 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import type { ForwardedRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { VisualMathFieldHandle } from "./VisualMathField";
 import MathDialog, { type MathSubmitOptions } from "./MathDialog";
-import {
-  autoPairEdit,
-  insertAtSelection,
-  replaceSuggestion,
-  suggestionWordAtCaret,
-} from "./mathInputHelpers";
+import { insertAtSelection } from "./mathInputHelpers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+interface VisualFieldProps {
+  value: string;
+  onChange: (latex: string) => void;
+  display?: boolean;
+  placeholder?: string;
+  ariaLabel?: string;
+  autoFocus?: boolean;
+  onSubmit?: () => void;
+}
+
+const visualField = vi.hoisted(() => ({
+  inserts: [] as string[],
+  focusCount: 0,
+  props: null as VisualFieldProps | null,
+}));
+
+vi.mock("./VisualMathField", async () => {
+  const React = await import("react");
+  const MockVisualMathField = React.forwardRef(function MockVisualMathField(
+    props: VisualFieldProps,
+    ref: ForwardedRef<VisualMathFieldHandle>,
+  ) {
+    visualField.props = props;
+    const handle: VisualMathFieldHandle = {
+      insert(template: string) {
+        visualField.inserts.push(template);
+      },
+      focus() {
+        visualField.focusCount += 1;
+      },
+    };
+    if (typeof ref === "function") ref(handle);
+    else if (ref) ref.current = handle;
+    return (
+      <div
+        className={`visual-math-field${props.display ? " visual-math-field-display" : ""}`}
+        data-placeholder={props.placeholder}
+        data-value={props.value}
+      >
+        <math-field className="visual-math-field-field" aria-label={props.ariaLabel} />
+      </div>
+    );
+  });
+  return { default: MockVisualMathField };
+});
 
 function render(
   latex: string,
@@ -47,8 +90,6 @@ function markup(html: string): HTMLElement {
 describe("MathDialog", () => {
   it("accepts literal text containing the marker used to report render errors", () => {
     for (const html of [render("\\text{katex-error}"), render("\\text{katex-error}", true)]) {
-      // The preview renders the formula, as text rather than KaTeX's error span.
-      expect(html).toContain('<span class="katex"');
       expect(html).not.toContain('class="katex-error"');
       expect(html).not.toContain('aria-invalid="true"');
       expect(html).not.toContain("This LaTeX could not be rendered");
@@ -79,119 +120,66 @@ describe("MathDialog", () => {
   });
 });
 
-describe("MathDialog Desmos mode", () => {
-  it("renders the mode segmented control with aria-pressed and defaults new equations to Desmos", () => {
-    const host = markup(render(""));
-    const group = host.querySelector('[role="group"][aria-label="Math input mode"]');
-    expect(group).not.toBeNull();
-    const desmos = [...host.querySelectorAll("button")].find((button) => button.textContent === "Desmos");
-    const latex = [...host.querySelectorAll("button")].find((button) => button.textContent === "LaTeX");
-    expect(desmos?.getAttribute("aria-pressed")).toBe("true");
-    expect(latex?.getAttribute("aria-pressed")).toBe("false");
-    expect(desmos?.hasAttribute("disabled")).toBe(false);
-    const field = host.querySelector("textarea");
-    expect(field?.getAttribute("aria-label")).toBe("Desmos-style math");
-    expect(field?.getAttribute("placeholder")).toBe("sqrt(x^2 + 1) / 2 <= pi");
-    expect(host.textContent).toContain("Desmos-style math");
-    expect(host.querySelector("details.math-typing-help")).not.toBeNull();
+describe("MathDialog visual mode", () => {
+  it("renders the Visual/LaTeX toggle with aria-pressed and defaults to Visual", () => {
+    for (const html of [render(""), render("E = mc^2"), render("\\alpha \\, \\beta")]) {
+      const host = markup(html);
+      const group = host.querySelector('[role="group"][aria-label="Math input mode"]');
+      expect(group).not.toBeNull();
+      const visual = [...host.querySelectorAll("button")].find(
+        (button) => button.textContent === "Visual",
+      );
+      const latex = [...host.querySelectorAll("button")].find(
+        (button) => button.textContent === "LaTeX",
+      );
+      expect(visual?.getAttribute("aria-pressed")).toBe("true");
+      expect(latex?.getAttribute("aria-pressed")).toBe("false");
+      expect(visual?.hasAttribute("disabled")).toBe(false);
+      expect(host.querySelector("textarea")).toBeNull();
+      const field = host.querySelector("math-field");
+      expect(field).not.toBeNull();
+      expect(field?.getAttribute("aria-label")).toBe("Visual math");
+      expect(host.querySelector(".visual-math-field")?.getAttribute("data-placeholder")).toBe(
+        "Type or tap a template",
+      );
+      expect(host.querySelector(".math-palette")).not.toBeNull();
+      expect(host.querySelector(".math-preview")).toBeNull();
+      const help = host.querySelector("details.math-visual-help");
+      expect(help).not.toBeNull();
+      expect(help?.textContent).toContain(
+        "Click a box or use the arrow keys / Tab to move between boxes.",
+      );
+      expect(help?.textContent).toContain(
+        "The buttons below insert templates; you can also type / for a fraction, ^ for a power, _ for an index, sqrt for √, pi for π.",
+      );
+      expect(host.textContent).not.toContain("Desmos");
+      expect(host.querySelector('[role="listbox"]')).toBeNull();
+    }
   });
 
-  it("opens lossless existing equations in Desmos and non-lossless ones in LaTeX", () => {
-    const lossless = markup(render("E = mc^2"));
-    const losslessDesmos = [...lossless.querySelectorAll("button")].find(
-      (button) => button.textContent === "Desmos",
+  it("forces LaTeX mode and disables Visual for environment blocks", () => {
+    const host = markup(render("x^2", true, { environment: "align" }));
+    const visual = [...host.querySelectorAll("button")].find(
+      (button) => button.textContent === "Visual",
     );
-    expect(losslessDesmos?.getAttribute("aria-pressed")).toBe("true");
-    expect(lossless.querySelector("textarea")?.getAttribute("aria-label")).toBe("Desmos-style math");
-
-    const raw = markup(render("\\text{katex-error}"));
-    const rawDesmos = [...raw.querySelectorAll("button")].find(
-      (button) => button.textContent === "Desmos",
-    );
-    const rawLatex = [...raw.querySelectorAll("button")].find(
+    const latex = [...host.querySelectorAll("button")].find(
       (button) => button.textContent === "LaTeX",
     );
-    expect(rawDesmos?.getAttribute("aria-pressed")).toBe("false");
-    expect(rawLatex?.getAttribute("aria-pressed")).toBe("true");
-    expect(raw.querySelector("textarea")?.getAttribute("aria-label")).toBe("LaTeX source");
-    expect(raw.querySelector("textarea")?.getAttribute("placeholder")).toBe(
-      "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
-    );
-    expect(raw.querySelector("details.math-typing-help")).toBeNull();
-  });
-
-  it("forces LaTeX mode and disables Desmos for environment blocks", () => {
-    const host = markup(render("x^2", true, { environment: "align" }));
-    const desmos = [...host.querySelectorAll("button")].find((button) => button.textContent === "Desmos");
-    const latex = [...host.querySelectorAll("button")].find((button) => button.textContent === "LaTeX");
-    expect(desmos?.getAttribute("aria-pressed")).toBe("false");
-    expect(desmos?.hasAttribute("disabled")).toBe(true);
-    expect(desmos?.getAttribute("title")).toBe("Environment blocks use LaTeX source");
+    expect(visual?.getAttribute("aria-pressed")).toBe("false");
+    expect(visual?.hasAttribute("disabled")).toBe(true);
+    expect(visual?.getAttribute("title")).toBe("Environment blocks use LaTeX source");
     expect(latex?.getAttribute("aria-pressed")).toBe("true");
     expect(latex?.hasAttribute("disabled")).toBe(false);
     expect(host.querySelector("textarea")?.getAttribute("aria-label")).toBe("LaTeX source");
-    expect(host.querySelector("details.math-typing-help")).toBeNull();
-  });
-
-  it("lists the Desmos shortcuts in a details element in Desmos mode", () => {
-    const host = markup(render(""));
-    const help = host.querySelector("details.math-typing-help");
-    expect(help).not.toBeNull();
-    expect(help?.querySelector("summary")?.textContent).toBe("Desmos-style shortcuts");
-    const shortcuts = [...(help?.querySelectorAll("code") ?? [])].map((code) => code.textContent);
-    for (const shortcut of [
-      "sqrt(",
-      "cbrt(",
-      "nthroot(n, x)",
-      "x^2",
-      "x_1 or x1",
-      "a/b",
-      "frac(a, b)",
-      "abs(x) or |x|",
-      "pi",
-      "theta",
-      "<=",
-      ">=",
-      "->",
-      "!=",
-      "sin(",
-      "ln(",
-      "log_2(x)",
-      "sum_(n=1)^10",
-      "int_0^1",
-      "lim_(x->0)",
-    ]) {
-      expect(shortcuts).toContain(shortcut);
-    }
-    expect(help?.textContent).toContain("\\frac{1}{2}");
-    expect(help?.textContent).toContain("also works in Desmos mode");
-  });
-
-  it("renders conversion notices as a non-blocking status line", () => {
-    const html = render("foo(x)");
-    const host = markup(html);
-    const notice = host.querySelector('.math-notice[role="status"]');
-    expect(notice?.textContent).toContain('Unknown word "foo" treated as variables');
-    expect(primaryButton(html)).not.toContain("disabled");
+    expect(host.querySelector("textarea")?.getAttribute("placeholder")).toBe(
+      "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
+    );
+    expect(host.querySelector("math-field")).toBeNull();
+    expect(host.querySelector("details.math-visual-help")).toBeNull();
   });
 });
 
 describe("mathInputHelpers", () => {
-  it("extracts the word immediately before the caret", () => {
-    expect(suggestionWordAtCaret("2sqr", 4)).toEqual({ word: "sqr", start: 1 });
-    expect(suggestionWordAtCaret("sqr + 1", 2)).toEqual({ word: "sq", start: 0 });
-    expect(suggestionWordAtCaret("x1", 2)).toEqual({ word: "", start: 2 });
-    expect(suggestionWordAtCaret("co", 0)).toEqual({ word: "", start: 0 });
-  });
-
-  it("replaces the typed word range and keeps text after the caret", () => {
-    expect(replaceSuggestion("2sq + 1", 1, 3, "sqrt(")).toEqual({
-      text: "2sqrt( + 1",
-      caret: 6,
-    });
-    expect(replaceSuggestion("pi", 0, 2, "pi ")).toEqual({ text: "pi ", caret: 3 });
-  });
-
   it("inserts palette text with caretFromEnd", () => {
     expect(insertAtSelection("", 0, 0, "()/()", 4)).toEqual({ text: "()/()", caret: 1 });
     expect(insertAtSelection("x", 1, 1, "^{}", 1)).toEqual({ text: "x^{}", caret: 3 });
@@ -201,44 +189,15 @@ describe("mathInputHelpers", () => {
       caret: 6,
     });
   });
-
-  it("auto-pairs opening delimiters on a collapsed caret", () => {
-    expect(autoPairEdit("", 0, 0, "(")).toEqual({ text: "()", caret: 1 });
-    expect(autoPairEdit("", 0, 0, "{")).toEqual({ text: "{}", caret: 1 });
-    expect(autoPairEdit("", 0, 0, "|")).toEqual({ text: "||", caret: 1 });
-    expect(autoPairEdit("sin", 3, 3, "(")).toEqual({ text: "sin()", caret: 4 });
-    expect(autoPairEdit("a+b", 1, 1, "{")).toEqual({ text: "a{}+b", caret: 2 });
-  });
-
-  it("skips over a matching closer when the caret sits before it", () => {
-    expect(autoPairEdit("()", 1, 1, ")")).toEqual({ text: "()", caret: 2 });
-    expect(autoPairEdit("{}", 1, 1, "}")).toEqual({ text: "{}", caret: 2 });
-    expect(autoPairEdit("||", 1, 1, "|")).toEqual({ text: "||", caret: 2 });
-    expect(autoPairEdit("()", 0, 0, ")")).toBeNull();
-    expect(autoPairEdit("{x}", 2, 2, "}")).toEqual({ text: "{x}", caret: 3 });
-  });
-
-  it("deletes an empty pair with Backspace", () => {
-    expect(autoPairEdit("()", 1, 1, "Backspace")).toEqual({ text: "", caret: 0 });
-    expect(autoPairEdit("{}", 1, 1, "Backspace")).toEqual({ text: "", caret: 0 });
-    expect(autoPairEdit("||", 1, 1, "Backspace")).toEqual({ text: "", caret: 0 });
-    expect(autoPairEdit("a()b", 2, 2, "Backspace")).toEqual({ text: "ab", caret: 1 });
-    expect(autoPairEdit("()", 2, 2, "Backspace")).toBeNull();
-    expect(autoPairEdit("xy", 1, 1, "Backspace")).toBeNull();
-  });
-
-  it("does not auto-pair or delete when a selection is active or the key is unrelated", () => {
-    expect(autoPairEdit("x", 0, 1, "(")).toBeNull();
-    expect(autoPairEdit("()", 0, 2, "Backspace")).toBeNull();
-    expect(autoPairEdit("x", 1, 1, "a")).toBeNull();
-    expect(autoPairEdit("x", 1, 1, "ArrowLeft")).toBeNull();
-  });
 });
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  visualField.inserts.length = 0;
+  visualField.focusCount = 0;
+  visualField.props = null;
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -310,6 +269,12 @@ async function typeInto(input: HTMLTextAreaElement, value: string, caret = value
   });
 }
 
+async function changeVisualField(latex: string) {
+  await act(async () => {
+    visualField.props?.onChange(latex);
+  });
+}
+
 async function press(input: HTMLElement, key: string, init: KeyboardEventInit = {}) {
   let event!: KeyboardEvent;
   await act(async () => {
@@ -332,26 +297,122 @@ async function flushCaret() {
 }
 
 describe("MathDialog interactions", () => {
-  it("renders the converted preview for Desmos input", async () => {
-    await mountDialog();
-    const input = textarea();
-    await typeInto(input, "1/2");
-    const preview = container.querySelector(".math-preview");
-    expect(preview?.querySelector(".katex")).not.toBeNull();
-    expect(preview?.innerHTML).toContain("mfrac");
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
+  it("configures the visual field with label, placeholder, display and auto-focus", async () => {
+    await mountDialog({ initialLatex: "x^2", display: true });
+    expect(visualField.props).toMatchObject({
+      value: "x^2",
+      display: true,
+      placeholder: "Type or tap a template",
+      ariaLabel: "Visual math",
+      autoFocus: true,
+    });
   });
 
-  it("submits converted LaTeX from Desmos mode", async () => {
+  it("submits the visual field's trimmed LaTeX with numbering and label options", async () => {
     const submitted: Array<{ latex: string; options: MathSubmitOptions }> = [];
+    let closed = 0;
     await mountDialog({
+      display: true,
+      initialNumbered: true,
+      initialLabel: "eq:energy",
+      onClose: () => {
+        closed += 1;
+      },
       onSubmit: (latex, options) => submitted.push({ latex, options }),
     });
-    await typeInto(textarea(), "1/2");
+    await changeVisualField(" E = mc^2 ");
     await click(primary());
+    expect(closed).toBe(1);
     expect(submitted).toEqual([
-      { latex: "\\frac{1}{2}", options: { numbered: false, label: "" } },
+      { latex: "E = mc^2", options: { numbered: true, label: "eq:energy" } },
     ]);
+  });
+
+  it("blocks invalid visual LaTeX and ignores editor-only placeholder boxes", async () => {
+    await mountDialog();
+    expect(primary().disabled).toBe(true);
+
+    await changeVisualField("\\frac{\\placeholder{}}{\\placeholder{}}");
+    expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(container.textContent).not.toContain("This LaTeX could not be rendered");
+    expect(primary().disabled).toBe(false);
+    expect(visualField.props?.value).toBe("\\frac{\\placeholder{}}{\\placeholder{}}");
+
+    await changeVisualField("\\frac{");
+    expect(container.querySelector('.math-visual[aria-invalid="true"]')).not.toBeNull();
+    expect(container.textContent).toContain("This LaTeX could not be rendered");
+    expect(primary().disabled).toBe(true);
+  });
+
+  it("renders literal text containing the marker used to report render errors", async () => {
+    for (const displayMode of [false, true]) {
+      await mountDialog({ initialLatex: "\\text{katex-error}", display: displayMode });
+      await click(modeButton("LaTeX"));
+      const preview = container.querySelector(".math-preview");
+      expect(preview?.querySelector(".katex")).not.toBeNull();
+      expect(preview?.querySelector(".katex-error")).toBeNull();
+      expect(container.querySelector('[aria-invalid="true"]')).toBeNull();
+      expect(container.textContent).not.toContain("This LaTeX could not be rendered");
+      expect(primary().disabled).toBe(false);
+    }
+  });
+
+  it("shows the field's LaTeX in the textarea when switching to LaTeX mode", async () => {
+    await mountDialog({ initialLatex: "E = mc^2" });
+    expect(modeButton("Visual").getAttribute("aria-pressed")).toBe("true");
+    await click(modeButton("LaTeX"));
+    expect(modeButton("LaTeX").getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector("math-field")).toBeNull();
+    const input = textarea();
+    expect(input.value).toBe("E = mc^2");
+    expect(input.getAttribute("aria-label")).toBe("LaTeX source");
+    await flushCaret();
+    expect(input.selectionStart).toBe(input.value.length);
+
+    await click(modeButton("Visual"));
+    expect(modeButton("Visual").getAttribute("aria-pressed")).toBe("true");
+    expect(visualField.props?.value).toBe("E = mc^2");
+  });
+
+  it("drops placeholder boxes when showing visual source in LaTeX mode", async () => {
+    await mountDialog();
+    await changeVisualField("\\sqrt{\\placeholder{}}");
+    await click(modeButton("LaTeX"));
+    expect(textarea().value).toBe("\\sqrt{}");
+  });
+
+  it("switches back to Visual with the textarea text when it is valid", async () => {
+    await mountDialog({ initialLatex: "\\alpha \\, \\beta" });
+    expect(modeButton("Visual").getAttribute("aria-pressed")).toBe("true");
+    await click(modeButton("LaTeX"));
+    const input = textarea();
+    await typeInto(input, "x^2");
+    await click(modeButton("Visual"));
+    expect(modeButton("Visual").getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector("textarea")).toBeNull();
+    expect(visualField.props?.value).toBe("x^2");
+    expect(container.querySelector('.math-notice[role="status"]')).toBeNull();
+  });
+
+  it("stays in LaTeX mode with a status notice when LaTeX cannot be shown visually", async () => {
+    await mountDialog();
+    await click(modeButton("LaTeX"));
+    await typeInto(textarea(), "\\frac{");
+    await click(modeButton("Visual"));
+    expect(modeButton("LaTeX").getAttribute("aria-pressed")).toBe("true");
+    expect(modeButton("Visual").getAttribute("aria-pressed")).toBe("false");
+    expect(textarea().value).toBe("\\frac{");
+    const notice = container.querySelector('.math-notice[role="status"]');
+    expect(notice?.textContent).toBe(
+      "That LaTeX can't be shown visually yet; staying in LaTeX mode.",
+    );
+    expect(primary().disabled).toBe(true);
+
+    await typeInto(textarea(), "x^2");
+    expect(container.querySelector('.math-notice[role="status"]')).toBeNull();
+    await click(modeButton("Visual"));
+    expect(modeButton("Visual").getAttribute("aria-pressed")).toBe("true");
+    expect(visualField.props?.value).toBe("x^2");
   });
 
   it("submits raw LaTeX byte-identically in LaTeX mode", async () => {
@@ -360,7 +421,7 @@ describe("MathDialog interactions", () => {
       initialLatex: "\\alpha \\, \\beta",
       onSubmit: (latex, options) => submitted.push({ latex, options }),
     });
-    expect(modeButton("LaTeX").getAttribute("aria-pressed")).toBe("true");
+    await click(modeButton("LaTeX"));
     expect(textarea().value).toBe("\\alpha \\, \\beta");
     await click(primary());
     expect(submitted).toEqual([
@@ -368,195 +429,21 @@ describe("MathDialog interactions", () => {
     ]);
   });
 
-  it("switches modes by converting the field and placing the caret at the end", async () => {
+  it("inserts placeholder templates through the visual field handle", async () => {
     await mountDialog();
-    const input = textarea();
-    await typeInto(input, "1/2");
-    await click(modeButton("LaTeX"));
-    expect(modeButton("LaTeX").getAttribute("aria-pressed")).toBe("true");
-    expect(input.value).toBe("\\frac{1}{2}");
-    expect(input.getAttribute("aria-label")).toBe("LaTeX source");
-    await flushCaret();
-    expect(input.selectionStart).toBe(input.value.length);
-
-    await click(modeButton("Desmos"));
-    expect(modeButton("Desmos").getAttribute("aria-pressed")).toBe("true");
-    expect(input.value).toBe("(1)/(2)");
-    expect(input.getAttribute("aria-label")).toBe("Desmos-style math");
-  });
-
-  it("stays in LaTeX mode with a status notice when the lossless guard fails", async () => {
-    const submitted: Array<{ latex: string; options: MathSubmitOptions }> = [];
-    let closed = 0;
-    await mountDialog({
-      initialLatex: "\\alpha \\, \\beta",
-      onClose: () => {
-        closed += 1;
-      },
-      onSubmit: (latex, options) => submitted.push({ latex, options }),
-    });
-    const input = textarea();
-    await click(modeButton("Desmos"));
-    expect(modeButton("LaTeX").getAttribute("aria-pressed")).toBe("true");
-    expect(modeButton("Desmos").getAttribute("aria-pressed")).toBe("false");
-    expect(input.value).toBe("\\alpha \\, \\beta");
-    const notice = container.querySelector('.math-notice[role="status"]');
-    expect(notice?.textContent).toBe(
-      "That LaTeX can't be represented in Desmos-style input yet; staying in LaTeX mode.",
-    );
-    expect(primary().disabled).toBe(false);
-    await click(primary());
-    expect(closed).toBe(1);
-    expect(submitted).toEqual([
-      { latex: "\\alpha \\, \\beta", options: { numbered: false, label: "" } },
-    ]);
-  });
-
-  it("shows suggestions, moves with arrows and accepts with Enter", async () => {
-    let closed = 0;
-    await mountDialog({
-      onClose: () => {
-        closed += 1;
-      },
-    });
-    const input = textarea();
-    await typeInto(input, "co");
-    const listbox = container.querySelector('[role="listbox"][aria-label="Math commands"]');
-    expect(listbox).not.toBeNull();
-    const names = [...(listbox?.querySelectorAll('[role="option"]') ?? [])].map(
-      (option) => option.querySelector(".math-suggestion-name")?.textContent,
-    );
-    expect(names).toEqual(["cos", "cosh", "cot", "coth"]);
-    const first = listbox?.querySelector<HTMLElement>('[role="option"]');
-    expect(first?.getAttribute("aria-selected")).toBe("true");
-    expect(first?.querySelector(".math-suggestion-detail")?.textContent).toBe("cosine");
-
-    await press(input, "ArrowDown");
-    const options = [...(listbox?.querySelectorAll('[role="option"]') ?? [])];
-    expect(options[0]?.getAttribute("aria-selected")).toBe("false");
-    expect(options[1]?.getAttribute("aria-selected")).toBe("true");
-
-    const enter = await press(input, "Enter");
-    expect(enter.defaultPrevented).toBe(true);
-    expect(input.value).toBe("cosh(");
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
-    await flushCaret();
-    expect(input.selectionStart).toBe(5);
-    expect(closed).toBe(0);
-  });
-
-  it("replaces only the word before the caret and keeps trailing text", async () => {
-    await mountDialog();
-    const input = textarea();
-    await typeInto(input, "sq + 1", 2);
-    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
-    await press(input, "Enter");
-    expect(input.value).toBe("sqrt( + 1");
-    await flushCaret();
-    expect(input.selectionStart).toBe(5);
-  });
-
-  it("accepts a suggestion with Tab and with the mouse", async () => {
-    await mountDialog();
-    const input = textarea();
-    await typeInto(input, "sq");
-    const tab = await press(input, "Tab");
-    expect(tab.defaultPrevented).toBe(true);
-    expect(input.value).toBe("sqrt(");
-
-    await typeInto(input, "");
-    await typeInto(input, "co");
-    const option = container.querySelector<HTMLElement>('[role="option"]');
-    expect(option?.querySelector(".math-suggestion-name")?.textContent).toBe("cos");
-    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
-    await act(async () => {
-      option?.dispatchEvent(mouseDown);
-      option?.click();
-    });
-    expect(mouseDown.defaultPrevented).toBe(true);
-    expect(input.value).toBe("cos(");
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
-  });
-
-  it("closes suggestions on Escape without closing the dialog and reopens on a new word", async () => {
-    let closed = 0;
-    await mountDialog({
-      onClose: () => {
-        closed += 1;
-      },
-    });
-    const input = textarea();
-    await typeInto(input, "co");
-    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
-    const escape = await press(input, "Escape");
-    expect(escape.defaultPrevented).toBe(true);
-    expect(closed).toBe(0);
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
-
-    await typeInto(input, "cos");
-    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
-  });
-
-  it("closes suggestions on blur", async () => {
-    await mountDialog();
-    const input = textarea();
-    await typeInto(input, "co");
-    expect(container.querySelector('[role="listbox"]')).not.toBeNull();
-    await act(async () => {
-      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-    });
-    expect(container.querySelector('[role="listbox"]')).toBeNull();
-  });
-
-  it("auto-pairs (), {} and | in Desmos mode", async () => {
-    await mountDialog();
-    const input = textarea();
-    input.setSelectionRange(0, 0);
-    await press(input, "(");
-    expect(input.value).toBe("()");
-    await flushCaret();
-    expect(input.selectionStart).toBe(1);
-
-    await press(input, ")");
-    expect(input.value).toBe("()");
-    await flushCaret();
-    expect(input.selectionStart).toBe(2);
-
-    await press(input, "{");
-    expect(input.value).toBe("(){}");
-    await flushCaret();
-    expect(input.selectionStart).toBe(3);
-
-    await press(input, "Backspace");
-    expect(input.value).toBe("()");
-    await flushCaret();
-    expect(input.selectionStart).toBe(2);
-
-    await press(input, "|");
-    expect(input.value).toBe("()||");
-    await flushCaret();
-    expect(input.selectionStart).toBe(3);
-
-    await press(input, "|");
-    expect(input.value).toBe("()||");
-    await flushCaret();
-    expect(input.selectionStart).toBe(4);
-  });
-
-  it("inserts palette snippets with caretFromEnd in the active mode", async () => {
-    await mountDialog();
-    const input = textarea();
-    input.focus();
-    input.setSelectionRange(0, 0);
     await click(container.querySelector<HTMLButtonElement>('button[aria-label="Insert fraction"]'));
-    expect(input.value).toBe("()/()");
-    await flushCaret();
-    expect(input.selectionStart).toBe(1);
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="Insert square root"]'));
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="Insert summation"]'));
+    expect(visualField.inserts).toEqual([
+      "\\frac{\\placeholder{}}{\\placeholder{}}",
+      "\\sqrt{\\placeholder{}}",
+      "\\sum_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}",
+    ]);
   });
 
   it("inserts LaTeX palette strings with their caret offset in LaTeX mode", async () => {
     await mountDialog({ initialLatex: "\\alpha \\, \\beta" });
+    await click(modeButton("LaTeX"));
     const input = textarea();
     const before = input.value;
     input.focus();
@@ -565,5 +452,48 @@ describe("MathDialog interactions", () => {
     expect(input.value).toBe(`${before}\\sqrt{}`);
     await flushCaret();
     expect(input.selectionStart).toBe(before.length + 6);
+  });
+
+  it("submits with Ctrl/Cmd+Enter from inside the math field", async () => {
+    const submitted: Array<{ latex: string; options: MathSubmitOptions }> = [];
+    let closed = 0;
+    await mountDialog({
+      initialLatex: "E = mc^2",
+      onClose: () => {
+        closed += 1;
+      },
+      onSubmit: (latex, options) => submitted.push({ latex, options }),
+    });
+    const field = container.querySelector<HTMLElement>("math-field");
+    if (!field) throw new Error("no math-field in dialog");
+    const enter = await press(field, "Enter");
+    expect(enter.defaultPrevented).toBe(false);
+    expect(closed).toBe(0);
+
+    const submitEvent = await press(field, "Enter", { ctrlKey: true });
+    expect(submitEvent.defaultPrevented).toBe(true);
+    expect(closed).toBe(1);
+    expect(submitted).toEqual([
+      { latex: "E = mc^2", options: { numbered: false, label: "" } },
+    ]);
+  });
+
+  it("submits with Cmd+Enter from the LaTeX textarea", async () => {
+    const submitted: Array<{ latex: string; options: MathSubmitOptions }> = [];
+    let closed = 0;
+    await mountDialog({
+      initialLatex: "x^2",
+      onClose: () => {
+        closed += 1;
+      },
+      onSubmit: (latex, options) => submitted.push({ latex, options }),
+    });
+    await click(modeButton("LaTeX"));
+    const submitEvent = await press(textarea(), "Enter", { metaKey: true });
+    expect(submitEvent.defaultPrevented).toBe(true);
+    expect(closed).toBe(1);
+    expect(submitted).toEqual([
+      { latex: "x^2", options: { numbered: false, label: "" } },
+    ]);
   });
 });

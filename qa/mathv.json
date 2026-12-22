@@ -22,7 +22,7 @@
       "id": "MVI-2",
       "n": 2,
       "batch": "W2",
-      "status": "open",
+      "status": "done",
       "title": "MathDialog visual mode on MathLive + placeholder keypad templates, remove Desmos text mode",
       "areas": [
         "src/components/MathDialog.tsx",

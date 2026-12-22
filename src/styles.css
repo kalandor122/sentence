@@ -2375,7 +2375,7 @@ math-field.visual-math-field-field::part(virtual-keyboard-toggle) {
   visibility: visible;
 }
 
-/* Desmos-style math input dialog */
+/* Visual math input dialog */
 .math-mode-switch {
   display: inline-flex;
   align-self: start;
@@ -2409,50 +2409,10 @@ math-field.visual-math-field-field::part(virtual-keyboard-toggle) {
   background: var(--accent);
 }
 
-.math-input-wrap {
-  position: relative;
-}
-
-.math-suggestions {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  right: 0;
-  left: 0;
+.math-visual {
   display: grid;
-  max-height: 224px;
-  padding: 3px;
-  overflow-y: auto;
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sheet);
-}
-
-.math-suggestion {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 8px;
-  border-radius: 3px;
-  cursor: pointer;
-}
-
-.math-suggestion.active,
-.math-suggestion:hover {
-  background: var(--accent-soft);
-}
-
-.math-suggestion-name {
-  color: var(--ink);
-  font-family: "Cambria Math", "Palatino Linotype", serif;
-  font-size: 13px;
-}
-
-.math-suggestion-detail {
-  color: var(--muted);
-  font-size: 11px;
+  gap: 10px;
+  min-width: 0;
 }
 
 .math-notice {
@@ -2461,31 +2421,18 @@ math-field.visual-math-field-field::part(virtual-keyboard-toggle) {
   font-size: 11px;
 }
 
-.math-typing-help {
+.math-visual-help {
   color: var(--muted);
   font-size: 11px;
 }
 
-.math-typing-help summary {
+.math-visual-help summary {
   color: var(--ink);
   font-weight: 600;
   cursor: pointer;
 }
 
-.math-typing-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-  gap: 4px 8px;
-  margin-top: 6px;
-}
-
-.math-typing-grid code {
-  color: var(--ink);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.math-typing-help p {
+.math-visual-help p {
   margin: 6px 0 0;
 }
 

@@ -10,48 +10,48 @@ import MathPalette from "./MathPalette";
 
 const required: Array<{
   id: string;
-  desmos: string;
+  visual: string;
   latex: string;
-  desmosCaretFromEnd: number;
+  caretFromEnd: number;
   latexCaretFromEnd: number;
 }> = [
-  { id: "fraction", desmos: "()/()", latex: "\\frac{}{}", desmosCaretFromEnd: 4, latexCaretFromEnd: 3 },
-  { id: "power", desmos: "^{}", latex: "^{2}", desmosCaretFromEnd: 1, latexCaretFromEnd: 0 },
-  { id: "superscript", desmos: "^{}", latex: "^{}", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "subscript", desmos: "_{}", latex: "_{n}", desmosCaretFromEnd: 1, latexCaretFromEnd: 0 },
-  { id: "sqrt", desmos: "sqrt()", latex: "\\sqrt{}", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "cbrt", desmos: "cbrt()", latex: "\\sqrt[3]{}", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "nthroot", desmos: "nthroot(, )", latex: "\\sqrt[]{}", desmosCaretFromEnd: 3, latexCaretFromEnd: 4 },
-  { id: "abs", desmos: "abs()", latex: "\\left|\\right|", desmosCaretFromEnd: 1, latexCaretFromEnd: 7 },
-  { id: "bars", desmos: "||", latex: "||", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "pi", desmos: "pi ", latex: "\\pi", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "theta", desmos: "theta ", latex: "\\theta", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "alpha", desmos: "alpha ", latex: "\\alpha", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "beta", desmos: "beta ", latex: "\\beta", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "lambda", desmos: "lambda ", latex: "\\lambda", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "phi", desmos: "phi ", latex: "\\phi", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "sigma", desmos: "sigma ", latex: "\\sigma", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "mu", desmos: "mu ", latex: "\\mu", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "infinity", desmos: "infinity ", latex: "\\infty", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "le", desmos: "<= ", latex: "\\le", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "ge", desmos: ">= ", latex: "\\ge", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "ne", desmos: "!= ", latex: "\\ne", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "to", desmos: "-> ", latex: "\\to", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "times", desmos: "× ", latex: "\\times", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "pm", desmos: "\\pm", latex: "\\pm", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "cdot", desmos: "* ", latex: "\\cdot", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "approx", desmos: "\\approx", latex: "\\approx", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "sin", desmos: "sin()", latex: "\\sin()", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "cos", desmos: "cos()", latex: "\\cos()", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "tan", desmos: "tan()", latex: "\\tan()", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "ln", desmos: "ln()", latex: "\\ln()", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "log", desmos: "log()", latex: "\\log()", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "log-base", desmos: "log_()", latex: "\\log_{}()", desmosCaretFromEnd: 2, latexCaretFromEnd: 3 },
-  { id: "exp", desmos: "exp()", latex: "\\exp()", desmosCaretFromEnd: 1, latexCaretFromEnd: 1 },
-  { id: "sum", desmos: "sum_(n=1)^10 ", latex: "\\sum_{i=1}^{n}", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "prod", desmos: "prod_(k=1)^n ", latex: "\\prod_{k=1}^{n}", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "int", desmos: "int_0^1 ", latex: "\\int_{a}^{b}", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
-  { id: "lim", desmos: "lim_(x->0) ", latex: "\\lim_{x \\to 0}", desmosCaretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "fraction", visual: "\\frac{\\placeholder{}}{\\placeholder{}}", latex: "\\frac{}{}", caretFromEnd: 4, latexCaretFromEnd: 3 },
+  { id: "power", visual: "^{\\placeholder{}}", latex: "^{2}", caretFromEnd: 1, latexCaretFromEnd: 0 },
+  { id: "superscript", visual: "^{\\placeholder{}}", latex: "^{}", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "subscript", visual: "_{\\placeholder{}}", latex: "_{n}", caretFromEnd: 1, latexCaretFromEnd: 0 },
+  { id: "sqrt", visual: "\\sqrt{\\placeholder{}}", latex: "\\sqrt{}", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "cbrt", visual: "\\sqrt[3]{\\placeholder{}}", latex: "\\sqrt[3]{}", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "nthroot", visual: "\\sqrt[\\placeholder{}]{\\placeholder{}}", latex: "\\sqrt[]{}", caretFromEnd: 3, latexCaretFromEnd: 4 },
+  { id: "abs", visual: "\\left|\\placeholder{}\\right|", latex: "\\left|\\right|", caretFromEnd: 1, latexCaretFromEnd: 7 },
+  { id: "bars", visual: "\\left|\\placeholder{}\\right|", latex: "||", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "pi", visual: "\\pi", latex: "\\pi", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "theta", visual: "\\theta", latex: "\\theta", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "alpha", visual: "\\alpha", latex: "\\alpha", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "beta", visual: "\\beta", latex: "\\beta", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "lambda", visual: "\\lambda", latex: "\\lambda", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "phi", visual: "\\phi", latex: "\\phi", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "sigma", visual: "\\sigma", latex: "\\sigma", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "mu", visual: "\\mu", latex: "\\mu", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "infinity", visual: "\\infty", latex: "\\infty", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "le", visual: "\\le", latex: "\\le", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "ge", visual: "\\ge", latex: "\\ge", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "ne", visual: "\\ne", latex: "\\ne", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "to", visual: "\\to", latex: "\\to", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "times", visual: "\\times", latex: "\\times", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "pm", visual: "\\pm", latex: "\\pm", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "cdot", visual: "\\cdot", latex: "\\cdot", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "approx", visual: "\\approx", latex: "\\approx", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "sin", visual: "\\sin(\\placeholder{})", latex: "\\sin()", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "cos", visual: "\\cos(\\placeholder{})", latex: "\\cos()", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "tan", visual: "\\tan(\\placeholder{})", latex: "\\tan()", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "ln", visual: "\\ln(\\placeholder{})", latex: "\\ln()", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "log", visual: "\\log(\\placeholder{})", latex: "\\log()", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "log-base", visual: "\\log_{\\placeholder{}}(\\placeholder{})", latex: "\\log_{}()", caretFromEnd: 2, latexCaretFromEnd: 3 },
+  { id: "exp", visual: "\\exp(\\placeholder{})", latex: "\\exp()", caretFromEnd: 1, latexCaretFromEnd: 1 },
+  { id: "sum", visual: "\\sum_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}", latex: "\\sum_{i=1}^{n}", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "prod", visual: "\\prod_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}", latex: "\\prod_{k=1}^{n}", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "int", visual: "\\int_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}", latex: "\\int_{a}^{b}", caretFromEnd: 0, latexCaretFromEnd: 0 },
+  { id: "lim", visual: "\\lim_{\\placeholder{}}\\placeholder{}", latex: "\\lim_{x \\to 0}", caretFromEnd: 0, latexCaretFromEnd: 0 },
 ];
 
 describe("MATH_PALETTE", () => {
@@ -64,16 +64,16 @@ describe("MATH_PALETTE", () => {
     ]);
   });
 
-  it("has every required item with exact desmos/latex strings and caretFromEnd", () => {
+  it("has every required item with exact visual/latex strings and caretFromEnd", () => {
     const items = new Map(
       MATH_PALETTE.flatMap((group) => group.items.map((item) => [item.id, item] as const)),
     );
     for (const expected of required) {
       const item = items.get(expected.id);
       expect(item, `missing palette item ${expected.id}`).toBeDefined();
-      expect(item?.desmos).toBe(expected.desmos);
+      expect(item?.visual).toBe(expected.visual);
       expect(item?.latex).toBe(expected.latex);
-      expect(item?.caretFromEnd).toBe(expected.desmosCaretFromEnd);
+      expect(item?.caretFromEnd).toBe(expected.caretFromEnd);
       expect(item?.latexCaretFromEnd ?? item?.caretFromEnd).toBe(expected.latexCaretFromEnd);
     }
   });
@@ -85,6 +85,7 @@ describe("MATH_PALETTE", () => {
       expect(item.label.trim().length).toBeGreaterThan(0);
       expect(item.title.trim().length).toBeGreaterThan(0);
       expect(item.ariaLabel.trim().length).toBeGreaterThan(0);
+      expect(item.visual.trim().length).toBeGreaterThan(0);
     }
   });
 });
@@ -104,7 +105,7 @@ describe("MathPalette", () => {
     container.remove();
   });
 
-  async function mount(mode: "desmos" | "latex", onInsert: (text: string, caretFromEnd: number) => void) {
+  async function mount(mode: "visual" | "latex", onInsert: (text: string, caretFromEnd: number) => void) {
     await act(async () => {
       root.render(<MathPalette mode={mode} onInsert={onInsert} />);
     });
@@ -119,7 +120,7 @@ describe("MathPalette", () => {
   }
 
   it("renders every group heading and button with title and aria-label", () => {
-    const html = renderToStaticMarkup(<MathPalette mode="desmos" onInsert={() => {}} />);
+    const html = renderToStaticMarkup(<MathPalette mode="visual" onInsert={() => {}} />);
     const host = document.createElement("div");
     host.innerHTML = html;
     const headings = Array.from(host.querySelectorAll(".math-palette-title")).map(
@@ -143,22 +144,23 @@ describe("MathPalette", () => {
       expect(button?.textContent).toBe(item.label);
     }
     expect(html).toContain('class="math-palette"');
+    expect(html).not.toContain("Desmos");
   });
 
-  it("inserts Desmos strings in Desmos mode", async () => {
+  it("inserts placeholder templates in visual mode", async () => {
     const calls: Array<[string, number]> = [];
-    await mount("desmos", (text, caretFromEnd) => calls.push([text, caretFromEnd]));
+    await mount("visual", (text, caretFromEnd) => calls.push([text, caretFromEnd]));
     await clickButton("Insert fraction");
     await clickButton("Insert nth root");
     await clickButton("Insert pi");
     await clickButton("Insert logarithm with base");
     await clickButton("Insert summation");
     expect(calls).toEqual([
-      ["()/()", 4],
-      ["nthroot(, )", 3],
-      ["pi ", 0],
-      ["log_()", 2],
-      ["sum_(n=1)^10 ", 0],
+      ["\\frac{\\placeholder{}}{\\placeholder{}}", 0],
+      ["\\sqrt[\\placeholder{}]{\\placeholder{}}", 0],
+      ["\\pi", 0],
+      ["\\log_{\\placeholder{}}(\\placeholder{})", 0],
+      ["\\sum_{\\placeholder{}}^{\\placeholder{}}\\placeholder{}", 0],
     ]);
   });
 

@@ -1,22 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Modal from "./Modal";
 import MathPalette from "./MathPalette";
+import VisualMathField, { type VisualMathFieldHandle } from "./VisualMathField";
 import { latexHasBlankLine, latexHasError, latexHasUnclosedComment, renderLatex } from "../editor/KatexMath";
 import { isLatexReferenceTarget } from "../lib/latex";
-import {
-  desmosSuggestions,
-  desmosToLatex,
-  isLosslessDesmos,
-  latexToDesmos,
-  type DesmosCommand,
-  type MathInputMode,
-} from "../lib/desmosMath";
-import {
-  autoPairEdit,
-  insertAtSelection,
-  replaceSuggestion,
-  suggestionWordAtCaret,
-} from "./mathInputHelpers";
+import { insertAtSelection } from "./mathInputHelpers";
 
 export interface MathSubmitOptions {
   numbered: boolean;
@@ -34,43 +22,21 @@ interface MathDialogProps {
   onSubmit: (latex: string, options: MathSubmitOptions) => void;
 }
 
-const LATEX_PLACEHOLDER = "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}";
-const DESMOS_PLACEHOLDER = "sqrt(x^2 + 1) / 2 <= pi";
-const DESMOS_GUARD_NOTICE =
-  "That LaTeX can't be represented in Desmos-style input yet; staying in LaTeX mode.";
-const DESMOS_SHORTCUTS = [
-  "sqrt(",
-  "cbrt(",
-  "nthroot(n, x)",
-  "x^2",
-  "x_1 or x1",
-  "a/b",
-  "frac(a, b)",
-  "abs(x) or |x|",
-  "pi",
-  "theta",
-  "<=",
-  ">=",
-  "->",
-  "!=",
-  "sin(",
-  "ln(",
-  "log_2(x)",
-  "sum_(n=1)^10",
-  "int_0^1",
-  "lim_(x->0)",
-];
+type MathInputMode = "visual" | "latex";
 
-function initialMode(initialLatex: string, environment: string): MathInputMode {
-  if (environment !== "") return "latex";
-  if (initialLatex.trim() === "") return "desmos";
-  return isLosslessDesmos(initialLatex) ? "desmos" : "latex";
+const LATEX_PLACEHOLDER = "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}";
+const VISUAL_PLACEHOLDER = "Type or tap a template";
+const VISUAL_GUARD_NOTICE =
+  "That LaTeX can't be shown visually yet; staying in LaTeX mode.";
+
+function initialMode(environment: string): MathInputMode {
+  return environment !== "" ? "latex" : "visual";
 }
 
-interface SuggestionState {
-  word: string;
-  start: number;
-  caret: number;
+// MathLive serializes its editor-only `\placeholder{}` boxes back into the
+// field value; keep them out of validation, submission and LaTeX source.
+function stripPlaceholders(latex: string): string {
+  return latex.replace(/\\placeholder\s*\{\}/g, "");
 }
 
 export default function MathDialog({
@@ -84,54 +50,48 @@ export default function MathDialog({
   onSubmit,
 }: MathDialogProps) {
   const [latex, setLatex] = useState(initialLatex);
-  const [mode, setMode] = useState<MathInputMode>(() => initialMode(initialLatex, environment));
+  const [mode, setMode] = useState<MathInputMode>(() => initialMode(environment));
   const [numbered, setNumbered] = useState(initialNumbered);
   const [label, setLabel] = useState(initialLabel);
-  const [modeNotice, setModeNotice] = useState<string | null>(null);
-  const [suggestion, setSuggestion] = useState<SuggestionState | null>(null);
-  const [dismissedWord, setDismissedWord] = useState<string | null>(null);
-  const [activeSuggestion, setActiveSuggestion] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fieldRef = useRef<VisualMathFieldHandle | null>(null);
 
   useEffect(() => {
     if (open) {
       setLatex(initialLatex);
-      setMode(initialMode(initialLatex, environment));
+      setMode(initialMode(environment));
       setNumbered(initialNumbered);
       setLabel(initialLabel);
-      setModeNotice(null);
-      setSuggestion(null);
-      setDismissedWord(null);
-      setActiveSuggestion(0);
+      setNotice(null);
     }
   }, [environment, initialLabel, initialLatex, initialNumbered, open]);
 
-  const conversion = useMemo(
-    () => (mode === "desmos" ? desmosToLatex(latex) : null),
-    [latex, mode],
+  const visual = mode === "visual";
+  const sourceLatex = useMemo(
+    () => (visual ? stripPlaceholders(latex) : latex),
+    [latex, visual],
   );
-  const renderedLatex = conversion ? conversion.latex : latex;
-  const notices = conversion?.notices ?? [];
 
   // Only an equation environment has a number to show; align/gather blocks
   // carry their own starred or unstarred environment instead.
   const equationOptions = display && environment === "";
   const html = useMemo(
-    () => renderLatex(renderedLatex, display, environment),
-    [display, environment, renderedLatex],
+    () => (visual ? "" : renderLatex(latex, display, environment)),
+    [display, environment, latex, visual],
   );
   const invalid = useMemo(
-    () => renderedLatex.trim().length > 0 && latexHasError(renderedLatex, display, environment),
-    [display, environment, renderedLatex],
+    () => sourceLatex.trim().length > 0 && latexHasError(sourceLatex, display, environment),
+    [display, environment, sourceLatex],
   );
   const editing = initialLatex.trim().length > 0;
   const blankLine = useMemo(
-    () => latexHasBlankLine(renderedLatex, environment),
-    [environment, renderedLatex],
+    () => latexHasBlankLine(sourceLatex, environment),
+    [environment, sourceLatex],
   );
   const unclosedComment = useMemo(
-    () => !display && latexHasUnclosedComment(renderedLatex),
-    [display, renderedLatex],
+    () => !display && latexHasUnclosedComment(sourceLatex),
+    [display, sourceLatex],
   );
   const labelError =
     equationOptions && numbered && label.trim() && !isLatexReferenceTarget(label.trim())
@@ -145,13 +105,6 @@ export default function MathDialog({
         : "This LaTeX could not be rendered. Check the syntax and try again."
     : null;
 
-  const suggestions = useMemo(
-    () => (mode === "desmos" && suggestion ? desmosSuggestions(suggestion.word) : []),
-    [mode, suggestion],
-  );
-  const suggestionsOpen = mode === "desmos" && suggestion !== null && suggestions.length > 0;
-  const activeIndex = suggestionsOpen ? Math.min(activeSuggestion, suggestions.length - 1) : 0;
-
   const restoreCaret = (caret: number) => {
     requestAnimationFrame(() => {
       const input = inputRef.current;
@@ -161,89 +114,67 @@ export default function MathDialog({
     });
   };
 
-  const refreshSuggestions = (value: string, caret: number) => {
-    if (mode !== "desmos") {
-      setSuggestion(null);
-      return;
-    }
-    const { word, start } = suggestionWordAtCaret(value, caret);
-    if (word === "") {
-      setSuggestion(null);
-      setDismissedWord(null);
-      return;
-    }
-    if (dismissedWord === word) {
-      setSuggestion(null);
-      return;
-    }
-    if (dismissedWord !== null) setDismissedWord(null);
-    if (desmosSuggestions(word).length === 0) {
-      setSuggestion(null);
-      return;
-    }
-    setSuggestion({ word, start, caret });
-    setActiveSuggestion(0);
-  };
-
-  const acceptSuggestion = (command: DesmosCommand) => {
-    if (!suggestion) return;
-    const next = replaceSuggestion(latex, suggestion.start, suggestion.caret, command.insert);
-    setLatex(next.text);
-    setModeNotice(null);
-    setSuggestion(null);
-    setDismissedWord(null);
-    setActiveSuggestion(0);
-    restoreCaret(next.caret);
-  };
-
   const insertSnippet = (snippet: string, caretFromEnd = 0) => {
+    if (visual) {
+      fieldRef.current?.insert(snippet);
+      return;
+    }
     const input = inputRef.current;
     const start = input?.selectionStart ?? latex.length;
     const end = input?.selectionEnd ?? latex.length;
     const next = insertAtSelection(latex, start, end, snippet, caretFromEnd);
     setLatex(next.text);
-    setModeNotice(null);
-    setSuggestion(null);
-    setDismissedWord(null);
-    setActiveSuggestion(0);
+    setNotice(null);
     restoreCaret(next.caret);
   };
 
   const switchMode = (nextMode: MathInputMode) => {
-    if (nextMode === mode || environment !== "") return;
-    setSuggestion(null);
-    setDismissedWord(null);
-    setActiveSuggestion(0);
+    if (nextMode === mode || (nextMode === "visual" && environment !== "")) return;
     if (nextMode === "latex") {
-      const converted = desmosToLatex(latex).latex;
+      const nextLatex = stripPlaceholders(latex);
       setMode("latex");
-      setLatex(converted);
-      setModeNotice(null);
-      restoreCaret(converted.length);
+      setLatex(nextLatex);
+      setNotice(null);
+      restoreCaret(nextLatex.length);
       return;
     }
-    const converted = latexToDesmos(latex);
-    if (converted === null) {
-      setModeNotice(DESMOS_GUARD_NOTICE);
+    if (latexHasError(latex, display, environment)) {
+      setNotice(VISUAL_GUARD_NOTICE);
       return;
     }
-    setMode("desmos");
-    setLatex(converted);
-    setModeNotice(null);
-    restoreCaret(converted.length);
+    setMode("visual");
+    setNotice(null);
   };
 
   const submit = () => {
-    if (!renderedLatex.trim() || invalid || labelError) return;
-    onSubmit(renderedLatex.trim(), {
+    if (!sourceLatex.trim() || invalid || labelError) return;
+    onSubmit(sourceLatex.trim(), {
       numbered: equationOptions ? numbered : false,
       label: equationOptions && numbered ? label.trim() : "",
     });
     onClose();
   };
 
-  const fieldLabel = mode === "desmos" ? "Desmos-style math" : "LaTeX source";
-  const placeholder = mode === "desmos" ? DESMOS_PLACEHOLDER : LATEX_PLACEHOLDER;
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+
+  // Catch Ctrl/Cmd+Enter in the capture phase so it also submits while the
+  // caret is inside MathLive's shadow DOM, and from any other dialog control.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        submitRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [open]);
+
+  const fieldLabel = visual ? "Visual math" : "LaTeX source";
+  const placeholder = visual ? VISUAL_PLACEHOLDER : LATEX_PLACEHOLDER;
 
   return (
     <Modal
@@ -257,12 +188,12 @@ export default function MathDialog({
             ? "Edit inline equation"
             : "Insert inline equation"
       }
-      description="Type LaTeX and see the result. Click an equation in the document to edit it later."
+      description="Type math and see the result. Click an equation in the document to edit it later."
       onClose={onClose}
       footer={
         <>
           <button className="secondary-button" type="button" onClick={onClose}>Cancel</button>
-          <button className="primary-button" type="button" disabled={!renderedLatex.trim() || invalid || Boolean(labelError)} onClick={submit}>
+          <button className="primary-button" type="button" disabled={!sourceLatex.trim() || invalid || Boolean(labelError)} onClick={submit}>
             {editing ? "Update" : "Insert"}
           </button>
         </>
@@ -271,146 +202,68 @@ export default function MathDialog({
       <div className="math-mode-switch" role="group" aria-label="Math input mode">
         <button
           type="button"
-          aria-pressed={mode === "desmos"}
+          aria-pressed={visual}
           disabled={environment !== ""}
           title={environment !== "" ? "Environment blocks use LaTeX source" : undefined}
-          onClick={() => switchMode("desmos")}
+          onClick={() => switchMode("visual")}
         >
-          Desmos
+          Visual
         </button>
         <button
           type="button"
-          aria-pressed={mode === "latex"}
+          aria-pressed={!visual}
           onClick={() => switchMode("latex")}
         >
           LaTeX
         </button>
       </div>
-      <MathPalette mode={mode} onInsert={insertSnippet} />
-      {mode === "desmos" ? (
-        <details className="math-typing-help">
-          <summary>Desmos-style shortcuts</summary>
-          <div className="math-typing-grid">
-            {DESMOS_SHORTCUTS.map((shortcut) => (
-              <code key={shortcut}>{shortcut}</code>
-            ))}
-          </div>
-          <p>
-            Raw LaTeX (<code>{"\\frac{1}{2}"}</code>) also works in Desmos mode.
-          </p>
-        </details>
-      ) : null}
-      <div className="dialog-field">
-        <span>{fieldLabel}</span>
-        <div className="math-input-wrap">
-          <textarea
-            ref={inputRef}
-            autoFocus
-            rows={3}
-            value={latex}
-            aria-label={fieldLabel}
-            placeholder={placeholder}
-            aria-invalid={invalid}
-            aria-describedby={error ? "math-dialog-error" : undefined}
-            onChange={(event) => {
-              const nextText = event.target.value;
-              const caret = event.target.selectionStart ?? nextText.length;
-              setLatex(nextText);
-              setModeNotice(null);
-              refreshSuggestions(nextText, caret);
-            }}
-            onKeyDown={(event) => {
-              if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                submit();
-                return;
-              }
-              if (suggestionsOpen) {
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  setActiveSuggestion((index) => (index + 1) % suggestions.length);
-                  return;
-                }
-                if (event.key === "ArrowUp") {
-                  event.preventDefault();
-                  setActiveSuggestion(
-                    (index) => (index - 1 + suggestions.length) % suggestions.length,
-                  );
-                  return;
-                }
-                if (event.key === "Home") {
-                  event.preventDefault();
-                  setActiveSuggestion(0);
-                  return;
-                }
-                if (event.key === "End") {
-                  event.preventDefault();
-                  setActiveSuggestion(suggestions.length - 1);
-                  return;
-                }
-                if (event.key === "Enter" || event.key === "Tab") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const command = suggestions[activeIndex];
-                  if (command) acceptSuggestion(command);
-                  return;
-                }
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (suggestion) setDismissedWord(suggestion.word);
-                  setSuggestion(null);
-                  return;
-                }
-              }
-              if (
-                mode === "desmos" &&
-                !event.ctrlKey &&
-                !event.metaKey &&
-                !event.altKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                const input = event.currentTarget;
-                const edit = autoPairEdit(
-                  latex,
-                  input.selectionStart ?? latex.length,
-                  input.selectionEnd ?? latex.length,
-                  event.key,
-                );
-                if (edit) {
-                  event.preventDefault();
-                  setLatex(edit.text);
-                  setModeNotice(null);
-                  refreshSuggestions(edit.text, edit.caret);
-                  restoreCaret(edit.caret);
-                }
-              }
-            }}
-            onBlur={() => setSuggestion(null)}
-          />
-          {suggestionsOpen ? (
-            <div className="math-suggestions" role="listbox" aria-label="Math commands">
-              {suggestions.map((command, index) => (
-                <div
-                  key={command.name}
-                  role="option"
-                  aria-selected={index === activeIndex}
-                  className={`math-suggestion${index === activeIndex ? " active" : ""}`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActiveSuggestion(index)}
-                  onClick={() => acceptSuggestion(command)}
-                >
-                  <span className="math-suggestion-name">{command.name}</span>
-                  <span className="math-suggestion-detail">{command.detail}</span>
-                </div>
-              ))}
-            </div>
-          ) : null}
+      <div className="math-visual" aria-invalid={visual && invalid ? true : undefined}>
+        <div className="dialog-field">
+          <span>{fieldLabel}</span>
+          {visual ? (
+            <VisualMathField
+              ref={fieldRef}
+              value={latex}
+              onChange={(next) => {
+                setLatex(next);
+                setNotice(null);
+              }}
+              display={display}
+              placeholder={placeholder}
+              ariaLabel={fieldLabel}
+              autoFocus
+              onSubmit={submit}
+            />
+          ) : (
+            <textarea
+              ref={inputRef}
+              autoFocus
+              rows={3}
+              value={latex}
+              aria-label={fieldLabel}
+              placeholder={placeholder}
+              aria-invalid={invalid}
+              aria-describedby={error ? "math-dialog-error" : undefined}
+              onChange={(event) => {
+                setLatex(event.target.value);
+                setNotice(null);
+              }}
+            />
+          )}
+          {error ? <span className="dialog-field-error" id="math-dialog-error" role="alert">{error}</span> : null}
+          {notice ? <p className="math-notice" role="status">{notice}</p> : null}
         </div>
-        {error ? <span className="dialog-field-error" id="math-dialog-error" role="alert">{error}</span> : null}
-        {mode === "desmos" && notices.length > 0 && !error ? (
-          <p className="math-notice" role="status">{notices.join(" ")}</p>
+        <MathPalette mode={mode} onInsert={insertSnippet} />
+        {visual ? (
+          <details className="math-visual-help">
+            <summary>How to type math</summary>
+            <p>
+              Click a box or use the arrow keys / Tab to move between boxes. The buttons below insert
+              templates; you can also type / for a fraction, ^ for a power, _ for an index, sqrt for √,
+              pi for π.
+            </p>
+          </details>
         ) : null}
-        {modeNotice ? <p className="math-notice" role="status">{modeNotice}</p> : null}
       </div>
       {equationOptions ? (
         <label className="property-toggle">
@@ -437,13 +290,15 @@ export default function MathDialog({
           ) : null}
         </label>
       ) : null}
-      <div className="math-preview">
-        {html ? (
-          <span className={invalid ? "math-preview-invalid" : ""} dangerouslySetInnerHTML={{ __html: html }} />
-        ) : (
-          <span className="math-preview-empty">Preview</span>
-        )}
-      </div>
+      {!visual ? (
+        <div className="math-preview">
+          {html ? (
+            <span className={invalid ? "math-preview-invalid" : ""} dangerouslySetInnerHTML={{ __html: html }} />
+          ) : (
+            <span className="math-preview-empty">Preview</span>
+          )}
+        </div>
+      ) : null}
     </Modal>
   );
 }
