@@ -10154,7 +10154,9 @@
       ],
       "hint": "Repro: Open the demo workspace, click the first paragraph, press Ctrl+A then Backspace to clear the page. With the caret at the end of the empty document, paste 50 consecutive headings with no paragraphs between them: `<h2>CH01 Consecutive heading 1</h2><h2>CH02 Consecutive heading 2</h2>...<h2>CH50 Consecutive heading 50</h2>`. Wait two seconds for pagination, read the status bar, then inspect the first heading's computed padding-top and its page position.\nActual: The status bar reads `200 words 109 pages`, the sheet is 109 pages tall, and the first heading (`CH01 Consecutive heading 1`) is pushed to page 102 by 113,133px of inline padding-top; 10 of the 50 headings carry page-sized padding. All 50 headings land on pages 102-109, so roughly 100 pages of the sheet are blank between the front matter and the document body. The outline still shows 50 entries and the word count is still 200, so the headings are preserved but the pagination is unusable. Probe qa/probes/long-document.mjs, scenario `consecutive-headings`: checks `consecutive headings do not create dozens of blank pages` and `no consecutive heading receives page-sized padding` fail with `109 pages for 50 headings` and `maxPadding: 113133, padded: 10, first.page: 102`.",
       "source": "explore:long-document:fifty consecutive headings accumulate page-sized padding and turn a 200-word document into 109 pages",
-      "status": "open"
+      "status": "done",
+      "doneAt": "2026-12-25T13:00:56Z",
+      "note": "Closed by fixall swarm (qa-649) on 2026-12-25T20:00:56."
     },
     {
       "id": "qa-650",
