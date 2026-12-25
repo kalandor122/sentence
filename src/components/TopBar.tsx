@@ -49,7 +49,13 @@ export default function TopBar({
         <small>{dirty ? "Editing" : saveState === "error" ? "Not saved" : "Saved locally"}</small>
       </div>
       <div className="topbar-spacer" />
-      <button className="branch-pill" type="button" onClick={onOpenGit} title="Open Git">
+      <button
+        className="branch-pill"
+        type="button"
+        onClick={onOpenGit}
+        title="Open Git"
+        aria-label={`Open Git, branch ${branch}`}
+      >
         <GitBranch size={14} />
         {branch}
       </button>
