@@ -9570,7 +9570,9 @@
       ],
       "hint": "Repro: Open the demo document, click the 'Introduction' heading, press Home, press Right four times (caret inside the word), then Insert > Insert table.\nActual: The heading is split into two headings, 'Intr' and 'oduction', with the table between them. The model becomes heading 'Intr' / table / heading 'oduction' / paragraph, and the LaTeX contains '\\section{Intr}' followed by the table float and then '\\section{oduction}', so the PDF gets two numbered sections instead of one. Probe scenario: insert-in-heading (checks report headings ['Intr','oduction',...] and section lines '\\section{Intr} | \\section{oduction}').",
       "source": "explore:tables:inserting a table with the caret inside a heading splits the heading into two sections",
-      "status": "open"
+      "status": "done",
+      "doneAt": "2026-12-25T12:47:20Z",
+      "note": "Closed by fixall swarm (qa-604) on 2026-12-25T19:47:20."
     },
     {
       "id": "qa-605",
