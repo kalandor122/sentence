@@ -84,6 +84,46 @@ describe("toggleList", () => {
     editor.destroy();
   });
 
+  it("unwraps a fully selected list inside a quote and keeps the quote", () => {
+    const editor = createEditor(
+      "<blockquote><ul><li><p>one</p></li><li><p>two</p></li></ul></blockquote>",
+    );
+    editor.commands.selectAll();
+    expect(isListActive(editor, "bulletList")).toBe(true);
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe("<blockquote><p>one</p><p>two</p></blockquote>");
+    expect(
+      documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
+    ).toContain("\\begin{quote}\none\n\ntwo\n\\end{quote}");
+    editor.destroy();
+  });
+
+  it("unwraps a fully selected numbered list inside a quote and keeps the quote", () => {
+    const editor = createEditor(
+      "<blockquote><ol><li><p>one</p></li><li><p>two</p></li></ol></blockquote>",
+    );
+    editor.commands.selectAll();
+    expect(isListActive(editor, "orderedList")).toBe(true);
+    expect(toggleList(editor, "orderedList")).toBe(true);
+    expect(getHTML(editor)).toBe("<blockquote><p>one</p><p>two</p></blockquote>");
+    expect(
+      documentToLatex(editor.getJSON() as SentenceDocument, DEFAULT_SETTINGS),
+    ).toContain("\\begin{quote}\none\n\ntwo\n\\end{quote}");
+    editor.destroy();
+  });
+
+  it("converts a fully selected numbered list inside a quote in place", () => {
+    const editor = createEditor(
+      "<blockquote><ol><li><p>one</p></li><li><p>two</p></li></ol></blockquote>",
+    );
+    editor.commands.selectAll();
+    expect(toggleList(editor, "bulletList")).toBe(true);
+    expect(getHTML(editor)).toBe(
+      "<blockquote><ul><li><p>one</p></li><li><p>two</p></li></ul></blockquote>",
+    );
+    editor.destroy();
+  });
+
   it("converts a fully selected bullet list to a numbered list", () => {
     const editor = createEditor("<ul><li><p>one</p></li><li><p>two</p></li></ul>");
     editor.commands.selectAll();

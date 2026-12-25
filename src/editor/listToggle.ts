@@ -688,6 +688,35 @@ function toggleListAcrossBlocks(
   return true;
 }
 
+// Apply a whole-document toggle to one block, descending into containers such
+// as quotes and table cells so a list inside keeps its wrapper.
+function toggleListInBlock(
+  node: ProseMirrorNode,
+  listType: "bulletList" | "orderedList",
+): { blocks: ProseMirrorNode[]; changed: boolean } {
+  if (node.type.name === listType) {
+    return { blocks: unwrapList(node, listType), changed: true };
+  }
+  if (isListNode(node)) {
+    return { blocks: [convertList(node, listType)], changed: true };
+  }
+  if (node.isTextblock || node.childCount === 0) {
+    return { blocks: [node], changed: false };
+  }
+  const children: ProseMirrorNode[] = [];
+  let changed = false;
+  node.forEach((child) => {
+    const result = toggleListInBlock(child, listType);
+    changed = changed || result.changed;
+    children.push(...result.blocks);
+  });
+  if (!changed) return { blocks: [node], changed: false };
+  return {
+    blocks: [node.type.create(node.attrs, children, node.marks)],
+    changed: true,
+  };
+}
+
 /**
  * Toggle a list type. When the entire document is selected, ProseMirror's
  * default toggle wraps every selected block in a new list, which nests existing
@@ -701,15 +730,9 @@ export function toggleList(editor: Editor, listType: "bulletList" | "orderedList
     const blocks: ProseMirrorNode[] = [];
     let changed = false;
     state.doc.forEach((node) => {
-      if (node.type.name === listType) {
-        changed = true;
-        blocks.push(...unwrapList(node, listType));
-      } else if (isListNode(node)) {
-        changed = true;
-        blocks.push(convertList(node, listType));
-      } else {
-        blocks.push(node);
-      }
+      const result = toggleListInBlock(node, listType);
+      changed = changed || result.changed;
+      blocks.push(...result.blocks);
     });
     if (changed) {
       const replacement =

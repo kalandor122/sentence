@@ -3627,11 +3627,23 @@ function blockToLatex(
     case "blockquote": {
       const open = STYLE_LATEX.quote;
       const close = open.replace("\\begin", "\\end");
-      return [
-        open,
-        ...(node.content ?? []).map((child) => blockToLatex(child, settings, enumDepth, true)),
-        close,
-      ].join("\n");
+      const children = node.content ?? [];
+      const body = children
+        .map((child, index) => {
+          const previous = children[index - 1];
+          // Two paragraphs in a quote are two paragraphs in the PDF: a single
+          // newline is just a space to LaTeX, so the blank line that ends a
+          // paragraph is needed or the second joins the first.
+          const separator =
+            index === 0
+              ? ""
+              : previous?.type === "paragraph" && child.type === "paragraph"
+                ? "\n\n"
+                : "\n";
+          return `${separator}${blockToLatex(child, settings, enumDepth, true)}`;
+        })
+        .join("");
+      return [open, body, close].join("\n");
     }
     case "codeBlock": {
       const text = verbatimText(node.content);

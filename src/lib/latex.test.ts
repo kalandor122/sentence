@@ -3414,6 +3414,34 @@ describe("LaTeX generation", () => {
     expect(exported).not.toContain("\\textbackslash{}");
   });
 
+  it("keeps two paragraphs inside a quote through a round trip", () => {
+    const source = [
+      "\\begin{document}",
+      "",
+      "\\begin{quote}",
+      "First paragraph",
+      "",
+      "Second paragraph",
+      "\\end{quote}",
+      "\\end{document}",
+    ].join("\n");
+    const parsed = latexToDocument(source, DEFAULT_SETTINGS).document;
+    expect(parsed.content[0]?.type).toBe("blockquote");
+    expect(parsed.content[0]?.content?.map((node) => node.type)).toEqual([
+      "paragraph",
+      "paragraph",
+    ]);
+    const exported = documentToLatex(parsed, settings);
+    expect(exported).toContain(
+      "\\begin{quote}\nFirst paragraph\n\nSecond paragraph\n\\end{quote}",
+    );
+    const reloaded = latexToDocument(exported, DEFAULT_SETTINGS).document;
+    expect(reloaded.content[0]?.content?.map((node) => node.type)).toEqual([
+      "paragraph",
+      "paragraph",
+    ]);
+  });
+
   it("imports bracket, dollar and single-line equation display math as math blocks", () => {
     const source = [
       "\\begin{document}",
