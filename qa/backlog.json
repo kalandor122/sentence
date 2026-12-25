@@ -8549,7 +8549,9 @@
       ],
       "hint": "Repro: Open a project, locate the branch button in the top bar (visible text \"draft/opening\", title \"Open Git\"), and read its accessible name or use getByRole(\"button\", { name: \"Open Git\" }).\nActual: The accessible name is only \"draft/opening\" (no aria-label); \"Open Git\" exists only in the title attribute, which is ignored because the button already has text content. getByRole(\"button\", { name: \"Open Git\" }) matches 0 elements, so a screen-reader user hears \"draft/opening button\" with no indication that it opens source control.",
       "source": "explore:keyboard:the top-bar git button's accessible name is only the branch name, not the action it performs",
-      "status": "open"
+      "status": "done",
+      "doneAt": "2026-12-25T12:42:45Z",
+      "note": "Closed by fixall swarm (qa-530) on 2026-12-25T19:42:45."
     },
     {
       "id": "qa-531",
