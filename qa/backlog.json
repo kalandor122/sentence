@@ -10452,7 +10452,9 @@
       ],
       "hint": "Repro: New document. Type \"one\", press Ctrl+] to wrap the paragraph in a quote, click Home > Bulleted list, press Enter, type \"two\". Press Ctrl+A, then click Home > Bulleted list (it is still pressed). Read the visual document and View > LaTeX.\nActual: The blockquote is gone and a top-level bullet list of three items is left: \"one\", \"two\" and an empty third item. The LaTeX body is \\begin{itemize}\\item one\\item two\\item \\end{itemize} with no \\begin{quote}, and the Bulleted list button is still pressed (aria-pressed=true). Applying the same steps to a numbered list and the pressed Numbered list button leaves a top-level \\begin{enumerate} with a third empty \\item, again with no quote.",
       "source": "explore:lists:ctrl+a then the pressed list button deletes a blockquote around a list and appends an empty item",
-      "status": "open"
+      "status": "done",
+      "doneAt": "2026-12-25T12:49:43Z",
+      "note": "Closed by fixall swarm (qa-673) on 2026-12-25T19:49:43."
     },
     {
       "id": "qa-674",
