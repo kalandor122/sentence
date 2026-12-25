@@ -48,7 +48,7 @@ import {
 import { resetEditorHistory } from "./editor/history";
 import { toggleList } from "./editor/listToggle";
 import { countSectionBreaks, sectionIndexAt as sectionIndexInDoc } from "./editor/sectionBreaks";
-import { selectionHasText } from "./editor/selection";
+import { caretAfterBlockAtom, insertBlockContent, insertMathContent, selectionHasText } from "./editor/selection";
 import {
   createWelcomeDocument,
   DEFAULT_SETTINGS,
@@ -567,32 +567,6 @@ function caretAfterLink(editor: Editor) {
   const { from, to } = editor.state.selection;
   if (from !== to) editor.chain().focus().setTextSelection(to).run();
   editor.commands.unsetMark("link");
-}
-
-// A block atom inserted at the end of the document leaves ProseMirror with a
-// node selection, so the next keystroke would replace the block just added.
-// Give the caret an empty paragraph after the atom instead.
-function caretAfterBlockAtom(editor: Editor) {
-  const { selection } = editor.state;
-  if (!(selection instanceof NodeSelection) || !selection.node.isBlock) return;
-  const position = selection.to;
-  editor.chain().focus().insertContentAt(position, { type: "paragraph" }).setTextSelection(position + 1).run();
-}
-
-function insertBlockContent(
-  editor: Editor | null,
-  content: { type: string; attrs?: Record<string, string> },
-) {
-  if (!editor) return;
-  const { selection } = editor.state;
-  // Tiptap leaves an inserted block atom node-selected. A following ribbon
-  // click would replace that node, so insert at the boundary after it instead.
-  if (selection instanceof NodeSelection && selection.node.isBlock) {
-    editor.chain().focus().insertContentAt(selection.to, content).run();
-  } else {
-    editor.chain().focus().insertContent(content).run();
-  }
-  caretAfterBlockAtom(editor);
 }
 
 type PageFurniture =
@@ -2830,14 +2804,7 @@ export default function App() {
     ) {
       editor.chain().focus().updateAttributes(selectedNode.type.name, attrs).run();
     } else {
-      editor
-        .chain()
-        .focus()
-        .insertContent({
-          type: mathEditor.display ? "mathBlock" : "mathInline",
-          attrs,
-        })
-        .run();
+      insertMathContent(editor, mathEditor.display, attrs);
     }
   };
 
