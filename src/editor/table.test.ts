@@ -219,6 +219,35 @@ describe("CaptionTable", () => {
     editor.destroy();
   });
 
+  it("keeps a heading whole when a table is inserted at a caret inside it", () => {
+    const editor = new Editor({
+      extensions: [StarterKit, TableKit.configure({ table: false }), CaptionTable],
+      content: {
+        type: "doc",
+        content: [
+          {
+            type: "heading",
+            attrs: { level: 1 },
+            content: [{ type: "text", text: "Introduction" }],
+          },
+          { type: "paragraph", content: [{ type: "text", text: "Body" }] },
+        ],
+      },
+    });
+    // Caret between "Intr" and "oduction".
+    editor.commands.setTextSelection(5);
+    expect(editor.commands.insertTable({ rows: 3, cols: 3, withHeaderRow: true })).toBe(true);
+
+    const document = editor.getJSON() as SentenceDocument;
+    expect(document.content?.map((node) => node.type)).toEqual(["heading", "table", "paragraph"]);
+    expect(document.content?.[0]?.content?.map((node) => node.text).join("")).toBe("Introduction");
+    expect(editor.isActive("table")).toBe(true);
+    const latex = documentToLatex(document, DEFAULT_SETTINGS);
+    expect(latex.match(/\\section\{/g)).toHaveLength(1);
+    expect(latex).toContain("\\section{Introduction}");
+    editor.destroy();
+  });
+
   it("walks the cells with Tab and leaves the last one for the text after the table", () => {
     const editor = createSizedEditor(2, 2);
     const positions = cellPositions(editor);

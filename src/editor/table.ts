@@ -496,8 +496,25 @@ export const CaptionTable = Table.extend({
           const node = createTable(editor.schema, rows, cols, withHeaderRow);
           const table = node.type.create({ ...node.attrs, columnWidths: widths }, node.content, node.marks);
           if (dispatch) {
-            const offset = tr.selection.from + 1;
-            tr.replaceSelectionWith(table).scrollIntoView().setSelection(TextSelection.near(tr.doc.resolve(offset)));
+            // A block node inserted at a caret inside a heading would split the
+            // heading in two. Tables belong between blocks, so place the table
+            // after the heading and keep the heading whole.
+            const { $from } = tr.selection;
+            let headingDepth = 0;
+            for (let depth = $from.depth; depth > 0; depth -= 1) {
+              if ($from.node(depth).type.name === "heading") {
+                headingDepth = depth;
+                break;
+              }
+            }
+            if (headingDepth > 0) {
+              const position = $from.after(headingDepth);
+              tr.insert(position, table).scrollIntoView();
+              tr.setSelection(TextSelection.near(tr.doc.resolve(position + 1), 1));
+            } else {
+              const offset = tr.selection.from + 1;
+              tr.replaceSelectionWith(table).scrollIntoView().setSelection(TextSelection.near(tr.doc.resolve(offset)));
+            }
           }
           return true;
         },
