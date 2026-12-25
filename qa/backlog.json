@@ -12,11 +12,13 @@
         "src/lib/latex.ts"
       ],
       "hint": "Run: node qa/rebuild-paper.mjs 2403.01616v2. Step multicite (multicite) is the one that fails; the driver only uses visible controls, so add the missing affordance — do not teach the driver a shortcut.",
-      "status": "in_progress",
+      "status": "done",
       "source": "rebuild:multicite",
       "attempts": 1,
       "startedAt": "2026-12-06T17:19:34Z",
-      "lastAttemptAt": "2026-12-03T21:12:21Z"
+      "lastAttemptAt": "2026-12-03T21:12:21Z",
+      "doneAt": "2026-12-25T12:55:11Z",
+      "note": "Closed by fixall swarm (qa-1469) on 2026-12-25T19:55:11."
     },
     {
       "id": "qa-1468",
