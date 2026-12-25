@@ -9535,7 +9535,9 @@
       ],
       "hint": "Repro: Open a project, click at the end of the document and type a line of text so the caret is in text. Open Insert > Equation block, enter `first = 1`, click Insert. Do not click anywhere in the document afterwards. Open Insert > Equation block again, enter `second = 2`, click Insert. Open View > LaTeX.\nActual: Only `second = 2` survives. The freshly inserted mathBlock is left as a ProseMirror NodeSelection, so the second insertContent replaces it: the block list goes from 4 blocks (3 pre-existing + `first = 1`) to 4 blocks after the second insert, with `first = 1` absent and `second = 2` in its place. The LaTeX source contains only `\\begin{equation*}\\nsecond = 2\\n\\end{equation*}`; there is no trace of `first = 1`. Inserting two inline equations back to back keeps both, so the loss is specific to display equations.",
       "source": "explore:math:a second equation block inserted right after the first silently replaces it",
-      "status": "open"
+      "status": "done",
+      "doneAt": "2026-12-25T12:58:10Z",
+      "note": "Closed by fixall swarm (qa-601) on 2026-12-25T19:58:10."
     },
     {
       "id": "qa-602",
