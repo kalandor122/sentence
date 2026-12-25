@@ -43,6 +43,7 @@ import {
   RawLatexBlock,
 } from "./extensions";
 import { FindHighlight } from "./find";
+import { AutoLink } from "./autolink";
 import { paintActiveComment, revealCommentMark } from "./commentReveal";
 import { focusAfterEditor } from "./focus";
 import { changeIndent, nestListItem } from "./indent";
@@ -918,6 +919,7 @@ export default function EditorSurface({
           defaultProtocol: "https",
         },
       }),
+      AutoLink,
       ProjectImage.configure({
         allowBase64: true,
         inline: false,

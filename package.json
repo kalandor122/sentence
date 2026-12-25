@@ -28,6 +28,7 @@
     "@tiptap/react": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1",
     "katex": "^0.19.1",
+    "linkifyjs": "^4.4.0",
     "lucide-react": "^0.571.0",
     "mathlive": "^0.111.4",
     "react": "^19.3.1",
