@@ -72,6 +72,9 @@ fn empty_state() -> GitState {
 }
 
 fn run_git(path: &Path, args: &[&str]) -> Result<String, String> {
+    if !path.join(".git").exists() {
+        return Err("This folder is not a Git repository.".to_string());
+    }
     let output = Command::new("git")
         .arg("-C")
         .arg(path)
@@ -87,6 +90,9 @@ fn run_git(path: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 fn run_git_with_token(path: &Path, args: &[&str], token: Option<&str>) -> Result<String, String> {
+    if !path.join(".git").exists() {
+        return Err("This folder is not a Git repository.".to_string());
+    }
     let mut command = Command::new("git");
     command.arg("-C").arg(path).env("GIT_TERMINAL_PROMPT", "0");
     if let Some(token) = token {
@@ -133,7 +139,7 @@ pub fn ensure_repository(path: &Path) -> Result<(), String> {
 }
 
 pub fn set_remote_url(path: &Path, url: &str) -> Result<(), String> {
-    if let Ok(repository) = Repository::discover(path) {
+    if let Ok(repository) = Repository::open(path) {
         if repository.find_remote("origin").is_ok() {
             repository
                 .remote_set_url("origin", url)
@@ -349,7 +355,7 @@ fn read_git_state_cli(path: &Path) -> Result<GitState, String> {
 }
 
 pub fn read_git_state(path: &Path) -> Result<GitState, String> {
-    let repository = match Repository::discover(path) {
+    let repository = match Repository::open(path) {
         Ok(repository) => repository,
         Err(_) => {
             if path.join(".git").exists() {
@@ -495,7 +501,7 @@ pub fn git_state(path: String) -> Result<GitState, String> {
 
 #[tauri::command]
 pub fn git_diff(path: String) -> Result<String, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             let staged =
@@ -525,7 +531,7 @@ pub fn git_diff(path: String) -> Result<String, String> {
 #[tauri::command]
 pub fn git_commit_diff(path: String, commit: String) -> Result<String, String> {
     let repository =
-        Repository::discover(Path::new(&path)).map_err(|error| error.to_string())?;
+        Repository::open(Path::new(&path)).map_err(|error| error.to_string())?;
     let oid =
         git2::Oid::from_str(commit.trim()).map_err(|error| format!("Unknown commit: {error}"))?;
     let target = repository
@@ -559,7 +565,7 @@ pub fn git_commit_diff(path: String, commit: String) -> Result<String, String> {
 #[tauri::command]
 pub fn git_commit_source(path: String, commit: String) -> Result<Option<String>, String> {
     let repository =
-        Repository::discover(Path::new(&path)).map_err(|error| error.to_string())?;
+        Repository::open(Path::new(&path)).map_err(|error| error.to_string())?;
     let oid =
         git2::Oid::from_str(commit.trim()).map_err(|error| format!("Unknown commit: {error}"))?;
     let target = repository
@@ -578,7 +584,7 @@ pub fn git_commit_source(path: String, commit: String) -> Result<Option<String>,
 
 #[tauri::command]
 pub fn git_commit(path: String, message: String, author: GitAuthor) -> Result<GitState, String> {
-    let mut repository = match Repository::discover(Path::new(&path)) {
+    let mut repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             run_git(Path::new(&path), &["add", "-A"])?;
@@ -658,7 +664,7 @@ pub fn git_commit(path: String, message: String, author: GitAuthor) -> Result<Gi
 
 #[tauri::command]
 pub fn git_create_branch(path: String, name: String) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             run_git(Path::new(&path), &["branch", &name])?;
@@ -677,7 +683,7 @@ pub fn git_create_branch(path: String, name: String) -> Result<GitState, String>
 
 #[tauri::command]
 pub fn git_checkout_branch(path: String, name: String) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             run_git(Path::new(&path), &["switch", &name])?;
@@ -685,20 +691,27 @@ pub fn git_checkout_branch(path: String, name: String) -> Result<GitState, Strin
         }
     };
     let reference = format!("refs/heads/{name}");
-    repository
-        .set_head(&reference)
+    let target_commit = repository
+        .find_branch(name.as_str(), BranchType::Local)
+        .and_then(|branch| branch.get().peel_to_commit())
         .map_err(|error| error.to_string())?;
+    let tree = target_commit.tree().map_err(|error| error.to_string())?;
+    // Update the working tree and index before moving HEAD: safe checkout
+    // refuses conflicting local edits or untracked files, leaving HEAD behind.
     let mut checkout = CheckoutBuilder::new();
     checkout.safe();
     repository
-        .checkout_head(Some(&mut checkout))
+        .checkout_tree(tree.as_object(), Some(&mut checkout))
+        .map_err(|error| format!("Could not switch to branch '{name}': {error}"))?;
+    repository
+        .set_head(&reference)
         .map_err(|error| error.to_string())?;
     read_git_state(Path::new(&path))
 }
 
 #[tauri::command]
 pub fn git_merge(path: String, branch: String, author: GitAuthor) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             let result = run_git(
@@ -742,6 +755,15 @@ pub fn git_merge(path: String, branch: String, author: GitAuthor) -> Result<GitS
         return read_git_state(Path::new(&path));
     }
     if analysis.is_fast_forward() {
+        let target_commit = repository
+            .find_commit(annotated.id())
+            .map_err(|error| error.to_string())?;
+        let tree = target_commit.tree().map_err(|error| error.to_string())?;
+        let mut checkout = CheckoutBuilder::new();
+        checkout.safe();
+        repository
+            .checkout_tree(tree.as_object(), Some(&mut checkout))
+            .map_err(|error| format!("Fast-forward merge would overwrite local changes: {error}"))?;
         // HEAD is symbolic: resolve it to the branch ref before moving it,
         // otherwise libgit2 fails with "cannot set OID on symbolic reference".
         let mut reference = repository
@@ -750,9 +772,6 @@ pub fn git_merge(path: String, branch: String, author: GitAuthor) -> Result<GitS
             .map_err(|error| error.to_string())?;
         reference
             .set_target(annotated.id(), "Fast-forward merge")
-            .map_err(|error| error.to_string())?;
-        repository
-            .checkout_head(Some(CheckoutBuilder::default().force()))
             .map_err(|error| error.to_string())?;
         return read_git_state(Path::new(&path));
     }
@@ -794,7 +813,7 @@ pub fn git_merge(path: String, branch: String, author: GitAuthor) -> Result<GitS
 
 #[tauri::command]
 pub fn git_fetch(path: String, token: Option<String>) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             run_git_with_token(Path::new(&path), &["fetch", "origin"], token.as_deref())?;
@@ -807,7 +826,7 @@ pub fn git_fetch(path: String, token: Option<String>) -> Result<GitState, String
 
 #[tauri::command]
 pub fn git_pull(path: String, token: Option<String>) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             let result = run_git_with_token(
@@ -849,6 +868,15 @@ pub fn git_pull(path: String, token: Option<String>) -> Result<GitState, String>
         return read_git_state(Path::new(&path));
     }
     if analysis.is_fast_forward() {
+        let target_commit = repository
+            .find_commit(annotated.id())
+            .map_err(|error| error.to_string())?;
+        let tree = target_commit.tree().map_err(|error| error.to_string())?;
+        let mut checkout = CheckoutBuilder::new();
+        checkout.safe();
+        repository
+            .checkout_tree(tree.as_object(), Some(&mut checkout))
+            .map_err(|error| format!("Pull would overwrite local changes: {error}"))?;
         // Resolve the symbolic HEAD to its branch ref: set_target on HEAD
         // itself fails with "cannot set OID on symbolic reference".
         let mut head = repository
@@ -856,9 +884,6 @@ pub fn git_pull(path: String, token: Option<String>) -> Result<GitState, String>
             .and_then(|head| head.resolve())
             .map_err(|error| error.to_string())?;
         head.set_target(annotated.id(), "Fast-forward pull")
-            .map_err(|error| error.to_string())?;
-        repository
-            .checkout_head(Some(CheckoutBuilder::default().force()))
             .map_err(|error| error.to_string())?;
         return read_git_state(Path::new(&path));
     }
@@ -896,6 +921,9 @@ pub fn git_pull(path: String, token: Option<String>) -> Result<GitState, String>
             &[&head, &other],
         )
         .map_err(|error| error.to_string())?;
+    repository
+        .cleanup_state()
+        .map_err(|error| error.to_string())?;
     read_git_state(Path::new(&path))
 }
 
@@ -905,7 +933,7 @@ pub fn git_push(
     token: Option<String>,
     branch: Option<String>,
 ) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             let refspec = branch
@@ -940,7 +968,7 @@ pub fn git_push(
 
 #[tauri::command]
 pub fn git_set_remote(path: String, url: String) -> Result<GitState, String> {
-    let repository = match Repository::discover(Path::new(&path)) {
+    let repository = match Repository::open(Path::new(&path)) {
         Ok(repository) => repository,
         Err(_) => {
             if run_git(Path::new(&path), &["remote", "get-url", "origin"]).is_ok() {
@@ -1137,6 +1165,72 @@ mod tests {
             git_commit_source(path, second_id).unwrap().as_deref(),
             Some("first line\nsecond line\n")
         );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn project_inside_an_outer_repo_never_touches_the_outer_repo() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join(".tools");
+        let root = workspace.join(format!("sentence-outer-test-{}", uuid::Uuid::new_v4()));
+        let outer = root.join("outer");
+        let project = outer.join("project");
+        fs::create_dir_all(&project).unwrap();
+        ensure_repository(&outer).unwrap();
+        let author = GitAuthor { name: "Outer".into(), email: "outer@example.com".into() };
+        fs::write(outer.join("outer.txt"), "outer\n").unwrap();
+        git_commit(outer.to_string_lossy().to_string(), "outer commit".into(), author.clone()).unwrap();
+        fs::write(project.join("document.tex"), "inner\n").unwrap();
+        assert!(git_commit(project.to_string_lossy().to_string(), "should fail".into(), author).is_err());
+        assert!(git_checkout_branch(project.to_string_lossy().to_string(), "main".into()).is_err());
+        assert_eq!(fs::read_to_string(outer.join("outer.txt")).unwrap(), "outer\n");
+        let outer_state = read_git_state(&outer).unwrap();
+        assert_eq!(outer_state.history.len(), 1);
+        assert!(outer_state.status.changes.iter().any(|c| c.path.contains("project")));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn checkout_with_conflicting_local_edit_keeps_branch_and_file() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join(".tools");
+        let root = workspace.join(format!("sentence-co-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&root).unwrap();
+        ensure_repository(&root).unwrap();
+        let author = GitAuthor { name: "Co".into(), email: "co@example.com".into() };
+        let path = root.to_string_lossy().to_string();
+        fs::write(root.join("document.tex"), "base\n").unwrap();
+        git_commit(path.clone(), "base".into(), author.clone()).unwrap();
+        git_create_branch(path.clone(), "feature".into()).unwrap();
+        git_checkout_branch(path.clone(), "feature".into()).unwrap();
+        fs::write(root.join("document.tex"), "feature\n").unwrap();
+        git_commit(path.clone(), "feature".into(), author.clone()).unwrap();
+        git_checkout_branch(path.clone(), "main".into()).unwrap();
+        fs::write(root.join("document.tex"), "dirty main\n").unwrap();
+        assert!(git_checkout_branch(path.clone(), "feature".into()).is_err());
+        let state = read_git_state(&root).unwrap();
+        assert_eq!(state.status.branch, "main");
+        assert_eq!(fs::read_to_string(root.join("document.tex")).unwrap(), "dirty main\n");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn fast_forward_pull_refuses_to_overwrite_uncommitted_work() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join(".tools");
+        let root = workspace.join(format!("sentence-pull-safe-{}", uuid::Uuid::new_v4()));
+        let origin = root.join("origin");
+        let clone = root.join("clone");
+        fs::create_dir_all(&origin).unwrap();
+        ensure_repository(&origin).unwrap();
+        let author = GitAuthor { name: "Pull".into(), email: "pull@example.com".into() };
+        let origin_path = origin.to_string_lossy().to_string();
+        fs::write(origin.join("document.tex"), "base\n").unwrap();
+        git_commit(origin_path.clone(), "base".into(), author.clone()).unwrap();
+        Repository::clone(&origin_path, &clone).unwrap();
+        fs::write(origin.join("document.tex"), "remote v2\n").unwrap();
+        git_commit(origin_path, "remote".into(), author).unwrap();
+        fs::write(clone.join("document.tex"), "LOCAL UNCOMMITTED\n").unwrap();
+        assert!(git_pull(clone.to_string_lossy().to_string(), None).is_err());
+        assert_eq!(fs::read_to_string(clone.join("document.tex")).unwrap(), "LOCAL UNCOMMITTED\n");
+        assert_eq!(read_git_state(&clone).unwrap().history[0].message, "base");
         fs::remove_dir_all(root).unwrap();
     }
 }

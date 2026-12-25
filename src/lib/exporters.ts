@@ -176,7 +176,8 @@ function wrapMark(text: string, mark: DocumentMark, mode: "html" | "markdown"): 
     case "superscript": return `<sup>${text}</sup>`;
     case "subscript": return `<sub>${text}</sub>`;
     case "link": {
-      const href = escapeHtml(safeUrl(markAttribute(mark, "href")));
+      const rawHref = safeUrl(markAttribute(mark, "href"));
+      const href = mode === "markdown" ? rawHref : escapeHtml(rawHref);
       return mode === "markdown" ? `[${text}](${href})` : `<a href="${href}">${text}</a>`;
     }
     default: {
@@ -191,7 +192,7 @@ function applyMarks(text: string, marks: DocumentMark[] | undefined, mode: "html
   for (const mark of marks ?? []) {
     if (mark.type === "code" || mark.type === "inlineCode") {
       rendered = mode === "markdown"
-        ? `\`${text.replace(/`/g, "''")}\``
+        ? (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``)
         : `<code>${escapeHtml(text)}</code>`;
     } else if (mark.type !== "comment") {
       rendered = wrapMark(rendered, mark, mode);

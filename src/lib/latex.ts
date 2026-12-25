@@ -3633,8 +3633,14 @@ function blockToLatex(
         close,
       ].join("\n");
     }
-    case "codeBlock":
-      return `\\begin{verbatim}\n${verbatimText(node.content)}\n\\end{verbatim}`;
+    case "codeBlock": {
+      const text = verbatimText(node.content);
+      if (text.includes("\\end{verbatim}")) {
+        // fancyvrb's capitalized Verbatim only ends on \end{Verbatim}.
+        return `\\begin{Verbatim}\n${text}\n\\end{Verbatim}`;
+      }
+      return `\\begin{verbatim}\n${text}\n\\end{verbatim}`;
+    }
     case "horizontalRule":
       return "\\noindent\\rule{\\linewidth}{0.4pt}";
     case "includeFile": {
@@ -4965,6 +4971,7 @@ function buildDocumentToLatex(
   const mathPreamble = mathPackages(content);
   const dateFormats = dateFieldFormats(content);
   const usesDateTime2 = dateFormats.length > 0 || /\\DTMnow(?![a-zA-Z])/.test(body);
+  const usesFancyVerbatim = body.includes("\\begin{Verbatim}") && !preambleLoadsPackage(preamble, "fancyvrb");
   const dateTime2FromPreamble =
     usesDateTime2 && preambleLoadsPackage(preamble, "datetime2");
   const dateFieldStylesPreamble = dateFormats
@@ -4986,7 +4993,7 @@ ${restoreToday ? "\\let\\sentenceToday\\today\n" : ""}${justificationPreamble}${
 \\usepackage{amsmath,amssymb}
 ${documentFontPackages(settings)}${mathPreamble}\\usepackage{graphicx}
 ${settings.columns === "one" && containsWrapFigure(content) ? "\\usepackage{wrapfig}\n" : ""}${usesCaption && !captionFromPreamble ? "\\usepackage{caption}\n" : ""}${usesFloatPlacement ? "\\usepackage{float}\n" : ""}${usesTabularx ? "\\usepackage{tabularx}\n" : ""}${usesLongtableWidths || usesArray ? "\\usepackage{array}\n" : ""}${usesLongtable ? "\\usepackage{longtable}\n" : ""}${usesThreeparttable && !threeparttableFromPreamble ? "\\usepackage{threeparttable}\n" : ""}${usesAdjustwidth ? "\\usepackage{changepage}\n" : ""}\\usepackage{booktabs}
-${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
+${usesDateTime2 && !dateTime2FromPreamble ? "\\usepackage{datetime2}\n" : ""}${usesFancyVerbatim ? "\\usepackage{fancyvrb}\n" : ""}${usesEnumitem || usesListLabels ? "\\usepackage{enumitem}\n" : ""}${counterSafeguardsPreamble}${usesHeadingStyles && !titlesecFromPreamble ? "\\usepackage{titlesec}\n" : ""}${usesRowSpan ? "\\usepackage{multirow}\n" : ""}\\usepackage{ulem}
 ${usesIndex ? "\\usepackage{makeidx}\n" : ""}${usesDropCap ? "\\usepackage{lettrine}\n" : ""}${citationPackage(settings, hasCitations)}
 ${babelPreamble}${hyphenationPreamble}
 ${usesLetterSpacing ? `${letterSpacingPreamble()}\n` : ""}${shadedHeader ? `\\usepackage[table]{xcolor}\n\\definecolor{${TABLE_HEADER_SHADE}}{gray}{0.90}\n` : usesColor || watermarkOn ? "\\usepackage{xcolor}\n" : ""}${pageColorDefinition}${pictureBorderDefinitions}${paragraphBoxPreamble}\\usepackage[hidelinks]{hyperref}
@@ -5346,7 +5353,7 @@ function expandPreambleMacros(source: string, macros: Map<string, string>): stri
   };
   // Verbatim text is printed as typed, so a macro name inside it is not a call.
   return source
-    .split(/(\\begin\{verbatim\}[\s\S]*?\\end\{verbatim\})/)
+    .split(/(\\begin\{verbatim\}[\s\S]*?\\end\{verbatim\}|\\begin\{Verbatim\}[\s\S]*?\\end\{Verbatim\})/)
     .map((part, index) => (index % 2 === 1 ? part : expand(part)))
     .join("");
 }
@@ -6239,10 +6246,11 @@ function parseInline(
     const urlMatch = remainder.match(/^\\url\{([^}]*)\}/);
     if (urlMatch) {
       flush();
+      const address = decodeLatexVerbatim(urlMatch[1]);
       content.push({
         type: "text",
-        text: urlMatch[1],
-        marks: [{ type: "link", attrs: { href: urlMatch[1] } }],
+        text: address,
+        marks: [{ type: "link", attrs: { href: address } }],
       });
       index += urlMatch[0].length;
       continue;
@@ -6544,6 +6552,7 @@ const SUPPORTED_ENVIRONMENTS = new Set([
   "tabularx",
   "tabbing",
   "verbatim",
+  "Verbatim",
 ]);
 
 function assertSupportedEnvironment(text: string): void {
@@ -7216,18 +7225,37 @@ function parseContainerContent(
       }
     }
   };
-  for (const span of nestedListSpans(body)) {
-    pushParagraph(body.slice(cursor, span.start));
+  type ContainerSpan =
+    | { kind: "list"; start: number; end: number; span: ReturnType<typeof nestedListSpans>[number] }
+    | { kind: "verbatim"; start: number; end: number; text: string };
+  const verbatimSpans = [...body.matchAll(/\\begin\{(verbatim|Verbatim)\}\n([\s\S]*?)\n\\end\{\1\}/g)].map((m) => ({
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+    text: m[2],
+  }));
+  const spans: ContainerSpan[] = [
+    ...nestedListSpans(body)
+      .filter((span) => !verbatimSpans.some((v) => span.start < v.end && span.end > v.start))
+      .map((span) => ({ kind: "list" as const, start: span.start, end: span.end, span })),
+    ...verbatimSpans.map((v) => ({ kind: "verbatim" as const, start: v.start, end: v.end, text: v.text })),
+  ].sort((a, b) => a.start - b.start);
+  for (const item of spans) {
+    pushParagraph(body.slice(cursor, item.start));
     if (padListParagraph && !content.some((node) => node.type === "paragraph")) {
       content.push({ type: "paragraph" });
     }
-    const latex = body.slice(span.start, span.end);
-    content.push(
-      span.inCell
-        ? (tableCellListToNode(latex) ?? { type: "paragraph", content: parseInline(latex).content })
-        : parseList(latex, span.type, listDepth, enumDepth),
-    );
-    cursor = span.end;
+    if (item.kind === "verbatim") {
+      content.push({ type: "codeBlock", content: [{ type: "text", text: item.text }] });
+    } else {
+      const { span } = item;
+      const latex = body.slice(span.start, span.end);
+      content.push(
+        span.inCell
+          ? (tableCellListToNode(latex) ?? { type: "paragraph", content: parseInline(latex).content })
+          : parseList(latex, span.type, listDepth, enumDepth),
+      );
+    }
+    cursor = item.end;
   }
   pushParagraph(body.slice(cursor));
   if (content.length === 0) content.push({ type: "paragraph" });
@@ -7299,7 +7327,7 @@ function splitLatexBlocks(source: string): string[] {
     current = [];
     headingOpen = 0;
   };
-  let verbatim = false;
+  let verbatimEnd: string | null = null;
   const lines = source.split(/\r?\n/);
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lines[lineIndex];
@@ -7311,22 +7339,23 @@ function splitLatexBlocks(source: string): string[] {
       /^\\newgeometry\b/.test((lines[lineIndex + 1] ?? "").trimStart());
     // Verbatim bodies are printed as typed, so their `\begin`/`\end` text is not
     // an environment boundary and must not split the block.
-    if (verbatim) {
-      const close = line.indexOf("\\end{verbatim}");
+    if (verbatimEnd) {
+      const token = verbatimEnd;
+      const close = line.indexOf(token);
       if (close < 0) {
         current.push(line);
         continue;
       }
-      verbatim = false;
+      verbatimEnd = null;
       depth = Math.max(0, depth - 1);
-      const trailing = line.slice(close + "\\end{verbatim}".length);
+      const trailing = line.slice(close + token.length);
       if (trailing.trim()) {
-        current.push(line.slice(0, close + "\\end{verbatim}".length));
-        flush();
+        current.push(line.slice(0, close + token.length));
+        if (depth === 0) flush();
         current.push(trailing);
       } else {
         current.push(line);
-        flush();
+        if (depth === 0) flush();
       }
       continue;
     }
@@ -7367,8 +7396,9 @@ function splitLatexBlocks(source: string): string[] {
       continue;
     }
     current.push(line);
-    if (line.includes("\\begin{verbatim}") && !line.includes("\\end{verbatim}")) {
-      verbatim = true;
+    const verbatimOpen = line.match(/\\begin\{(verbatim|Verbatim)\}/);
+    if (verbatimOpen && !line.includes(`\\end{${verbatimOpen[1]}}`)) {
+      verbatimEnd = `\\end{${verbatimOpen[1]}}`;
     }
     if (headingOpen > 0 || HEADING_START.test(line)) {
       headingOpen = Math.max(0, headingOpen + braceBalance(line));
@@ -8610,16 +8640,17 @@ function stripCommandArgument(text: string, command: string): string {
 
 function stripBodyComments(source: string): string {
   const lines: string[] = [];
-  let verbatim = false;
+  let verbatimEnd: string | null = null;
   for (const line of source.split(/\r?\n/)) {
-    if (verbatim) {
+    if (verbatimEnd) {
       lines.push(line);
-      if (line.includes("\\end{verbatim}")) verbatim = false;
+      if (line.includes(verbatimEnd)) verbatimEnd = null;
       continue;
     }
-    if (line.includes("\\begin{verbatim}") && !line.includes("\\end{verbatim}")) {
+    const open = line.match(/\\begin\{(verbatim|Verbatim)\}/);
+    if (open && !line.includes(`\\end{${open[1]}}`)) {
       lines.push(line);
-      verbatim = true;
+      verbatimEnd = `\\end{${open[1]}}`;
       continue;
     }
     const stripped = stripBodyComment(line);
@@ -8676,8 +8707,8 @@ function assertBalancedEnvironments(source: string, firstLine = 1): void {
       if (command === "begin") {
         stack.push({ name, line: lineNumber });
         if (
-          name === "verbatim" &&
-          !line.includes(`\\end{verbatim}`, index + match[0].length)
+          (name === "verbatim" || name === "Verbatim") &&
+          !line.includes(`\\end{${name}}`, index + match[0].length)
         ) {
           verbatim = name;
           break;
@@ -8729,15 +8760,15 @@ function assertBalancedBraces(source: string, firstLine = 1): void {
         throw new LatexParseError("Invalid LaTeX: unexpected closing brace.", lineNumber);
       }
     }
-    const verbatimStart = line.match(/\\begin\{verbatim\}/);
+    const verbatimStart = line.match(/\\begin\{(verbatim|Verbatim)\}/);
     if (
       verbatimStart &&
       !line.includes(
-        "\\end{verbatim}",
+        `\\end{${verbatimStart[1]}}`,
         (verbatimStart.index ?? 0) + verbatimStart[0].length,
       )
     ) {
-      verbatim = "verbatim";
+      verbatim = verbatimStart[1];
     }
   }
   if (depth > 0) {
@@ -8823,15 +8854,15 @@ function assertBalancedMath(source: string, firstLine = 1): void {
       }
       index += 1;
     }
-    const verbatimStart = line.match(/\\begin\{verbatim\}/);
+    const verbatimStart = line.match(/\\begin\{(verbatim|Verbatim)\}/);
     if (
       verbatimStart &&
       !line.includes(
-        "\\end{verbatim}",
+        `\\end{${verbatimStart[1]}}`,
         (verbatimStart.index ?? 0) + verbatimStart[0].length,
       )
     ) {
-      verbatim = "verbatim";
+      verbatim = verbatimStart[1];
     }
     // Math mode cannot cross a paragraph break, so every delimiter still open
     // there is unbalanced rather than a formula continuing on the next line.
@@ -8888,18 +8919,20 @@ function assertValidMath(nodes: DocumentNode[]): void {
 // out before the delimiters are searched. Masking instead of removing keeps the
 // offsets aligned with the original source.
 function maskVerbatim(latex: string): string {
-  const open = "\\begin{verbatim}";
-  const close = "\\end{verbatim}";
+  const starts = ["\\begin{verbatim}", "\\begin{Verbatim}"].map((open) => ({ open, close: open.replace("begin", "end") }));
   let masked = "";
   let index = 0;
   while (index < latex.length) {
-    const start = latex.indexOf(open, index);
-    if (start < 0) break;
-    const end = latex.indexOf(close, start + open.length);
+    const next = starts
+      .map(({ open, close }) => ({ start: latex.indexOf(open, index), close }))
+      .filter((item) => item.start >= 0)
+      .sort((a, b) => a.start - b.start)[0];
+    if (!next) break;
+    const end = latex.indexOf(next.close, next.start + 14);
     if (end < 0) break;
-    masked += latex.slice(index, start);
-    masked += latex.slice(start, end + close.length).replace(/[^\n]/g, " ");
-    index = end + close.length;
+    masked += latex.slice(index, next.start);
+    masked += latex.slice(next.start, end + next.close.length).replace(/[^\n]/g, " ");
+    index = end + next.close.length;
   }
   return masked + latex.slice(index);
 }
@@ -8909,7 +8942,7 @@ function maskVerbatim(latex: string): string {
 // is printed as typed, so a code sample showing the environment is left alone.
 function stripMulticolsWrapper(source: string): string {
   return source
-    .split(/(\\begin\{verbatim\}[\s\S]*?\\end\{verbatim\})/)
+    .split(/(\\begin\{verbatim\}[\s\S]*?\\end\{verbatim\}|\\begin\{Verbatim\}[\s\S]*?\\end\{Verbatim\})/)
     .map((part, index) =>
       index % 2 === 1
         ? part
@@ -10377,11 +10410,11 @@ export function latexToDocument(
       content.push(mathEnvironment);
       continue;
     }
-    const verbatim = block.match(/^\\begin\{verbatim\}\n([\s\S]*)\n\\end\{verbatim\}$/);
+    const verbatim = block.match(/^\\begin\{(verbatim|Verbatim)\}\n([\s\S]*?)\n\\end\{\1\}$/);
     if (verbatim) {
       content.push({
         type: "codeBlock",
-        content: [{ type: "text", text: verbatim[1] }],
+        content: [{ type: "text", text: verbatim[2] }],
       });
       continue;
     }

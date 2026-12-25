@@ -37,7 +37,8 @@ function readDelimited(
   open: string,
   close: string,
 ): { value: string; end: number } | null {
-  let depth = 1;
+  let braces = open === "{" ? 1 : 0;
+  let parens = 0;
   let quoted = false;
   let escaped = false;
   for (let index = start; index < text.length; index += 1) {
@@ -50,6 +51,20 @@ function readDelimited(
       escaped = true;
       continue;
     }
+    // Inside {...} quotes, parentheses and the outer delimiter are literal.
+    if (char === "{") {
+      braces += 1;
+      continue;
+    }
+    if (char === "}") {
+      if (braces === 0) continue;
+      braces -= 1;
+      if (braces === 0 && open === "{") {
+        return { value: text.slice(start, index), end: index + 1 };
+      }
+      continue;
+    }
+    if (braces > 0) continue;
     if (quoted) {
       if (char === '"') quoted = false;
       continue;
@@ -58,10 +73,12 @@ function readDelimited(
       quoted = true;
       continue;
     }
-    if (char === open) depth += 1;
-    if (char === close) {
-      depth -= 1;
-      if (depth === 0) return { value: text.slice(start, index), end: index + 1 };
+    if (open === "(") {
+      if (char === "(") parens += 1;
+      if (char === ")") {
+        if (parens === 0) return { value: text.slice(start, index), end: index + 1 };
+        parens -= 1;
+      }
     }
   }
   return null;
@@ -146,7 +163,7 @@ function parseEntryAt(text: string, at: number): { entry: BibliographyEntry | nu
   const end = read.end;
   if (KEYLESS_TYPES.has(type)) return { entry: null, end };
 
-  let depth = 0;
+  let braces = 0;
   let quoted = false;
   let escaped = false;
   let comma = -1;
@@ -160,6 +177,15 @@ function parseEntryAt(text: string, at: number): { entry: BibliographyEntry | nu
       escaped = true;
       continue;
     }
+    if (char === "{") {
+      braces += 1;
+      continue;
+    }
+    if (char === "}") {
+      if (braces > 0) braces -= 1;
+      continue;
+    }
+    if (braces > 0) continue;
     if (quoted) {
       if (char === '"') quoted = false;
       continue;
@@ -168,9 +194,7 @@ function parseEntryAt(text: string, at: number): { entry: BibliographyEntry | nu
       quoted = true;
       continue;
     }
-    if (char === "{" || char === "(") depth += 1;
-    if (char === "}" || char === ")") depth -= 1;
-    if (char === "," && depth === 0) {
+    if (char === ",") {
       comma = cursor;
       break;
     }

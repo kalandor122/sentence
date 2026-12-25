@@ -2654,18 +2654,34 @@ export default function App() {
   };
 
   const handleExportPdf = async () => {
-    const current = workspaceRef.current;
-    if (!current?.path || !compileResult?.success) {
-      setToast("Compile the document before exporting a PDF.");
+    let current = workspaceRef.current;
+    if (!current?.path || !isDesktop) {
+      setToast(isDesktop ? "Save the project before exporting a PDF." : "Exporting a PDF is available in the desktop application.");
       return;
     }
+    // Always save dirty edits and rebuild so Export can never hand the user a
+    // stale build PDF or a leftover review comparison artefact.
+    setCompiling(true);
     try {
+      if (dirtyRef.current || sourceDirtyRef.current || saveState !== "saved") {
+        const saved = await persist();
+        if (!saved) return;
+        current = saved;
+      }
+      const result = await compileProject(current.path);
+      setCompileResult(result);
+      if (!result.success) {
+        setToast("LaTeX reported an error. Fix it before exporting a PDF.");
+        return;
+      }
       const destination = await choosePdfDestination(current.name);
       if (!destination) return;
       await exportPdf(current.path, destination);
       setToast("PDF exported.");
     } catch (error) {
       setToast(error instanceof Error ? error.message : String(error));
+    } finally {
+      setCompiling(false);
     }
   };
 
@@ -3600,8 +3616,8 @@ export default function App() {
         void handlePrint();
       }
       if (mod && event.key === "Enter") {
-        event.preventDefault();
-        void handleCompile();
+        // Handled in the capture phase so ProseMirror never sees Mod+Enter.
+        return;
       }
       if (mod && event.key.toLowerCase() === "f") {
         event.preventDefault();
@@ -3643,8 +3659,23 @@ export default function App() {
         closeFind();
       }
     };
+    // Tiptap binds Mod+Enter to hardBreak on the editor DOM; capture on window
+    // so Ctrl+Enter only compiles and never edits or replaces the selection.
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
+      if (document.querySelector(".modal-backdrop")) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void handleCompile();
+    };
+    window.addEventListener("keydown", onKeyDownCapture, true);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDownCapture, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   });
 
   const [visualPages, setVisualPages] = useState<number | null>(null);

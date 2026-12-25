@@ -262,7 +262,12 @@ function equalValue(left: unknown, right: unknown): boolean {
 // path names. Undo the change on the block's joined text, then rebuild the runs
 // around it, so rejecting a merge still finds the inserted body text instead of
 // leaving it in the merged block and restoring the paragraph beside it.
-function undoBlockText(root: unknown, change: TextChange): boolean {
+function undoBlockText(
+  root: unknown,
+  change: TextChange,
+  beforeRoot?: unknown,
+  liveComments?: Set<string>,
+): boolean {
   const length = change.path.length;
   if (
     length < 5 ||
@@ -294,7 +299,22 @@ function undoBlockText(root: unknown, change: TextChange): boolean {
     }
   }
   const anchor = characters[start] ?? characters[characters.length - 1];
-  const inserted = Array.from(undone.slice(start, after)).map((char) => ({ char, marks: anchor?.marks }));
+  // Deleted characters carry their marks in the pre-edit snapshot, not in the
+  // text that replaced them (whose first run is often unformatted prose).
+  const beforeBlock = beforeRoot === undefined ? undefined : getAt(beforeRoot, change.path.slice(0, -3));
+  const beforeCharacters: Array<DocumentNode["marks"]> = [];
+  if (isObject(beforeBlock) && Array.isArray(beforeBlock.content)) {
+    for (const node of beforeBlock.content) {
+      if (!isObject(node) || node.type !== "text" || typeof node.text !== "string") continue;
+      const marks = (node.marks as DocumentNode["marks"])?.filter((mark) => mark.type !== "comment");
+      for (let index = 0; index < node.text.length; index += 1) beforeCharacters.push(marks);
+    }
+  }
+  const inserted = Array.from(undone.slice(start, after)).map((char, offset) => {
+    const fromBefore = beforeCharacters[start + offset];
+    const marks = fromBefore !== undefined ? fromBefore : anchor?.marks;
+    return { char, marks: marks && marks.length > 0 ? marks : undefined };
+  });
   const result: DocumentNode[] = [];
   for (const item of [...characters.slice(0, start), ...inserted, ...characters.slice(before)]) {
     const previous = result[result.length - 1];
@@ -784,12 +804,17 @@ function undoAttributeText(root: unknown, change: TextChange): boolean {
   return false;
 }
 
-export function undoDocumentChanges(document: SentenceDocument, changes: Change[]): SentenceDocument {
+export function undoDocumentChanges(
+  document: SentenceDocument,
+  changes: Change[],
+  beforeRoot?: unknown,
+  liveComments?: Set<string>,
+): SentenceDocument {
   const next = JSON.parse(JSON.stringify(document)) as SentenceDocument;
   for (const change of changes) {
     if (change.kind === "text") {
       if (undoAttributeText(next, change)) continue;
-      if (undoBlockText(next, change)) continue;
+      if (undoBlockText(next, change, beforeRoot, liveComments)) continue;
       const current = getAt(next, change.path);
       if (typeof current === "string") setValue(next, change.path, undoText(current, change));
     } else {
@@ -860,7 +885,7 @@ export function applyRejection(document: SentenceDocument, revision: Revision): 
       ? { ...restored, before: withoutDeletedComments(restored.before, liveComments) }
       : restored;
   });
-  return { document: undoDocumentChanges(document, changes), changes };
+  return { document: undoDocumentChanges(document, changes, beforeDocument, liveComments), changes };
 }
 
 export function revisionChanges(revision: Revision): Change[] {

@@ -85,7 +85,7 @@ try {
   }
 
   // 4. Typing in the page
-  const surface = page.locator(".tiptap, .ProseMirror, [contenteditable='true']").first();
+  const surface = page.locator(".sentence-editor").first();
   hard("editor surface present", (await surface.count()) > 0);
   if (await surface.count()) {
     await surface.click();
@@ -112,28 +112,32 @@ try {
       if (before === after) observe("ux", "low", `keyboard shortcut "${label}" has no visible effect on the document`, "innerHTML unchanged");
       // A shortcut may legitimately open a dialog (link, find). Close it before the
       // next probe, otherwise the modal swallows the clicks later in this script.
+      // Do not press Ctrl+Z here: attribute changes (line spacing) group with the
+      // typed text in undo history, so Ctrl+Z would delete the typed text.
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await page.waitForTimeout(150);
       if (await surface.count()) await surface.click({ timeout: 2000 }).catch(() => {});
-      await page.keyboard.press("ControlOrMeta+z");
     }
     await shot("04-typed");
   }
 
   // 5. LaTeX source view
-  const srcToggle = page.getByRole("button", { name: /source|^split$|visual/i }).first();
+  const srcToggle = page.getByRole("button", { name: /^source$|^latex$/i }).first();
   if ((await srcToggle.count()) === 0) observe("ux", "medium", "no discoverable control to switch to LaTeX source view from the editor chrome", null);
   else {
     await srcToggle.click();
     await page.waitForTimeout(500);
     const src = await page.evaluate(() => {
-      const ta = document.querySelector("textarea, .source-editor, [data-mode='source']");
+      const ta = document.querySelector('textarea[aria-label="LaTeX source"]');
       return ta ? (ta.value ?? ta.textContent ?? "") : null;
     });
     if (src === null) observe("functional", "medium", "source view toggle did not reveal an editable LaTeX surface", null);
     else hard("LaTeX source contains typed text", /smoke marker alpha/.test(src), String(src).slice(0, 200));
     await shot("05-source");
+    await page.getByRole("button", { name: "Visual", exact: true })
+      .or(page.getByRole("tab", { name: "Visual", exact: true })).first().click();
+    await page.waitForTimeout(500);
   }
 
   // 6. Desktop-only paths must degrade with a message, not a crash

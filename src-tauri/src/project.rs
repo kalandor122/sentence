@@ -79,12 +79,26 @@ fn project_paths(path: &Path) -> (PathBuf, PathBuf, PathBuf) {
     )
 }
 
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "file".to_string());
+    let temp = path.with_file_name(format!(".{name}.tmp-{}", std::process::id()));
+    fs::write(&temp, bytes).map_err(|error| format!("Could not write {}: {error}", temp.display()))?;
+    if let Err(error) = fs::rename(&temp, path) {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("Could not write {}: {error}", path.display()));
+    }
+    Ok(())
+}
+
 fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
     let bytes = serde_json::to_vec_pretty(value).map_err(|error| error.to_string())?;
-    fs::write(path, bytes).map_err(|error| format!("Could not write {}: {error}", path.display()))
+    write_atomic(path, &bytes)
 }
 
 fn source_hash(source: &str) -> String {
@@ -98,10 +112,14 @@ fn read_snapshot(path: &Path) -> Result<ProjectSnapshot, String> {
         .map_err(|_| format!("{} is not a Sentence project.", path.display()))?;
     let project: ProjectFile = serde_json::from_str(&project_text)
         .map_err(|error| format!("Invalid project file: {error}"))?;
-    let review: ReviewFile = fs::read_to_string(review_path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+    let review = if review_path.exists() {
+        let text = fs::read_to_string(&review_path)
+            .map_err(|error| format!("Could not read {}: {error}", review_path.display()))?;
+        serde_json::from_str(&text)
+            .map_err(|error| format!("Invalid review file {}: {error}", review_path.display()))?
+    } else {
+        ReviewFile::default()
+    };
     let latex = fs::read_to_string(source_path).unwrap_or_default();
     let bibliography = fs::read_to_string(path.join("references.bib")).unwrap_or_default();
     let git = git::read_git_state(path)?;
@@ -209,8 +227,8 @@ pub fn save_project(request: SaveProjectRequest) -> Result<ProjectSnapshot, Stri
             revisions,
         },
     )?;
-    fs::write(source_path, latex).map_err(|error| error.to_string())?;
-    fs::write(root.join("references.bib"), bibliography).map_err(|error| error.to_string())?;
+    write_atomic(&source_path, latex.as_bytes())?;
+    write_atomic(&root.join("references.bib"), bibliography.as_bytes())?;
     read_snapshot(&root)
 }
 
@@ -393,6 +411,9 @@ pub fn export_pdf(path: String, destination: String) -> Result<String, String> {
     if !pdf.exists() {
         return Err("Compile the document before exporting a PDF.".to_string());
     }
+    if crate::latex::build_is_stale(&project) {
+        return Err("The document changed since the last build. Compile again before exporting a PDF.".to_string());
+    }
     let destination = PathBuf::from(destination);
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
@@ -462,5 +483,46 @@ mod tests {
         .unwrap();
         assert!(saved.bibliography.contains("paper2026"));
         fs::remove_dir_all(parent).unwrap();
+    }
+
+    #[test]
+    fn corrupt_review_file_is_reported_instead_of_cleared() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join(".tools");
+        let parent = workspace.join(format!("sentence-review-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&parent).unwrap();
+        let created = create_project(
+            parent.to_string_lossy().to_string(),
+            "Paper".into(),
+            json!({"type": "doc"}),
+            json!({"title": "T"}),
+            r"\documentclass{article}".into(),
+        ).unwrap();
+        let review_path = Path::new(&created.path).join(".sentence/review.json");
+        fs::write(&review_path, "{truncated").unwrap();
+        assert!(open_project(created.path.clone()).is_err());
+        assert_eq!(fs::read_to_string(&review_path).unwrap(), "{truncated");
+        fs::remove_dir_all(&parent).unwrap();
+    }
+
+    #[test]
+    fn export_pdf_refuses_a_stale_build() {
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join(".tools");
+        let parent = workspace.join(format!("sentence-export-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&parent).unwrap();
+        let created = create_project(
+            parent.to_string_lossy().to_string(),
+            "Paper".into(),
+            json!({"type": "doc"}),
+            json!({"title": "T"}),
+            r"\documentclass{article}".into(),
+        ).unwrap();
+        let root = Path::new(&created.path);
+        let build = root.join(".sentence/build");
+        fs::create_dir_all(&build).unwrap();
+        fs::write(build.join("document.pdf"), b"%PDF-1.0\n").unwrap();
+        let dest = parent.join("out.pdf");
+        assert!(export_pdf(created.path.clone(), dest.to_string_lossy().to_string()).is_err());
+        assert!(!dest.exists());
+        fs::remove_dir_all(&parent).unwrap();
     }
 }

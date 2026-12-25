@@ -223,7 +223,7 @@ fn newest_input_mtime(project: &Path) -> Option<std::time::SystemTime> {
         .max()
 }
 
-fn build_is_stale(project: &Path) -> bool {
+pub(crate) fn build_is_stale(project: &Path) -> bool {
     let build = project.join(SENTENCE_DIR).join("build");
     let pdf_modified =
         match fs::metadata(build.join("document.pdf")).and_then(|metadata| metadata.modified()) {
