@@ -102,6 +102,91 @@ export function pageLineGaps(
   return gaps;
 }
 
+export interface HeadingPageInput {
+  /** Text lines relative to the block's border-box top, in unscaled pixels. */
+  lines: LineSpan[];
+  /** Border-box top of the heading, without pending gap shifts. */
+  top: number;
+  /** Gap shift accumulated from gaps already planned above this heading. */
+  gapShift: number;
+  /** Border-box height of the heading. */
+  blockHeight: number;
+  /** Unshifted content-box top of the heading (border-box top plus base padding). */
+  boxTop: number;
+  /** Whether the heading is the last one of its consecutive run. */
+  isLast: boolean;
+  /** Unshifted content-box top and height of the last heading in the run. */
+  lastBoxTop: number;
+  lastBoxHeight: number;
+  /** Shifted content-box top of the body after the run, or null when there is none. */
+  bodyTop: number | null;
+  /** Content-box height of that body. */
+  bodyHeight: number;
+  /** Shifted top of the body's first line (only read when the body is taller than a page). */
+  bodyFirstLineTop: number;
+}
+
+// How far down a short heading has to move to start on the next page's text
+// area, as the height of a line gap placed before its first line. Headings move
+// with a gap rather than a whole-block padding-top so a run of consecutive
+// headings flows across pages instead of collecting page-sized inline padding.
+// Returns 0 when the heading stays where it is.
+export function headingPageShift(input: HeadingPageInput, geometry: PageGeometry): number {
+  const {
+    lines,
+    top,
+    gapShift,
+    blockHeight,
+    boxTop,
+    isLast,
+    lastBoxTop,
+    lastBoxHeight,
+    bodyTop,
+    bodyHeight,
+    bodyFirstLineTop,
+  } = input;
+  if (lines.length === 0) return 0;
+  const contentTop = boxTop + gapShift;
+  const contentBottomLimit = (at: number) =>
+    (Math.floor(Math.max(0, at) / geometry.height) + 1) * geometry.height - geometry.margin;
+  const nextPageTopMargin = (at: number) =>
+    (Math.floor(Math.max(0, at) / geometry.height) + 1) * geometry.height + geometry.margin;
+  let move =
+    pageLineGaps(
+      lines.map((line) => ({
+        top: line.top + top + gapShift,
+        bottom: line.bottom + top + gapShift,
+      })),
+      top + gapShift,
+      top + blockHeight + gapShift,
+      geometry,
+    ).length > 0;
+  if (!move && bodyTop !== null) {
+    const lastTop = lastBoxTop + gapShift;
+    const lastPageTop = Math.floor(Math.max(0, lastTop) / geometry.height) * geometry.height;
+    const bodyPageTop = Math.floor(Math.max(0, bodyTop) / geometry.height) * geometry.height;
+    const bodyFits = bodyHeight <= geometry.contentHeight;
+    const headingRun = lastBoxTop + lastBoxHeight - boxTop;
+    const groupFits = headingRun + (bodyFits ? bodyHeight : 0) <= geometry.contentHeight;
+    const keeperPageTop = groupFits
+      ? Math.floor(Math.max(0, contentTop) / geometry.height) * geometry.height
+      : lastPageTop;
+    if (!bodyFits) {
+      const firstPageTop =
+        Math.floor(Math.max(0, bodyFirstLineTop) / geometry.height) * geometry.height;
+      move = lastPageTop !== keeperPageTop || firstPageTop !== lastPageTop;
+    } else if (groupFits || isLast) {
+      move =
+        lastPageTop !== keeperPageTop ||
+        bodyPageTop !== lastPageTop ||
+        bodyTop + bodyHeight > contentBottomLimit(bodyTop);
+    }
+  }
+  if (!move) return 0;
+  const shift = Math.round(nextPageTopMargin(contentTop) - contentTop);
+  return shift > 0 ? shift : 0;
+}
+
 export interface RowShift {
   row: number;
   shift: number;

@@ -60,6 +60,7 @@ import { DropCap } from "./dropCap";
 import { TabStops } from "./tabStops";
 import { PAGE_FONTS, PAGE_MONO, typesetMetrics } from "./typeset";
 import {
+  headingPageShift,
   pageBreakFill,
   pageCountFromBottom,
   pageGeometry,
@@ -1619,60 +1620,35 @@ export default function EditorSurface({
             if (lines.length === 0) continue;
             const top = offsetWithin(block, sheet);
             const box = contentBox(block);
-            const contentTop = box.top + gapShift;
             // A line that would cross a page edge, or a heading that would be
             // left alone at the foot of a page instead of sharing it with the
             // body it introduces, starts on the next page's text area.
-            let move = pageLineGaps(
-              lines.map((line) => ({
-                top: line.top + top + gapShift,
-                bottom: line.bottom + top + gapShift,
-              })),
-              top + gapShift,
-              top + block.offsetHeight + gapShift,
+            const { last, body } = headingGroup(block);
+            const lastBox = body ? contentBox(last) : null;
+            const bodyBox = body ? contentBox(body) : null;
+            const bodyFits = bodyBox !== null && bodyBox.height <= geometry.contentHeight;
+            const firstBodyLine =
+              body && !bodyFits ? textLines(body, zoom)[0] : undefined;
+            const shift = headingPageShift(
+              {
+                lines,
+                top,
+                gapShift,
+                blockHeight: block.offsetHeight,
+                boxTop: box.top,
+                isLast: block === last,
+                lastBoxTop: lastBox?.top ?? box.top,
+                lastBoxHeight: lastBox?.height ?? box.height,
+                bodyTop: bodyBox ? bodyBox.top + gapShift : null,
+                bodyHeight: bodyBox?.height ?? 0,
+                bodyFirstLineTop: body
+                  ? offsetWithin(body, sheet) + (firstBodyLine?.top ?? 0) + gapShift
+                  : 0,
+              },
               geometry,
-            ).length > 0;
-            if (!move) {
-              const { last, body } = headingGroup(block);
-              if (body) {
-                const lastBox = contentBox(last);
-                const lastTop = lastBox.top + gapShift;
-                const lastPageTop =
-                  Math.floor(Math.max(0, lastTop) / geometry.height) * geometry.height;
-                const bodyBox = contentBox(body);
-                const bodyTop = bodyBox.top + gapShift;
-                const bodyPageTop =
-                  Math.floor(Math.max(0, bodyTop) / geometry.height) * geometry.height;
-                const bodyFits = bodyBox.height <= geometry.contentHeight;
-                const headingRun = lastBox.top + lastBox.height - box.top;
-                // The run moves as a whole while the page can hold all of it
-                // with the body; otherwise only the last heading keeps with it.
-                const groupFits =
-                  headingRun + (bodyFits ? bodyBox.height : 0) <= geometry.contentHeight;
-                const keeperPageTop = groupFits
-                  ? Math.floor(Math.max(0, contentTop) / geometry.height) * geometry.height
-                  : lastPageTop;
-                if (!bodyFits) {
-                  // A body taller than a page cannot move as a whole, so its
-                  // line gaps can push the first line onto the next page while
-                  // its box stays where it was. The page that holds that first
-                  // line is the one the heading has to share.
-                  const first = textLines(body, zoom)[0];
-                  const firstTop = offsetWithin(body, sheet) + (first?.top ?? 0) + gapShift;
-                  const firstPageTop =
-                    Math.floor(Math.max(0, firstTop) / geometry.height) * geometry.height;
-                  move = lastPageTop !== keeperPageTop || firstPageTop !== lastPageTop;
-                } else if (groupFits || block === last) {
-                  move =
-                    lastPageTop !== keeperPageTop ||
-                    bodyPageTop !== lastPageTop ||
-                    bodyTop + bodyBox.height > contentBottomLimit(bodyTop);
-                }
-              }
-            }
-            if (move) {
-              const shift = Math.round(nextPageTopMargin(contentTop) - contentTop);
-              const pos = shift > 0 ? lineStartPosition(editor.view, lines[0]) : null;
+            );
+            if (shift > 0) {
+              const pos = lineStartPosition(editor.view, lines[0]);
               if (pos !== null) {
                 gaps.push({ pos, height: shift });
                 gappedBlocks.add(block);

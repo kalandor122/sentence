@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "../lib/defaults";
 import {
+  headingPageShift,
   pageBoundaryWithin,
   pageBreakFill,
   pageCountFromBottom,
@@ -1481,5 +1482,113 @@ describe("pageLineGaps", () => {
     expect(lines[gaps[0].line].top + gaps[0].height).toBeGreaterThanOrEqual(
       geometry.height + geometry.margin,
     );
+  });
+});
+
+describe("qa-649: fifty consecutive headings", () => {
+  // Measured in the demo workspace after clearing the body and pasting 50
+  // consecutive <h2>s: each heading has an 18.5px line box and a ~37.2px stride
+  // (heading height plus margins), and front matter pushes the first one to
+  // y=485 on page 1. They must flow over the following pages with line gaps
+  // instead of accumulating page-sized padding-top.
+  const geometry = pageGeometry(DEFAULT_SETTINGS);
+
+  function runLayout(firstTop: number, withBody: boolean) {
+    const count = 50;
+    const blockHeight = 18.5;
+    const lineHeight = 18.5;
+    const stride = 37.2;
+    const baseTops = Array.from({ length: count }, (_, i) => firstTop + i * stride);
+    const bodyBaseTop = firstTop + count * stride;
+    const bodyHeight = 120;
+    let snapCount = 0;
+    let lineTops = baseTops;
+    let gapCount = 0;
+
+    // Mirrors snapToPages: each pass clears the previous gaps, plans fresh gaps
+    // from the unsplit positions with an accumulated gapShift, and only reaches
+    // for padding-top (snapBlock) on headings that did not get a gap.
+    for (let pass = 0; pass <= count * 2 + 8; pass += 1) {
+      const gaps: Array<{ index: number; height: number }> = [];
+      const gapped = new Set<number>();
+      let gapShift = 0;
+      for (let i = 0; i < count; i += 1) {
+        const lastIndex = count - 1;
+        const bodyTop =
+          withBody && i === lastIndex ? bodyBaseTop + gapShift : null;
+        const shift = headingPageShift(
+          {
+            lines: [{ top: 0, bottom: lineHeight }],
+            top: baseTops[i],
+            gapShift,
+            blockHeight,
+            boxTop: baseTops[i],
+            isLast: i === lastIndex,
+            lastBoxTop: baseTops[lastIndex],
+            lastBoxHeight: blockHeight,
+            bodyTop,
+            bodyHeight,
+            bodyFirstLineTop: bodyTop ?? 0,
+          },
+          geometry,
+        );
+        if (shift > 0) {
+          gaps.push({ index: i, height: shift });
+          gapped.add(i);
+          gapShift += shift;
+        }
+      }
+
+      // A gap placed before heading i's first line moves heading i's text and
+      // every later block down by its height.
+      lineTops = baseTops.map(
+        (t, i) =>
+          t +
+          gaps
+            .filter((gap) => gap.index <= i)
+            .reduce((total, gap) => total + gap.height, 0),
+      );
+      let moved = false;
+      for (let i = 0; i < count; i += 1) {
+        if (gapped.has(i)) continue;
+        const top = lineTops[i];
+        const pageTop = Math.floor(top / geometry.height) * geometry.height;
+        const limit = pageTop + geometry.height - geometry.margin;
+        if (top + blockHeight > limit) {
+          snapCount += 1;
+          moved = true;
+          break;
+        }
+      }
+      if (!moved) {
+        gapCount = gaps.length;
+        break;
+      }
+    }
+
+    const lastBottom = lineTops[count - 1] + lineHeight;
+    const pages = Math.floor((lastBottom - 1) / geometry.height) + 1;
+    return { pages, snapCount, lineTops, gapCount };
+  }
+
+  it("flows across a few pages without page-sized padding at any front-matter offset", () => {
+    for (let firstTop = 96; firstTop <= 1123; firstTop += 7) {
+      for (const withBody of [false, true]) {
+        const result = runLayout(firstTop, withBody);
+        expect(result.snapCount).toBe(0);
+        expect(result.pages).toBeLessThanOrEqual(5);
+        for (const top of result.lineTops) {
+          const pageTop = Math.floor(top / geometry.height) * geometry.height;
+          expect(top).toBeGreaterThanOrEqual(pageTop + geometry.margin - 0.5);
+          expect(top + 18.5).toBeLessThanOrEqual(
+            pageTop + geometry.height - geometry.margin + 0.5,
+          );
+        }
+      }
+    }
+    // At the measured demo position the headings must use line gaps to cross
+    // page boundaries rather than sitting still until padding pushes them.
+    expect(runLayout(485, false).gapCount).toBeGreaterThan(0);
+    expect(runLayout(485, true).gapCount).toBeGreaterThan(0);
   });
 });
