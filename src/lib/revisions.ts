@@ -333,8 +333,15 @@ function undoValue(root: unknown, change: ValueChange): void {
   const parent = getAt(root, change.path.slice(0, -1));
   const key = change.path[change.path.length - 1];
   if (Array.isArray(parent) && typeof key === "number") {
-    let index = equalValue(parent[key], change.after) ? key : -1;
-    if (index < 0) index = parent.findIndex((item) => equalValue(item, change.after));
+    // `change.after` comes from snapshots whose adjacent text runs were merged
+    // (and their marks dropped), while the live document still carries the
+    // editor's mark-split runs. Match by text and structure too, or rejecting an
+    // inserted paragraph (such as a paragraph split) never finds it to remove.
+    const matchesAfter = (item: unknown) =>
+      equalValue(item, change.after) ||
+      (change.after !== undefined && alignmentKey(item) === alignmentKey(change.after));
+    let index = matchesAfter(parent[key]) ? key : -1;
+    if (index < 0) index = parent.findIndex(matchesAfter);
     if (change.before === undefined) {
       if (index >= 0) parent.splice(index, 1);
     } else if (change.after === undefined) {

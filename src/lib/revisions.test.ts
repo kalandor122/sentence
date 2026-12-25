@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS } from "./defaults";
-import { documentPlainText, documentToLatex } from "./latex";
+import { documentPlainText, documentToLatex, latexToDocument } from "./latex";
 import {
   acceptRevisions,
   applyRejection,
@@ -894,6 +894,54 @@ describe("reviewing tracked changes", () => {
     const withEmpty: SentenceDocument = { type: "doc", content: [...before.content, { type: "paragraph" }] };
     expect(rejectRevisions(withText, [revision("r1", before, withText)], ["r1"]).document).toEqual(before);
     expect(rejectRevisions(withEmpty, [revision("r2", before, withEmpty)], ["r2"]).document).toEqual(before);
+  });
+
+  it("removes the split-off paragraph and its duplicate tail when rejecting a paragraph split", () => {
+    // The editor leaves the original marks on the split-off tail's runs, while
+    // applyRejection diffs snapshots whose adjacent text runs were merged.
+    const before: SentenceDocument = {
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Introduction" }] },
+        {
+          type: "paragraph",
+          attrs: { textAlign: null },
+          content: [
+            { type: "text", text: "The central model can be expressed compactly: " },
+            { type: "text", text: "meaning = structure + language", marks: [{ type: "code" }] },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const after: SentenceDocument = {
+      type: "doc",
+      content: [
+        before.content![0],
+        {
+          type: "paragraph",
+          attrs: { textAlign: null },
+          content: [{ type: "text", text: "The central model" }],
+        },
+        {
+          type: "paragraph",
+          attrs: { textAlign: null },
+          content: [
+            { type: "text", text: " can be expressed compactly: " },
+            { type: "text", text: "meaning = structure + language", marks: [{ type: "code" }] },
+            { type: "text", text: "." },
+          ],
+        },
+      ],
+    };
+    const { document: rejected } = rejectRevisions(after, [revision("r1", before, after)], ["r1"]);
+    expect(rejected).toEqual(before);
+    const latex = documentToLatex(rejected, DEFAULT_SETTINGS);
+    expect(latex.match(/can be expressed compactly/g)).toHaveLength(1);
+    const roundTrip = latexToDocument(latex, DEFAULT_SETTINGS);
+    expect(documentPlainText(roundTrip.document)).toBe(documentPlainText(before));
+    expect(roundTrip.document.content?.length).toBe(before.content?.length);
+    expect(documentToLatex(roundTrip.document, DEFAULT_SETTINGS)).toBe(latex);
   });
 
   it("rejects a paragraph merge even after a comment split its text and was deleted", () => {
