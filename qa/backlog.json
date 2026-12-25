@@ -10929,7 +10929,9 @@
       ],
       "hint": "Repro: Open the demo document. Review tab > Track changes. In the last paragraph (\"The central model can be expressed compactly: meaning = structure + language.\") click just after \"The central model\" and press Enter; the paragraph splits and an extra paragraph appears. Wait about 2 seconds, open the History panel, and click Reject on the tracked split card. Then read the document and switch to View > LaTeX.\nActual: The original paragraph is restored, but the split-off paragraph is not removed. The document keeps 5 paragraphs, the second one reading \" can be expressed compactly: meaning = structure + language.\", so the tail is duplicated. The exported LaTeX contains the tail twice: \"The central model can be expressed compactly: meaning = structure + language.\" followed by \" can be expressed compactly: \\texttt{meaning = structure + language}.\"",
       "source": "explore:review:rejecting a tracked paragraph split leaves the new paragraph behind and duplicates its text",
-      "status": "open"
+      "status": "done",
+      "doneAt": "2026-12-25T13:05:36Z",
+      "note": "Closed by fixall swarm (qa-710) on 2026-12-25T20:05:36."
     },
     {
       "id": "qa-711",
